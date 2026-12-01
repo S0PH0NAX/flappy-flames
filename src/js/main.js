@@ -159,6 +159,7 @@
         }
       }
 
+      if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
       if (state === 'PLAYING' && caveLevel > 0 && cave) { updateCave(); return; }   // the dark cave levels (cave.js)
       if (state === 'PLAYING' && inPrologue()) { updatePrologue(); return; }
 
@@ -564,6 +565,14 @@
       }
       if (state === 'SURFACE') {  // climbing back to the surface (render-cave.js)
         drawSurfaceScene();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (naveView()) {           // level 5's cathedral nave (render-nave.js)
+        drawNaveScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

@@ -1,0 +1,465 @@
+// render-nave.js — Drawing for level 5's cathedral nave (logic in nave.js): two scrolling layers painted once
+// per screen size (the far wall with lancet windows, the blue starry vault and dark aisle arches at 0.55 speed;
+// the near clustered pillars, sconces, candelabras and the marble floor with its crimson carpet at full speed),
+// live candle flames, beams of colored light, the pedestals, the marble angels (statues, waking, flying with
+// flapping wings, raising and swinging their swords, cracking and glowing under his fire), the marble chunks,
+// and the title card and the light at the end. Classic script: shares global scope with the other src/js files.
+
+const naveLayerCache = {};
+function naveLayers() {
+  const W = width, H = height;
+  const key = W + 'x' + H;
+  if (naveLayerCache.key === key) return naveLayerCache;
+  const gY = H - groundHeight;
+
+  // ---- the far wall: one bay of the nave, tiling sideways ----
+  const BW = Math.round(Math.max(230, H * 0.38));
+  const back = document.createElement('canvas');
+  back.width = BW; back.height = H;
+  let c = back.getContext('2d');
+  const bg = c.createLinearGradient(0, 0, 0, gY);
+  bg.addColorStop(0, '#120d22'); bg.addColorStop(0.45, '#2a1d30'); bg.addColorStop(1, '#4a3424');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, BW, H);
+  c.strokeStyle = 'rgba(255,230,190,0.05)';
+  c.lineWidth = 1;
+  for (let y = 0; y < gY; y += 24) {
+    c.beginPath(); c.moveTo(0, y); c.lineTo(BW, y); c.stroke();
+    for (let x = ((y / 24) % 2) * 25; x < BW; x += 50) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 24); c.stroke(); }
+  }
+  // the vault: a blue web of gold stars inside a pointed arch spanning the bay, golden ribs crossing it
+  const vTop = 0, vBot = H * 0.17;
+  c.save();
+  c.beginPath();
+  c.moveTo(0, vBot); c.lineTo(0, vTop); c.lineTo(BW, vTop); c.lineTo(BW, vBot);
+  c.bezierCurveTo(BW, vBot - H * 0.08, BW * 0.62, vTop + 6, BW * 0.5, vTop + 4);
+  c.bezierCurveTo(BW * 0.38, vTop + 6, 0, vBot - H * 0.08, 0, vBot);
+  c.closePath();
+  const web = c.createLinearGradient(0, 0, 0, vBot);
+  web.addColorStop(0, '#1d2c66'); web.addColorStop(1, '#141c44');
+  c.fillStyle = web;
+  c.fill();
+  c.clip();
+  c.fillStyle = 'rgba(245,205,95,0.8)';
+  for (let i = 0; i < 26; i++) c.fillRect(hash2(i, 51) * BW, hash2(i, 53) * vBot, 2, 2);
+  c.restore();
+  c.lineCap = 'round';
+  const rib = (pts, w) => {
+    c.beginPath(); c.moveTo(pts[0], pts[1]); c.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
+    c.strokeStyle = '#6b4a12'; c.lineWidth = w + 4; c.stroke();
+    c.strokeStyle = '#e2b34a'; c.lineWidth = w; c.stroke();
+  };
+  rib([0, vBot, BW * 0.12, vTop + 8, BW * 0.5, vTop + 4], 3);
+  rib([BW, vBot, BW * 0.88, vTop + 8, BW * 0.5, vTop + 4], 3);
+  rib([0, vBot, BW * 0.3, vBot * 0.45, BW * 0.5, vBot * 0.3], 2);
+  rib([BW, vBot, BW * 0.7, vBot * 0.45, BW * 0.5, vBot * 0.3], 2);
+  c.fillStyle = '#e2b34a';
+  c.beginPath(); c.arc(BW * 0.5, vBot * 0.3, 5, 0, Math.PI * 2); c.fill();
+  // the arch below the vault, framing the bay
+  c.beginPath();
+  c.moveTo(0, vBot + 2);
+  c.bezierCurveTo(0, vBot - H * 0.06, BW * 0.3, vTop + 10, BW * 0.5, vTop + 8);
+  c.bezierCurveTo(BW * 0.7, vTop + 10, BW, vBot - H * 0.06, BW, vBot + 2);
+  c.strokeStyle = '#6b4a12'; c.lineWidth = 9; c.stroke();
+  c.strokeStyle = '#ecc35c'; c.lineWidth = 4; c.stroke();
+  // a gold string course under the windows
+  const scY = H * 0.62;
+  c.fillStyle = '#b8862a'; c.fillRect(0, scY, BW, 5);
+  c.fillStyle = '#ecc35c'; c.fillRect(0, scY, BW, 2);
+  // the tall lancet window in the middle of the bay
+  const lw = BW * 0.36, lh = H * 0.36, lx = (BW - lw) / 2, ly = H * 0.22;
+  drawLancet(c, lx, ly, lw, lh, 61);
+  // the aisle behind the arcade: dark pointed openings
+  const arcTop = scY + 14;
+  gothicArchPath(c, BW * 0.14, arcTop, BW * 0.72, gY - arcTop);
+  c.fillStyle = '#150e14';
+  c.fill();
+  c.lineWidth = 5; c.strokeStyle = '#a07a2a'; c.stroke();
+  c.lineWidth = 1.5; c.strokeStyle = '#5a3e10'; c.stroke();
+  // slim wall shafts at the bay edges (half of each on either side, so the bays join up)
+  [0, BW].forEach(x => {
+    const sg = c.createLinearGradient(x - 9, 0, x + 9, 0);
+    sg.addColorStop(0, '#3a2e28'); sg.addColorStop(0.5, '#7c6a58'); sg.addColorStop(1, '#3a2e28');
+    c.fillStyle = sg;
+    c.fillRect(x - 9, vBot, 18, gY - vBot);
+    c.fillStyle = '#d9a93a';
+    c.fillRect(x - 12, vBot - 2, 24, 6);
+    c.fillRect(x - 11, scY - 2, 22, 5);
+  });
+
+  // ---- the near layer: great clustered pillars, sconces, candelabras and the floor ----
+  const FW = Math.round(BW * 1.55);
+  const front = document.createElement('canvas');
+  front.width = FW; front.height = H;
+  c = front.getContext('2d');
+  const candles = [];
+  const px = FW * 0.5, pw = Math.max(30, W * 0.075);
+  const pg = c.createLinearGradient(px - pw / 2, 0, px + pw / 2, 0);
+  pg.addColorStop(0, '#3e322a'); pg.addColorStop(0.3, '#8c7a66'); pg.addColorStop(0.55, '#a8957e'); pg.addColorStop(1, '#2e241e');
+  c.fillStyle = pg;
+  c.fillRect(px - pw / 2, 0, pw, gY);
+  c.fillStyle = 'rgba(0,0,0,0.25)';                       // the shafts of the cluster
+  for (let i = 1; i < 4; i++) c.fillRect(px - pw / 2 + pw * i / 4 - 1, 0, 2, gY);
+  c.fillStyle = '#d9a93a';
+  [H * 0.16, H * 0.6].forEach(y => { c.fillRect(px - pw / 2 - 5, y, pw + 10, 8); c.fillStyle = '#ecc35c'; c.fillRect(px - pw / 2 - 5, y, pw + 10, 2); c.fillStyle = '#d9a93a'; });
+  c.fillStyle = '#5a4a3c';                                  // the plinth
+  c.fillRect(px - pw / 2 - 8, gY - 22, pw + 16, 22);
+  c.fillStyle = '#d9a93a';
+  c.fillRect(px - pw / 2 - 8, gY - 22, pw + 16, 3);
+  // a sconce on the pillar
+  const scy = H * 0.42;
+  c.fillStyle = '#c9972c';
+  c.fillRect(px - 14, scy, 28, 5);
+  c.beginPath(); c.moveTo(px - 6, scy + 5); c.lineTo(px + 6, scy + 5); c.lineTo(px, scy + 16); c.closePath(); c.fill();
+  [-8, 8].forEach(dx => {
+    c.fillStyle = '#f3ead2';
+    c.fillRect(px + dx - 3, scy - 13, 6, 13);
+    candles.push({ x: px + dx, y: scy - 13, s: 4 });
+  });
+  // a tall candelabra standing between the pillars
+  paintCandelabra(c, FW * 0.18, gY, H * 0.2, 3, candles);
+  // the marble floor, with the crimson carpet running along it
+  const fg = c.createLinearGradient(0, gY, 0, H);
+  fg.addColorStop(0, '#6a543e'); fg.addColorStop(1, '#2e2016');
+  c.fillStyle = fg;
+  c.fillRect(0, gY, FW, H - gY);
+  const tile = FW / 6;
+  for (let i = 0; i < 6; i++) {
+    c.fillStyle = i % 2 ? 'rgba(15,8,4,0.3)' : 'rgba(255,240,220,0.05)';
+    c.fillRect(i * tile, gY + 30, tile, H - gY - 30);
+  }
+  c.fillStyle = '#7a1018';
+  c.fillRect(0, gY + 4, FW, 22);
+  c.fillStyle = '#a0202a';
+  c.fillRect(0, gY + 7, FW, 16);
+  c.fillStyle = '#e2b34a';
+  c.fillRect(0, gY + 4, FW, 3); c.fillRect(0, gY + 23, FW, 3);
+  c.fillStyle = 'rgba(226,179,74,0.7)';
+  for (let x = tile / 2; x < FW; x += tile) {
+    c.beginPath(); c.moveTo(x, gY + 9); c.lineTo(x + 6, gY + 15); c.lineTo(x, gY + 21); c.lineTo(x - 6, gY + 15); c.closePath(); c.fill();
+  }
+  c.fillStyle = '#d9a93a';
+  c.fillRect(0, gY, FW, 4);
+
+  naveLayerCache.key = key;
+  naveLayerCache.back = back; naveLayerCache.BW = BW;
+  naveLayerCache.front = front; naveLayerCache.FW = FW;
+  naveLayerCache.candles = candles;
+  naveLayerCache.lancet = { x: lx, y: ly, w: lw, h: lh };
+  return naveLayerCache;
+}
+
+// a marble angel: a statue on its pedestal, waking, or flying with its sword. (a.x, a.y) is the middle of the figure.
+function drawNaveAngel(a, t) {
+  const h = NAVE_ANGEL_H;
+  const x = a.x + (a.shake ? (Math.random() - 0.5) * a.shake * 2 : 0), y = a.y;
+  const statue = a.state === 'statue';
+  const life = statue ? 0 : (a.state === 'wake' ? a.wake : 1);
+  const M = '#ddd6c6', S = '#a89f8d', HI = '#f6f2e8', D = '#7d7465';
+  const baseY = y + h * 0.5;
+  ctx.save();
+  ctx.lineJoin = 'round';
+
+  // wings, behind the body: still on a statue, beating once it flies
+  const flap = statue || a.state === 'wake' ? (a.state === 'wake' ? Math.sin(a.t * 0.4) * 0.15 * a.wake : 0) : (a.state === 'rush' ? 0.75 : (a.state === 'rushWind' ? Math.sin(a.flap * 1.8) * 0.7 + 0.1 : Math.sin(a.flap) * 0.55 + 0.1));   // swept up in a rush, beating hard before it
+  [-1, 1].forEach(side => {
+    ctx.save();
+    ctx.translate(x + side * h * 0.05, y - h * 0.2);
+    ctx.rotate(-side * flap);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(side * h * 0.3, -h * 0.42, side * h * 0.61, -h * 0.32);
+    const steps = 6;
+    for (let i = 1; i <= steps; i++) {
+      const u = i / steps, um = u - 0.5 / steps;
+      const qx = side * h * (0.61 - um * 0.5) + side * h * 0.05, qy = h * (0.62 * um - 0.32) + h * 0.06;
+      ctx.quadraticCurveTo(qx, qy, side * h * (0.61 - u * 0.5), h * (0.62 * u - 0.32));
+    }
+    ctx.closePath();
+    const wg = ctx.createLinearGradient(0, -h * 0.4, side * h * 0.6, h * 0.2);
+    wg.addColorStop(0, HI); wg.addColorStop(0.6, M); wg.addColorStop(1, S);
+    ctx.fillStyle = wg;
+    ctx.fill();
+    ctx.strokeStyle = D; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.clip();                               // feather rows stay inside the wing
+    ctx.strokeStyle = 'rgba(110,100,85,0.6)';
+    ctx.lineWidth = 1;
+    for (let row = 1; row <= 3; row++) {
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        const qx = side * h * (0.57 - row * 0.05) * u;
+        const qy = -h * 0.12 * row * (1 - u) - h * (0.28 - row * 0.03) * Math.sin(u * Math.PI * 0.9) + h * 0.06 * row;
+        if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  // the robe; it streams out behind once it flies
+  const trail = statue ? 0 : life * Math.max(-1, Math.min(1, -a.vx / 4)) * h * 0.12;
+  const wave = statue ? 0 : Math.sin(t * 0.2 + a.seed) * h * 0.03 * life;
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.08, y - h * 0.16);
+  ctx.lineTo(x + h * 0.08, y - h * 0.16);
+  ctx.lineTo(x + h * 0.17 + trail, baseY + wave);
+  ctx.lineTo(x + trail * 0.5, baseY - h * 0.03 - wave);
+  ctx.lineTo(x - h * 0.17 + trail, baseY + wave);
+  ctx.closePath();
+  const rg = ctx.createLinearGradient(x - h * 0.17, 0, x + h * 0.17, 0);
+  rg.addColorStop(0, S); rg.addColorStop(0.4, HI); rg.addColorStop(1, S);
+  ctx.fillStyle = rg; ctx.fill();
+  ctx.strokeStyle = 'rgba(110,100,85,0.7)'; ctx.lineWidth = 1;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(x + i * h * 0.02, y - h * 0.1); ctx.lineTo(x + i * h * 0.06 + trail * 0.7, baseY - 3); ctx.stroke();
+  }
+  ctx.fillStyle = M;
+  ctx.fillRect(x - h * 0.09, y - h * 0.24, h * 0.18, h * 0.1);   // shoulders
+
+  // cracks in the stone as his fire wears it down
+  const dmg = 1 - a.hp / NAVE_ANGEL_HP;
+  if (dmg > 0.25) {
+    ctx.strokeStyle = a.burn > 0.2 ? 'rgba(255,150,40,' + (0.5 + a.burn * 0.5) + ')' : 'rgba(60,50,40,0.8)';
+    ctx.lineWidth = 1.3;
+    const n = dmg > 0.6 ? 5 : 2;
+    for (let i = 0; i < n; i++) {
+      let cx = x + (hash2(a.seed, i) - 0.5) * h * 0.2, cy = y - h * 0.15 + hash2(a.seed, i + 9) * h * 0.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let k = 0; k < 3; k++) { cx += (hash2(a.seed + k, i) - 0.5) * 10; cy += 4 + hash2(a.seed, k + i) * 6; ctx.lineTo(cx, cy); }
+      ctx.stroke();
+    }
+  }
+
+  // head and halo (drawn over the raised arms of a statue, under the sword arm of a flyer)
+  const hy = y - h * 0.31;
+  const ex = a.face * h * 0.012;
+  const raised = statue || (a.state === 'wake' && a.t <= 28);
+  const drawHead = () => {
+    ctx.strokeStyle = life > 0 ? 'rgba(232,240,255,' + (0.6 + life * 0.4) + ')' : '#e8c35a';
+    ctx.lineWidth = Math.max(2, h * 0.018);
+    ctx.beginPath(); ctx.ellipse(x, hy - h * 0.085, h * 0.085, h * 0.028, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = HI;
+    ctx.beginPath(); ctx.arc(x, hy, h * 0.072, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = S;
+    ctx.beginPath(); ctx.arc(x - h * 0.03 * (a.face || 1), hy + h * 0.01, h * 0.05, 1.2, 2.9); ctx.fill();
+    // eyes: blank stone on a statue; once awake they burn pale blue and weep dark streaks
+    if (life > 0) {
+      ctx.strokeStyle = 'rgba(40,36,44,' + (0.7 * life) + ')';
+      ctx.lineWidth = 1.2;
+      [-1, 1].forEach(s => { ctx.beginPath(); ctx.moveTo(x + ex + s * h * 0.026, hy + 1); ctx.lineTo(x + ex + s * h * 0.03, hy + h * 0.07); ctx.stroke(); });
+      ctx.fillStyle = 'rgba(210,240,255,' + life + ')';
+      [-1, 1].forEach(s => { ctx.beginPath(); ctx.arc(x + ex + s * h * 0.026, hy - 1, 2, 0, Math.PI * 2); ctx.fill(); });
+    } else {
+      ctx.fillStyle = D;
+      [-1, 1].forEach(s => ctx.fillRect(x + ex + s * h * 0.026 - 1.5, hy - 1.5, 3, 1.5));
+    }
+  };
+  if (!raised) drawHead();
+
+  // arms and the sword
+  ctx.strokeStyle = M; ctx.lineWidth = h * 0.045; ctx.lineCap = 'round';
+  if (raised) {
+    // both hands up, holding the sword straight above its head
+    ctx.beginPath(); ctx.moveTo(x - h * 0.08, y - h * 0.22); ctx.lineTo(x - h * 0.06, y - h * 0.36); ctx.lineTo(x, y - h * 0.47); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + h * 0.08, y - h * 0.22); ctx.lineTo(x + h * 0.06, y - h * 0.36); ctx.lineTo(x, y - h * 0.47); ctx.stroke();
+    drawNaveSword(x, y - h * 0.48, -Math.PI / 2, 1, h, a, false);
+    drawHead();
+  } else {
+    const P = naveSwordPts(a);
+    // the free arm, held out for balance
+    ctx.beginPath(); ctx.moveTo(x - a.face * h * 0.08, y - h * 0.2); ctx.lineTo(x - a.face * h * 0.17, y - h * 0.08); ctx.stroke();
+    // a fading arc of light behind a swinging blade
+    if (a.state === 'swing') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const r0 = h * 0.27, r1 = h * (0.27 + NAVE_SWORD_LEN);
+      const a0 = Math.min(a.prevSword, a.sword) - 0.35, a1 = Math.max(a.prevSword, a.sword);
+      ctx.fillStyle = 'rgba(200,230,255,0.22)';
+      ctx.beginPath();
+      for (let k = 0; k <= 8; k++) { const an = a0 + (a1 - a0) * k / 8; ctx.lineTo(P.sh.x + Math.cos(an) * a.face * r1, P.sh.y + Math.sin(an) * r1); }
+      for (let k = 8; k >= 0; k--) { const an = a0 + (a1 - a0) * k / 8; ctx.lineTo(P.sh.x + Math.cos(an) * a.face * r0, P.sh.y + Math.sin(an) * r0); }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.strokeStyle = M;
+    ctx.beginPath(); ctx.moveTo(P.sh.x, P.sh.y); ctx.lineTo(P.hand.x, P.hand.y); ctx.stroke();
+    drawNaveSword(P.hand.x, P.hand.y, a.sword, a.face, h, a, a.state === 'windup' && a.t > NAVE_WINDUP * 0.5);
+  }
+
+  // his fire's heat on the stone, and a flash as each flame lands
+  if (a.burn > 0.05 || a.hitFlash > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(x, y, 4, x, y, h * 0.55);
+    gl.addColorStop(0, 'rgba(255,140,40,' + Math.min(0.55, a.burn * 0.6 + (a.hitFlash ? 0.15 : 0)) + ')');
+    gl.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.fillStyle = gl;
+    ctx.fillRect(x - h * 0.6, y - h * 0.6, h * 1.2, h * 1.2);
+  }
+  // the light in its eyes
+  if (life > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    const ER = a.state === 'rushWind' || a.state === 'rush' ? 15 : 7;   // they flare before a rush
+    const eg = ctx.createRadialGradient(x + ex, hy - 1, 0, x + ex, hy - 1, ER);
+    eg.addColorStop(0, 'rgba(150,215,255,' + (ER > 7 ? 0.85 : 0.45 * life) + ')');
+    eg.addColorStop(1, 'rgba(120,190,255,0)');
+    ctx.fillStyle = eg;
+    ctx.fillRect(x + ex - ER, hy - 1 - ER, ER * 2, ER * 2);
+  }
+  ctx.restore();
+}
+
+// a sword from its hilt at (hx, hy) pointing along angle ang (mirrored by face); glint: light at the tip
+function drawNaveSword(hx, hy, ang, face, h, a, glint) {
+  const dx = Math.cos(ang) * face, dy = Math.sin(ang);
+  const nx = -dy, ny = dx;                       // across the blade
+  const L = h * NAVE_SWORD_LEN, bw = h * 0.022;
+  ctx.save();
+  ctx.fillStyle = '#e8eef2';
+  ctx.beginPath();
+  ctx.moveTo(hx + nx * bw, hy + ny * bw);
+  ctx.lineTo(hx + dx * L * 0.9 + nx * bw, hy + dy * L * 0.9 + ny * bw);
+  ctx.lineTo(hx + dx * L, hy + dy * L);
+  ctx.lineTo(hx + dx * L * 0.9 - nx * bw, hy + dy * L * 0.9 - ny * bw);
+  ctx.lineTo(hx - nx * bw, hy - ny * bw);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#9aa6ad'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + dx * L * 0.88, hy + dy * L * 0.88); ctx.stroke();
+  ctx.strokeStyle = '#e0b040'; ctx.lineWidth = 3; ctx.lineCap = 'round';   // crossguard and grip
+  ctx.beginPath(); ctx.moveTo(hx + nx * h * 0.07, hy + ny * h * 0.07); ctx.lineTo(hx - nx * h * 0.07, hy - ny * h * 0.07); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - dx * h * 0.06, hy - dy * h * 0.06); ctx.stroke();
+  if (glint) {
+    const tx = hx + dx * L, ty = hy + dy * L;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    const s = 7 + Math.sin(a.t * 0.8) * 3;
+    ctx.beginPath(); ctx.moveTo(tx - s, ty); ctx.lineTo(tx, ty - 1.5); ctx.lineTo(tx + s, ty); ctx.lineTo(tx, ty + 1.5); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx, ty - s); ctx.lineTo(tx + 1.5, ty); ctx.lineTo(tx, ty + s); ctx.lineTo(tx - 1.5, ty); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawNavePedestal(sx, gY, seed) {
+  const w = 38, ph = NAVE_PEDESTAL_H;
+  ctx.fillStyle = '#6e6252';
+  ctx.fillRect(sx - w / 2, gY - ph, w, ph);
+  ctx.fillStyle = '#857866';
+  ctx.fillRect(sx - w / 2 + 4, gY - ph + 6, w - 8, ph - 10);
+  ctx.fillStyle = '#d9a93a';
+  ctx.fillRect(sx - w / 2 - 3, gY - ph, w + 6, 4);
+  ctx.fillRect(sx - w / 2 - 3, gY - 4, w + 6, 4);
+}
+
+function drawNaveScene() {
+  const N = nave;
+  const W = width, H = height, t = N.t;
+  const L = naveLayers();
+  const gY = H - groundHeight;
+
+  // the far wall at a slower pace, then the near pillars and floor
+  const bOff = (N.scroll * 0.55) % L.BW;
+  for (let x = -bOff; x < W; x += L.BW) ctx.drawImage(L.back, Math.floor(x), 0);
+  // colored light falling from the windows
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let x = -bOff; x < W + L.BW; x += L.BW) {
+    const lc = L.lancet;
+    const gr = ctx.createLinearGradient(0, lc.y + lc.h * 0.3, 0, gY);
+    gr.addColorStop(0, 'rgba(255,215,160,0.13)');
+    gr.addColorStop(1, 'rgba(255,215,160,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.moveTo(x + lc.x + lc.w * 0.2, lc.y + lc.h * 0.3);
+    ctx.lineTo(x + lc.x + lc.w * 0.8, lc.y + lc.h * 0.3);
+    ctx.lineTo(x + lc.x + lc.w * 0.8 - L.BW * 0.35, gY);
+    ctx.lineTo(x + lc.x + lc.w * 0.2 - L.BW * 0.35, gY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  const fOff = N.scroll % L.FW;
+  for (let x = -fOff; x < W; x += L.FW) {
+    ctx.drawImage(L.front, Math.floor(x), 0);
+    L.candles.forEach((cd, i) => drawFlame(Math.floor(x) + cd.x, cd.y + 1, cd.s * 1.4, cd.s * 3, i * 1.7 + Math.floor((N.scroll + x) / L.FW)));
+  }
+
+  // pedestals, then the angels (statues first so the flyers pass in front)
+  N.pedestals.forEach(p => drawNavePedestal(p.wx - N.scroll, gY, p.seed));
+  N.angels.forEach(a => { if (a.state === 'statue' || a.state === 'wake') drawNaveAngel(a, t); });
+  N.angels.forEach(a => {                 // the path of a coming rush: a line of pale light that brightens until it charges
+    if (a.state !== 'rushWind' || !a.aim) return;
+    const u = Math.min(1, (a.t - (NAVE_RUSH_WIND - NAVE_RUSH_LOCK)) / NAVE_RUSH_LOCK);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const L = Math.max(W, H);
+    const g = ctx.createLinearGradient(a.x, a.y, a.x + a.aim.x * L, a.y + a.aim.y * L);
+    g.addColorStop(0, 'rgba(170,220,255,' + (0.15 + u * 0.45) + ')');
+    g.addColorStop(0.6, 'rgba(170,220,255,' + (0.08 + u * 0.2) + ')');
+    g.addColorStop(1, 'rgba(170,220,255,0)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 2 + u * 4;
+    ctx.setLineDash([14, 10]);
+    ctx.lineDashOffset = -t * 2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + a.aim.x * L, a.y + a.aim.y * L); ctx.stroke();
+    ctx.restore();
+  });
+  N.angels.forEach(a => {                 // a rushing angel leaves fading ghosts and streaks of light behind it
+    if (!a.trail || a.state !== 'rush') return;
+    ctx.save();
+    a.trail.forEach((p, i) => {
+      ctx.globalAlpha = 0.06 + i * 0.035;
+      drawNaveAngel(Object.assign({}, a, { x: p.x, y: p.y, trail: null, burn: 0, hitFlash: 0 }), t);
+    });
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(220,235,255,0.35)';
+    ctx.lineWidth = 2;
+    const sp = Math.hypot(a.vx, a.vy) || 1;
+    for (let k = -2; k <= 2; k++) {
+      const ox = -a.vy / sp * k * 12, oy = a.vx / sp * k * 12;
+      ctx.beginPath(); ctx.moveTo(a.x + ox, a.y + oy); ctx.lineTo(a.x + ox - a.vx * (6 - Math.abs(k)), a.y + oy - a.vy * (6 - Math.abs(k))); ctx.stroke();
+    }
+    ctx.restore();
+  });
+  N.angels.forEach(a => { if (a.state !== 'statue' && a.state !== 'wake') drawNaveAngel(a, t); });
+
+  // marble chunks
+  N.chunks.forEach(c => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, c.life / 20);
+    ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * 0.7);
+    ctx.restore();
+  });
+
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  if (typeof drawClangFX === 'function') drawClangFX();
+
+  // a warm, dim edge
+  const vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.35, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(8,4,14,0.55)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+
+  // the title as it begins
+  if (N.title > 0) {
+    const a = Math.min(1, N.title / 40, (260 - N.title) / 30);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe3a0';
+    fitFont(NAVE_TITLE[0], 26, W - 30);
+    ctx.fillText(NAVE_TITLE[0], W / 2, H * 0.3);
+    ctx.font = 'bold 15px "Proxima Nova", sans-serif';
+    ctx.fillStyle = '#e8dcc0';
+    ctx.fillText(NAVE_TITLE[1], W / 2, H * 0.3 + 28);
+    ctx.restore();
+  }
+  // white as he crashes in, and the light swelling at the end
+  const fade = Math.max(0, 1 - t / 40, N.ending / (NAVE_END_FRAMES - 10));
+  if (fade > 0) { ctx.fillStyle = 'rgba(255,250,235,' + Math.min(1, fade) + ')'; ctx.fillRect(0, 0, W, H); }
+}

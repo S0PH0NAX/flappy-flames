@@ -6,6 +6,7 @@
 // Drawing is in render-cathedral.js. Classic script: shares global scope with the other src/js files.
 
 const CATH_AT = 135;                    // seconds into level 2 (3/4 of its 180s) when the tower comes
+const CATH5_AT = 180;                   // seconds into level 5 (3/4 of its 240s): a second spire, whose window leads into the angels' nave (nave.js)
 const CATH_W = 150;                     // tower width
 const CATH_WIN_W = 70, CATH_WIN_H = 120;  // the great stained-glass window, centered at mid-screen height
 const CATH_ROOF_H = 78;                 // red tiled roof above the tower body
@@ -59,19 +60,24 @@ function cathSolidAt(c, g, px, py) {
   return Math.abs(px - (c.x + CATH_W / 2)) <= half * k;
 }
 
+// The spire comes in level 2 (the rest) and level 5 (the nave).
+function cathTowerLevel() { return (currentLevel === 2 || currentLevel === 5) && !inPrologue(); }
+function cathTowerAt() { return currentLevel === 5 ? CATH5_AT : CATH_AT; }
+
 // Normal towers hold back so the cathedral has the sky to itself.
 function cathedralBlocksSpawn() {
-  if (currentLevel !== 2 || inPrologue()) return false;
-  if (!cathedralSpawned && levelTimerSeconds >= CATH_AT) return true;
+  if (!cathTowerLevel()) return false;
+  if (!cathedralSpawned && levelTimerSeconds >= cathTowerAt()) return true;
   return !!cathedral && cathedral.x + CATH_W > width - 340;
 }
 
 // Called every game step while playing (from updateLevelExtras).
 function updateCathedralTower(shift) {
-  if (cathAfter && ++cathAfter.t >= cathAfter.dur) cathAfter = null;
+  if (cathAfter && khaleesiBannerTimer <= 0 && !khaleesiMounted && ++cathAfter.t >= cathAfter.dur) cathAfter = null;   // a thought waits for Sarai to finish speaking
   if (cathFadeIn && ++cathFadeIn.t >= cathFadeIn.dur) cathFadeIn = null;
-  if (currentLevel !== 2) { cathDread = false; return; }
-  if (!cathedralSpawned && levelTimerSeconds >= CATH_AT) {
+  if (currentLevel !== 2) cathDread = false;
+  if (!cathTowerLevel()) return;
+  if (!cathedralSpawned && levelTimerSeconds >= cathTowerAt()) {
     const last = obstacles[obstacles.length - 1];
     if (!last || width - last.x > last.baseWidth + 400) {
       cathedral = { x: width + 20, broken: false, noHit: false };
@@ -90,7 +96,8 @@ function updateCathedralTower(shift) {
   const T = dragon.y - dragon.size / 2 + pad, B = dragon.y + dragon.size / 2 - pad;
   // into the window: no damage, the cutscene begins
   if (R > g.winX + 6 && L < g.winX + CATH_WIN_W && dragon.y > g.winTop + 4 && dragon.y < g.winBot - 4) {
-    startCathedralScene();
+    if (currentLevel === 5) startNaveLevel(true);   // level 5: the angels' nave, a playable level
+    else startCathedralScene();
     return;
   }
   if (c.noHit) return;

@@ -363,6 +363,123 @@
       }
 
       // the arrow striking Cyndraxx's heart: a hard thud and a deep, ringing heartbeat
+      // ---- the angels' nave (nave.js) ----
+      // a filtered noise burst, the building block for the stone and sword sounds below
+      _noiseHit(t, type, f0, f1, q, vol, dur, out) {
+        const c = this.ctx;
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const f = c.createBiquadFilter();
+        f.type = type; f.Q.value = q;
+        f.frequency.setValueAtTime(f0, t);
+        f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.03, dur * 0.2));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        n.connect(f).connect(g).connect(out);
+        n.start(t, Math.random() * 0.5); n.stop(t + dur + 0.05);
+      }
+
+      // a statue waking: stone grinding against stone, a low groan under it
+      stoneGrind() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const out = c.createGain();
+        out.gain.value = 0.5;
+        out.connect(c.destination);
+        for (let i = 0; i < 5; i++) this._noiseHit(now + i * 0.13 + Math.random() * 0.05, 'bandpass', 420 + Math.random() * 200, 180, 2.5, 0.5, 0.22, out);
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(70, now);
+        o.frequency.linearRampToValueAtTime(52, now + 0.8);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 260;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.18, now + 0.15);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        o.connect(lp).connect(g).connect(out);
+        o.start(now); o.stop(now + 0.9);
+      }
+
+      // a sword raised: a thin metallic ring
+      swordRing() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const out = c.createGain();
+        out.gain.value = 0.22;
+        out.connect(c.destination);
+        this._ping(now, 2350, 0.5, 0.7, 'sine', out);
+        this._ping(now, 3520, 0.25, 0.5, 'sine', out);
+        this._ping(now + 0.01, 5010, 0.12, 0.35, 'triangle', out);
+      }
+
+      // the swing: a fast swoosh of air
+      swordSwing() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const out = c.createGain();
+        out.gain.value = 0.55;
+        out.connect(c.destination);
+        this._noiseHit(now, 'bandpass', 900, 3400, 1.6, 0.6, 0.2, out);
+      }
+
+      // an angel shattering: a sharp crack, a heavy thud, and rubble rattling down
+      angelShatter() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const out = c.createGain();
+        out.gain.value = 0.6;
+        out.connect(c.destination);
+        this._noiseHit(now, 'highpass', 1800, 900, 0.7, 0.8, 0.12, out);
+        this._noiseHit(now, 'lowpass', 500, 90, 0.8, 0.9, 0.5, out);
+        for (let i = 0; i < 9; i++) this._noiseHit(now + 0.08 + i * 0.06 + Math.random() * 0.05, 'bandpass', 1200 + Math.random() * 1500, 600, 3, 0.3, 0.08, out);
+        this._ping(now, 1900, 0.15, 0.6, 'sine', out);   // the light leaving it
+      }
+
+      // an angel about to rush: an eerie choir-like wail rising in pitch
+      angelCry() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const out = c.createGain();
+        out.gain.setValueAtTime(0.0001, now);
+        out.gain.exponentialRampToValueAtTime(0.12, now + 0.15);
+        out.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+        out.connect(c.destination);
+        const lfo = c.createOscillator();
+        lfo.frequency.value = 6.5;
+        const lg = c.createGain();
+        lg.gain.value = 9;
+        lfo.connect(lg);
+        [523, 659, 784].forEach((f, i) => {
+          const o = c.createOscillator();
+          o.type = i === 1 ? 'triangle' : 'sine';
+          o.frequency.setValueAtTime(f * 0.94, now);
+          o.frequency.exponentialRampToValueAtTime(f * 1.12, now + 0.7);
+          o.detune.value = (i - 1) * 7;
+          lg.connect(o.frequency);
+          o.connect(out);
+          o.start(now); o.stop(now + 0.8);
+        });
+        lfo.start(now); lfo.stop(now + 0.8);
+      }
+
       // a cave spider's hiss as it leaps (also a web tearing)
       spiderHiss() {
         if (this.muted || this.hidden) return;

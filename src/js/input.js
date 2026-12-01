@@ -145,9 +145,11 @@
         if (clickY >= restartBtnY && clickY <= restartBtnY + btnH) {
           const proLvl = inPrologue() ? currentLevel : null;   // dying in the prologue restarts that prologue level
           const caveLvl = caveLevel;                            // ...and in the caves, that cave level
+          const inNave = !!nave;                                // ...and in level 5's cathedral, the nave
           resetGame();
           if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
+          else if (inNave) startNaveLevel(false);
           else state = 'PLAYING';
           return true;
         }
@@ -336,6 +338,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyK' && !e.repeat) { debugWarpToLevel(2); levelTimerSeconds = CATH_AT - 4; }   // debug: level 2 just before the cathedral
   if (state === 'CATHEDRAL' && !e.repeat && cathedralKey(e.code)) return;   // R = rest, F = fight on
   if (state === 'BOSS_FALL' && !e.repeat && bossFallKey(e.code)) return;    // A = accept, R = reject
+  if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
+  if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false);           // debug: the angels' nave
   if (e.code === 'KeyU' && !e.repeat) startCaveLevel(1);                   // debug: cave 1
   if (e.code === 'KeyY' && !e.repeat) startCaveLevel(2);                   // debug: cave 2
   if (e.code === 'KeyH' && !e.repeat) startSurfaceScene();                 // debug: the climb to the surface

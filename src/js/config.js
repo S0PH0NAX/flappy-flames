@@ -167,6 +167,11 @@
         if (progressBarFill) progressBarFill.style.width = '100%';
         return;
       }
+      if (typeof nave !== 'undefined' && nave) {   // level 5's cathedral nave (nave.js)
+        levelBadge.innerText = 'CATHEDRAL';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, nave.time / NAVE_LEN * 100) + '%';
+        return;
+      }
       const inCaveLvl = typeof caveLevel !== 'undefined' && caveLevel > 0;
       levelBadge.innerText = inCaveLvl ? `CAVE ${caveLevel}` : (currentLevel <= 0 ? proLevelName(currentLevel) : `LVL ${currentLevel}`);
       const maxSecs = inCaveLvl ? CAVE_DURATIONS[caveLevel] : (LEVEL_DURATIONS[currentLevel] || 90);
