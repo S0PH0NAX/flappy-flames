@@ -480,6 +480,58 @@
         lfo.start(now); lfo.stop(now + 0.8);
       }
 
+      // Clement screaming as the tentacles tear out of his head: a raw, cracking voice and a wet tearing noise
+      clementScream(vol) {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const v = vol || 1;
+        const now = c.currentTime, dur = 1.6 * (0.6 + v * 0.4);
+        const out = c.createGain();
+        out.gain.setValueAtTime(0.0001, now);
+        out.gain.exponentialRampToValueAtTime(0.16 * v, now + 0.08);
+        out.gain.setValueAtTime(0.16 * v, now + dur * 0.6);
+        out.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        out.connect(c.destination);
+        const lfo = c.createOscillator();
+        lfo.frequency.setValueAtTime(7, now);
+        lfo.frequency.linearRampToValueAtTime(13, now + dur);
+        const lg = c.createGain();
+        lg.gain.value = 22;
+        lfo.connect(lg);
+        // two formants make the sawtooth sound like a throat
+        [[850, 6], [1250, 8], [2600, 10]].forEach(([f, q], i) => {
+          const bp = c.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+          const g = c.createGain(); g.gain.value = i === 2 ? 0.5 : 1;
+          bp.connect(g); g.connect(out);
+          [0, 9].forEach(det => {
+            const o = c.createOscillator();
+            o.type = 'sawtooth';
+            const base = 330 * (1 + (Math.random() - 0.5) * 0.08);
+            o.frequency.setValueAtTime(base * 0.8, now);
+            o.frequency.exponentialRampToValueAtTime(base * 1.9, now + 0.25);
+            o.frequency.exponentialRampToValueAtTime(base * 1.55, now + dur * 0.7);
+            o.frequency.exponentialRampToValueAtTime(base * 0.9, now + dur);
+            o.detune.value = det;
+            lg.connect(o.frequency);
+            o.connect(bp);
+            o.start(now); o.stop(now + dur + 0.05);
+          });
+        });
+        lfo.start(now); lfo.stop(now + dur + 0.05);
+        // the tearing: filtered noise
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const nf = c.createBiquadFilter();
+        nf.type = 'bandpass'; nf.frequency.setValueAtTime(1800, now); nf.frequency.exponentialRampToValueAtTime(500, now + 0.5); nf.Q.value = 1.2;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.22 * v, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+        n.connect(nf); nf.connect(ng); ng.connect(c.destination);
+        n.start(now); n.stop(now + 0.6);
+      }
+
       // a cave spider's hiss as it leaps (also a web tearing)
       spiderHiss() {
         if (this.muted || this.hidden) return;

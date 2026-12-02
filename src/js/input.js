@@ -252,6 +252,7 @@
       }
 
       if (state === 'PLAYING' && festBusy()) { festTap(); return; }   // resting on the festival roof
+      if (naveIntroBusy()) { naveIntroTap(); return; }   // Clement in the nave (nave.js)
 
       if (state === 'PLAYING' || state === 'BOSS'){
         dragon.velocity = dragon.jump;
@@ -339,7 +340,7 @@ window.addEventListener('keydown', (e) => {
   if (state === 'CATHEDRAL' && !e.repeat && cathedralKey(e.code)) return;   // R = rest, F = fight on
   if (state === 'BOSS_FALL' && !e.repeat && bossFallKey(e.code)) return;    // A = accept, R = reject
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
-  if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false);           // debug: the angels' nave
+  if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
   if (e.code === 'KeyU' && !e.repeat) startCaveLevel(1);                   // debug: cave 1
   if (e.code === 'KeyY' && !e.repeat) startCaveLevel(2);                   // debug: cave 2
   if (e.code === 'KeyH' && !e.repeat) startSurfaceScene();                 // debug: the climb to the surface
@@ -370,6 +371,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     sound.init();
     if (festCanSing()) { festSing(); return; }
+    if (naveIntroBusy()) return;
     if ((state === 'PLAYING' || state === 'BOSS') && isFlapLockActive) {
       shootFire();
     }

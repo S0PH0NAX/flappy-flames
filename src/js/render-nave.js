@@ -634,6 +634,8 @@ function drawNaveScene() {
     drawFlame(a.x, a.y + NAVE_ANGEL_H * 0.4, NAVE_ANGEL_H * 0.5, NAVE_ANGEL_H * (1.1 - u * 0.6), a.seed, 1 - u * 0.7);
   });
 
+  drawNaveClement();
+  drawNaveIntroEyes();
   if (N.exitWall) drawNaveExitWall(t);
 
   // marble chunks
@@ -690,7 +692,103 @@ function drawNaveScene() {
     ctx.fillText(NAVE_TITLE[1], W / 2, H * 0.3 + 28);
     ctx.restore();
   }
+  if (N.intro) { const s = naveIntroStep(); if (s && s.say) drawCathDialogue(s, N.intro); }
   // white as he crashes in, and the light swelling at the end
   const fade = Math.max(0, 1 - t / 40);
   if (fade > 0) { ctx.fillStyle = 'rgba(255,250,235,' + Math.min(1, fade) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- Clement in the nave (nave.js naveIntro*): tentacles tearing out of his skull, his vanishing ----
+// Tentacles fanning up from (hx, hy): u how far they have burst out, sc their thickness.
+function drawClemTentacles(hx, hy, len, u, clock, sc, n) {
+  if (u <= 0) return;
+  n = n || 7;
+  const ease = 1 - Math.pow(1 - u, 3);
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const spread = n > 1 ? i / (n - 1) : 0.5;
+    let ang = -Math.PI / 2 + (spread - 0.5) * 2.3;
+    let x = hx + (spread - 0.5) * 6 * sc, y = hy;
+    const L = len * (0.7 + hash2(i, 77) * 0.5) * ease, steps = 16, seg = L / steps;
+    const pts = [];
+    for (let k = 0; k <= steps; k++) {
+      pts.push([x, y]);
+      ang += Math.sin(clock * 0.07 + i * 1.9 + k * 0.45) * 0.16 * (k / steps + 0.3);
+      x += Math.cos(ang) * seg; y += Math.sin(ang) * seg;
+    }
+    // a faint iridescent sheen around each
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'hsla(' + ((clock * 3 + i * 50) % 360) + ',90%,70%,0.12)';
+    ctx.lineWidth = 9 * sc; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    pts.forEach((p, k) => {
+      const f = k / steps, r = Math.max(0.6, (4.2 - f * 3.4) * sc);
+      ctx.fillStyle = 'hsl(' + (300 - f * 40 + Math.sin(clock * 0.05 + k) * 10) + ',' + (30 + f * 25) + '%,' + (24 + f * 48) + '%)';
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+      if (k % 2 === 0 && k < steps - 2) {                // suckers along one side
+        ctx.fillStyle = 'rgba(240,215,230,0.75)';
+        ctx.beginPath(); ctx.arc(p[0] + r * 0.55, p[1] + r * 0.2, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  }
+  ctx.restore();
+}
+
+function drawNaveClement() {
+  const N = nave, I = N.intro;
+  if (!I || I.gone || I.clem <= 0) return;
+  const s = naveIntroStep() || {};
+  const c = naveClemSpot(), K = NAVE_CLEM_SCALE, p = 3.3 * K;
+  const casting = I.tent > 0;
+  const jit = I.scream > 0 ? I.scream * 3 : 0;
+  const fade = s.act === 'teleport' ? Math.max(0, 1 - Math.max(0, I.t - 55) / 35) : 1;
+  const x = c.x + (Math.random() - 0.5) * jit, y = c.y;
+  // the light he came in, and the spell he leaves by
+  if (s.act === 'enter' && I.clem < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y - 40 * K, 4, x, y - 40 * K, 90 * K);
+    g.addColorStop(0, 'hsla(' + ((I.clock * 6) % 360) + ',90%,80%,' + 0.6 * (1 - I.clem) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 100 * K, y - 140 * K, 200 * K, 160 * K);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(K, K);
+  if (s.act === 'teleport') ctx.scale(1 - I.vanish * 0.5, 1 + I.vanish * 0.4);   // stretched up into the light
+  drawClement(0, 0, I.clem * fade, casting);
+  ctx.restore();
+  if (casting) {
+    const hy = y - 21 * p * (s.act === 'teleport' ? 1 + I.vanish * 0.4 : 1);
+    ctx.save(); ctx.globalAlpha = fade;
+    drawClemTentacles(x, hy, 105 * K, I.tent, I.clock, K * 1.45, 8);
+    // the blood where they tore out
+    ctx.fillStyle = 'rgba(140,10,25,0.85)';
+    ctx.fillRect(x - 2.5 * p, hy, 5 * p, 1.2 * p);
+    ctx.fillRect(x - 1.8 * p, hy + 1 * p, 0.8 * p, 3 * p); ctx.fillRect(x + 1 * p, hy + 1 * p, 0.7 * p, 4 * p);
+    ctx.restore();
+  }
+  if (s.act === 'teleport') drawClementSphere(x, y - 12 * p, 46 * K + I.vanish * 30, Math.min(1, I.vanish * 1.6), I.clock);
+  if (s.act === 'teleport' && I.t > 70) {           // a column of light where he goes
+    const u = Math.min(1, (I.t - 70) / 20);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(x - 40, 0, x + 40, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'hsla(' + ((I.clock * 8) % 360) + ',90%,85%,' + 0.7 * u + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 40, 0, 80, y);
+    ctx.restore();
+  }
+}
+
+// the statues' eyes kindling as the thing in Clement wakes them
+function drawNaveIntroEyes() {
+  const I = nave.intro;
+  if (!I || I.eyes <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  nave.angels.forEach(a => {
+    if (a.state !== 'statue') return;
+    const hx = a.x - 2, hy = a.y - NAVE_ANGEL_H * 0.36, r = 26 * I.eyes * (1 + Math.sin(I.clock * 0.2) * 0.1);
+    const g = ctx.createRadialGradient(hx, hy, 1, hx, hy, r);
+    g.addColorStop(0, 'rgba(200,230,255,' + 0.9 * I.eyes + ')'); g.addColorStop(1, 'rgba(120,170,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
 }

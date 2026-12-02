@@ -99,7 +99,7 @@ function updateCathedralTower(shift) {
   const T = dragon.y - dragon.size / 2 + pad, B = dragon.y + dragon.size / 2 - pad;
   // into the window: no damage, the cutscene begins
   if (R > g.winX + 6 && L < g.winX + CATH_WIN_W && dragon.y > g.winTop + 4 && dragon.y < g.winBot - 4) {
-    if (currentLevel === 5) startNaveLevel(true);   // level 5: the angels' nave, a playable level
+    if (currentLevel === 5) startNaveLevel(true, true);   // level 5: the angels' nave, a playable level
     else startCathedralScene();
     return;
   }

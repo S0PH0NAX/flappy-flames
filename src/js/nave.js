@@ -49,7 +49,7 @@ function naveMaxAwake() { return 2; }   // never more than two awake at once
 
 // fromWindow: he flew through the spire's window (level 5's world waits behind, untouched).
 // Otherwise (debug key, restart after a game over) level 5 is set up from scratch around it.
-function startNaveLevel(fromWindow) {
+function startNaveLevel(fromWindow, intro) {
   if (!fromWindow) {
     obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
     trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = [];
@@ -77,6 +77,7 @@ function startNaveLevel(fromWindow) {
   nave = { scroll: 0, t: 0, time: 0, title: 260, angels: [], pedestals: [], nextAngel: width + 160,
     ending: 0, kills: 0, distAcc: 0, chunks: [], holes: [], shake: 0, fromWindow: !!fromWindow,
     banners: {}, burned: 0, inferno: 0, burnedDown: false, exitWall: null, outside: null };
+  if (intro) startNaveIntro();
   // the window's glass bursts in with him
   const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
   for (let i = 0; i < 40; i++) {
@@ -87,6 +88,112 @@ function startNaveLevel(fromWindow) {
   state = 'PLAYING';
   updateLevelBadgeUI();
   updateHeartsDisplay();
+}
+
+// ---- the cutscene as he crashes in: Clement the Simple waits in the nave, curses him and wakes the angels ----
+const NAVE_CLEM_LINES = {
+  c1: 'You again, beast of fire! You burn my faithful in their towers, and now you crash into the house of the holy and defile my sacred cathedral.',
+  c2: 'Cursed be your wings. Cursed be your fire. Cursed be the witch who rides you. You will not leave this holy place alive.',
+  c3: 'You who dwell within me, I call on you now. Awaken! Breathe your life into the stone and let my angels rise!',
+  c4: 'I welcome your power. Change me. Change me Oh Angel that Weeps.'
+};
+const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
+function naveIntroSteps() {
+  return [
+    { act: 'enter', frames: 95 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.c3 },
+    { act: 'burst', frames: 210 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.c4, writhe: true },
+    { act: 'teleport', frames: 120 },
+    { act: 'awaken', frames: 60 }
+  ];
+}
+function naveIntroBusy() { return !!nave && !!nave.intro && state === 'PLAYING'; }
+function naveIntroStep() { return nave.intro.steps[nave.intro.i]; }
+function naveClemSpot() { return { x: Math.min(width * 0.64, width - 90), y: naveFloorY() - 4 }; }
+function startNaveIntro() {
+  const N = nave;
+  N.title = 0;
+  N.intro = { steps: naveIntroSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
+    clem: 0, tent: 0, scream: 0, vanish: 0, gone: false, eyes: 0, blood: [] };
+  // the first statue already stands in view behind him
+  const wx = Math.min(width * 0.86, width - 50);
+  N.angels.push(naveMakeAngel(wx));
+  N.nextAngel = wx + NAVE_ANGEL_GAP[0];
+}
+function naveIntroNext() {
+  const I = nave.intro;
+  I.i++; I.t = 0; I.typed = 0; I.buttons = null;
+  const s = naveIntroStep();
+  if (!s) { naveIntroEnd(); return; }
+  if (s.act === 'burst') {
+    sound.clementScream();
+    nave.shake = 12;
+    const c = naveClemSpot(), hy = c.y - 19 * 3.3 * NAVE_CLEM_SCALE;
+    for (let i = 0; i < 26; i++) particles.push({ x: c.x + (Math.random() - 0.5) * 14, y: hy, vx: (Math.random() - 0.5) * 6, vy: -2 - Math.random() * 5, size: 2 + Math.random() * 3, life: 30 + Math.random() * 30, color: i % 3 ? '#8a0f1a' : '#c2182b' });
+  } else if (s.act === 'teleport') {
+    sound.teleportWhoosh();
+    sound.magicShimmer(1.8);
+  } else if (s.act === 'awaken') {
+    sound.stoneGrind();
+    sound.angelCry();
+  }
+}
+function naveIntroEnd() {
+  const N = nave;
+  N.intro = null;
+  N.title = 260;
+  invulnerableTimer = 90;
+  dragon.velocity = 0;
+}
+function naveIntroTap() {
+  const I = nave.intro, s = naveIntroStep();
+  if (!s) return;
+  if (s.say) {
+    if (I.typed < s.text.length) I.typed = s.text.length;
+    else naveIntroNext();
+  } else if (s.act === 'enter' && I.t > 30) naveIntroNext();   // the scream, the change and the spell play out
+}
+function updateNaveIntro() {
+  const N = nave, I = N.intro, s = naveIntroStep();
+  I.t++; I.clock++;
+  if (N.shake > 0) N.shake *= 0.88;
+  // he hangs in the air, beating his wings, while Clement speaks
+  const ty = height * 0.4 + Math.sin(I.clock * 0.05) * 8;
+  dragon.y += (ty - dragon.y) * 0.06;
+  dragon.velocity = 0; dragon.vx = 0;
+  dragon.x += (dragon.baseX - dragon.x) * 0.08;
+  if (I.clock % 26 === 0) { dragon.wingState = 1; sound.flap(); }
+  isHoldingAction = false;
+  flames = [];
+  if (s.say) I.typed = Math.min(s.text.length, I.typed + 0.9);
+  if (s.act === 'enter') {
+    if (I.t === 35) sound.magicShimmer(1.2);
+    if (I.t > 35) I.clem = Math.min(1, I.clem + 1 / 40);
+  }
+  if (s.act === 'burst' || I.tent > 0) {
+    I.tent = Math.min(1, I.tent + (s.act === 'burst' ? 1 / 26 : 0));
+    I.scream = s.act === 'burst' ? Math.max(0, 1 - I.t / s.frames) : 0;
+    if (s.act === 'burst' && I.t % 40 === 0 && I.t < 170) { sound.clementScream(0.7); N.shake = 7; }
+    if (s.act === 'burst' && I.t < 120 && Math.random() < 0.35) {          // blood running from where they tore out
+      const c = naveClemSpot(), hy = c.y - 20 * 3.3 * NAVE_CLEM_SCALE;
+      particles.push({ x: c.x + (Math.random() - 0.5) * 16, y: hy, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 3, size: 1.5 + Math.random() * 2.5, life: 25 + Math.random() * 25, color: '#9b1020' });
+    }
+  }
+  if (s.act === 'teleport') {
+    I.vanish = Math.min(1, I.t / 90);
+    if (I.t === 90) { I.gone = true; sound.glassShatter(); N.shake = 8;
+      const c = naveClemSpot();
+      for (let i = 0; i < 40; i++) particles.push({ x: c.x, y: c.y - 50, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.5) * 9, size: 2 + Math.random() * 3, life: 30 + Math.random() * 30, color: 'hsl(' + Math.floor(Math.random() * 360) + ',95%,78%)' });
+    }
+    I.eyes = Math.min(1, I.eyes + 1 / 120);
+  }
+  if (s.act === 'awaken') I.eyes = 1;
+  if (s.frames && I.t >= s.frames) naveIntroNext();
+  // the statues hold still on their pedestals
+  N.angels.forEach(a => { a.x = a.wx - N.scroll; });
 }
 
 function naveMakeAngel(wx) {
@@ -240,10 +347,11 @@ function updateNaveBanners() {
   for (let k = k0; k <= k1; k++) {
     const b = naveBanner(k), g = naveBannerGeom(k);
     if (!b.lit) {
+      if (g.cx - g.w / 2 < 0 || g.cx + g.w / 2 > width) continue;   // it only catches once it is all on screen, so its word can be read
       const burnY = g.bot;
       flames.forEach(f => { if (Math.abs(f.x - g.cx) < g.w / 2 + 6 && f.y > g.top && f.y < burnY) b.heat++; });
       if (b.heat >= NAVE_BANNER_IGNITE) { b.byHim = true; naveIgnite(b, g); }
-      else if (N.inferno && g.cx > -40 && g.cx < width + 40) naveIgnite(b, g);   // the blaze spreads by itself
+      else if (N.inferno) naveIgnite(b, g);   // the blaze spreads by itself
       continue;
     }
     b.burn = Math.min(1, b.burn + 1 / NAVE_BANNER_BURN);
@@ -320,6 +428,7 @@ function updateNave() {
   const N = nave;
   N.t++;
   if (N.outside) { updateNaveOutside(); return; }
+  if (N.intro) { updateNaveIntro(); return; }
   if (N.shake > 0) N.shake *= 0.86;
   N.holes.forEach(o => o.age++);
   N.holes = N.holes.filter(o => o.bx - N.scroll * 0.55 > -o.r * 2);
