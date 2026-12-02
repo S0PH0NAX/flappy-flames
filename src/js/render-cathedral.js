@@ -892,12 +892,7 @@ function drawCathDialogue(s, S) {
     if (who === 'CLEM') {
       const clemImg = clemPortraitImg.complete && clemPortraitImg.naturalWidth;
       ctx.drawImage(clemImg ? clemPortraitImg : clementPortrait(), px, py, P, P);
-      if (s.writhe) {                                  // the change: tentacles writhing out of his head
-        ctx.save(); ctx.beginPath(); ctx.rect(px, py, P, P); ctx.clip();
-        drawClemTentacles(px + P * 0.6, py + P * 0.22, P * 0.5, Math.min(1, (S.t || 0) / 30), S.clock, P / 110, 6);
-        ctx.restore();
-      }
-      if (clemImg && (S.clock % 140) < 16) {          // a pale iridescent glint in his eye
+      if (clemImg && !s.writhe && (S.clock % 140) < 16) {          // a pale iridescent glint in his eye
         ctx.fillStyle = 'hsla(' + ((S.clock * 6) % 360) + ', 90%, 85%, 0.9)';
         ctx.beginPath(); ctx.arc(px + P * 0.775, py + P * 0.385, P * 0.022, 0, Math.PI * 2); ctx.fill();
       }
@@ -915,6 +910,7 @@ function drawCathDialogue(s, S) {
     ctx.lineWidth = 3;
     ctx.strokeStyle = spk.frame;
     ctx.strokeRect(px, py, P, P);
+    if (who === 'CLEM' && s.writhe) drawPortraitTentacles(px, py, P, S.t || 0, S.clock);   // the change: his face lost in tentacles bursting out of the frame
   }
   ctx.textAlign = 'left';
   if (nameH) {

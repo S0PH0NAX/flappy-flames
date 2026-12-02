@@ -13014,12 +13014,7 @@ function drawCathDialogue(s, S) {
     if (who === 'CLEM') {
       const clemImg = clemPortraitImg.complete && clemPortraitImg.naturalWidth;
       ctx.drawImage(clemImg ? clemPortraitImg : clementPortrait(), px, py, P, P);
-      if (s.writhe) {                                  // the change: tentacles writhing out of his head
-        ctx.save(); ctx.beginPath(); ctx.rect(px, py, P, P); ctx.clip();
-        drawClemTentacles(px + P * 0.6, py + P * 0.22, P * 0.5, Math.min(1, (S.t || 0) / 30), S.clock, P / 110, 6);
-        ctx.restore();
-      }
-      if (clemImg && (S.clock % 140) < 16) {          // a pale iridescent glint in his eye
+      if (clemImg && !s.writhe && (S.clock % 140) < 16) {          // a pale iridescent glint in his eye
         ctx.fillStyle = 'hsla(' + ((S.clock * 6) % 360) + ', 90%, 85%, 0.9)';
         ctx.beginPath(); ctx.arc(px + P * 0.775, py + P * 0.385, P * 0.022, 0, Math.PI * 2); ctx.fill();
       }
@@ -13037,6 +13032,7 @@ function drawCathDialogue(s, S) {
     ctx.lineWidth = 3;
     ctx.strokeStyle = spk.frame;
     ctx.strokeRect(px, py, P, P);
+    if (who === 'CLEM' && s.writhe) drawPortraitTentacles(px, py, P, S.t || 0, S.clock);   // the change: his face lost in tentacles bursting out of the frame
   }
   ctx.textAlign = 'left';
   if (nameH) {
@@ -17636,6 +17632,65 @@ function drawNaveIntroEyes() {
     g.addColorStop(0, 'rgba(200,230,255,' + 0.9 * I.eyes + ')'); g.addColorStop(1, 'rgba(120,170,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
   });
+  ctx.restore();
+}
+
+// Clement's dialogue portrait as he is changed: a knot of tentacles swallows his face and bursts out past the frame
+function drawPortraitTentacles(px, py, P, t, clock) {
+  const u = Math.min(1, t / 24), ease = 1 - Math.pow(1 - u, 3);
+  const fx = px + P * 0.62, fy = py + P * 0.4;
+  ctx.save();
+  // the tentacles, radiating up, left and down out of the frame (shorter toward the text on the right)
+  const n = 13;
+  for (let i = 0; i < n; i++) {
+    let ang = -Math.PI * 0.8 + ((i + 0.5) / n - 0.5) * Math.PI * 1.55 + Math.sin(i * 2.3) * 0.12;
+    const right = Math.max(0, Math.cos(ang));
+    const L = P * (0.75 + hash2(i, 91) * 0.6) * (1 - right * 0.6) * ease, steps = 18, seg = L / steps;
+    let x = fx + Math.cos(ang) * P * 0.12, y = fy + Math.sin(ang) * P * 0.12;
+    const pts = [];
+    for (let k = 0; k <= steps; k++) {
+      pts.push([x, y]);
+      ang += Math.sin(clock * 0.08 + i * 1.7 + k * 0.5) * 0.17 * (k / steps + 0.25);
+      x += Math.cos(ang) * seg; y += Math.sin(ang) * seg;
+    }
+    const sc = P / 70;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'hsla(' + ((clock * 3 + i * 40) % 360) + ',90%,70%,0.14)';
+    ctx.lineWidth = 8 * sc; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    pts.forEach((p, k) => {
+      const f = k / steps, r = Math.max(0.7, (4.6 - f * 3.8) * sc);
+      ctx.fillStyle = 'hsl(' + (300 - f * 40 + Math.sin(clock * 0.05 + k) * 10) + ',' + (30 + f * 25) + '%,' + (22 + f * 50) + '%)';
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+      if (k % 2 === 0 && k < steps - 2) {
+        ctx.fillStyle = 'rgba(240,215,230,0.75)';
+        ctx.beginPath(); ctx.arc(p[0] + r * 0.5, p[1] + r * 0.2, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  }
+  // the knot itself, swallowing the whole face: writhing coils over a dark, wet mass
+  const R = P * 0.3 * (0.4 + ease * 0.6);
+  const g = ctx.createRadialGradient(fx - R * 0.2, fy - R * 0.3, R * 0.1, fx, fy, R * 1.15);
+  g.addColorStop(0, '#7a4a78'); g.addColorStop(0.6, '#4a2246'); g.addColorStop(1, '#2a0f28');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let i = 0; i <= 20; i++) {
+    const an = i / 20 * Math.PI * 2, rr = R * (1 + Math.sin(an * 5 + clock * 0.12) * 0.12);
+    i ? ctx.lineTo(fx + Math.cos(an) * rr, fy + Math.sin(an) * rr * 1.15) : ctx.moveTo(fx + Math.cos(an) * rr, fy + Math.sin(an) * rr * 1.15);
+  }
+  ctx.closePath(); ctx.fill();
+  for (let i = 0; i < 9; i++) {                       // coils curling over the mass
+    const a0 = i * 0.7 + clock * 0.03 * (i % 2 ? 1 : -1), rr = R * (0.25 + hash2(i, 13) * 0.6);
+    ctx.strokeStyle = 'hsl(' + (290 + i * 6) + ',35%,' + (38 + i * 3) + '%)';
+    ctx.lineWidth = P * 0.045;
+    ctx.beginPath(); ctx.arc(fx + Math.cos(a0) * R * 0.3, fy + Math.sin(a0) * R * 0.35, rr, a0, a0 + 2.4); ctx.stroke();
+  }
+  for (let i = 0; i < 10; i++) {                      // suckers glistening
+    const an = i * 2.4 + 0.3, rr = R * (0.2 + hash2(i, 5) * 0.7);
+    ctx.fillStyle = 'rgba(245,220,235,0.8)';
+    ctx.beginPath(); ctx.arc(fx + Math.cos(an) * rr, fy + Math.sin(an) * rr, P * 0.018, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 </script>
