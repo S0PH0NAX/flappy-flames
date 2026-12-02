@@ -15088,6 +15088,7 @@ function startCaveLevel(n) {
   currentLevel = 4;
   levelTimerSeconds = 0;
   caveLevel = n;
+  lives = maxLives;                 // every heart refilled at the start of each cave level
   cave = { scroll: 0, t: 0, torches: [], nextTorch: 520, ending: 0, distAcc: 0, title: 260,
     spiders: [], nextSpider: 1100, webs: [], nextWeb: 1700 };
   dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
@@ -16865,6 +16866,8 @@ function naveReturnToLevel() {
   cathFadeIn = { color: '0,0,0', t: 0, dur: 40 };
   cathAfter = { text: burned ? NAVE_BURN_LINE : NAVE_EXIT_LINE, t: 0, dur: 360 };
   const r = addScore(NAVE_PTS_ESCAPE);
+  lives = maxLives;                 // the nave counts as a level: every heart refilled
+  updateHeartsDisplay();
   floatingTexts.push({ x: dragon.x - 20, y: dragon.y - 50, text: 'CATHEDRAL ESCAPED +' + r.totalPts, color: '#ffd76a', alpha: 1.0, vy: -0.8 });
   updateLevelBadgeUI();
 }
@@ -17795,6 +17798,7 @@ function startDrowCity(reveal) {
   cathAfter = null;
   currentLevel = 4;
   levelTimerSeconds = 0;
+  lives = maxLives;                 // every heart refilled as the city begins
   drowScene = null;
   drow = { scroll: 0, t: 0, time: 0, phase: reveal ? 'reveal' : 'fly', title: reveal ? 0 : 220, fadeIn: reveal ? 50 : 30,
     structs: [], nextStruct: (reveal ? DROW_REVEAL : 0) + width + 160, folk: [], motes: [],

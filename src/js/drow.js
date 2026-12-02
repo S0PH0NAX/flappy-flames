@@ -68,6 +68,7 @@ function startDrowCity(reveal) {
   cathAfter = null;
   currentLevel = 4;
   levelTimerSeconds = 0;
+  lives = maxLives;                 // every heart refilled as the city begins
   drowScene = null;
   drow = { scroll: 0, t: 0, time: 0, phase: reveal ? 'reveal' : 'fly', title: reveal ? 0 : 220, fadeIn: reveal ? 50 : 30,
     structs: [], nextStruct: (reveal ? DROW_REVEAL : 0) + width + 160, folk: [], motes: [],

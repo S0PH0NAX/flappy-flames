@@ -777,6 +777,8 @@ function naveReturnToLevel() {
   cathFadeIn = { color: '0,0,0', t: 0, dur: 40 };
   cathAfter = { text: burned ? NAVE_BURN_LINE : NAVE_EXIT_LINE, t: 0, dur: 360 };
   const r = addScore(NAVE_PTS_ESCAPE);
+  lives = maxLives;                 // the nave counts as a level: every heart refilled
+  updateHeartsDisplay();
   floatingTexts.push({ x: dragon.x - 20, y: dragon.y - 50, text: 'CATHEDRAL ESCAPED +' + r.totalPts, color: '#ffd76a', alpha: 1.0, vy: -0.8 });
   updateLevelBadgeUI();
 }

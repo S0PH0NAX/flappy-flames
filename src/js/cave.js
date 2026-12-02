@@ -32,6 +32,7 @@ function startCaveLevel(n) {
   currentLevel = 4;
   levelTimerSeconds = 0;
   caveLevel = n;
+  lives = maxLives;                 // every heart refilled at the start of each cave level
   cave = { scroll: 0, t: 0, torches: [], nextTorch: 520, ending: 0, distAcc: 0, title: 260,
     spiders: [], nextSpider: 1100, webs: [], nextWeb: 1700 };
   dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
