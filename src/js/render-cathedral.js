@@ -901,8 +901,8 @@ function drawCathDialogue(s, S) {
       ctx.drawImage(jenkImg ? jenkPortraitImg : jenkinsPortrait(), px, py, P, P);
       if (jenkImg && (S.clock % 110) < 10) {          // his beady eyes catch the light
         ctx.fillStyle = 'rgba(220,255,170,0.85)';
-        ctx.beginPath(); ctx.arc(px + P * 0.41, py + P * 0.485, P * 0.016, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px + P * 0.585, py + P * 0.485, P * 0.016, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + P * 0.27, py + P * 0.492, P * 0.016, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + P * 0.49, py + P * 0.492, P * 0.016, 0, Math.PI * 2); ctx.fill();
       }
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
