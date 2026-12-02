@@ -506,6 +506,15 @@ function drawCaveScene() {
   ctx.restore();
   (C.webs || []).forEach(wb => drawCaveWeb(wb, C, 'glow'));
   (C.spiders || []).forEach(sp => drawCaveSpider(sp, C, 'eyes'));
+  (C.hearts || []).forEach(h => {      // hearts left by spiders glow in the dark
+    const x = h.wx - C.scroll, y = h.y, pulse = 1 + Math.sin(h.bob * 2) * 0.08;
+    const g = ctx.createRadialGradient(x, y, 3, x, y, 34);
+    g.addColorStop(0, 'rgba(255,70,90,0.7)'); g.addColorStop(1, 'rgba(255,70,90,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 34, y - 34, 68, 68);
+    heartPath(x, y + 4, 36 * pulse); ctx.fillStyle = '#ff2052'; ctx.fill();
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#a40021'; ctx.stroke();
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(x - 11, y - 8, 4, 5);
+  });
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
     const ft = floatingTexts[i];
     ctx.save();

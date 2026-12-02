@@ -151,6 +151,7 @@ function updateCave() {
   C.torches = C.torches.filter(tc => tc.wx - C.scroll > -120);
 
   updateCaveSpiders(C, speed);
+  updateCaveHearts(C);
   updateCaveWebs(C);
 
   // a point for every stretch of tunnel survived
@@ -172,12 +173,32 @@ function updateCave() {
 // (wx is in world coordinates like the torches; y is on screen). A flame kills one; touching one costs a heart.
 const SPIDER_GAP = { 1: [950, 700], 2: [620, 480] };   // world px between spiders: base + random
 const SPIDER_PTS = 25;
+const SPIDER_HEART_CHANCE = 0.5;   // a burned spider leaves a heart this often (it floats to the middle of the tunnel)
 const SPIDER_LEAP_RANGE = 220;
 const SPIDER_LEAP_FRAMES = 26;
 const SPIDER_GRAVITY = 0.3;
 function caveSpiderRest(sp) {
   return sp.surf === 'top' ? caveCeilAt(sp.wx) + sp.r * 0.7 : caveFloorAt(sp.wx) - sp.r * 0.7;
 }
+// hearts left by burned spiders: they drift to the middle of the tunnel and bob there until he takes one
+function updateCaveHearts(C) {
+  if (!C.hearts) return;
+  C.hearts.forEach(h => {
+    h.bob += 0.06;
+    h.y += (h.ty + Math.sin(h.bob) * 6 - h.y) * 0.05;
+    const sx = h.wx - C.scroll;
+    if (!h.taken && Math.hypot(sx - dragon.x, h.y - dragon.y) < dragon.size / 2 + 16) {
+      h.taken = true;
+      sound.heartPickup();
+      if (lives < maxLives) { lives++; updateHeartsDisplay(); }
+      const r = addScore(20);
+      floatingTexts.push({ x: sx - 20, y: h.y - 20, text: '+1 HEART +' + r.totalPts, color: '#ff6b81', alpha: 1.0, vy: -1.2 });
+      for (let p = 0; p < 12; p++) particles.push({ x: sx, y: h.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3 + Math.random() * 3, life: 25, color: '#ff3838' });
+    }
+  });
+  C.hearts = C.hearts.filter(h => !h.taken && h.wx - C.scroll > -40);
+}
+
 function updateCaveSpiders(C, speed) {
   const gap = SPIDER_GAP[caveLevel] || SPIDER_GAP[1];
   while (C.nextSpider < C.scroll + width + 160) {
@@ -233,6 +254,7 @@ function updateCaveSpiders(C, speed) {
       const r = addScore(SPIDER_PTS);
       floatingTexts.push({ x: nsx - 30, y: sp.y - 20, text: 'SPIDER +' + r.totalPts, color: '#ff6b6b', alpha: 1.0, vy: -1.2 });
       for (let i = 0; i < 14; i++) particles.push({ x: nsx, y: sp.y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.7) * 4, size: 2 + Math.random() * 3, life: 20 + Math.random() * 20, color: i % 3 ? '#ff9f43' : '#6a8f2a' });
+      if (Math.random() < SPIDER_HEART_CHANCE) (C.hearts = C.hearts || []).push({ wx: sp.wx, y: sp.y, ty: caveMid(sp.wx), bob: Math.random() * 6 });
       return;
     }
     // it gets him
