@@ -351,11 +351,58 @@ function drawNavePedestal(sx, gY, seed) {
   ctx.fillRect(sx - w / 2 - 3, gY - 4, w + 6, 4);
 }
 
+// A hole an angel smashed through the far wall: the night outside, a broken stone rim, cracks around it.
+function drawNaveHole(o, x) {
+  const N = 14, pts = [];
+  for (let i = 0; i < N; i++) {
+    const an = i / N * Math.PI * 2, rr = o.r * (0.68 + hash2(o.seed, i) * 0.42);
+    pts.push([x + Math.cos(an) * rr, o.y + Math.sin(an) * rr * 0.92]);
+  }
+  const path = k => { ctx.beginPath(); pts.forEach((p, i) => { const px = x + (p[0] - x) * k, py = o.y + (p[1] - o.y) * k; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); };
+  ctx.save();
+  // cracks spreading out from it
+  ctx.strokeStyle = 'rgba(10,6,12,0.75)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) {
+    let an = hash2(o.seed, i + 30) * Math.PI * 2, cx = x + Math.cos(an) * o.r * 0.9, cy = o.y + Math.sin(an) * o.r * 0.85;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    const len = o.r * (0.35 + hash2(o.seed, i + 50) * 0.5);
+    for (let s = 1; s <= 3; s++) { an += (hash2(o.seed, i * 7 + s) - 0.5) * 0.9; cx += Math.cos(an) * len / 3; cy += Math.sin(an) * len / 3; ctx.lineTo(cx, cy); }
+    ctx.stroke();
+  }
+  // a ring of shattered, darker stone
+  path(1.16); ctx.fillStyle = '#1e1519'; ctx.fill();
+  path(1.06); ctx.fillStyle = '#5a4638'; ctx.fill();
+  // the night outside
+  path(1); ctx.save(); ctx.clip();
+  const sky = ctx.createLinearGradient(0, o.y - o.r, 0, o.y + o.r);
+  sky.addColorStop(0, '#05060f'); sky.addColorStop(1, '#141a33');
+  ctx.fillStyle = sky; ctx.fillRect(x - o.r * 1.2, o.y - o.r * 1.2, o.r * 2.4, o.r * 2.4);
+  for (let i = 0; i < 16; i++) {
+    const tw = 0.5 + 0.5 * Math.sin(nave.t * 0.05 + i * 2.1);
+    ctx.fillStyle = 'rgba(220,230,255,' + (0.35 + tw * 0.5) + ')';
+    ctx.fillRect(x + (hash2(o.seed, i + 70) - 0.5) * o.r * 1.8, o.y + (hash2(o.seed, i + 90) - 0.5) * o.r * 1.8, 1.5, 1.5);
+  }
+  ctx.restore();
+  // the broken edge, lit from inside the nave
+  path(1); ctx.strokeStyle = 'rgba(190,160,120,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  // a flash and dust as it breaks
+  if (o.age < 30) {
+    const u = 1 - o.age / 30;
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, o.y, 0, x, o.y, o.r * 1.6);
+    g.addColorStop(0, 'rgba(220,235,255,' + 0.8 * u + ')'); g.addColorStop(1, 'rgba(220,235,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - o.r * 1.6, o.y - o.r * 1.6, o.r * 3.2, o.r * 3.2);
+  }
+  ctx.restore();
+}
+
 function drawNaveScene() {
   const N = nave;
   const W = width, H = height, t = N.t;
   const L = naveLayers();
   const gY = H - groundHeight;
+  ctx.save();
+  if (N.shake > 0.5) ctx.translate((Math.random() - 0.5) * N.shake, (Math.random() - 0.5) * N.shake);
 
   // the far wall at a slower pace, then the near pillars and floor
   const bOff = (N.scroll * 0.55) % L.BW;
@@ -378,6 +425,7 @@ function drawNaveScene() {
     ctx.fill();
   }
   ctx.restore();
+  N.holes.forEach(o => drawNaveHole(o, o.bx - N.scroll * 0.55));
   const fOff = N.scroll % L.FW;
   for (let x = -fOff; x < W; x += L.FW) {
     ctx.drawImage(L.front, Math.floor(x), 0);
@@ -430,13 +478,19 @@ function drawNaveScene() {
     ctx.globalAlpha = Math.min(1, c.life / 20);
     ctx.translate(c.x, c.y); ctx.rotate(c.rot);
     ctx.fillStyle = c.color;
-    ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * 0.7);
+    if (c.big) {                         // a jagged piece of the statue
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) { const an = i / 5 * Math.PI * 2, rr = c.s * (0.35 + hash2(c.seed, i) * 0.3); i ? ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr * 0.75) : ctx.moveTo(Math.cos(an) * rr, Math.sin(an) * rr * 0.75); }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,52,44,0.6)'; ctx.lineWidth = 1; ctx.stroke();
+    } else ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * 0.7);
     ctx.restore();
   });
 
   drawDragon(dragon.x, dragon.y);
   drawParticles();
   if (typeof drawClangFX === 'function') drawClangFX();
+  ctx.restore();
 
   // a warm, dim edge
   const vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.35, W / 2, H * 0.45, Math.max(W, H) * 0.75);
