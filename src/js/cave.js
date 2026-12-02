@@ -55,7 +55,49 @@ function caveGap(wx) {
   const open = Math.max(0, 700 - wx) * 0.3;          // a roomy start
   return Math.min(height * 0.66, base + (caveNoise(wx / 650, 5) - 0.5) * 70 + open);
 }
+// Cave 2's tunnel never runs downhill for long (flapping lifts him, so a long descent is a fight): each drop
+// falls at most CAVE2_DROP_MAX px, no steeper than CAVE2_DROP_SLOPE, then the tunnel runs level for
+// CAVE2_FLAT px before it may drop again. Climbs are left alone. Built once per screen height, a step
+// at a time as the scroll reaches it, from the same noise as cave 1.
+const CAVE2_STEP = 8, CAVE2_DROP_SLOPE = 0.5, CAVE2_DROP_MAX = 70, CAVE2_FLAT = 240, CAVE2_RISE_SLOPE = 0.7;
+let cave2Path = null;
 function caveMid(wx) {
+  if (caveLevel !== 2) return caveMidRaw(wx);
+  let P = cave2Path;
+  if (!P || P.h !== height) P = cave2Path = { h: height, y: [], run: 0, flat: 0 };
+  const x = Math.max(0, wx) / CAVE2_STEP, i = Math.floor(x), f = x - i;
+  cave2Extend(P, i + 5);
+  const a = cave2Smooth(P, i), b = cave2Smooth(P, i + 1);
+  return a + (b - a) * f;
+}
+function cave2Extend(P, n) {
+  while (P.y.length <= n) {
+    const k = P.y.length, raw = caveMidRaw(k * CAVE2_STEP);
+    if (k === 0) { P.y.push(raw); continue; }
+    const prev = P.y[k - 1];
+    let y;
+    if (raw > prev) {                       // the tunnel wants to drop
+      if (P.flat > 0) y = prev;             // still levelling off after the last drop
+      else {
+        const dy = Math.min(raw - prev, CAVE2_DROP_SLOPE * CAVE2_STEP);
+        y = prev + dy;
+        P.run += dy;
+        if (P.run >= CAVE2_DROP_MAX) { P.flat = CAVE2_FLAT; P.run = 0; }
+      }
+    } else {
+      y = Math.max(raw, prev - CAVE2_RISE_SLOPE * CAVE2_STEP);
+      P.run = Math.max(0, P.run - CAVE2_STEP * 0.3);   // a level stretch or a climb wears the drop off
+    }
+    if (P.flat > 0) P.flat -= CAVE2_STEP;
+    P.y.push(y);
+  }
+}
+function cave2Smooth(P, i) {               // rounds the corners where a drop meets the level
+  let s = 0, n = 0;
+  for (let j = Math.max(0, i - 3); j <= i + 3; j++) { s += P.y[j]; n++; }
+  return s / n;
+}
+function caveMidRaw(wx) {
   const H = height;
   const amp = H * (caveLevel === 2 ? 0.22 : 0.16) * Math.min(1, wx / 1100);
   return H * 0.5 + (caveNoise(wx / 430, 11) - 0.5) * 2 * amp + (caveNoise(wx / 160, 13) - 0.5) * amp * 0.45;
