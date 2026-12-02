@@ -679,6 +679,7 @@ function drawClement(x, footY, alpha, casting) {
 // Clement's portrait: the engraving in clement1.jpg (fallback while it loads: painted 32x32 blocks)
 const clemPortraitImg = new Image(); clemPortraitImg.src = 'assets/images/clement1.jpg';
 const jenkPortraitImg = new Image(); jenkPortraitImg.src = 'assets/images/jenkins1.jpg';   // Brown Jenkins (fallback: jenkinsPortrait() in boss-fall.js)
+const seluPortraitImg = new Image(); seluPortraitImg.src = 'assets/images/seluna1.jpg';   // Queen Seluna (fallback: seluPortrait() in render-drow.js)
 let clementPortraitCanvas = null;
 function clementPortrait() {
   if (clementPortraitCanvas) return clementPortraitCanvas;
@@ -901,12 +902,19 @@ function drawCathDialogue(s, S) {
       const jenkImg = jenkPortraitImg.complete && jenkPortraitImg.naturalWidth;
       ctx.drawImage(jenkImg ? jenkPortraitImg : jenkinsPortrait(), px, py, P, P);
       if (jenkImg && (S.clock % 110) < 10) {          // his beady eyes catch the light
-        ctx.fillStyle = 'rgba(220,255,170,0.85)';
-        ctx.beginPath(); ctx.arc(px + P * 0.27, py + P * 0.492, P * 0.016, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px + P * 0.49, py + P * 0.492, P * 0.016, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,200,190,0.9)';
+        ctx.beginPath(); ctx.arc(px + P * 0.246, py + P * 0.39, P * 0.016, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + P * 0.39, py + P * 0.383, P * 0.016, 0, Math.PI * 2); ctx.fill();
       }
     } else if (who === 'SELU') {
-      ctx.drawImage(seluPortrait(), px, py, P, P);
+      const seluImg = seluPortraitImg.complete && seluPortraitImg.naturalWidth;
+      ctx.drawImage(seluImg ? seluPortraitImg : seluPortrait(), px, py, P, P);
+      if (seluImg) {                                  // her violet eyes glow
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(190,120,255,' + (0.25 + Math.sin(S.clock * 0.06) * 0.15) + ')';
+        [0.44, 0.715].forEach(ex => { ctx.beginPath(); ctx.arc(px + P * ex, py + P * 0.535, P * 0.03, 0, Math.PI * 2); ctx.fill(); });
+        ctx.restore();
+      }
       if (s.angry) { ctx.fillStyle = 'rgba(255,40,70,' + (0.18 + Math.sin(S.clock * 0.2) * 0.08) + ')'; ctx.fillRect(px, py, P, P); }
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
