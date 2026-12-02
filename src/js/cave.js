@@ -206,7 +206,7 @@ function updateCave() {
     C.ending++;
     if (C.ending > 80) {
       if (caveLevel === 1) startCaveLevel(2);
-      else startSurfaceScene();
+      else startDrowCity(true);           // the tunnel opens onto Sherazzendar (drow.js)
     }
   }
 }

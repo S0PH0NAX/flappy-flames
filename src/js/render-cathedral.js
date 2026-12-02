@@ -853,7 +853,8 @@ function cathWrap(text, maxW) {
 const SPEAKERS = {
   CYN:  { name: 'CYNDRAXX', border: '#d9a93a', frame: '#f1c40f', label: '#b5651d' },
   CLEM: { name: 'CLEMENT THE SIMPLE', border: '#9b8cc4', frame: '#9b8cc4', label: '#5b4a8c' },
-  JENK: { name: 'BROWN JENKINS', border: '#7fae4a', frame: '#8fc455', label: '#4d7a1e' }
+  JENK: { name: 'BROWN JENKINS', border: '#7fae4a', frame: '#8fc455', label: '#4d7a1e' },
+  SELU: { name: 'QUEEN SELUNA KILNSHAY\'D', border: '#9a6cff', frame: '#b98cff', label: '#5b2a9a' }
 };
 SPEAKERS.THINK = SPEAKERS.CYN;
 // A dialogue box at the top of the screen, sized to its text, with an optional row of choice buttons
@@ -904,6 +905,9 @@ function drawCathDialogue(s, S) {
         ctx.beginPath(); ctx.arc(px + P * 0.27, py + P * 0.492, P * 0.016, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(px + P * 0.49, py + P * 0.492, P * 0.016, 0, Math.PI * 2); ctx.fill();
       }
+    } else if (who === 'SELU') {
+      ctx.drawImage(seluPortrait(), px, py, P, P);
+      if (s.angry) { ctx.fillStyle = 'rgba(255,40,70,' + (0.18 + Math.sin(S.clock * 0.2) * 0.08) + ')'; ctx.fillRect(px, py, P, P); }
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
     }
@@ -960,7 +964,7 @@ function drawCathDialogue(s, S) {
       ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 18px "Proxima Nova", sans-serif';
+      fitFont(b.label, 18, b.w - 14);
       ctx.textAlign = 'center';
       ctx.fillText(b.label, 0, 7);
       ctx.restore();

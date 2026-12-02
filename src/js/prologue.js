@@ -101,7 +101,7 @@ function sunnyScene() {
 }
 
 function fireDisabled() {
-  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue();
+  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire();
 }
 
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
@@ -113,7 +113,7 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || cathCinematic() || naveIntroBusy() || bossFallCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || cathCinematic() || naveIntroBusy() || drowCinematic() || bossFallCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   updateSingButton();
   const off = fireDisabled() && !singBtnShown;

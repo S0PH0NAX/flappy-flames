@@ -45,6 +45,7 @@ function clearLevelExtras() {
   resetCathedral();
   if (typeof resetCave === 'function') resetCave();
   if (typeof resetNave === 'function') resetNave();
+  if (typeof resetDrow === 'function') resetDrow();
   if (typeof bossFall !== 'undefined') { bossFall = null; jenkinsRejected = false; }
 }
 

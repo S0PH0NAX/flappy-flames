@@ -167,6 +167,11 @@
         if (progressBarFill) progressBarFill.style.width = '100%';
         return;
       }
+      if (typeof drow !== 'undefined' && drow) {   // Sherazzendar (drow.js)
+        levelBadge.innerText = 'SHERAZZENDAR';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, drow.time / DROW_LAND_AT * 100) + '%';
+        return;
+      }
       if (typeof nave !== 'undefined' && nave) {   // level 5's cathedral nave (nave.js)
         levelBadge.innerText = 'CATHEDRAL';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, nave.time / NAVE_LEN * 100) + '%';
