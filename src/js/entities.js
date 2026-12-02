@@ -208,8 +208,11 @@
       }
 
       const towerTall = (height - groundHeight - newObs.bottomY) > 30;
+      // the last towers before level 5's cathedral spire are always guarded by a gold knight
+      const guardsCathedral = currentLevel === 5 && !cathedralSpawned && levelTimerSeconds >= CATH5_AT - CATH5_GUARD_SECS;
+      if (towerTall && guardsCathedral) maybeSpawnGoldKnight(newObs, true);
       if (towerTall && !hasKhaleesiOnTower) {
-        if (currentLevel >= 5) maybeSpawnGoldKnight(newObs);
+        if (currentLevel >= 5 && !guardsCathedral) maybeSpawnGoldKnight(newObs);
         maybeSpawnChest(newObs);
       }
     }

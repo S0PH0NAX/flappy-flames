@@ -7,6 +7,7 @@
 
 const CATH_AT = 135;                    // seconds into level 2 (3/4 of its 180s) when the tower comes
 const CATH5_AT = 180;                   // seconds into level 5 (3/4 of its 240s): a second spire, whose window leads into the angels' nave (nave.js)
+const CATH5_GUARD_SECS = 7;            // towers spawned in the last seconds before it always carry a gold knight (entities.js)
 const CATH_W = 150;                     // tower width
 const CATH_WIN_W = 70, CATH_WIN_H = 120;  // the great stained-glass window, centered at mid-screen height
 const CATH_ROOF_H = 78;                 // red tiled roof above the tower body

@@ -605,6 +605,7 @@
         drawGiantClouds();
         drawParallaxCastleBackground();
         if (state === 'BOSS_INTRO') drawBossIntroScene();
+        drawCathedralBackdrop();     // level 5: the rest of the cathedral behind its spire
         obstacles.forEach(drawCastleWalls);
         drawCathedralTower();
         drawBattlements();

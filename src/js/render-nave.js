@@ -107,7 +107,7 @@ function naveLayers() {
   c.fillStyle = '#d9a93a';
   c.fillRect(px - pw / 2 - 8, gY - 22, pw + 16, 3);
   // a sconce on the pillar
-  const scy = H * 0.42;
+  const scy = H * 0.7;           // below the banner
   c.fillStyle = '#c9972c';
   c.fillRect(px - 14, scy, 28, 5);
   c.beginPath(); c.moveTo(px - 6, scy + 5); c.lineTo(px + 6, scy + 5); c.lineTo(px, scy + 16); c.closePath(); c.fill();
@@ -145,6 +145,7 @@ function naveLayers() {
   naveLayerCache.back = back; naveLayerCache.BW = BW;
   naveLayerCache.front = front; naveLayerCache.FW = FW;
   naveLayerCache.candles = candles;
+  naveLayerCache.pw = pw;
   naveLayerCache.lancet = { x: lx, y: ly, w: lw, h: lh };
   return naveLayerCache;
 }
@@ -396,11 +397,159 @@ function drawNaveHole(o, x) {
   ctx.restore();
 }
 
+// ---- banners on the pillars ----
+const NAVE_BANNER_PALS = [
+  { cloth: '#7a0f1a', dark: '#4a0810', trim: '#e2b34a', ink: '#f3d27a' },   // crimson and gold
+  { cloth: '#3e1450', dark: '#250a32', trim: '#d9a93a', ink: '#f0d690' },   // purple
+  { cloth: '#e6dcc4', dark: '#b8ab8e', trim: '#b8862a', ink: '#8a1220' },   // white, crimson letters
+  { cloth: '#1c1418', dark: '#0c080a', trim: '#c9972c', ink: '#e2b34a' }    // black
+];
+function drawBannerSymbol(sym, x, y, r, col) {
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = Math.max(1.5, r * 0.12); ctx.lineCap = 'round';
+  if (sym === 0) {            // the all-seeing eye in a triangle
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.95, y + r * 0.65); ctx.lineTo(x - r * 0.95, y + r * 0.65); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - r * 0.5, y + r * 0.15); ctx.quadraticCurveTo(x, y - r * 0.25, x + r * 0.5, y + r * 0.15); ctx.quadraticCurveTo(x, y + r * 0.5, x - r * 0.5, y + r * 0.15); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y + r * 0.15, r * 0.13, 0, Math.PI * 2); ctx.fill();
+  } else if (sym === 1) {     // a sun wheel
+    ctx.beginPath(); ctx.arc(x, y, r * 0.42, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, k = i % 2 ? 0.75 : 1; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55); ctx.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, r * 0.15, 0, Math.PI * 2); ctx.fill();
+  } else if (sym === 2) {     // a chalice
+    ctx.beginPath(); ctx.moveTo(x - r * 0.6, y - r * 0.7); ctx.quadraticCurveTo(x - r * 0.55, y + r * 0.1, x, y + r * 0.15); ctx.quadraticCurveTo(x + r * 0.55, y + r * 0.1, x + r * 0.6, y - r * 0.7); ctx.closePath(); ctx.fill();
+    ctx.fillRect(x - r * 0.07, y + r * 0.15, r * 0.14, r * 0.5);
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.72, r * 0.42, r * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (sym === 3) {     // crossed keys
+    [-1, 1].forEach(s => {
+      ctx.beginPath(); ctx.moveTo(x - s * r * 0.7, y - r * 0.7); ctx.lineTo(x + s * r * 0.6, y + r * 0.6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - s * r * 0.78, y - r * 0.78, r * 0.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + s * r * 0.45, y + r * 0.45); ctx.lineTo(x + s * r * 0.45 + r * 0.22, y + r * 0.45 - s * r * 0.22 * 0); ctx.lineTo(x + s * r * 0.3 + r * 0.22 * (s > 0 ? 0 : 1), y + r * 0.62); ctx.stroke();
+    });
+  } else if (sym === 4) {     // a winged sword
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r * 0.85); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - r * 0.3, y + r * 0.45); ctx.lineTo(x + r * 0.3, y + r * 0.45); ctx.stroke();
+    [-1, 1].forEach(s => { for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + s * r * 0.12, y + r * 0.2 - i * r * 0.22); ctx.quadraticCurveTo(x + s * r * 0.6, y - r * 0.2 - i * r * 0.25, x + s * r * (0.95 - i * 0.18), y - r * 0.55 - i * r * 0.12); ctx.stroke(); } });
+  } else {                    // a crown under a halo
+    ctx.beginPath(); ctx.ellipse(x, y - r * 0.65, r * 0.5, r * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - r * 0.65, y + r * 0.6); ctx.lineTo(x - r * 0.7, y - r * 0.15); ctx.lineTo(x - r * 0.35, y + r * 0.2); ctx.lineTo(x, y - r * 0.3); ctx.lineTo(x + r * 0.35, y + r * 0.2); ctx.lineTo(x + r * 0.7, y - r * 0.15); ctx.lineTo(x + r * 0.65, y + r * 0.6); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawNaveBanner(b, g, t) {
+  const P = NAVE_BANNER_PALS[b.pal], x = g.cx, w = g.w, top = g.top, bot = g.bot;
+  const notch = w * 0.32;
+  const sway = Math.sin(t * 0.02 + b.k) * 2;
+  // the fire climbing the pillar above it: scorch, then flames up toward the vault
+  if (b.climb > 0) {
+    const fireTop = top - b.climb * top;
+    const sc = ctx.createLinearGradient(0, fireTop, 0, bot);
+    sc.addColorStop(0, 'rgba(10,5,3,0)'); sc.addColorStop(0.3, 'rgba(10,5,3,0.55)'); sc.addColorStop(1, 'rgba(10,5,3,0.75)');
+    ctx.fillStyle = sc;
+    ctx.fillRect(x - g.pw / 2, fireTop, g.pw, bot - fireTop);
+  }
+  if (b.burn < 1) {
+    const burnY = bot - b.burn * (bot - top);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x - w, top - 10, w * 2, burnY - top + 10); ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, top); ctx.lineTo(x + w / 2, top);
+    ctx.lineTo(x + w / 2 + sway, bot); ctx.lineTo(x + sway, bot - notch); ctx.lineTo(x - w / 2 + sway, bot); ctx.closePath();
+    ctx.fillStyle = P.cloth; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = P.trim; ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';                        // folds
+    for (let i = -1; i <= 1; i += 2) ctx.fillRect(x + i * w * 0.28, top, w * 0.06, bot - top - notch * 0.5);
+    ctx.fillStyle = P.trim; ctx.fillRect(x - w / 2, top + w * 0.08, w, 2);
+    const sy = top + w * 0.6, sr = w * 0.32;
+    drawBannerSymbol(b.sym, x, sy, sr, P.ink);
+    const wtop = sy + sr + w * 0.25, wbot = bot - notch - 6;
+    const n = b.word.length, step = (wbot - wtop) / n;
+    const fs = Math.max(8, Math.min(w * 0.34, step * 0.9));
+    ctx.font = 'bold ' + Math.floor(fs) + 'px "Proxima Nova", serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = P.ink;
+    for (let i = 0; i < n; i++) ctx.fillText(b.word[i], x + sway * (i / n), wtop + step * (i + 0.5));
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+    if (b.burn > 0) {                                          // the charred, glowing edge eating upward
+      ctx.fillStyle = '#1a0c06'; ctx.fillRect(x - w / 2, burnY - 3, w, 4);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,140,40,0.8)'; ctx.fillRect(x - w / 2, burnY, w, 2);
+      ctx.restore();
+      for (let i = 0; i < 3; i++) drawFlame(x - w * 0.3 + i * w * 0.3, burnY + 2, w * 0.38, w * 0.7, b.k * 3 + i);
+    }
+  } else {                                                     // burned away: a few black tatters on the rod
+    ctx.fillStyle = '#140a06';
+    for (let i = 0; i < 5; i++) { const tx = x - w / 2 + (i + 0.5) * w / 5; ctx.beginPath(); ctx.moveTo(tx - 5, top); ctx.lineTo(tx + 5, top); ctx.lineTo(tx + sway * 0.5, top + 8 + hash2(b.k, i) * 22); ctx.closePath(); ctx.fill(); }
+  }
+  // the gold rod it hangs from
+  ctx.fillStyle = '#c9972c'; ctx.fillRect(x - w / 2 - 9, top - 5, w + 18, 5);
+  ctx.fillStyle = '#f1d27a'; ctx.fillRect(x - w / 2 - 9, top - 5, w + 18, 1.5);
+  [-1, 1].forEach(s => { ctx.fillStyle = '#e2b34a'; ctx.beginPath(); ctx.arc(x + s * (w / 2 + 11), top - 2.5, 4, 0, Math.PI * 2); ctx.fill(); });
+  if (b.climb > 0) {
+    const fireTop = top - b.climb * top;
+    for (let y = top - 4, i = 0; y > fireTop - 10; y -= g.pw * 1.1, i++) {
+      const k = 0.7 + 0.3 * Math.sin(t * 0.13 + i + b.k);
+      drawFlame(x + Math.sin(i * 1.7 + b.k) * g.pw * 0.25, y + g.pw * 0.5, g.pw * 1.05 * k, g.pw * 1.9 * k, b.k * 5 + i, 0.9);
+    }
+    if (b.burn >= 1) drawFlame(x, top + 10, w * 0.6, w * 0.9, b.k * 7, 0.6);
+  }
+}
+function drawNaveBanners(t) {
+  const L = naveLayers();
+  const k0 = Math.floor((nave.scroll - L.FW) / L.FW), k1 = Math.floor((nave.scroll + width + L.FW) / L.FW);
+  for (let k = k0; k <= k1; k++) {
+    const g = naveBannerGeom(k);
+    if (g.cx < -g.w || g.cx > width + g.w) continue;
+    drawNaveBanner(naveBanner(k), g, t);
+  }
+}
+
+// ---- the end wall of the nave, with its great window ----
+function drawNaveExitWall(t) {
+  const N = nave, E = naveExitGeom(), H = height, gY = H - groundHeight;
+  if (E.x > width + 20) return;
+  const x = E.x;
+  const sg = ctx.createLinearGradient(x, 0, x + 60, 0);
+  sg.addColorStop(0, '#2a2018'); sg.addColorStop(0.15, '#5e4e3e'); sg.addColorStop(1, '#4a3c30');
+  ctx.fillStyle = sg; ctx.fillRect(x, 0, width - x + 40, gY);
+  ctx.strokeStyle = 'rgba(255,230,190,0.07)'; ctx.lineWidth = 1;
+  for (let y = 0; y < gY; y += 26) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(width + 40, y); ctx.stroke(); }
+  const wx = x + 40;
+  ctx.fillStyle = '#d9a93a';
+  gothicArchPath(ctx, wx - 8, E.winY - 8, E.winW + 16, E.winH + 12); ctx.fill();
+  drawLancet(ctx, wx, E.winY, E.winW, E.winH, 11);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(wx + E.winW / 2, E.winY + E.winH / 2, 4, wx + E.winW / 2, E.winY + E.winH / 2, E.winH * 0.8);
+  const col = N.burnedDown ? '255,120,40' : '255,235,190';
+  gl.addColorStop(0, 'rgba(' + col + ',' + (0.25 + Math.sin(t * 0.1) * 0.06) + ')'); gl.addColorStop(1, 'rgba(' + col + ',0)');
+  ctx.fillStyle = gl; ctx.fillRect(wx - E.winW, E.winY - E.winH * 0.4, E.winW * 3, E.winH * 1.8);
+  ctx.restore();
+  if (N.burnedDown) for (let i = 0; i < 4; i++) drawFlame(x + 20 + i * 40, gY, 40, 90 + Math.sin(t * 0.1 + i) * 15, 40 + i);
+}
+
+// ---- outside: he bursts out through a window in the cathedral's side, back over level 5 ----
+function drawNaveOutside() {
+  const N = nave, O = N.outside, Lo = naveOutsideLayout(), t = O.t;
+  ctx.save();
+  if (N.shake > 0.5) ctx.translate((Math.random() - 0.5) * N.shake, (Math.random() - 0.5) * N.shake);
+  drawNightSky();
+  drawMoon();
+  drawParallaxCastleBackground();
+  drawCathExterior(Lo.x0, Lo.gY, Lo.s, { west: true, broken: 2, burn: O.burned ? 1 : 0, t: t, spireFall: O.burned ? Math.max(0, Math.min(1, (t - 150) / 50)) : 0 });
+  drawGround();
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  ctx.restore();
+  const fin = Math.max(0, 1 - t / 18), fout = Math.max(0, (t - (NAVE_OUT_FRAMES - 30)) / 30);
+  if (fin > 0) { ctx.fillStyle = 'rgba(255,250,235,' + fin + ')'; ctx.fillRect(0, 0, width, height); }
+  if (fout > 0) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, fout) + ')'; ctx.fillRect(0, 0, width, height); }
+}
+
 function drawNaveScene() {
   const N = nave;
   const W = width, H = height, t = N.t;
   const L = naveLayers();
   const gY = H - groundHeight;
+  if (N.outside) { drawNaveOutside(); return; }
   ctx.save();
   if (N.shake > 0.5) ctx.translate((Math.random() - 0.5) * N.shake, (Math.random() - 0.5) * N.shake);
 
@@ -431,6 +580,7 @@ function drawNaveScene() {
     ctx.drawImage(L.front, Math.floor(x), 0);
     L.candles.forEach((cd, i) => drawFlame(Math.floor(x) + cd.x, cd.y + 1, cd.s * 1.4, cd.s * 3, i * 1.7 + Math.floor((N.scroll + x) / L.FW)));
   }
+  drawNaveBanners(t);
 
   // pedestals, then the angels (statues first so the flyers pass in front)
   N.pedestals.forEach(p => drawNavePedestal(p.wx - N.scroll, gY, p.seed));
@@ -470,7 +620,21 @@ function drawNaveScene() {
     }
     ctx.restore();
   });
-  N.angels.forEach(a => { if (a.state !== 'statue' && a.state !== 'wake') drawNaveAngel(a, t); });
+  N.angels.forEach(a => {
+    if (a.state === 'statue' || a.state === 'wake') return;
+    if (a.state !== 'cinder') { drawNaveAngel(a, t); return; }
+    const u = Math.min(1, a.t / NAVE_CINDER_FRAMES);   // burning to ash: blackening, fading, wrapped in fire
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - u * u);
+    drawNaveAngel(a, t);
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = Math.max(0, 0.7 * u * (1 - u * 0.6));
+    ctx.fillStyle = '#140a06'; ctx.beginPath(); ctx.ellipse(a.x, a.y, NAVE_ANGEL_H * 0.2, NAVE_ANGEL_H * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    drawFlame(a.x, a.y + NAVE_ANGEL_H * 0.4, NAVE_ANGEL_H * 0.5, NAVE_ANGEL_H * (1.1 - u * 0.6), a.seed, 1 - u * 0.7);
+  });
+
+  if (N.exitWall) drawNaveExitWall(t);
 
   // marble chunks
   N.chunks.forEach(c => {
@@ -485,6 +649,7 @@ function drawNaveScene() {
       ctx.strokeStyle = 'rgba(60,52,44,0.6)'; ctx.lineWidth = 1; ctx.stroke();
     } else ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s * 0.7);
     ctx.restore();
+    if (c.fire) drawFlame(c.x, c.y, c.s * 0.9, c.s * 1.8, c.seed);
   });
 
   drawDragon(dragon.x, dragon.y);
@@ -492,6 +657,18 @@ function drawNaveScene() {
   if (typeof drawClangFX === 'function') drawClangFX();
   ctx.restore();
 
+  if (N.burnedDown) {                     // the cathedral burning down: smoke under the vault, a red glow rising
+    const u = Math.min(1, N.ending / 120);
+    const sm = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+    sm.addColorStop(0, 'rgba(20,10,8,' + 0.75 * u + ')'); sm.addColorStop(1, 'rgba(20,10,8,0)');
+    ctx.fillStyle = sm; ctx.fillRect(0, 0, W, H * 0.5);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const fg = ctx.createLinearGradient(0, H, 0, H * 0.3);
+    fg.addColorStop(0, 'rgba(255,90,20,' + (0.35 + Math.sin(t * 0.15) * 0.05) * u + ')'); fg.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.fillStyle = fg; ctx.fillRect(0, H * 0.3, W, H * 0.7);
+    ctx.restore();
+    for (let i = 0; i < 6; i++) drawFlame(((i * 97 + t * 0) % 6) * W / 6 + W / 12, gY + 2, W / 7, 60 + 40 * u + Math.sin(t * 0.12 + i) * 12, 70 + i, u);
+  }
   // a warm, dim edge
   const vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.35, W / 2, H * 0.45, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
@@ -514,6 +691,6 @@ function drawNaveScene() {
     ctx.restore();
   }
   // white as he crashes in, and the light swelling at the end
-  const fade = Math.max(0, 1 - t / 40, N.ending / (NAVE_END_FRAMES - 10));
+  const fade = Math.max(0, 1 - t / 40);
   if (fade > 0) { ctx.fillStyle = 'rgba(255,250,235,' + Math.min(1, fade) + ')'; ctx.fillRect(0, 0, W, H); }
 }

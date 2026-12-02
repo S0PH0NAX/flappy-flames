@@ -9,14 +9,14 @@
 
 const NAVE_LEN = 75;                 // seconds inside
 const NAVE_TITLE = ['THE CATHEDRAL AWAKENS', 'The angels are watching...'];
-const NAVE_ANGEL_H = 110;            // figure height (feet to halo)
+const NAVE_ANGEL_H = 140;            // figure height (feet to halo)
 const NAVE_PEDESTAL_H = 30;
 const NAVE_ANGEL_HP = 100;
 const NAVE_BURN = 2.2;               // hp per flame, per frame it touches an angel
 const NAVE_PTS_ANGEL = 50;
 const NAVE_PTS_ESCAPE = 500;
 const NAVE_WAKE_FRAMES = 50;
-const NAVE_STRIKE_RANGE = 160;       // an angel winds up when he is this close
+const NAVE_STRIKE_RANGE = 190;       // an angel winds up when he is this close
 const NAVE_WINDUP = 40, NAVE_SWING = 12, NAVE_RECOVER = 56;   // the wind-up (sword raised, a glint at the tip) is the warning
 const NAVE_SWORD_LEN = 0.62;         // x figure height
 const NAVE_SWORD_REST = -1.15, NAVE_SWORD_UP = -2.75, NAVE_SWORD_DOWN = 1.05;   // sword angles (facing right)
@@ -26,7 +26,17 @@ const NAVE_RUSH_BACK = 230;         // how far off it draws back
 const NAVE_RUSH_SPEED = 7.5;        // px per frame in the charge
 const NAVE_RUSH_FRAMES = 60;
 const NAVE_ANGEL_GAP = [560, 280];   // world px between pedestals at the start: base + random (closer later)
-const NAVE_END_FRAMES = 110;         // the light swelling at the end
+// banners on every pillar: his fire sets them alight, the fire climbs the pillar; burn enough and it all goes up
+const NAVE_BANNER_IGNITE = 16;       // flame-frames of fire on a banner to set it alight
+const NAVE_BANNER_BURN = 100;        // frames for the cloth to burn away
+const NAVE_PILLAR_CLIMB = 170;       // frames for the fire to climb the pillar to the vault
+const NAVE_BURN_DOWN = 6;            // banners burned: the cathedral burns down
+const NAVE_PTS_BANNER = 30, NAVE_PTS_BURNDOWN = 1000;
+const NAVE_BANNER_WORDS = ['PURITY', 'SUBSERVIENCE', 'OBEDIENCE', 'PENITENCE', 'SACRIFICE', 'HUMILITY', 'SILENCE', 'DEVOTION', 'KNEEL', 'ATONE', 'SUBMIT', 'REPENT'];
+const NAVE_EXIT_WALL_AT = [520, 720];   // px ahead the end wall appears (normal, burning down)
+const NAVE_OUT_FRAMES = 270;         // the shot from outside as he bursts out
+const NAVE_BURN_LINE = 'Purity, they preached. Nothing is more pure than fire. Let their cathedral burn.';
+const NAVE_CINDER_FRAMES = 70;       // an angel that charged into a burning banner burning away to ash
 const NAVE_EXIT_LINE = 'Those were no angels of mercy. Something in that cathedral wants me dead.';
 
 let nave = null;
@@ -66,7 +76,8 @@ function startNaveLevel(fromWindow) {
   dragon.velocity = 1.5;
   dragon.wingState = 1;
   nave = { scroll: 0, t: 0, time: 0, title: 260, angels: [], pedestals: [], nextAngel: width + 160,
-    ending: 0, kills: 0, distAcc: 0, chunks: [], holes: [], shake: 0, fromWindow: !!fromWindow };
+    ending: 0, kills: 0, distAcc: 0, chunks: [], holes: [], shake: 0, fromWindow: !!fromWindow,
+    banners: {}, burned: 0, burnedDown: false, exitWall: null, outside: null };
   // the window's glass bursts in with him
   const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
   for (let i = 0; i < 40; i++) {
@@ -168,7 +179,7 @@ function naveCrash(a) {
   N.shake = 16;
   N.kills++;
   const r = addScore(NAVE_PTS_ANGEL);
-  floatingTexts.push({ x: Math.max(10, Math.min(width - 230, a.x - 70)), y: Math.max(90, a.y - 60), text: 'IT DASHED ITSELF APART +' + r.totalPts, color: '#e8f4ff', alpha: 1.0, vy: -1.2 });
+  floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 70)), y: Math.max(90, a.y - 60), text: 'IT DASHED ITSELF APART +' + r.totalPts, color: '#e8f4ff', alpha: 1.0, vy: -1.2 });
   const gY = naveFloorY();
   const hy = Math.max(h * 0.75, Math.min(gY - h * 0.75, a.y));
   const hx = Math.max(h * 0.8, Math.min(width - h * 0.8, a.x));
@@ -195,9 +206,125 @@ function naveCrash(a) {
   }
 }
 
+// Its first missed charge: it hits the wall hard enough to crack, knocks a dent in the stone and reels back.
+function naveCrack(a) {
+  const N = nave, h = NAVE_ANGEL_H;
+  a.cracked = true;
+  a.hp = Math.min(a.hp, NAVE_ANGEL_HP * 0.45);   // the cracks show (render-nave.js draws cracks by damage)
+  a.hitFlash = 8;
+  a.state = 'recover'; a.t = 0; a.trail = null;
+  a.vx = -a.aim.x * 3.5; a.vy = -a.aim.y * 3.5 - 1;
+  sound.stoneGrind();
+  sound.knightHit();
+  N.shake = 9;
+  const gY = naveFloorY();
+  const hx = Math.max(h * 0.6, Math.min(width - h * 0.6, a.x)), hy = Math.max(h * 0.6, Math.min(gY - h * 0.6, a.y));
+  N.holes.push({ bx: hx + N.scroll * 0.55, y: hy, r: h * 0.4, seed: Math.random() * 1000, age: 0 });
+  floatingTexts.push({ x: Math.max(10, Math.min(width - 120, a.x - 40)), y: Math.max(90, a.y - 60), text: 'CRACKED!', color: '#e8f4ff', alpha: 1.0, vy: -1.2 });
+  const cols = ['#e8e1d2', '#cfc6b4', '#a89f8d', '#4a3a30', '#6a5444'];
+  for (let i = 0; i < 18; i++) {
+    N.chunks.push({ x: a.x + (Math.random() - 0.5) * h * 0.4, y: a.y + (Math.random() - 0.5) * h * 0.5,
+      vx: (Math.random() - 0.5) * 6, vy: -1 - Math.random() * 4, s: 3 + Math.random() * 6,
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, life: 70 + Math.random() * 30, color: cols[i % cols.length] });
+  }
+}
+
+// ---- the banners ----
+function naveBannerGeom(k) {
+  const L = naveLayers();
+  const top = height * 0.16 + 12, bot = height * 0.56;
+  return { cx: k * L.FW + L.FW * 0.5 - nave.scroll, top: top, bot: bot, w: Math.max(58, L.pw * 2.1), pw: L.pw };
+}
+function naveBanner(k) {
+  let b = nave.banners[k];
+  if (!b) {
+    const s = Math.abs(k * 7919 + 13);
+    b = nave.banners[k] = { k: k, heat: 0, lit: false, burn: 0, climb: 0, done: false,
+      word: NAVE_BANNER_WORDS[s % NAVE_BANNER_WORDS.length], sym: (s >> 3) % 6, pal: (s >> 1) % 4 };
+  }
+  return b;
+}
+function naveIgnite(b, g) {
+  if (b.lit) return;
+  b.lit = true;
+  sound.whoosh();
+  for (let i = 0; i < 10; i++) particles.push({ x: g.cx + (Math.random() - 0.5) * g.w, y: g.bot - Math.random() * 30, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 25 + Math.random() * 20, color: i % 2 ? '#ffcf5a' : '#ff7a2a' });
+}
+function updateNaveBanners() {
+  const N = nave, L = naveLayers();
+  const k0 = Math.floor((N.scroll - L.FW) / L.FW), k1 = Math.floor((N.scroll + width + L.FW) / L.FW);
+  for (let k = k0; k <= k1; k++) {
+    const b = naveBanner(k), g = naveBannerGeom(k);
+    if (!b.lit) {
+      const burnY = g.bot;
+      flames.forEach(f => { if (Math.abs(f.x - g.cx) < g.w / 2 + 6 && f.y > g.top && f.y < burnY) b.heat++; });
+      if (b.heat >= NAVE_BANNER_IGNITE || (N.burnedDown && g.cx > -40 && g.cx < width + 40)) naveIgnite(b, g);
+      continue;
+    }
+    b.burn = Math.min(1, b.burn + 1 / NAVE_BANNER_BURN);
+    b.climb = Math.min(1, b.climb + 1 / NAVE_PILLAR_CLIMB);
+    if (Math.random() < 0.25 && g.cx > -40 && g.cx < width + 40) {
+      const fy = g.top - b.climb * g.top * Math.random();
+      particles.push({ x: g.cx + (Math.random() - 0.5) * g.pw, y: fy, vx: (Math.random() - 0.5) * 1.5, vy: -0.8 - Math.random() * 1.5, size: 1.5 + Math.random() * 2, life: 25 + Math.random() * 25, color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a' });
+    }
+    if (b.burn >= 1 && !b.done) {
+      b.done = true;
+      if (N.burnedDown) continue;
+      N.burned++;
+      const r = addScore(NAVE_PTS_BANNER);
+      floatingTexts.push({ x: Math.max(10, Math.min(width - 200, g.cx - 70)), y: g.top + 30, text: 'BANNER BURNED ' + N.burned + '/' + NAVE_BURN_DOWN + ' +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -0.8 });
+      if (N.burned >= NAVE_BURN_DOWN && !N.ending) naveStartEnding(true);
+    }
+  }
+  for (const k in N.banners) if (+k < k0 - 2) delete N.banners[k];
+}
+
+// Is this point in a banner that is burning right now (or the burning pillar above one)?
+function naveBurningBannerAt(px, py) {
+  const L = naveLayers();
+  const k = Math.round((px + nave.scroll - L.FW * 0.5) / L.FW);
+  const b = nave.banners[k];
+  if (!b || !b.lit) return false;
+  const g = naveBannerGeom(k), h = NAVE_ANGEL_H;
+  if (Math.abs(px - g.cx) > g.w / 2 + h * 0.15) return false;
+  const burnTop = g.top - b.climb * g.top;              // fire on the pillar above
+  const clothBot = b.burn < 1 ? g.bot - b.burn * (g.bot - g.top) : g.top + 20;
+  return py > burnTop - h * 0.2 && py < clothBot + h * 0.2;
+}
+function naveCinder(a) {
+  a.state = 'cinder'; a.t = 0; a.trail = null;
+  a.vx *= 0.3; a.vy *= 0.3;
+  a.burn = 1;
+  sound.whoosh();
+  sound.angelShatter();
+  nave.kills++;
+  const r = addScore(NAVE_PTS_ANGEL);
+  floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 80)), y: Math.max(90, a.y - 70), text: 'TURNED TO CINDERS +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -1.2 });
+}
+
+// ---- the end: the angels fall still, he flies through the great window at the end of the nave ----
+function naveStartEnding(burnedDown) {
+  const N = nave;
+  N.ending = 1;
+  N.burnedDown = !!burnedDown;
+  N.exitWall = { wx: N.scroll + width + NAVE_EXIT_WALL_AT[burnedDown ? 1 : 0] };
+  if (burnedDown) {
+    const r = addScore(NAVE_PTS_BURNDOWN);
+    floatingTexts.push({ x: Math.max(10, width / 2 - 130), y: height * 0.3, text: 'THE CATHEDRAL BURNS! +' + r.totalPts, color: '#ff9a3a', alpha: 1.0, vy: -0.6 });
+    sound.collapseBoom();
+    N.shake = 14;
+  } else sound.magicShimmer(1.8);
+  N.angels.forEach(a => { if (a.state !== 'statue' && a.state !== 'wake' && a.state !== 'cinder') { a.state = 'flee'; a.t = 0; } });
+}
+function naveExitGeom() {
+  const N = nave;
+  return { x: N.exitWall.wx - N.scroll, winW: Math.max(140, width * 0.3), winH: height * 0.42, winY: height * 0.2 };
+}
+
 function updateNave() {
   const N = nave;
   N.t++;
+  if (N.outside) { updateNaveOutside(); return; }
   if (N.shake > 0) N.shake *= 0.86;
   N.holes.forEach(o => o.age++);
   N.holes = N.holes.filter(o => o.bx - N.scroll * 0.55 > -o.r * 2);
@@ -231,9 +358,10 @@ function updateNave() {
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
 
-  // the floor and the top of the screen
+  // the floor costs a heart; the vault above is just a ceiling
   const gY = naveFloorY();
-  if (dragon.y + dragon.size / 2 >= gY || dragon.y - dragon.size / 2 <= 0) {
+  if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y + dragon.size / 2 >= gY) {
     if (invulnerableTimer <= 0 && !khaleesiMounted && !N.ending) {
       triggerHit();
       if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; }
@@ -285,11 +413,16 @@ function updateNave() {
       const dist = Math.hypot(dragon.x - a.x, dragon.y - a.y);
       if (a.state === 'chase') {
         if (a.t % 90 === 0) a.side = naveSideFor(a);
-        const tx = dragon.x + a.side * h * 1.1, ty = dragon.y - 12 + Math.sin(a.t * 0.05 + a.seed) * 24;
+        // half its attacks it climbs above him first and only comes at him from there
+        if (a.high === undefined) a.high = Math.random() < 0.5;
+        const canHigh = dragon.y > h * 1.15;           // no room above him near the vault
+        const ty = a.high && canHigh ? dragon.y - h * 0.95 + Math.sin(a.t * 0.05 + a.seed) * 14 : dragon.y - 12 + Math.sin(a.t * 0.05 + a.seed) * 24;
+        const tx = dragon.x + a.side * h * (a.high ? 0.8 : 1.1);
+        const ready = !a.high || !canHigh || a.y < dragon.y - h * 0.5;
         a.vx += Math.max(-0.28, Math.min(0.28, (tx - a.x) * 0.012));
         a.vy += Math.max(-0.28, Math.min(0.28, (ty - a.y) * 0.012));
         a.sword += (NAVE_SWORD_REST + Math.sin(a.t * 0.06) * 0.15 - a.sword) * 0.15;
-        if (!N.ending && a.cool <= 0 && striking < (N.time < 30 ? 1 : 2) && invulnerableTimer <= 0) {
+        if (!N.ending && ready && a.cool <= 0 && striking < (N.time < 30 ? 1 : 2) && invulnerableTimer <= 0) {
           // its attacks take turns: a sword strike up close, then a rush from a distance
           if (a.attacks % 2 === 1) {
             a.state = 'rushWind'; a.t = 0; a.aim = null; striking++; a.attacks++;
@@ -305,7 +438,7 @@ function updateNave() {
         // shows the path), shakes, and charges along that line
         const lockAt = NAVE_RUSH_WIND - NAVE_RUSH_LOCK;
         if (a.t < lockAt) {
-          const tx = dragon.x + a.side * NAVE_RUSH_BACK, ty = dragon.y;
+          const tx = dragon.x + a.side * NAVE_RUSH_BACK * (a.high ? 0.75 : 1), ty = a.high && dragon.y > h * 1.15 ? dragon.y - h * 1.2 : dragon.y;   // a high rush dives down at him
           a.vx += Math.max(-0.5, Math.min(0.5, (tx - a.x) * 0.02));
           a.vy += Math.max(-0.5, Math.min(0.5, (ty - a.y) * 0.02));
           a.vx *= 0.9; a.vy *= 0.9;
@@ -331,6 +464,7 @@ function updateNave() {
         a.trail.push({ x: a.x, y: a.y });
         if (a.trail.length > 6) a.trail.shift();
         a.sword = Math.atan2(a.vy, Math.abs(a.vx));
+        if (naveBurningBannerAt(a.x, a.y)) { naveCinder(a); return; }   // it charged into a burning banner
         if (!a.struck && !N.ending) {
           const P = naveSwordPts(a);
           if (Math.hypot(dragon.x - a.x, dragon.y - a.y) < dragon.size * 0.3 + h * 0.16 ||
@@ -342,7 +476,10 @@ function updateNave() {
           // missed: once it is well past him (or hits the edge of the nave) it smashes into the wall
           const past = (a.x - dragon.x) * a.aim.x + (a.y - dragon.y) * a.aim.y;
           if (!a.struck && (past > h * 0.9 || a.t >= NAVE_RUSH_FRAMES || a.x < 20 || a.x > width - 20 ||
-              a.y <= h * 0.6 || a.y >= gY - h * 0.52)) { naveCrash(a); return; }
+              a.y <= h * 0.6 || a.y >= gY - h * 0.52)) {
+            if (a.cracked) { naveCrash(a); return; }
+            naveCrack(a);                        // the first time it only cracks
+          }
         }
         const off = a.x < -60 || a.x > width + 60;
         if (a.t >= NAVE_RUSH_FRAMES || off || a.struck) {
@@ -386,7 +523,18 @@ function updateNave() {
         a.vx *= 0.94; a.vy *= 0.94;
         if (a.t < NAVE_RECOVER * 0.7 && d < h * 2.4) { a.vx += dx / d * 0.32; a.vy += dy / d * 0.22 - 0.08; }
         a.sword += (NAVE_SWORD_REST - a.sword) * 0.08;
-        if (a.t >= NAVE_RECOVER) { a.state = 'chase'; a.t = 0; a.cool = 70 + hash2(a.seed, N.t) * 60; a.side = naveSideFor(a); }
+        if (a.t >= NAVE_RECOVER) { a.high = Math.random() < 0.5; a.state = 'chase'; a.t = 0; a.cool = 70 + hash2(a.seed, N.t) * 60; a.side = naveSideFor(a); }
+      } else if (a.state === 'cinder') {      // burning to cinders: it slows, blackens and crumbles into ash
+        a.vx *= 0.9; a.vy = a.vy * 0.9 + 0.05;
+        const u = a.t / NAVE_CINDER_FRAMES;
+        for (let i = 0; i < 3; i++) particles.push({ x: a.x + (Math.random() - 0.5) * h * 0.4, y: a.y + (Math.random() - 0.5) * h * 0.7,
+          vx: (Math.random() - 0.5) * 1.5, vy: -0.6 - Math.random() * 1.8, size: 1.5 + Math.random() * 3, life: 30 + Math.random() * 30,
+          color: Math.random() < 0.35 + u * 0.3 ? '#3a3330' : (Math.random() < 0.5 ? '#ffb347' : '#ff5a1a') });
+        if (a.t >= NAVE_CINDER_FRAMES) {
+          a.dead = true;
+          for (let i = 0; i < 30; i++) particles.push({ x: a.x + (Math.random() - 0.5) * h * 0.4, y: a.y + (Math.random() - 0.5) * h * 0.8,
+            vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, size: 2 + Math.random() * 3, life: 40 + Math.random() * 30, color: i % 3 ? '#4a4440' : '#ff8a3a' });
+        }
       } else if (a.state === 'flee') {                 // the light at the end: they fall back into stone
         a.vy += 0.35; a.vx *= 0.97;
         if (a.y > gY + 60) a.dead = true;
@@ -407,7 +555,7 @@ function updateNave() {
     }
 
     // his fire: cracks the stone, enough shatters it (a statue hit by fire wakes)
-    if (a.state !== 'flee') {
+    if (a.state !== 'flee' && a.state !== 'cinder') {
       let hits = 0;
       flames.forEach(f => {
         const dx = (f.x - a.x) / (h * 0.3), dy = (f.y - a.y) / (h * 0.55);
@@ -426,6 +574,12 @@ function updateNave() {
   });
   N.angels = N.angels.filter(a => !a.dead && !(a.state === 'statue' && a.x < -80));
 
+  updateNaveBanners();
+  if (N.burnedDown && N.t % 9 === 0) {   // burning beams and stone falling from the vault
+    N.chunks.push({ x: Math.random() * width, y: -10, vx: (Math.random() - 0.5) * 2 - speed * 0.3, vy: 1 + Math.random() * 2, s: 8 + Math.random() * 16,
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.2, life: 120, color: Math.random() < 0.5 ? '#3a2a20' : '#5a4232', big: true, seed: Math.random() * 100, fire: true });
+  }
+
   // marble chunks fall, bounce once on the floor and scroll away with it
   N.chunks.forEach(c => {
     c.vy += 0.3; c.x += c.vx; c.y += c.vy; c.rot += c.vr; c.life--;
@@ -438,18 +592,61 @@ function updateNave() {
   if (N.distAcc >= 240) { N.distAcc -= 240; addScore(1); }
 
   // the end: light floods the nave, the angels fall still, and he is out over level 5 again
-  if (!N.ending && N.time >= NAVE_LEN) {
-    N.ending = 1;
-    sound.magicShimmer(1.8);
-    N.angels.forEach(a => { if (a.state !== 'statue' && a.state !== 'wake') { a.state = 'flee'; a.t = 0; } });
-  }
+  if (!N.ending && N.time >= NAVE_LEN) naveStartEnding(false);
   if (N.ending) {
     N.ending++;
-    if (N.ending > NAVE_END_FRAMES) naveReturnToLevel();
+    const E = naveExitGeom();
+    if (E.x < width + 60) {              // the end wall in sight: he flies for its window
+      const wy = E.winY + E.winH * 0.6;
+      dragon.velocity = 0;
+      dragon.y += (wy - dragon.y) * 0.07;
+      dragon.x += 1.5;
+      if (E.x <= dragon.x + dragon.size * 0.4) naveBreakOut();
+    }
   }
 }
 
+// He smashes through the window: the shot cuts outside, where he bursts out of the cathedral's side.
+function naveBreakOut() {
+  const N = nave;
+  sound.glassShatter();
+  N.outside = { t: 0, burned: N.burnedDown };
+  N.angels = []; N.chunks = [];
+  particles = [];
+  flames = [];
+  isHoldingAction = false;
+}
+function naveOutsideLayout() {
+  const s = Math.min(width / 790, height / 560);   // the whole building in view
+  const gY = height - groundHeight;
+  const x0 = (width - 770 * s) / 2 + 180 * s;
+  const L = 560 * s, bay = L / 5;
+  const win = { x: x0 + bay * 2.5, y: gY - 160 * s + 28 * s + 52 * s };   // the middle window, 3rd bay
+  return { s: s, gY: gY, x0: x0, win: win };
+}
+function updateNaveOutside() {
+  const N = nave, O = N.outside;
+  O.t++;
+  const Lo = naveOutsideLayout();
+  if (O.t === 1) {
+    const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
+    for (let i = 0; i < 60; i++) particles.push({ x: Lo.win.x + (Math.random() - 0.5) * 30 * Lo.s, y: Lo.win.y + (Math.random() - 0.5) * 80 * Lo.s,
+      vx: 1 + Math.random() * 6, vy: (Math.random() - 0.7) * 5, size: 2 + Math.random() * 4, life: 40 + Math.random() * 40, color: glass[i % glass.length] });
+    sound.glassShatter();
+  }
+  const u = O.t;
+  dragon.x = Lo.win.x + u * 2.2 + u * u * 0.003;
+  dragon.y = Lo.win.y - Math.sin(Math.min(1, u / 160) * Math.PI * 0.5) * height * 0.18 + Math.sin(u * 0.1) * 4;
+  if (u % 18 === 0) { dragon.wingState = 1; if (u < 200) sound.flap && sound.flap(); }
+  if (O.burned) {
+    if (u === 150) { sound.collapseBoom(); N.shake = 16; }
+    if (N.shake > 0) N.shake *= 0.9;
+  }
+  if (O.t >= NAVE_OUT_FRAMES) naveReturnToLevel();
+}
+
 function naveReturnToLevel() {
+  const nave0 = nave;
   nave = null;
   cathedral = null;
   state = 'PLAYING';
@@ -461,8 +658,9 @@ function naveReturnToLevel() {
   dragon.wingState = 1;
   invulnerableTimer = 120;
   isHoldingAction = false;
-  cathFadeIn = { color: '255,255,255', t: 0, dur: 50 };
-  cathAfter = { text: NAVE_EXIT_LINE, t: 0, dur: 360 };
+  const burned = !!(nave0 && nave0.burnedDown);
+  cathFadeIn = { color: '0,0,0', t: 0, dur: 40 };
+  cathAfter = { text: burned ? NAVE_BURN_LINE : NAVE_EXIT_LINE, t: 0, dur: 360 };
   const r = addScore(NAVE_PTS_ESCAPE);
   floatingTexts.push({ x: dragon.x - 20, y: dragon.y - 50, text: 'CATHEDRAL ESCAPED +' + r.totalPts, color: '#ffd76a', alpha: 1.0, vy: -0.8 });
   updateLevelBadgeUI();

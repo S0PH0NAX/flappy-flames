@@ -269,9 +269,13 @@ function goldKnightTalk(key, text, dur) {
   showKhaleesiBanner(text, dur);
 }
 
-function maybeSpawnGoldKnight(obs) {
-  if (goldKnights.some(g => g.state === 'ON_TOWER' || g.state === 'CARRIED' || g.state === 'FALLING')) return;
-  if (Math.random() > 0.4) return;
+function maybeSpawnGoldKnight(obs, force) {
+  if (force) {        // forced (the towers just before level 5's cathedral): one per tower, even if another is about
+    if (goldKnights.some(g => g.obsRef === obs)) return;
+  } else {
+    if (goldKnights.some(g => g.state === 'ON_TOWER' || g.state === 'CARRIED' || g.state === 'FALLING')) return;
+    if (Math.random() > 0.4) return;
+  }
   goldKnights.push({
     obsRef: obs,
     relX: obs.width * (0.35 + Math.random() * 0.3),

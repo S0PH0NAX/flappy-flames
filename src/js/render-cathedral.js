@@ -1257,3 +1257,171 @@ function drawCathedralHUD() {
     ctx.fillRect(0, 0, width, height);
   }
 }
+
+// ---- the cathedral from outside ----
+// A long nave with tall stained-glass windows between buttresses and pinnacles, a steep slate roof, a crossing
+// tower with a rose window and a spire, and (o.west) a west front of twin spired towers around a rose window.
+// Level 5 draws it behind the spire tower (drawCathedralBackdrop, dimmed); the angels' nave ending draws it up
+// close as he bursts out (drawNaveOutside in render-nave.js). The static stone is cached per look; fire and
+// the crossing spire (which can fall) are drawn live.
+const cathExtCache = {};
+function cathExtDims(s) {
+  const L = 560 * s, westW = 170 * s;
+  return { L: L, westW: westW, wallH: 160 * s, ridge: 95 * s, bay: L / 5, cw: Math.ceil(westW + L + 40 * s), ch: Math.ceil(480 * s), lx0: westW + 10 * s };
+}
+function paintCathExterior(c, s, o) {
+  const D = cathExtDims(s), gy = D.ch - 1, lx0 = D.lx0;
+  const wallTop = gy - D.wallH, ridgeY = wallTop - D.ridge;
+  const ch = o.charred;
+  const stone = ch ? '#3b332c' : '#7a6f5e', stoneD = ch ? '#241e1a' : '#544b3e', stoneL = ch ? '#4d433a' : '#968a74';
+  const slate = ch ? '#1e1a1a' : '#39404e';
+  const lines = (x, y, w, h, step) => {
+    c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 1;
+    for (let yy = y + step; yy < y + h; yy += step) { c.beginPath(); c.moveTo(x, yy); c.lineTo(x + w, yy); c.stroke(); }
+  };
+  const glass = (x, y, w, h, seed, broken) => {
+    if (broken) {
+      c.save(); gothicArchPath(c, x, y, w, h); c.fillStyle = '#120b0e'; c.fill(); c.clip();
+      for (let i = 0; i < 6; i++) { c.fillStyle = GLASS_COLORS[i % GLASS_COLORS.length]; const bx = x + i / 5 * w; c.beginPath(); c.moveTo(bx - w * 0.12, y + h); c.lineTo(bx, y + h - h * (0.08 + (i * 0.07) % 0.15)); c.lineTo(bx + w * 0.12, y + h); c.fill(); }
+      c.restore();
+    } else if (ch) {
+      gothicArchPath(c, x, y, w, h);
+      const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#2a0c06'); g.addColorStop(1, '#7a2a0c');
+      c.fillStyle = g; c.fill();
+    } else drawLancet(c, x, y, w, h, seed);
+    gothicArchPath(c, x - 2 * s, y - 2 * s, w + 4 * s, h + 2 * s); c.lineWidth = 2 * s; c.strokeStyle = stoneD; c.stroke();
+  };
+  // the crossing tower, behind the roof
+  const tx = lx0 + D.L * 0.66, tw = 76 * s, tTop = gy - 300 * s;
+  c.fillStyle = stone; c.fillRect(tx - tw / 2, tTop, tw, ridgeY - tTop + 20 * s);
+  lines(tx - tw / 2, tTop, tw, ridgeY - tTop + 20 * s, 12 * s);
+  c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(tx + tw / 2 - 10 * s, tTop, 10 * s, ridgeY - tTop + 20 * s);
+  c.fillStyle = stoneL; c.fillRect(tx - tw / 2 - 4 * s, tTop - 6 * s, tw + 8 * s, 8 * s);
+  if (ch) { c.fillStyle = '#3a1206'; c.beginPath(); c.arc(tx, tTop + 50 * s, 22 * s, 0, Math.PI * 2); c.fill(); }
+  else drawRose(c, tx, tTop + 50 * s, 22 * s);
+  [-1, 1].forEach(k => { gothicArchPath(c, tx + k * 20 * s - 6 * s, tTop + 82 * s, 12 * s, 30 * s); c.fillStyle = '#140d0c'; c.fill(); });
+  // the roof
+  c.beginPath();
+  c.moveTo(lx0 - 8 * s, wallTop + 2); c.lineTo(lx0 + 14 * s, ridgeY); c.lineTo(lx0 + D.L - 14 * s, ridgeY); c.lineTo(lx0 + D.L + 8 * s, wallTop + 2); c.closePath();
+  c.fillStyle = slate; c.fill();
+  c.save(); c.clip();
+  c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1;
+  for (let y = ridgeY + 7 * s; y < wallTop; y += 7 * s) { c.beginPath(); c.moveTo(lx0 - 10 * s, y); c.lineTo(lx0 + D.L + 10 * s, y); c.stroke(); }
+  c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(lx0, ridgeY, D.L, D.ridge * 0.3);
+  c.restore();
+  c.fillStyle = ch ? '#3a2a14' : '#c9972c'; c.fillRect(lx0 + 14 * s, ridgeY - 3 * s, D.L - 28 * s, 3 * s);   // gilded cresting
+  for (let x = lx0 + 24 * s; x < lx0 + D.L - 20 * s; x += 16 * s) c.fillRect(x - 1 * s, ridgeY - 8 * s, 2 * s, 6 * s);
+  // the nave wall and its windows
+  c.fillStyle = stone; c.fillRect(lx0, wallTop, D.L, D.wallH);
+  lines(lx0, wallTop, D.L, D.wallH, 12 * s);
+  c.fillStyle = stoneL; c.fillRect(lx0 - 4 * s, wallTop - 5 * s, D.L + 8 * s, 7 * s);
+  c.fillStyle = stoneD; c.fillRect(lx0, gy - 14 * s, D.L, 14 * s);
+  for (let i = 0; i < 5; i++) glass(lx0 + D.bay * (i + 0.5) - 17 * s, wallTop + 28 * s, 34 * s, 104 * s, 3 + i, o.broken === i);
+  // buttresses with pinnacles
+  for (let i = 0; i <= 5; i++) {
+    const bx = lx0 + D.bay * i;
+    c.fillStyle = stoneL; c.fillRect(bx - 10 * s, wallTop - 40 * s, 20 * s, D.wallH + 40 * s);
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(bx + 4 * s, wallTop - 40 * s, 6 * s, D.wallH + 40 * s);
+    c.fillStyle = stoneD;
+    [0.35, 0.7].forEach(k => c.fillRect(bx - 12 * s, wallTop + D.wallH * k, 24 * s, 5 * s));
+    c.fillStyle = stoneL;
+    c.beginPath(); c.moveTo(bx - 10 * s, wallTop - 40 * s); c.lineTo(bx, wallTop - 82 * s); c.lineTo(bx + 10 * s, wallTop - 40 * s); c.closePath(); c.fill();
+    c.fillStyle = ch ? '#3a2a14' : '#d9a93a'; c.beginPath(); c.arc(bx, wallTop - 84 * s, 2.5 * s, 0, Math.PI * 2); c.fill();
+    if (i < 5) {                       // a flying brace up to the roof
+      c.strokeStyle = stoneL; c.lineWidth = 5 * s;
+      c.beginPath(); c.moveTo(bx + 8 * s, wallTop - 28 * s); c.quadraticCurveTo(bx + D.bay * 0.3, wallTop - 30 * s, bx + D.bay * 0.42, ridgeY + D.ridge * 0.45); c.stroke();
+    }
+  }
+  // the west front
+  if (o.west) {
+    const wx0 = lx0 - D.westW;
+    const twr = (x, w) => {
+      c.fillStyle = stone; c.fillRect(x, gy - 330 * s, w, 330 * s);
+      lines(x, gy - 330 * s, w, 330 * s, 12 * s);
+      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x + w - 8 * s, gy - 330 * s, 8 * s, 330 * s);
+      c.fillStyle = stoneL; c.fillRect(x - 4 * s, gy - 334 * s, w + 8 * s, 7 * s); c.fillRect(x - 3 * s, gy - 210 * s, w + 6 * s, 5 * s);
+      glass(x + w / 2 - 9 * s, gy - 300 * s, 18 * s, 60 * s, 21, false);
+      glass(x + w / 2 - 9 * s, gy - 180 * s, 18 * s, 54 * s, 22, false);
+      c.fillStyle = slate; c.beginPath(); c.moveTo(x - 4 * s, gy - 330 * s); c.lineTo(x + w / 2, gy - 440 * s); c.lineTo(x + w + 4 * s, gy - 330 * s); c.closePath(); c.fill();
+      c.fillStyle = ch ? '#3a2a14' : '#e2b34a'; c.fillRect(x + w / 2 - 1.5 * s, gy - 456 * s, 3 * s, 18 * s); c.fillRect(x + w / 2 - 6 * s, gy - 451 * s, 12 * s, 3 * s);
+    };
+    twr(wx0, 52 * s);
+    twr(lx0 - 52 * s, 52 * s);
+    const mx = wx0 + 52 * s, mw = D.westW - 104 * s;
+    c.fillStyle = stone; c.beginPath(); c.moveTo(mx, gy); c.lineTo(mx, gy - 215 * s); c.lineTo(mx + mw / 2, gy - 262 * s); c.lineTo(mx + mw, gy - 215 * s); c.lineTo(mx + mw, gy); c.closePath(); c.fill();
+    lines(mx, gy - 215 * s, mw, 215 * s, 12 * s);
+    if (ch) { c.fillStyle = '#3a1206'; c.beginPath(); c.arc(mx + mw / 2, gy - 170 * s, 26 * s, 0, Math.PI * 2); c.fill(); }
+    else drawRose(c, mx + mw / 2, gy - 170 * s, 26 * s);
+    c.fillStyle = stoneD; gothicArchPath(c, mx + mw / 2 - 24 * s, gy - 84 * s, 48 * s, 84 * s); c.fill();
+    c.fillStyle = ch ? '#1c120c' : '#5a3a20'; gothicArchPath(c, mx + mw / 2 - 18 * s, gy - 74 * s, 36 * s, 74 * s); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(mx + mw / 2 - 1 * s, gy - 60 * s, 2 * s, 60 * s);
+  }
+  if (o.dim) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(26,12,30,' + o.dim + ')'; c.fillRect(0, 0, D.cw, D.ch); c.globalCompositeOperation = 'source-over'; }
+}
+function drawCathExterior(x0, gY, s, o) {
+  const D = cathExtDims(s);
+  const charred = (o.burn || 0) > 0;
+  const key = [Math.round(s * 100), !!o.west, o.broken === undefined ? -1 : o.broken, charred, o.dim || 0].join('|');
+  let cv = cathExtCache[key];
+  if (!cv) {
+    for (const k in cathExtCache) delete cathExtCache[k];   // only ever keep the current look
+    cv = document.createElement('canvas'); cv.width = D.cw; cv.height = D.ch;
+    paintCathExterior(cv.getContext('2d'), s, { west: o.west, broken: o.broken, charred: charred, dim: o.dim });
+    cathExtCache[key] = cv;
+  }
+  const ox = x0 - D.lx0, oy = gY - (D.ch - 1);
+  ctx.drawImage(cv, Math.round(ox), Math.round(oy));
+  const t = o.t || 0;
+  const wallTop = gY - D.wallH, ridgeY = wallTop - D.ridge;
+  const tx = x0 + D.L * 0.66, tw = 76 * s, tTop = gY - 300 * s;
+  // the crossing spire (live, so it can fall when the cathedral burns)
+  const f = o.spireFall || 0;
+  if (f < 1) {
+    ctx.save();
+    ctx.translate(tx + tw * 0.45, tTop + f * f * 160 * s);
+    ctx.rotate(f * 1.1);
+    ctx.globalAlpha = 1 - Math.max(0, f - 0.7) / 0.3;
+    ctx.fillStyle = charred ? '#1e1a1a' : '#39404e';
+    ctx.beginPath(); ctx.moveTo(-tw * 0.9, 0); ctx.lineTo(-tw * 0.45, -150 * s); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = charred ? '#3a2a14' : '#e2b34a';
+    ctx.fillRect(-tw * 0.45 - 1.5 * s, -168 * s, 3 * s, 20 * s); ctx.fillRect(-tw * 0.45 - 7 * s, -162 * s, 14 * s, 3 * s);
+    ctx.restore();
+    if (o.dim) {   // darken the live spire to match the dimmed stone
+      ctx.save(); ctx.fillStyle = 'rgba(26,12,30,' + o.dim + ')';
+      ctx.beginPath(); ctx.moveTo(tx + tw * 0.45 - tw * 0.9, tTop); ctx.lineTo(tx, tTop - 150 * s); ctx.lineTo(tx + tw * 0.45, tTop); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (f > 0 && f < 1 && Math.random() < 0.5) particles.push({ x: tx + (Math.random() - 0.5) * tw, y: tTop + Math.random() * 20 * s, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 30, color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a' });
+  // fire
+  if (charred) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const wx = x0 + D.bay * (i + 0.5), wy = wallTop + 80 * s;
+      const g = ctx.createRadialGradient(wx, wy, 2, wx, wy, 70 * s);
+      g.addColorStop(0, 'rgba(255,120,30,' + (0.45 + Math.sin(t * 0.2 + i) * 0.1) + ')'); g.addColorStop(1, 'rgba(255,120,30,0)');
+      ctx.fillStyle = g; ctx.fillRect(wx - 70 * s, wy - 70 * s, 140 * s, 140 * s);
+    }
+    ctx.restore();
+    for (let i = 0; i < 5; i++) drawFlame(x0 + D.bay * (i + 0.5), wallTop + 46 * s, 30 * s, (55 + Math.sin(t * 0.13 + i) * 12) * s, 90 + i);
+    for (let i = 0; i < 7; i++) drawFlame(x0 + 40 * s + i * (D.L - 80 * s) / 6, ridgeY + 6 * s, 46 * s, (90 + Math.sin(t * 0.11 + i * 2) * 20) * s, 100 + i);
+    drawFlame(tx, tTop + 4 * s, tw, 110 * s, 120);
+    if (o.west) [x0 - D.westW + 26 * s, x0 - 26 * s].forEach((x, i) => drawFlame(x, gY - 330 * s, 50 * s, 100 * s, 130 + i));
+    // smoke rising and leaning away
+    for (let i = 0; i < 14; i++) {
+      const ph = ((t * 0.6 + i * 37) % 260) / 260;
+      const sx = x0 + (i * 0.37 % 1) * D.L + ph * 120 * s, sy = ridgeY - ph * 380 * s;
+      ctx.fillStyle = 'rgba(25,18,16,' + 0.45 * (1 - ph) + ')';
+      ctx.beginPath(); ctx.arc(sx, sy, (18 + ph * 50) * s, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+// Level 5: the rest of the cathedral behind its spire tower, set back and dimmed (not solid).
+function drawCathedralBackdrop() {
+  const c = cathedral;
+  if (!c || currentLevel !== 5) return;
+  const s = height / 820;
+  const x0 = c.x + CATH_W - 8;
+  if (x0 > width + 10 || x0 + 600 * s < 0) return;
+  drawCathExterior(x0, height - groundHeight, s, { dim: 0.32 });
+}
