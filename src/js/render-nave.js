@@ -657,10 +657,10 @@ function drawNaveScene() {
   if (typeof drawClangFX === 'function') drawClangFX();
   ctx.restore();
 
-  if (N.burnedDown) {                     // the cathedral burning down: smoke under the vault, a red glow rising
-    const u = Math.min(1, N.ending / 120);
+  if (N.inferno) {                        // the cathedral ablaze: smoke under the vault, a red glow rising
+    const u = Math.min(1, N.inferno / 120);
     const sm = ctx.createLinearGradient(0, 0, 0, H * 0.5);
-    sm.addColorStop(0, 'rgba(20,10,8,' + 0.75 * u + ')'); sm.addColorStop(1, 'rgba(20,10,8,0)');
+    sm.addColorStop(0, 'rgba(20,10,8,' + 0.5 * u + ')'); sm.addColorStop(1, 'rgba(20,10,8,0)');
     ctx.fillStyle = sm; ctx.fillRect(0, 0, W, H * 0.5);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const fg = ctx.createLinearGradient(0, H, 0, H * 0.3);

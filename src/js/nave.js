@@ -12,12 +12,11 @@ const NAVE_TITLE = ['THE CATHEDRAL AWAKENS', 'The angels are watching...'];
 const NAVE_ANGEL_H = 140;            // figure height (feet to halo)
 const NAVE_PEDESTAL_H = 30;
 const NAVE_ANGEL_HP = 100;
-const NAVE_BURN = 2.2;               // hp per flame, per frame it touches an angel
 const NAVE_PTS_ANGEL = 50;
 const NAVE_PTS_ESCAPE = 500;
 const NAVE_WAKE_FRAMES = 50;
 const NAVE_STRIKE_RANGE = 190;       // an angel winds up when he is this close
-const NAVE_WINDUP = 40, NAVE_SWING = 12, NAVE_RECOVER = 56;   // the wind-up (sword raised, a glint at the tip) is the warning
+const NAVE_WINDUP = 40, NAVE_SWING = 12, NAVE_RECOVER = 110;   // the wind-up (sword raised, a glint at the tip) is the warning
 const NAVE_SWORD_LEN = 0.62;         // x figure height
 const NAVE_SWORD_REST = -1.15, NAVE_SWORD_UP = -2.75, NAVE_SWORD_DOWN = 1.05;   // sword angles (facing right)
 const NAVE_RUSH_WIND = 52;          // frames it draws back before a rush (eyes flaring, sword pointed at him: the warning)
@@ -77,7 +76,7 @@ function startNaveLevel(fromWindow) {
   dragon.wingState = 1;
   nave = { scroll: 0, t: 0, time: 0, title: 260, angels: [], pedestals: [], nextAngel: width + 160,
     ending: 0, kills: 0, distAcc: 0, chunks: [], holes: [], shake: 0, fromWindow: !!fromWindow,
-    banners: {}, burned: 0, burnedDown: false, exitWall: null, outside: null };
+    banners: {}, burned: 0, inferno: 0, burnedDown: false, exitWall: null, outside: null };
   // the window's glass bursts in with him
   const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
   for (let i = 0; i < 40; i++) {
@@ -128,7 +127,7 @@ function naveHitDragon(a, px, py) {
   dragon.vx += a.face * 4;
   dragon.velocity += py > dragon.y ? -3 : 3;
   nave.angels.forEach(b => {                // they all give him a moment to recover
-    if (b !== a && (b.state === 'windup' || b.state === 'rushWind')) { b.state = 'recover'; b.t = 0; b.shake = 0; }
+    if (b !== a && (b.state === 'windup' || b.state === 'rushWind' || b.state === 'approach')) { b.state = 'recover'; b.t = 0; b.shake = 0; }
     b.cool = Math.max(b.cool, 90);
   });
   for (let i = 0; i < 10; i++) particles.push({ x: dragon.x, y: dragon.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 2 + Math.random() * 3, life: 20 + Math.random() * 15, color: i % 2 ? '#ffffff' : '#c0182c' });
@@ -136,6 +135,9 @@ function naveHitDragon(a, px, py) {
 
 // which side of him a flying angel keeps to: behind him only if there is room on screen
 function naveSideFor(a) { return a.x > dragon.x || dragon.x < 170 ? 1 : -1; }
+
+// how far off they keep between attacks (and where they charge from)
+function naveFarR() { return Math.min(width * 0.5, 340); }
 
 function naveAwakeCount() {
   return nave.angels.filter(a => a.state !== 'statue').length;
@@ -148,24 +150,6 @@ function naveWake(a) {
     particles.push({ x: a.x + (Math.random() - 0.5) * 34, y: a.y + (Math.random() - 0.2) * NAVE_ANGEL_H * 0.6,
       vx: (Math.random() - 0.5) * 1.5, vy: Math.random() * 1.5, size: 2 + Math.random() * 3, life: 30 + Math.random() * 20,
       color: Math.random() < 0.5 ? '#cfc6b4' : '#8f8676' });
-  }
-}
-
-function naveShatter(a) {
-  a.dead = true;
-  sound.angelShatter();
-  nave.kills++;
-  const r = addScore(NAVE_PTS_ANGEL);
-  floatingTexts.push({ x: a.x - 60, y: a.y - 50, text: 'ANGEL SHATTERED +' + r.totalPts, color: '#e8f4ff', alpha: 1.0, vy: -1.2 });
-  const cols = ['#e8e1d2', '#cfc6b4', '#a89f8d', '#f6f2e8', '#7d7465'];
-  for (let i = 0; i < 26; i++) {   // marble chunks tumbling to the floor (drawn in render-nave.js)
-    nave.chunks.push({ x: a.x + (Math.random() - 0.5) * 40, y: a.y + (Math.random() - 0.5) * NAVE_ANGEL_H * 0.8,
-      vx: (Math.random() - 0.5) * 7 + a.vx * 0.3, vy: (Math.random() - 0.8) * 6, s: 3 + Math.random() * 7,
-      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, life: 70 + Math.random() * 40, color: cols[i % cols.length] });
-  }
-  for (let i = 0; i < 12; i++) {   // the light that was in its eyes, escaping
-    particles.push({ x: a.x, y: a.y - NAVE_ANGEL_H * 0.32, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2,
-      size: 2 + Math.random() * 2, life: 30 + Math.random() * 20, color: '#bfe8ff' });
   }
 }
 
@@ -258,7 +242,8 @@ function updateNaveBanners() {
     if (!b.lit) {
       const burnY = g.bot;
       flames.forEach(f => { if (Math.abs(f.x - g.cx) < g.w / 2 + 6 && f.y > g.top && f.y < burnY) b.heat++; });
-      if (b.heat >= NAVE_BANNER_IGNITE || (N.burnedDown && g.cx > -40 && g.cx < width + 40)) naveIgnite(b, g);
+      if (b.heat >= NAVE_BANNER_IGNITE) { b.byHim = true; naveIgnite(b, g); }
+      else if (N.inferno && g.cx > -40 && g.cx < width + 40) naveIgnite(b, g);   // the blaze spreads by itself
       continue;
     }
     b.burn = Math.min(1, b.burn + 1 / NAVE_BANNER_BURN);
@@ -269,11 +254,11 @@ function updateNaveBanners() {
     }
     if (b.burn >= 1 && !b.done) {
       b.done = true;
-      if (N.burnedDown) continue;
+      if (N.inferno) continue;
       N.burned++;
       const r = addScore(NAVE_PTS_BANNER);
       floatingTexts.push({ x: Math.max(10, Math.min(width - 200, g.cx - 70)), y: g.top + 30, text: 'BANNER BURNED ' + N.burned + '/' + NAVE_BURN_DOWN + ' +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -0.8 });
-      if (N.burned >= NAVE_BURN_DOWN && !N.ending) naveStartEnding(true);
+      if (N.burned >= NAVE_BURN_DOWN && !N.ending) naveSetAblaze();
     }
   }
   for (const k in N.banners) if (+k < k0 - 2) delete N.banners[k];
@@ -284,7 +269,7 @@ function naveBurningBannerAt(px, py) {
   const L = naveLayers();
   const k = Math.round((px + nave.scroll - L.FW * 0.5) / L.FW);
   const b = nave.banners[k];
-  if (!b || !b.lit) return false;
+  if (!b || !b.lit || !b.byHim) return false;   // only banners he set alight (not the spreading blaze)
   const g = naveBannerGeom(k), h = NAVE_ANGEL_H;
   if (Math.abs(px - g.cx) > g.w / 2 + h * 0.15) return false;
   const burnTop = g.top - b.climb * g.top;              // fire on the pillar above
@@ -302,6 +287,17 @@ function naveCinder(a) {
   floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 80)), y: Math.max(90, a.y - 70), text: 'TURNED TO CINDERS +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -1.2 });
 }
 
+// Enough banners burned: the whole nave catches. The level goes on (the angels don't care) until its end,
+// when the cathedral burns down as he escapes.
+function naveSetAblaze() {
+  const N = nave;
+  N.inferno = 1;
+  const r = addScore(NAVE_PTS_BURNDOWN);
+  floatingTexts.push({ x: Math.max(10, width / 2 - 140), y: height * 0.3, text: 'THE CATHEDRAL IS ABLAZE! +' + r.totalPts, color: '#ff9a3a', alpha: 1.0, vy: -0.6 });
+  sound.collapseBoom();
+  N.shake = 14;
+}
+
 // ---- the end: the angels fall still, he flies through the great window at the end of the nave ----
 function naveStartEnding(burnedDown) {
   const N = nave;
@@ -309,8 +305,7 @@ function naveStartEnding(burnedDown) {
   N.burnedDown = !!burnedDown;
   N.exitWall = { wx: N.scroll + width + NAVE_EXIT_WALL_AT[burnedDown ? 1 : 0] };
   if (burnedDown) {
-    const r = addScore(NAVE_PTS_BURNDOWN);
-    floatingTexts.push({ x: Math.max(10, width / 2 - 130), y: height * 0.3, text: 'THE CATHEDRAL BURNS! +' + r.totalPts, color: '#ff9a3a', alpha: 1.0, vy: -0.6 });
+    floatingTexts.push({ x: Math.max(10, width / 2 - 140), y: height * 0.3, text: 'THE CATHEDRAL BURNS DOWN!', color: '#ff9a3a', alpha: 1.0, vy: -0.6 });
     sound.collapseBoom();
     N.shake = 14;
   } else sound.magicShimmer(1.8);
@@ -379,9 +374,9 @@ function updateNave() {
   }
   N.pedestals = N.pedestals.filter(p => p.wx - N.scroll > -80);
 
-  const h = NAVE_ANGEL_H;
+  const h = NAVE_ANGEL_H, hr = Math.min(h, 170);   // hr: how far they keep and climb (their size would put them off screen)
   const maxSpd = 2.7 + naveRamp() * 1.1;
-  let striking = N.angels.filter(a => a.state === 'windup' || a.state === 'swing' || a.state === 'rushWind' || a.state === 'rush').length;
+  let striking = N.angels.filter(a => a.state === 'approach' || a.state === 'windup' || a.state === 'swing' || a.state === 'rushWind' || a.state === 'rush').length;
   N.angels.forEach(a => {
     a.t++;
     a.flap += a.state === 'statue' ? 0 : 0.26;
@@ -415,9 +410,11 @@ function updateNave() {
         if (a.t % 90 === 0) a.side = naveSideFor(a);
         // half its attacks it climbs above him first and only comes at him from there
         if (a.high === undefined) a.high = Math.random() < 0.5;
-        const canHigh = dragon.y > h * 1.15;           // no room above him near the vault
-        const ty = a.high && canHigh ? dragon.y - h * 0.95 + Math.sin(a.t * 0.05 + a.seed) * 14 : dragon.y - 12 + Math.sin(a.t * 0.05 + a.seed) * 24;
-        const tx = dragon.x + a.side * h * (a.high ? 0.8 : 1.1);
+        const canHigh = dragon.y > hr * 1.15;           // no room above him near the vault
+        const ty = a.high && canHigh ? dragon.y - hr * 0.95 + Math.sin(a.t * 0.05 + a.seed) * 14 : dragon.y - 12 + Math.sin(a.t * 0.05 + a.seed) * 24;
+        // between attacks it keeps its distance, far off to one side of him
+        if (dragon.x + a.side * naveFarR() > width - 30 || dragon.x + a.side * naveFarR() < 30) a.side = -a.side;
+        const tx = Math.max(40, Math.min(width - 40, dragon.x + a.side * naveFarR()));
         const ready = !a.high || !canHigh || a.y < dragon.y - h * 0.5;
         a.vx += Math.max(-0.28, Math.min(0.28, (tx - a.x) * 0.012));
         a.vy += Math.max(-0.28, Math.min(0.28, (ty - a.y) * 0.012));
@@ -428,17 +425,25 @@ function updateNave() {
             a.state = 'rushWind'; a.t = 0; a.aim = null; striking++; a.attacks++;
             a.side = 1;                          // a rush always comes from ahead, where he can see it coming
             sound.angelCry();
-          } else if (dist < NAVE_STRIKE_RANGE) {
-            a.state = 'windup'; a.t = 0; striking++; a.attacks++;
-            sound.swordRing();
+          } else {
+            a.state = 'approach'; a.t = 0; striking++; a.attacks++;   // it moves in to strike
           }
         }
+      } else if (a.state === 'approach') {
+        // it closes in fast from its distance, then raises its sword
+        const ty = a.high && dragon.y > hr * 1.15 ? dragon.y - hr * 0.62 : dragon.y - 8;
+        const tx = dragon.x + a.side * hr * 0.6;
+        a.vx += Math.max(-0.7, Math.min(0.7, (tx - a.x) * 0.03));
+        a.vy += Math.max(-0.7, Math.min(0.7, (ty - a.y) * 0.03));
+        a.sword += (NAVE_SWORD_REST - a.sword) * 0.1;
+        if (dist < NAVE_STRIKE_RANGE) { a.state = 'windup'; a.t = 0; sound.swordRing(); }
+        else if (a.t > 150) { a.state = 'recover'; a.t = 0; }
       } else if (a.state === 'rushWind') {
         // it draws back with its sword pointed at him, eyes flaring; then it locks its aim (a line of light
         // shows the path), shakes, and charges along that line
         const lockAt = NAVE_RUSH_WIND - NAVE_RUSH_LOCK;
         if (a.t < lockAt) {
-          const tx = dragon.x + a.side * NAVE_RUSH_BACK * (a.high ? 0.75 : 1), ty = a.high && dragon.y > h * 1.15 ? dragon.y - h * 1.2 : dragon.y;   // a high rush dives down at him
+          const tx = Math.min(width - 30, dragon.x + a.side * Math.max(NAVE_RUSH_BACK, naveFarR()) * (a.high ? 0.8 : 1)), ty = a.high && dragon.y > hr * 1.15 ? dragon.y - hr * 1.2 : dragon.y;   // a high rush dives down at him
           a.vx += Math.max(-0.5, Math.min(0.5, (tx - a.x) * 0.02));
           a.vy += Math.max(-0.5, Math.min(0.5, (ty - a.y) * 0.02));
           a.vx *= 0.9; a.vy *= 0.9;
@@ -488,13 +493,13 @@ function updateNave() {
         }
       } else if (a.state === 'windup') {
         // it climbs above him, sword raised, and only strikes once it is up there (from above, down through him)
-        const ty = dragon.y - h * 0.62, tx = dragon.x + a.side * h * 0.55;
+        const ty = dragon.y - hr * 0.62, tx = dragon.x + a.side * hr * 0.55;
         a.vx *= 0.9; a.vy *= 0.9;
         a.vx += Math.max(-0.16, Math.min(0.16, (tx - a.x) * 0.006));
         a.vy += Math.max(-0.22, Math.min(0.22, (ty - a.y) * 0.01));
         const u = Math.min(1, a.t / (NAVE_WINDUP * 0.7));
         a.sword = NAVE_SWORD_REST + (NAVE_SWORD_UP - NAVE_SWORD_REST) * (1 - Math.pow(1 - u, 2));
-        const above = a.y < dragon.y - h * 0.38;
+        const above = a.y < dragon.y - hr * 0.38;
         if (a.t >= NAVE_WINDUP && above) {
           a.state = 'swing'; a.t = 0; a.struck = false;
           const d = Math.max(1, dist);
@@ -518,12 +523,17 @@ function updateNave() {
         }
         if (a.t >= NAVE_SWING) { a.state = 'recover'; a.t = 0; }
       } else if (a.state === 'recover') {
-        // after every attack it backs off: away from him and up, before it comes again
-        const dx = a.x - dragon.x, dy = a.y - dragon.y, d = Math.max(1, Math.hypot(dx, dy));
-        a.vx *= 0.94; a.vy *= 0.94;
-        if (a.t < NAVE_RECOVER * 0.7 && d < h * 2.4) { a.vx += dx / d * 0.32; a.vy += dy / d * 0.22 - 0.08; }
+        // after every attack it pulls right back: far off to one side of him and up, before it comes again
+        const R = Math.min(width * 0.55, 380);
+        let side = a.x >= dragon.x ? 1 : -1;
+        if (dragon.x + side * R > width - 30 || dragon.x + side * R < 30) side = -side;
+        const tx = Math.max(40, Math.min(width - 40, dragon.x + side * R));
+        const ty = Math.max(h * 0.6, Math.min(gY - h * 0.6, dragon.y - 120));
+        a.vx *= 0.92; a.vy *= 0.92;
+        a.vx += Math.max(-0.6, Math.min(0.6, (tx - a.x) * 0.02));
+        a.vy += Math.max(-0.5, Math.min(0.5, (ty - a.y) * 0.02));
         a.sword += (NAVE_SWORD_REST - a.sword) * 0.08;
-        if (a.t >= NAVE_RECOVER) { a.high = Math.random() < 0.5; a.state = 'chase'; a.t = 0; a.cool = 70 + hash2(a.seed, N.t) * 60; a.side = naveSideFor(a); }
+        if (a.t >= NAVE_RECOVER) { a.high = Math.random() < 0.5; a.state = 'chase'; a.t = 0; a.cool = 90 + hash2(a.seed, N.t) * 60; a.side = naveSideFor(a); }
       } else if (a.state === 'cinder') {      // burning to cinders: it slows, blackens and crumbles into ash
         a.vx *= 0.9; a.vy = a.vy * 0.9 + 0.05;
         const u = a.t / NAVE_CINDER_FRAMES;
@@ -543,39 +553,35 @@ function updateNave() {
       N.angels.forEach(b => {
         if (b === a || a.state === 'rush' || b.state === 'statue' || b.state === 'wake') return;
         const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy);
-        if (d > 0 && d < h * 0.9) { a.vx += dx / d * 0.25; a.vy += dy / d * 0.25; }
+        if (d > 0 && d < hr * 0.9) { a.vx += dx / d * 0.25; a.vy += dy / d * 0.25; }
       });
-      const sp = Math.hypot(a.vx, a.vy), cap = a.state === 'swing' ? 8 : (a.state === 'rush' ? NAVE_RUSH_SPEED : (a.state === 'flee' ? 20 : maxSpd));
+      const sp = Math.hypot(a.vx, a.vy), cap = a.state === 'swing' ? 8 : (a.state === 'rush' ? NAVE_RUSH_SPEED : (a.state === 'flee' ? 20 : (a.state === 'recover' ? 5 : (a.state === 'approach' ? 6 : maxSpd))));
       if (sp > cap) { a.vx *= cap / sp; a.vy *= cap / sp; }
       a.x += a.vx; a.y += a.vy;
       if (a.state !== 'flee') {
         a.y = Math.max(h * 0.55, Math.min(gY - h * 0.5, a.y));
-        if (a.state !== 'rush') a.x = Math.max(-40, Math.min(width + 40, a.x));
+        if (a.state !== 'rush') a.x = Math.max(-h * 0.2, Math.min(width + h * 0.2, a.x));
       }
     }
 
-    // his fire: cracks the stone, enough shatters it (a statue hit by fire wakes)
+    // his fire: the angels are fireproof, but it wakes a statue
     if (a.state !== 'flee' && a.state !== 'cinder') {
       let hits = 0;
       flames.forEach(f => {
         const dx = (f.x - a.x) / (h * 0.3), dy = (f.y - a.y) / (h * 0.55);
         if (dx * dx + dy * dy < 1) hits++;
       });
-      if (hits) {
-        a.hp -= hits * NAVE_BURN;
-        a.hitFlash = 4;
-        a.burn = Math.min(1, a.burn + 0.06 * hits);
-        if (a.state !== 'statue' && a.state !== 'wake') a.vx += 0.12 * hits;
+      if (hits) {             // fireproof: his fire only glances off the marble (and wakes a statue)
         if (a.state === 'statue' && naveAwakeCount() < naveMaxAwake()) naveWake(a);
         if (Math.random() < 0.3) particles.push({ x: a.x + (Math.random() - 0.5) * 20, y: a.y + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random(), size: 2 + Math.random() * 2, life: 18, color: Math.random() < 0.5 ? '#ffcf5a' : '#cfc6b4' });
-        if (a.hp <= 0) naveShatter(a);
       }
     }
   });
-  N.angels = N.angels.filter(a => !a.dead && !(a.state === 'statue' && a.x < -80));
+  N.angels = N.angels.filter(a => !a.dead && !(a.state === 'statue' && a.x < -NAVE_ANGEL_H * 0.6));
 
   updateNaveBanners();
-  if (N.burnedDown && N.t % 9 === 0) {   // burning beams and stone falling from the vault
+  if (N.inferno) N.inferno++;
+  if (N.inferno && N.t % 9 === 0) {   // burning beams and stone falling from the vault
     N.chunks.push({ x: Math.random() * width, y: -10, vx: (Math.random() - 0.5) * 2 - speed * 0.3, vy: 1 + Math.random() * 2, s: 8 + Math.random() * 16,
       rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.2, life: 120, color: Math.random() < 0.5 ? '#3a2a20' : '#5a4232', big: true, seed: Math.random() * 100, fire: true });
   }
@@ -592,7 +598,7 @@ function updateNave() {
   if (N.distAcc >= 240) { N.distAcc -= 240; addScore(1); }
 
   // the end: light floods the nave, the angels fall still, and he is out over level 5 again
-  if (!N.ending && N.time >= NAVE_LEN) naveStartEnding(false);
+  if (!N.ending && N.time >= NAVE_LEN) naveStartEnding(N.inferno > 0);
   if (N.ending) {
     N.ending++;
     const E = naveExitGeom();

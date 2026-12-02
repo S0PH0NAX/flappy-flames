@@ -1422,6 +1422,6 @@ function drawCathedralBackdrop() {
   if (!c || currentLevel !== 5) return;
   const s = height / 820;
   const x0 = c.x + CATH_W - 8;
-  if (x0 > width + 10 || x0 + 600 * s < 0) return;
+  if (x0 > width + 10 || x0 + cathBackdropLen() < 0) return;
   drawCathExterior(x0, height - groundHeight, s, { dim: 0.32 });
 }

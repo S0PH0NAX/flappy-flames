@@ -64,6 +64,8 @@ function cathSolidAt(c, g, px, py) {
 // The spire comes in level 2 (the rest) and level 5 (the nave).
 function cathTowerLevel() { return (currentLevel === 2 || currentLevel === 5) && !inPrologue(); }
 function cathTowerAt() { return currentLevel === 5 ? CATH5_AT : CATH_AT; }
+// Level 5 draws the rest of the cathedral behind its spire (drawCathedralBackdrop), this far past the tower.
+function cathBackdropLen() { return currentLevel === 5 ? 600 * height / 820 : 0; }
 
 // Normal towers hold back so the cathedral has the sky to itself.
 function cathedralBlocksSpawn() {
@@ -88,7 +90,7 @@ function updateCathedralTower(shift) {
   const c = cathedral;
   if (!c) return;
   c.x -= shift;
-  if (c.x + CATH_W < -160) { cathedral = null; return; }
+  if (c.x + CATH_W + cathBackdropLen() < -160) { cathedral = null; return; }   // gone only once the whole building is off screen
   if (c.broken || khaleesiMounted) return;
 
   const g = cathedralGeom(c);
