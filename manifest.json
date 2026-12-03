@@ -56,6 +56,11 @@
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Take a noble's head"
-    }
+    },
+    { "src": "screenshot6.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Battle the angels in a burning cathedral" },
+    { "src": "screenshot7.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Clement calls on the Angel that Weeps" },
+    { "src": "screenshot8.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Bargain with Brown Jenkins" },
+    { "src": "screenshot9.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Parley with Queen Seluna of the drow" },
+    { "src": "screenshot10.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Burn the breeding pool of the Angel that Weeps" }
   ]
 }

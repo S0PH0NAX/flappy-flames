@@ -111,7 +111,7 @@ This inlines `src/style.css` and `src/js/*.js` (in `index.html` order) into `kha
 - Repo: `S0PH0NAX/flappy-flames` (public), branch `main`. GitHub Pages serves `index.html` from the repo root at https://s0ph0nax.github.io/flappy-flames/.
 - Commit identity is set per repo to the GitHub noreply address. Don't use a personal email.
 - `.gitignore` keeps out `*.keystore`/`*.jks`, `archive/`, `.claude/` and `.DS_Store`. Never commit a signing key; the repo is public.
-- PWA files at the root: `manifest.json` (icon is `assets/images/icon.png`), `sw.js` (network-first, cache `flappy-flame-v5`; bump it when icons or art change), `screenshot1-5.png` (1080×1920 store shots: tower fire, Sarai rides, boss, festival, noble; old ones in `archive/store-listing/old-screenshots/`), `.well-known/assetlinks.json` (holds the old signing-key fingerprint; replace it when a new keystore is made).
+- PWA files at the root: `manifest.json` (icon is `assets/images/icon.png`), `sw.js` (network-first, cache `flappy-flame-v5`; bump it when icons or art change), `screenshot1-10.png` (1080×1920 store shots: tower fire, Sarai rides, boss, festival, noble, then the angel battle in the burning nave, Clement's change, Brown Jenkins' bargain, Queen Seluna's parley, the burning lake; 6-10 were rendered at 360×640 with the canvas at 3x and saved straight from the canvas, so they have no HUD; old ones in `archive/store-listing/old-screenshots/`), `.well-known/assetlinks.json` (holds the old signing-key fingerprint; replace it when a new keystore is made).
 
 ## Naming
 
