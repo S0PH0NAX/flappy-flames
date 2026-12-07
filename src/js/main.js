@@ -170,6 +170,15 @@
         updateLevelBadgeUI();
         checkLevelProgression();
 
+        // level 4: once the knights warning has passed, Sarai warns about the archers
+        if (currentLevel === 4) {
+          if (levelTimerSeconds < 1) l4ArcherWarned = false;
+          else if (!l4ArcherWarned && levelTimerSeconds >= 7 && khaleesiBannerTimer <= 0) {
+            l4ArcherWarned = true;
+            showKhaleesiBanner('Archers on the battlements, Cyndraxx! Keep moving or their arrows will find you!', 260);
+          }
+        }
+
         const worldSpeedMult = khaleesiMounted ? 2.2 : 1.0;
         const scrollSpeed = getLevelScrollSpeed();
         backgroundParallaxX += 0.4 * worldSpeedMult;

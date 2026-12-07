@@ -124,6 +124,7 @@
 
     let currentLevel = 1;
     let levelTimerSeconds = 0;
+    let l4ArcherWarned = false;   // Sarai's archer warning on level 4 (main.js) plays once per run of the level
     const LEVEL_DURATIONS = {
       1: 90,
       2: 180,

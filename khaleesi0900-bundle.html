@@ -512,6 +512,7 @@
 
     let currentLevel = 1;
     let levelTimerSeconds = 0;
+    let l4ArcherWarned = false;   // Sarai's archer warning on level 4 (main.js) plays once per run of the level
     const LEVEL_DURATIONS = {
       1: 90,
       2: 180,
@@ -9590,7 +9591,8 @@ totalCharCount = PRO_INVITE_TEXT.join('\n').length;   // the opening screen type
 
 const PRO_SCRIPT = {};
 PRO_SCRIPT[PRO_MEADOW] = [
-  { at: 2,  dur: 240, text: 'Feel the sun on your wings, Cyndraxx! Isn\'t our valley beautiful?' },
+  { at: 1,  dur: 260, text: 'Cyndraxx, tap the screen to fly, and press and hold to boost forward!' },
+  { at: 6,  dur: 240, text: 'Feel the sun on your wings, Cyndraxx! Isn\'t our valley beautiful?' },
   { at: 13, dur: 260, text: 'Wildflowers as far as the eye can see... I never tire of this view.' },
   { at: 25, dur: 300, text: 'This valley was meant to live in peace, my love. Every shepherd, every lamb, every child.' },
   { at: 38, dur: 340, text: 'The only reason ever to go to war is to protect the innocent and the vulnerable. Never forget that, Cyndraxx.' },
@@ -9686,6 +9688,7 @@ function startPrologueLevel(lvl) {
     spawnGap: 120, forceNext: lvl === PRO_MEADOW ? 'flock' : 'hut',
     hungry: false, hungryAt: 0, sheepEaten: false, eatenAt: 0, lastNag: 0,
     carried: null, pouch: null,
+    rings: [], petalBits: [], ringGap: 420,
     fadeIn: 40, ending: 0, wall: null, cap: null,
     title: PRO_TITLE_FRAMES
   };
@@ -9900,6 +9903,7 @@ function updatePrologue() {
   proUpdateScript();
   proUpdateSheep(gY);
   proUpdateNotes(shift);
+  proUpdateRings(shift);
 
   // end of the meadow: fade out into the village
   if (currentLevel === PRO_MEADOW) {
@@ -9929,6 +9933,74 @@ function updatePrologue() {
       P.wall.x -= shift;
       if (P.wall.x <= width * 0.6) { P.wall.x = width * 0.6; P.wall.stopped = true; startCapture(); }
     }
+  }
+}
+
+// ---------- flower-petal rings ----------
+// Rings of petals drift through the sky in the meadow and village. Their petals circle slowly round the hoop
+// and it bobs gently. Flying through one scores PRO_PTS_RING with a chime and a burst of petals. They never
+// appear while the festival, the meadow's ending or the castle wall are on, so they stay out of those events.
+// Art: drawProRings() in render-prologue.js (back half behind the dragon, front half over it).
+const PRO_PTS_RING = 50;
+const PRO_RING_R = 54;                // hoop radius (vertical); drawn squashed horizontally, seen at an angle
+const PRO_RING_SQUASH = 0.46;
+const PRO_RING_PETALS = 22;
+const PRO_RING_GAP_MIN = 520, PRO_RING_GAP_MAX = 900;   // world px between rings
+const PRO_RING_COLORS = ['#ff6fae', '#ff9ecf', '#ffffff', '#ffd23f', '#f2569b', '#c77dff', '#ff8fa3'];
+
+function proRingsAllowed() {
+  const P = pro;
+  return P.ending === 0 && !P.wall && !(P.fest && !P.fest.done) && levelTimerSeconds > 3;
+}
+
+function proUpdateRings(shift) {
+  const P = pro;
+  if (!P.rings) { P.rings = []; P.petalBits = []; P.ringGap = 420; }
+  if (proRingsAllowed()) {
+    P.ringGap -= shift;
+    if (P.ringGap <= 0) {
+      P.ringGap = proRand(PRO_RING_GAP_MIN, PRO_RING_GAP_MAX);
+      const top = 110 + PRO_RING_R;
+      const bottom = Math.max(top + 20, Math.min(height * 0.62, proGroundY(width) - 130 - PRO_RING_R));
+      const c1 = proPick(PRO_RING_COLORS); let c2 = proPick(PRO_RING_COLORS);
+      while (c2 === c1) c2 = proPick(PRO_RING_COLORS);
+      const colors = [c1, c2];
+      P.rings.push({ x: width + 70, baseY: proRand(top, bottom), y: 0, t: 0, phase: proRand(0, 6.28),
+        spin: proRand(0, 6.28), dir: Math.random() < 0.5 ? 1 : -1, colors: colors,
+        side: 1, got: 0, missed: false });
+    }
+  }
+  P.rings.forEach(r => {
+    r.t++;
+    r.x -= shift;
+    r.spin += 0.012 * r.dir;                              // the petals circle slowly round the hoop
+    r.y = r.baseY + Math.sin(r.t * 0.018 + r.phase) * 16; // and the whole ring bobs on the breeze
+    if (r.got > 0) { r.got++; return; }
+    const side = r.x > dragon.x ? 1 : -1;
+    if (side < 0 && r.side > 0 && !r.missed) {
+      if (Math.abs(dragon.y - r.y) < PRO_RING_R * 0.8) proCollectRing(r);
+      else r.missed = true;
+    }
+    r.side = side;
+  });
+  P.rings = P.rings.filter(r => r.x > -90 && r.got < 40);
+  P.petalBits.forEach(b => {
+    b.x += b.vx - shift * 0.6; b.y += b.vy;
+    b.vx *= 0.97; b.vy = b.vy * 0.97 + 0.035;
+    b.rot += b.vr; b.life--;
+  });
+  P.petalBits = P.petalBits.filter(b => b.life > 0);
+}
+
+function proCollectRing(r) {
+  r.got = 1;
+  proScore(PRO_PTS_RING, 'PETALS', r.x, r.y - PRO_RING_R - 10, '#ff9ecf');
+  playSingChime();
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, sp = proRand(1, 3.6);
+    pro.petalBits.push({ x: r.x + Math.cos(a) * PRO_RING_R * PRO_RING_SQUASH, y: r.y + Math.sin(a) * PRO_RING_R,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8, rot: a, vr: proRand(-0.15, 0.15),
+      color: proPick(PRO_RING_COLORS), life: Math.floor(proRand(45, 80)), max: 80 });
   }
 }
 
@@ -11229,11 +11301,79 @@ function drawProEnts() {
     ctx.fillStyle = '#f1c40f'; ctx.fillRect(pch.x - 2, pch.y - 2, 4, 4);
     ctx.fillStyle = '#fff3a0'; ctx.fillRect(pch.x - 1, pch.y - 1, 1, 1);
   }
+  drawProRings(false);   // far half of the petal rings, behind the dragon
+}
+
+// Flower-petal rings (prologue.js, proUpdateRings). The hoop is drawn in two halves so Cyndraxx flies
+// through it: front=false is the far half (drawn before the dragon), front=true the near half (after it).
+function drawProRings(front) {
+  if (!pro || !pro.rings) return;
+  ctx.save();
+  pro.rings.forEach(r => {
+    if (r.x < -80 || r.x > width + 90) return;
+    const fade = r.got > 0 ? Math.max(0, 1 - r.got / 40) : (r.missed ? 0.75 : 1);
+    const grow = r.got > 0 ? 1 + r.got * 0.025 : 1;
+    const R = PRO_RING_R * grow, rx = R * PRO_RING_SQUASH;
+    // a soft glowing hoop line under the petals
+    ctx.globalAlpha = fade * (front ? 0.7 : 0.45);
+    ctx.strokeStyle = front ? 'rgba(255,225,240,0.95)' : 'rgba(255,190,220,0.85)';
+    ctx.lineWidth = front ? 4 : 3;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, rx, R, 0, front ? -Math.PI / 2 : Math.PI / 2, front ? Math.PI / 2 : Math.PI * 1.5);
+    ctx.stroke();
+    // the petals, circling the hoop
+    for (let i = 0; i < PRO_RING_PETALS; i++) {
+      const a = r.spin + i / PRO_RING_PETALS * Math.PI * 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      if ((c >= 0) !== front) continue;                 // near side (right) in front, far side behind
+      const px = r.x + c * rx, py = r.y + s * R;
+      const depth = 0.75 + 0.25 * c;                     // far petals a little smaller and dimmer
+      ctx.globalAlpha = fade * (0.6 + 0.4 * depth);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(a + Math.PI / 2 + Math.sin(r.t * 0.05 + i) * 0.3);   // along the hoop, with a little flutter
+      if (i % 4 === 3) {                                  // a little green leaf every few petals
+        ctx.fillStyle = '#5fae4a';
+        ctx.beginPath(); ctx.ellipse(0, 0, 6 * depth, 2.6 * depth, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = r.colors[i % 2];
+        ctx.strokeStyle = 'rgba(150,40,90,0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.ellipse(0, 0, 9 * depth, 4.6 * depth, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath(); ctx.ellipse(-2 * depth, -1 * depth, 3.6 * depth, 1.4 * depth, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // a few twinkles on the near side
+    if (front && r.got === 0) {
+      ctx.fillStyle = '#fffbe6';
+      for (let k = 0; k < 3; k++) {
+        const a = r.t * 0.03 + k * 2.1;
+        const tw = 0.5 + 0.5 * Math.sin(r.t * 0.15 + k * 1.7);
+        ctx.globalAlpha = fade * tw * 0.9;
+        ctx.beginPath(); ctx.arc(r.x + Math.abs(Math.cos(a)) * rx, r.y + Math.sin(a) * R, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  });
+  // loose petals from collected rings, fluttering down
+  if (front) {
+    pro.petalBits.forEach(b => {
+      ctx.globalAlpha = Math.min(1, b.life / 30);
+      ctx.save();
+      ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+  }
+  ctx.restore();
 }
 
 // title card and fades during the prologue levels
 function drawProOverlay() {
   if (!pro) return;
+  drawProRings(true);
   if (festStory()) { drawFestStory(); return; }
   if (pro.title > 0) {
     const t = PRO_TITLE_FRAMES - pro.title;
@@ -13595,7 +13735,7 @@ const BF_DRAW_AT = 205;          // ...draws his bow
 const BF_FIRE_AT = 245;          // ...and fires
 const BF_STORY_DELAY = 20;       // frames after the arrow strikes before the storybook picture comes up
 const BF_STORY_FRAMES = 300;     // how long the picture stays (the scene behind it is paused; can't be skipped)
-const BF_STORY_CAPTION = 'The arrow found his heart, and the chain held fast.';
+const BF_STORY_CAPTION = 'The arrow found Cyndraxx\'s heart, and the chain held fast.';
 const deathArrowImg = new Image(); deathArrowImg.src = 'assets/images/deatharrow.jpg';
 
 let bossFall = null;
@@ -19124,6 +19264,15 @@ function seluPortrait() {
         levelTimerSeconds += (1 / 60);
         updateLevelBadgeUI();
         checkLevelProgression();
+
+        // level 4: once the knights warning has passed, Sarai warns about the archers
+        if (currentLevel === 4) {
+          if (levelTimerSeconds < 1) l4ArcherWarned = false;
+          else if (!l4ArcherWarned && levelTimerSeconds >= 7 && khaleesiBannerTimer <= 0) {
+            l4ArcherWarned = true;
+            showKhaleesiBanner('Archers on the battlements, Cyndraxx! Keep moving or their arrows will find you!', 260);
+          }
+        }
 
         const worldSpeedMult = khaleesiMounted ? 2.2 : 1.0;
         const scrollSpeed = getLevelScrollSpeed();

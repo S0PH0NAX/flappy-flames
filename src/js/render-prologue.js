@@ -766,11 +766,79 @@ function drawProEnts() {
     ctx.fillStyle = '#f1c40f'; ctx.fillRect(pch.x - 2, pch.y - 2, 4, 4);
     ctx.fillStyle = '#fff3a0'; ctx.fillRect(pch.x - 1, pch.y - 1, 1, 1);
   }
+  drawProRings(false);   // far half of the petal rings, behind the dragon
+}
+
+// Flower-petal rings (prologue.js, proUpdateRings). The hoop is drawn in two halves so Cyndraxx flies
+// through it: front=false is the far half (drawn before the dragon), front=true the near half (after it).
+function drawProRings(front) {
+  if (!pro || !pro.rings) return;
+  ctx.save();
+  pro.rings.forEach(r => {
+    if (r.x < -80 || r.x > width + 90) return;
+    const fade = r.got > 0 ? Math.max(0, 1 - r.got / 40) : (r.missed ? 0.75 : 1);
+    const grow = r.got > 0 ? 1 + r.got * 0.025 : 1;
+    const R = PRO_RING_R * grow, rx = R * PRO_RING_SQUASH;
+    // a soft glowing hoop line under the petals
+    ctx.globalAlpha = fade * (front ? 0.7 : 0.45);
+    ctx.strokeStyle = front ? 'rgba(255,225,240,0.95)' : 'rgba(255,190,220,0.85)';
+    ctx.lineWidth = front ? 4 : 3;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, rx, R, 0, front ? -Math.PI / 2 : Math.PI / 2, front ? Math.PI / 2 : Math.PI * 1.5);
+    ctx.stroke();
+    // the petals, circling the hoop
+    for (let i = 0; i < PRO_RING_PETALS; i++) {
+      const a = r.spin + i / PRO_RING_PETALS * Math.PI * 2;
+      const c = Math.cos(a), s = Math.sin(a);
+      if ((c >= 0) !== front) continue;                 // near side (right) in front, far side behind
+      const px = r.x + c * rx, py = r.y + s * R;
+      const depth = 0.75 + 0.25 * c;                     // far petals a little smaller and dimmer
+      ctx.globalAlpha = fade * (0.6 + 0.4 * depth);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(a + Math.PI / 2 + Math.sin(r.t * 0.05 + i) * 0.3);   // along the hoop, with a little flutter
+      if (i % 4 === 3) {                                  // a little green leaf every few petals
+        ctx.fillStyle = '#5fae4a';
+        ctx.beginPath(); ctx.ellipse(0, 0, 6 * depth, 2.6 * depth, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = r.colors[i % 2];
+        ctx.strokeStyle = 'rgba(150,40,90,0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.ellipse(0, 0, 9 * depth, 4.6 * depth, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        ctx.beginPath(); ctx.ellipse(-2 * depth, -1 * depth, 3.6 * depth, 1.4 * depth, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // a few twinkles on the near side
+    if (front && r.got === 0) {
+      ctx.fillStyle = '#fffbe6';
+      for (let k = 0; k < 3; k++) {
+        const a = r.t * 0.03 + k * 2.1;
+        const tw = 0.5 + 0.5 * Math.sin(r.t * 0.15 + k * 1.7);
+        ctx.globalAlpha = fade * tw * 0.9;
+        ctx.beginPath(); ctx.arc(r.x + Math.abs(Math.cos(a)) * rx, r.y + Math.sin(a) * R, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  });
+  // loose petals from collected rings, fluttering down
+  if (front) {
+    pro.petalBits.forEach(b => {
+      ctx.globalAlpha = Math.min(1, b.life / 30);
+      ctx.save();
+      ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+  }
+  ctx.restore();
 }
 
 // title card and fades during the prologue levels
 function drawProOverlay() {
   if (!pro) return;
+  drawProRings(true);
   if (festStory()) { drawFestStory(); return; }
   if (pro.title > 0) {
     const t = PRO_TITLE_FRAMES - pro.title;

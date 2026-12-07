@@ -45,7 +45,8 @@ totalCharCount = PRO_INVITE_TEXT.join('\n').length;   // the opening screen type
 
 const PRO_SCRIPT = {};
 PRO_SCRIPT[PRO_MEADOW] = [
-  { at: 2,  dur: 240, text: 'Feel the sun on your wings, Cyndraxx! Isn\'t our valley beautiful?' },
+  { at: 1,  dur: 260, text: 'Cyndraxx, tap the screen to fly, and press and hold to boost forward!' },
+  { at: 6,  dur: 240, text: 'Feel the sun on your wings, Cyndraxx! Isn\'t our valley beautiful?' },
   { at: 13, dur: 260, text: 'Wildflowers as far as the eye can see... I never tire of this view.' },
   { at: 25, dur: 300, text: 'This valley was meant to live in peace, my love. Every shepherd, every lamb, every child.' },
   { at: 38, dur: 340, text: 'The only reason ever to go to war is to protect the innocent and the vulnerable. Never forget that, Cyndraxx.' },
@@ -141,6 +142,7 @@ function startPrologueLevel(lvl) {
     spawnGap: 120, forceNext: lvl === PRO_MEADOW ? 'flock' : 'hut',
     hungry: false, hungryAt: 0, sheepEaten: false, eatenAt: 0, lastNag: 0,
     carried: null, pouch: null,
+    rings: [], petalBits: [], ringGap: 420,
     fadeIn: 40, ending: 0, wall: null, cap: null,
     title: PRO_TITLE_FRAMES
   };
@@ -355,6 +357,7 @@ function updatePrologue() {
   proUpdateScript();
   proUpdateSheep(gY);
   proUpdateNotes(shift);
+  proUpdateRings(shift);
 
   // end of the meadow: fade out into the village
   if (currentLevel === PRO_MEADOW) {
@@ -384,6 +387,74 @@ function updatePrologue() {
       P.wall.x -= shift;
       if (P.wall.x <= width * 0.6) { P.wall.x = width * 0.6; P.wall.stopped = true; startCapture(); }
     }
+  }
+}
+
+// ---------- flower-petal rings ----------
+// Rings of petals drift through the sky in the meadow and village. Their petals circle slowly round the hoop
+// and it bobs gently. Flying through one scores PRO_PTS_RING with a chime and a burst of petals. They never
+// appear while the festival, the meadow's ending or the castle wall are on, so they stay out of those events.
+// Art: drawProRings() in render-prologue.js (back half behind the dragon, front half over it).
+const PRO_PTS_RING = 50;
+const PRO_RING_R = 54;                // hoop radius (vertical); drawn squashed horizontally, seen at an angle
+const PRO_RING_SQUASH = 0.46;
+const PRO_RING_PETALS = 22;
+const PRO_RING_GAP_MIN = 520, PRO_RING_GAP_MAX = 900;   // world px between rings
+const PRO_RING_COLORS = ['#ff6fae', '#ff9ecf', '#ffffff', '#ffd23f', '#f2569b', '#c77dff', '#ff8fa3'];
+
+function proRingsAllowed() {
+  const P = pro;
+  return P.ending === 0 && !P.wall && !(P.fest && !P.fest.done) && levelTimerSeconds > 3;
+}
+
+function proUpdateRings(shift) {
+  const P = pro;
+  if (!P.rings) { P.rings = []; P.petalBits = []; P.ringGap = 420; }
+  if (proRingsAllowed()) {
+    P.ringGap -= shift;
+    if (P.ringGap <= 0) {
+      P.ringGap = proRand(PRO_RING_GAP_MIN, PRO_RING_GAP_MAX);
+      const top = 110 + PRO_RING_R;
+      const bottom = Math.max(top + 20, Math.min(height * 0.62, proGroundY(width) - 130 - PRO_RING_R));
+      const c1 = proPick(PRO_RING_COLORS); let c2 = proPick(PRO_RING_COLORS);
+      while (c2 === c1) c2 = proPick(PRO_RING_COLORS);
+      const colors = [c1, c2];
+      P.rings.push({ x: width + 70, baseY: proRand(top, bottom), y: 0, t: 0, phase: proRand(0, 6.28),
+        spin: proRand(0, 6.28), dir: Math.random() < 0.5 ? 1 : -1, colors: colors,
+        side: 1, got: 0, missed: false });
+    }
+  }
+  P.rings.forEach(r => {
+    r.t++;
+    r.x -= shift;
+    r.spin += 0.012 * r.dir;                              // the petals circle slowly round the hoop
+    r.y = r.baseY + Math.sin(r.t * 0.018 + r.phase) * 16; // and the whole ring bobs on the breeze
+    if (r.got > 0) { r.got++; return; }
+    const side = r.x > dragon.x ? 1 : -1;
+    if (side < 0 && r.side > 0 && !r.missed) {
+      if (Math.abs(dragon.y - r.y) < PRO_RING_R * 0.8) proCollectRing(r);
+      else r.missed = true;
+    }
+    r.side = side;
+  });
+  P.rings = P.rings.filter(r => r.x > -90 && r.got < 40);
+  P.petalBits.forEach(b => {
+    b.x += b.vx - shift * 0.6; b.y += b.vy;
+    b.vx *= 0.97; b.vy = b.vy * 0.97 + 0.035;
+    b.rot += b.vr; b.life--;
+  });
+  P.petalBits = P.petalBits.filter(b => b.life > 0);
+}
+
+function proCollectRing(r) {
+  r.got = 1;
+  proScore(PRO_PTS_RING, 'PETALS', r.x, r.y - PRO_RING_R - 10, '#ff9ecf');
+  playSingChime();
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, sp = proRand(1, 3.6);
+    pro.petalBits.push({ x: r.x + Math.cos(a) * PRO_RING_R * PRO_RING_SQUASH, y: r.y + Math.sin(a) * PRO_RING_R,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8, rot: a, vr: proRand(-0.15, 0.15),
+      color: proPick(PRO_RING_COLORS), life: Math.floor(proRand(45, 80)), max: 80 });
   }
 }
 

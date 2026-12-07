@@ -13,7 +13,7 @@ const BF_DRAW_AT = 205;          // ...draws his bow
 const BF_FIRE_AT = 245;          // ...and fires
 const BF_STORY_DELAY = 20;       // frames after the arrow strikes before the storybook picture comes up
 const BF_STORY_FRAMES = 300;     // how long the picture stays (the scene behind it is paused; can't be skipped)
-const BF_STORY_CAPTION = 'The arrow found his heart, and the chain held fast.';
+const BF_STORY_CAPTION = 'The arrow found Cyndraxx\'s heart, and the chain held fast.';
 const deathArrowImg = new Image(); deathArrowImg.src = 'assets/images/deatharrow.jpg';
 
 let bossFall = null;
