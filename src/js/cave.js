@@ -362,15 +362,40 @@ function updateCaveWebs(C) {
 }
 
 // ---- climbing back to the surface ----
-function startSurfaceScene() {
+// He claws up a shaft through rock, then soil and roots, and at SURFACE_BURST bursts out of a hillside into
+// level 4's night: earth, stones and clods of turf fly, dust rolls out of the hole, and the hill, the hole and
+// the debris scroll away with the world (surface.sx) as he flies on. fromPool: the breeding pool's ending has
+// already shown the climb (its white fade), so it starts at the burst.
+const SURFACE_BURST = 270;
+function startSurfaceScene(fromPool) {
   resetCave();
   flames = []; particles = []; floatingTexts = [];
   currentLevel = 4;
   levelTimerSeconds = 0;
   state = 'SURFACE';
-  surface = { t: 0, typed: 0, clock: 0 };
+  surface = { t: fromPool ? SURFACE_BURST - 1 : 0, typed: 0, clock: 0, sx: 0, v: 0, burst: false, shake: 0,
+    debris: [], puffs: [], white: !!fromPool };
   dragon.wingState = 1;
   invulnerableTimer = 0;
+}
+// the hill he bursts out of, in world x (screen x + surface.sx): a broad rise on the left of the screen
+function surfaceHillY(wx) {
+  const gY = height - groundHeight, hc = width * 0.18, hw = width * 0.62, Hh = height * 0.3;
+  const d = (wx - hc) / hw;
+  if (Math.abs(d) >= 1) return gY;
+  return gY - Hh * (0.5 + 0.5 * Math.cos(Math.PI * d)) + (hash2(Math.floor(wx / 23), 81) - 0.5) * 4;
+}
+function surfaceBreach() { const wx = width * 0.18 + width * 0.62 * 0.3; return { wx: wx, y: surfaceHillY(wx) }; }
+function surfaceBurst() {
+  const S = surface, b = surfaceBreach();
+  S.burst = true; S.shake = 12;
+  sound.collapseBoom(); sound.towerDestroy();
+  for (let i = 0; i < 46; i++) {
+    const a = -Math.PI * (0.15 + Math.random() * 0.75), sp = 3 + Math.random() * 9;
+    const kind = i % 4 === 0 ? 'turf' : i % 3 === 0 ? 'stone' : 'earth';
+    S.debris.push({ wx: b.wx + (Math.random() - 0.5) * 30, y: b.y - Math.random() * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, s: kind === 'stone' ? 4 + Math.random() * 8 : 3 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, kind: kind });
+  }
+  for (let i = 0; i < 14; i++) S.puffs.push({ wx: b.wx + (Math.random() - 0.5) * 50, y: b.y - Math.random() * 30, vx: (Math.random() - 0.3) * 2, vy: -0.4 - Math.random() * 1.2, r: 10 + Math.random() * 16, t: 0, life: 70 + Math.random() * 50 });
 }
 
 const SURFACE_LINE = { say: 'CYN', text: 'The surface at last. Hold on, Sarai. I\'m coming.' };
@@ -381,13 +406,26 @@ function updateSurface() {
   S.t++; S.clock++;
   if (S.t > 330) S.typed = Math.min(SURFACE_LINE.text.length, S.typed + 1.15);
   if (S.t % 11 === 0) { dragon.wingState = 1; if (S.t < 300) sound.flap(); }
-  if (S.t > 260) backgroundParallaxX += 1.2;
+  if (S.t >= SURFACE_BURST) {
+    if (!S.burst) surfaceBurst();
+    // the world starts moving as he flies on: the hill and everything on it scroll, the sky behind more slowly
+    S.v = Math.min(2.8, S.v + 0.04);
+    S.sx += S.v;
+    backgroundParallaxX += S.v * 0.45;
+    if (S.shake > 0) S.shake *= 0.9;
+    const b = surfaceBreach();
+    if (S.t - SURFACE_BURST < 140 && S.t % 5 === 0) S.puffs.push({ wx: b.wx + (Math.random() - 0.5) * 20, y: b.y - 6, vx: (Math.random() - 0.5) * 0.6, vy: -0.6 - Math.random() * 0.6, r: 8 + Math.random() * 8, t: 0, life: 80 });
+    S.debris.forEach(d => { d.wx += d.vx; d.y += d.vy; d.vy += 0.35; d.vx *= 0.995; d.r += d.vr; });
+    S.debris = S.debris.filter(d => d.y < height + 20);
+    S.puffs.forEach(p => { p.wx += p.vx; p.y += p.vy; p.r += 0.35; p.t++; });
+    S.puffs = S.puffs.filter(p => p.t < p.life);
+  }
   if (S.t >= SURFACE_LEN) finishSurface();
 }
 
 function surfaceTap() {
   if (!surface || surface.t < 60) return;
-  if (surface.t < 330) { surface.t = 330; return; }
+  if (surface.t < 330) { if (surface.t < SURFACE_BURST) surface.t = SURFACE_BURST; else surface.t = 330; return; }
   if (surface.typed < SURFACE_LINE.text.length) { surface.typed = SURFACE_LINE.text.length; return; }
   finishSurface();
 }

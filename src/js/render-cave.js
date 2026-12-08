@@ -548,74 +548,120 @@ function drawCaveScene() {
   if (fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, fade) + ')'; ctx.fillRect(0, 0, W, H); }
 }
 
-// ---- the surfacing cutscene: up a shaft toward the light, out of a cave mouth into the night ----
+// ---- the surfacing cutscene: up a shaft through the rock, then soil and roots, then bursting out of a
+// hillside into the night; the hill, the hole and the flying earth scroll away with the world ----
 function drawSurfaceScene() {
   const S = surface;
   if (!S) return;
   const W = width, H = height, t = S.t;
-  if (t < 270) {
-    // climbing the shaft: the walls rush downward, a pale light grows above
+  if (t < SURFACE_BURST) {
+    // climbing the shaft: the walls rush downward; near the top the rock gives way to soil and roots
     ctx.fillStyle = '#04050a';
     ctx.fillRect(0, 0, W, H);
     const up = Math.min(1, t / 230);
-    const lg = ctx.createRadialGradient(W / 2, -H * 0.1, 10, W / 2, -H * 0.1, H * (0.4 + up * 0.9));
-    lg.addColorStop(0, 'rgba(200,230,255,' + (0.2 + up * 0.7) + ')');
-    lg.addColorStop(1, 'rgba(120,160,220,0)');
-    ctx.fillStyle = lg;
-    ctx.fillRect(0, 0, W, H);
-    drawCavernWalls(t, -t * 8, 1 - up * 0.3);
-    const dx = W / 2 + Math.sin(t * 0.05) * 16, dy = H * 0.62 - up * H * 0.15;
+    drawCavernWalls(t, -t * 8, 1);
+    const soil = Math.max(0, (up - 0.55) / 0.45);
+    if (soil > 0) {
+      // the earth above coming down to meet him: dark soil, stones, pale roots reaching down
+      const bandH = H * 0.32 * soil, off = t * 8;
+      const gr = ctx.createLinearGradient(0, 0, 0, bandH + 30);
+      gr.addColorStop(0, '#2a1d12'); gr.addColorStop(0.8, '#1a120b'); gr.addColorStop(1, 'rgba(20,14,9,0)');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, bandH + 30);
+      for (let i = 0; i < 18; i++) {
+        const x = hash2(i, 91) * W, y = ((hash2(i, 92) * H + off) % (bandH + 20));
+        ctx.fillStyle = '#3d3226'; ctx.fillRect(x, y, 3 + hash2(i, 93) * 6, 2 + hash2(i, 94) * 4);
+      }
+      ctx.strokeStyle = '#8a7558'; ctx.lineCap = 'round';
+      for (let k = 0; k < 9; k++) {
+        const x0 = hash2(k, 95) * W, L = (30 + hash2(k, 96) * 70) * soil;
+        ctx.lineWidth = 1 + hash2(k, 97) * 2;
+        ctx.beginPath(); ctx.moveTo(x0, 0);
+        ctx.quadraticCurveTo(x0 + (hash2(k, 98) - 0.5) * 30, bandH * 0.6, x0 + (hash2(k, 99) - 0.5) * 24, bandH + L * 0.4);
+        ctx.stroke();
+      }
+    }
+    const shake = t > 240 ? (Math.random() - 0.5) * (t - 240) * 0.3 : 0;
+    const dx = W / 2 + Math.sin(t * 0.05) * 16 + shake, dy = H * 0.62 - up * H * 0.15;
     drawDragon(dx, dy, -1.15);
-    const flash = Math.max(0, (t - 230) / 40);
-    if (flash > 0) { ctx.fillStyle = 'rgba(225,240,255,' + Math.min(1, flash) + ')'; ctx.fillRect(0, 0, W, H); }
+    // pebbles and grit raining down past him as he claws at the earth
+    if (soil > 0) {
+      ctx.fillStyle = 'rgba(120,100,75,0.8)';
+      for (let i = 0; i < 20 * soil; i++) { const x = hash2(i, 101) * W, y = (hash2(i, 102) * H + t * 14) % H; ctx.fillRect(x, y, 2, 3); }
+    }
     return;
   }
-  // out into the open air (level 4's emerald night sky), bursting from a cave mouth in the hillside
+  // out into the open air (level 4's emerald night sky), bursting out of the hillside
+  ctx.save();
+  if (S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
   drawNightSky();
   drawMoon();
   drawGiantClouds();
   drawParallaxCastleBackground();
-  const gY = height - groundHeight;
+  const gY = height - groundHeight, sx = S.sx;
+  // the hill and the land beyond it, scrolling with the world
   ctx.fillStyle = '#141a14';
+  ctx.beginPath(); ctx.moveTo(-20, H);
+  for (let x = -20; x <= W + 20; x += 8) ctx.lineTo(x, surfaceHillY(x + sx));
+  ctx.lineTo(W + 20, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#2a8f50'; ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(-20, H);
-  ctx.quadraticCurveTo(W * 0.15, gY - H * 0.28, W * 0.48, gY);
-  ctx.lineTo(W + 20, gY); ctx.lineTo(W + 20, H);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#2ecc71';
-  ctx.fillRect(W * 0.46, gY, W * 0.6, 6);
-  // the cave mouth he came out of: a ragged black opening with a rocky rim
-  const mx = W * 0.17, my = gY - H * 0.1, mw = W * 0.09, mh = H * 0.065;
-  ctx.fillStyle = '#2a2a24';
-  ctx.beginPath();
-  for (let i = 0; i <= 16; i++) {
-    const a = Math.PI * (i / 16) + Math.PI;
-    const r = 1.18 + hash2(i, 77) * 0.12;
-    const x = mx + Math.cos(a) * mw * r, y = my + Math.sin(a) * mh * r * 1.1;
-    if (i === 0) ctx.moveTo(x, y + mh * 0.6); else ctx.lineTo(x, y);
+  for (let x = -20; x <= W + 20; x += 8) { const y = surfaceHillY(x + sx) + 1; x > -20 ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.stroke();
+  // grass tufts, stones and bushes along it
+  { const step = 14, i0 = Math.floor(sx / step);
+    for (let i = i0; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      const x = i * step + hash2(i, 103) * 8 - sx, y = surfaceHillY(x + sx);
+      ctx.fillStyle = hash2(i, 104) < 0.5 ? '#2ecc71' : '#239a55';
+      ctx.beginPath(); ctx.moveTo(x - 3, y + 1); ctx.lineTo(x, y - 4 - hash2(i, 105) * 5); ctx.lineTo(x + 3, y + 1); ctx.fill();
+    } }
+  { const step = 120, i0 = Math.floor(sx / step);
+    for (let i = i0 - 1; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (hash2(i, 106) < 0.5) continue;
+      const x = i * step + hash2(i, 107) * 80 - sx, y = surfaceHillY(x + sx), r = 6 + hash2(i, 108) * 10;
+      if (hash2(i, 109) < 0.5) { ctx.fillStyle = '#2b2f2a'; ctx.beginPath(); ctx.ellipse(x, y + 2, r, r * 0.6, 0, Math.PI, 0); ctx.fill(); }
+      else { ctx.fillStyle = '#0f2a18'; [-0.6, 0, 0.6].forEach(o => { ctx.beginPath(); ctx.arc(x + o * r, y - r * 0.4, r * 0.7, 0, Math.PI * 2); ctx.fill(); }); }
+    } }
+  // the hole he tore in it: a ragged dark crater with torn turf at its lip and roots hanging into it
+  const b = surfaceBreach(), bx = b.wx - sx, by = b.y;
+  if (bx > -120) {
+    const hw = W * 0.08, hh = H * 0.045;
+    ctx.fillStyle = '#3a2a1a';
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 2, r = 1.25 + hash2(i, 110) * 0.25; const x = bx + Math.cos(a) * hw * r, y = by + 4 + Math.sin(a) * hh * r; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#050403';
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 2, r = 0.9 + hash2(i, 111) * 0.15; const x = bx + Math.cos(a) * hw * r, y = by + 4 + Math.sin(a) * hh * r; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8a7558'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    for (let k = 0; k < 5; k++) { const x0 = bx - hw * 0.7 + k * hw * 0.35; ctx.beginPath(); ctx.moveTo(x0, by + 4 - hh * 0.6); ctx.quadraticCurveTo(x0 + 3, by + 4, x0 - 2, by + 4 + hh * 0.5); ctx.stroke(); }
+    ctx.fillStyle = '#2ecc71';
+    for (let k = 0; k < 6; k++) { const a = Math.PI + k / 5 * Math.PI, x = bx + Math.cos(a) * hw * 1.3, y = by + 4 + Math.sin(a) * hh * 1.35; ctx.fillRect(x - 4, y - 2, 8, 3); }
   }
-  ctx.lineTo(mx + mw * 1.2, my + mh * 0.7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#020203';
-  ctx.beginPath();
-  for (let i = 0; i <= 16; i++) {
-    const a = Math.PI * (i / 16) + Math.PI;
-    const r = 0.95 + hash2(i, 79) * 0.08;
-    const x = mx + Math.cos(a) * mw * r, y = my + Math.sin(a) * mh * r;
-    if (i === 0) ctx.moveTo(x, y + mh * 0.6); else ctx.lineTo(x, y);
-  }
-  ctx.lineTo(mx + mw, my + mh * 0.6);
-  ctx.closePath();
-  ctx.fill();
-  const u = Math.min(1, (t - 270) / 160);
+  // dust rolling out of the hole
+  S.puffs.forEach(p => {
+    const a = (1 - p.t / p.life) * 0.45;
+    ctx.fillStyle = 'rgba(110,95,75,' + a + ')';
+    ctx.beginPath(); ctx.arc(p.wx - sx, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  });
+  // earth, stones and clods of turf flying
+  S.debris.forEach(d => {
+    ctx.save(); ctx.translate(d.wx - sx, d.y); ctx.rotate(d.r);
+    ctx.fillStyle = d.kind === 'stone' ? '#4a4a44' : d.kind === 'turf' ? '#3a2a1a' : '#4a3522';
+    ctx.fillRect(-d.s / 2, -d.s / 2, d.s, d.s * 0.8);
+    if (d.kind === 'turf') { ctx.fillStyle = '#2ecc71'; ctx.fillRect(-d.s / 2, -d.s / 2 - 2, d.s, 3); }
+    ctx.restore();
+  });
+  // Cyndraxx, out of the hole and away
+  const u = Math.min(1, (t - SURFACE_BURST) / 160);
   const e = 1 - Math.pow(1 - u, 2);
-  const dx = W * 0.17 + (W * 0.42 - W * 0.17) * e;
-  const dy = gY - H * 0.12 - Math.sin(e * Math.PI * 0.6) * H * 0.3 - e * H * 0.05;
-  drawDragon(dx, dy, -0.9 * (1 - e));
-  const wf = Math.max(0, 1 - (t - 270) / 40);
-  if (wf > 0) { ctx.fillStyle = 'rgba(225,240,255,' + wf + ')'; ctx.fillRect(0, 0, W, H); }
+  const x0 = Math.max(bx, -40), y0 = by - 10;
+  const dx = x0 + (W * 0.42 - x0) * e;
+  const dy = y0 + (gY - H * 0.45 - y0) * e - Math.sin(e * Math.PI) * H * 0.06;
+  drawDragon(dx, dy, -1.1 * (1 - e));
+  ctx.restore();
+  const wf = Math.max(0, 1 - (t - SURFACE_BURST) / 40);
+  if (wf > 0) { ctx.fillStyle = S.white ? 'rgba(255,252,238,' + wf + ')' : 'rgba(40,30,20,' + wf * 0.8 + ')'; ctx.fillRect(0, 0, W, H); }
   if (t > 330) drawCathDialogue(SURFACE_LINE, surface);
   const out = Math.max(0, (t - (SURFACE_LEN - 40)) / 40);
   if (out > 0) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, out) + ')'; ctx.fillRect(0, 0, W, H); }

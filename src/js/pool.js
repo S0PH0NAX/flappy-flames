@@ -1,9 +1,10 @@
 // pool.js — the breeding pool beyond Sherazzendar: the boss fight against the spawn of the Angel that Weeps.
 // Reached from the drow queen's LEAD ON (drow.js): at the lake of tears the water heaves and a spawn of the
 // Angel rises, an amorphous mass of pale flesh, weeping eyes and tentacles with a cracked porcelain mask sunk
-// in it (intro steps, state 'POOL'). Queen Seluna dismounts and fights beside him from her rock on the shore
-// (violet lightning, and now and then a ward that turns one blow), while her giant spider Ilythra leaps onto
-// the mass and bites it. The fight itself is state 'PLAYING' with `pool` set: the lake costs a heart (he
+// in it (intro steps, state 'POOL'). The fight is a chase: the spawn backs away through the water on the right
+// half of the screen while the world scrolls past. Queen Seluna runs along the shore at the bottom (violet
+// lightning, a ward that turns one blow, and a levitation spell: she runs across the air leaving rings of
+// light), while her giant spider Ilythra runs beside her and leaps onto the mass to bite it. The fight itself is state 'PLAYING' with `pool` set: the lake costs a heart (he
 // bounces off it), the roof only stops him, and the spawn lashes tentacles up out of the water (bubbles and
 // ripples mark the spot first), spits arcs of weeping slime and, once it is hurt, flings spawnlings at him.
 // His fire burns the body, severs tentacles and pops the slime. When it is down to POOL_SPIDER_DIES_AT the
@@ -32,6 +33,7 @@ const POOL_LINES = {
   s2: 'Ilythra, go! Tear at it! Dragon, burn it while I hold it with the old magic!',
   fight1: 'Ilythra, bite deep!',
   ward: 'My ward is on you, dragon. It will turn one blow.',
+  bind: 'Be still, abomination! Burn it now, dragon, while my chains hold!',
   seized: 'ILYTHRA! Let her go!',
   fury: 'You will pay for her with every drop of you!',
   thinkFire: 'Its flesh burns. Keep the fire on it.',
@@ -40,11 +42,11 @@ const POOL_LINES = {
   m2: 'I was a girl when they brought you to me, no bigger than my hand. Who will carry me now?',
   inf0: 'The water at her feet stirs. A thread of glistening slime slides out of the pool and coils around her wrist.',
   inf1: 'What is... no. No! It is under my skin. I can hear it weeping inside me...',
-  inf2: 'You brought it here, dragon. You and your fire. Burn, surface crawler. BURN!',
+  inf2: 'This vessel is mine. Die now, dragon.',          // the Angel that Weeps, speaking through her
   j1: 'No, little queen. Brown Jenkins thinks not. The dragon belongs to Nyarlathotep until his debt is paid.',
   j2: 'The seed of the Angel that Weeps is in her. Brown Jenkins will call upon his master.',
   narr: 'Something older than the stone looks down through the dark. Nyarlathotep, the Crawling Chaos, does not share what the Angel has touched.',
-  j3: 'It is done. The queen is clean. Remember, dragon: every kindness of Nyarlathotep is added to your debt.',
+  j3: 'It is done. The seed is torn out of her, and Nyarlathotep keeps what he takes. Remember, dragon: every kindness of Nyarlathotep is added to your debt.',
   c1: 'Seluna? Are you yourself?',
   s3: 'I am... myself. I remember a voice that wept and wept, and then something vast that was not afraid of it.',
   s4: 'I will carry Ilythra home. She will lie in state in my palace, and all of Sherazzendar will sing her into the dark.',
@@ -52,6 +54,20 @@ const POOL_LINES = {
   s5: 'Go back to your sky, Cyndraxx. There, above the water, where the roots break the stone. The roof is thin. Break it, and the surface is yours.',
   break: 'He drives himself up into the cracked stone. It gives way.'
 };
+
+// storybook pictures (drawStoryPicture() in render-prologue.js), shown as steps { act: 'story', pic }
+const POOL_STORY = {
+  cast: { src: 'assets/images/seluna_cast.jpg', cap: 'Queen Seluna rose on the old magic of Sherazzendar, and rings of burning glyphs bore her up over the water.' },
+  grief: { src: 'assets/images/seluna_grief.webp', alt: 'assets/images/seluna_grief.jpg', cap: 'Seluna held Ilythra and wept, and would not be comforted.' },
+  slime: { src: 'assets/images/seluna_slime.jpg', cap: 'The weeping slime rose out of the pool and poured over the queen, and the tears of the Angel sank into her skin.' }
+};
+const POOL_STORY_FRAMES = 300;
+// a WebP picture falls back to its JPEG on browsers that can't show WebP (iOS before 14)
+Object.keys(POOL_STORY).forEach(k => {
+  const pic = POOL_STORY[k], im = new Image();
+  if (pic.alt) im.onerror = () => { im.onerror = null; im.src = pic.alt; };
+  im.src = pic.src; pic.img = im;
+});
 
 let pool = null;
 
@@ -63,13 +79,43 @@ function poolMusicOn() { return !!pool && (state === 'PLAYING' || state === 'POO
 // HUD hidden in the cutscenes
 function poolCinematic() { return !!pool && state === 'POOL'; }
 
-function poolLakeY() { return Math.round(height * 0.64); }
-function poolSeluSpot() { return { x: Math.max(26, width * 0.07), y: poolLakeY() - 20 }; }
-function poolSpiderHome() { return { x: Math.max(70, width * 0.19), y: poolLakeY() - 8 }; }
-function poolBodySpot() { return { x: width * 0.31, y: poolLakeY() - 4 }; }    // where the spider's body lies
+// The fight is a chase: the spawn backs away through the water on the right half of the screen while the
+// world scrolls past (P.scroll, speed P.vs), the shore runs along the bottom and Ilythra and Seluna run on it.
+const POOL_SCROLL = 7;              // world scroll per frame in the chase
+const POOL_BIND_EVERY = 780;        // frames between Seluna's restraining spells (600 in her fury)
+const POOL_BIND_FRAMES = 170;       // how long the spawn is held still
+const POOL_BIND_WIND = 34;          // her wind-up before the chains take it
+const POOL_BIND_DMG = 1.5;          // his fire does this much more to it while it is held
+const POOL_SELU_SC = 3.0;           // Seluna's figure scale (taller than Brown Jenkins)
+const POOL_SPIDER_SC = 2.3;         // Ilythra's scale
+const POOL_RING_LIFE = 60;          // frames a ring of her air-running hangs in the air
+// the shore sits just above the bottom button strip (height - groundHeight), the water above it
+function poolShoreY() { return Math.round(height - groundHeight - Math.max(44, height * 0.075)); }   // top of the shore
+function poolLakeY() { return Math.round(Math.min(height * 0.72, poolShoreY() - 80)); }   // the waterline where it all happens
+function poolFarY() { return poolLakeY() - Math.round(Math.max(40, height * 0.08)); }   // the far edge of the water
+function poolFeetY() { const s = poolShoreY(); return Math.round(s + (height - groundHeight - s) * 0.6); }
+function poolSeluSpot() { return { x: Math.max(40, width * 0.1), y: poolFeetY() }; }
+function poolSpiderHome() { return { x: Math.max(110, width * 0.32), y: poolFeetY() }; }
+function poolBodySpot() { return { x: width * 0.4, y: poolFeetY() }; }    // where the spider's body lies
 function poolCrackX() { return width * 0.46; }
-function poolSpawnR() { return Math.max(60, Math.min(width * 0.2, 96, height * 0.16)); }
-function poolSpawnCY() { const S = pool.spawn; return poolLakeY() - S.R * 0.5 * S.rise + S.bob; }
+function poolSpawnRx() { return Math.max(56, Math.min(width * 0.17, 120)); }
+function poolSpawnRy(Rx) { return Math.min((poolLakeY() - height * 0.18) / 1.6, Rx * 3.6); }
+function poolSpawnCY() { const S = pool.spawn; return poolLakeY() + S.Ry * (1 - 1.6 * S.rise) + S.bob; }
+// a point on the spawn's surface or inside it: u across (-1..1 of Rx), v down (-1..1 of Ry); it is wider at
+// the bottom and leans back as it is dragged through the water
+function poolSpawnLean() { return pool.after ? 0 : 0.14 * Math.min(1, pool.vs / POOL_SCROLL); }
+function poolSpawnPt(u, v) {
+  const S = pool.spawn, cy = poolSpawnCY() + S.sink * S.Ry * 1.7;
+  return { x: S.x + u * S.R - v * S.R * poolSpawnLean(), y: cy + v * S.Ry };
+}
+// normalised distance from its middle: < 1 is inside the body
+function poolSpawnDist(px, py, pad) {
+  const S = pool.spawn, cy = poolSpawnCY();
+  const v = (py - cy) / (S.Ry + pad);
+  const w = (S.R + pad) * Math.max(0.5, 1 + 0.22 * Math.max(-1, Math.min(1, v)));
+  const u = (px - S.x + v * S.R * poolSpawnLean()) / w;
+  return Math.hypot(u, v);
+}
 
 // intro: from the drow queen's LEAD ON (the rising and her lines); otherwise (restart, save code) the fight
 function startPool(intro) {
@@ -85,16 +131,18 @@ function startPool(intro) {
   lives = maxLives;                 // every heart refilled for the fight
   isHoldingAction = false;
   holdTimer = 0;
-  const R = poolSpawnR(), home = poolSpiderHome();
+  const R = poolSpawnRx(), home = poolSpiderHome();
   pool = {
     t: 0, clock: 0, fightT: 0, title: 0, shake: 0, fade: intro ? 45 : 30,
-    spawn: { x0: width * 0.76, x: width * 0.76, R: R, rise: intro ? 0 : 1, bob: 0, hp: POOL_HP, flash: 0,
-      swell: 0, burns: [], dead: 0, sink: 0, wail: 0, seed: Math.random() * 100 },
+    scroll: 0, vs: 0, panFrom: 0, panBy: 0, ripples: [], spray: [], rings: [],
+    spawn: { x0: width - R * 0.8, x: width - R * 0.8, R: R, Ry: poolSpawnRy(R), rise: intro ? 0 : 1, bob: 0, hp: POOL_HP, flash: 0,
+      swell: 0, burns: [], dead: 0, sink: 0, wail: 0, seed: Math.random() * 100, lurch: 0, lurchV: 0, lurchCool: 300 },
     selu: { mounted: !!intro, wind: 0, bolt: null, cool: 150, wardCool: 360, fury: false, wardSaid: false,
-      x: poolSeluSpot().x, y: poolSeluSpot().y, kneel: 0, infect: 0, lift: 0, dir: 1, walk: 0, collapse: 0 },
+      x: poolSeluSpot().x, y: poolSeluSpot().y, kneel: 0, infect: 0, lift: 0, dir: 1, walk: 0, collapse: 0,
+      ph: 0, run: false, fly: 'none', ft: 0, alt: 0, flyCool: 360, flyX: 0, bindWind: 0, bindCool: 520 },
     spider: { state: intro ? 'mount' : 'shore', t: 0, x: home.x, y: home.y, vx: 0, vy: 0, wait: 120, ph: 0, dir: 1,
-      ax: 0, ay: 0, T: 0, dead: false, rot: 0 },
-    lashes: [], globs: [], lings: [], rocks: [], atkCool: 120, weep: 0,
+      ax: 0, ay: 0, T: 0, dead: false, rot: 0, wx: 0 },
+    lashes: [], globs: [], lings: [], rocks: [], atkCool: 120, weep: 0, bind: 0,
     ward: 0, wardPop: 0, say: null, thought: null, said: {},
     // the cutscenes (state 'POOL')
     steps: null, i: 0, st: 0, typed: 0, buttons: null,
@@ -121,6 +169,7 @@ function poolIntroSteps() {
     { say: 'SELU', text: POOL_LINES.s1 },
     { act: 'dismount', frames: 80 },
     { say: 'SELU', text: POOL_LINES.s2 },
+    { act: 'story', pic: 'cast', frames: POOL_STORY_FRAMES },
     { act: 'fight' }
   ];
 }
@@ -131,11 +180,13 @@ function poolAfterSteps() {
     { act: 'toBody', frames: 150 },
     { say: 'SELU', text: POOL_LINES.m1, sad: true },
     { say: 'SELU', text: POOL_LINES.m2, sad: true },
+    { act: 'story', pic: 'grief', frames: POOL_STORY_FRAMES },
     { act: 'infect', frames: 200, noSkip: true },
     { say: 'NARR', text: POOL_LINES.inf0 },
+    { act: 'story', pic: 'slime', frames: POOL_STORY_FRAMES },
     { say: 'SELU', text: POOL_LINES.inf1, infected: true },
     { act: 'turn', frames: 110, noSkip: true },
-    { say: 'SELU', text: POOL_LINES.inf2, infected: true },
+    { say: 'ANGEL', text: POOL_LINES.inf2, infected: true },
     { act: 'strike', frames: 70, noSkip: true },
     { act: 'jenkins', frames: 110, noSkip: true },
     { say: 'JENK', text: POOL_LINES.j1 },
@@ -167,6 +218,8 @@ function poolStepBegin() {
   else if (s.act === 'dismount') sound.spiderHiss();
   else if (s.act === 'fight') poolBeginFight();
   else if (s.act === 'die') { sound.spawnWail(1.3); sound.collapseBoom(); }
+  else if (s.act === 'toBody') poolPanToBody();
+  else if (s.act === 'story' && s.pic === 'cast') sound.magicShimmer(1.6, 0.3);
   else if (s.act === 'infect') sound.chainRattle(0.4);
   else if (s.act === 'turn') sound.spawnWail(0.7);
   else if (s.act === 'strike') sound.arcaneBolt(1.2);
@@ -189,6 +242,7 @@ function poolBeginFight() {
   P.spawn.rise = 1;
   P.selu.mounted = false;
   if (P.spider.state === 'mount') { P.spider.state = 'shore'; P.spider.wait = 60; }
+  if (!P.steps && P.vs < POOL_SCROLL * 0.5) P.vs = POOL_SCROLL * 0.5;   // a restart picks the chase up running
   P.title = 230;
   P.fightT = 0;
   P.atkCool = 110;
@@ -224,14 +278,63 @@ function poolHitDragon(fromX) {
 
 function poolSplash(x, n, big) {
   const lakeY = poolLakeY();
-  for (let i = 0; i < n; i++) particles.push({ x: x + (Math.random() - 0.5) * (big ? 40 : 16), y: lakeY - 2, vx: (Math.random() - 0.5) * (big ? 5 : 3), vy: -1.5 - Math.random() * (big ? 5 : 3), size: 2 + Math.random() * 3, life: 18 + Math.random() * 16, color: 'hsl(' + Math.floor(Math.random() * 360) + ',60%,70%)' });
+  for (let i = 0; i < n; i++) poolDrop(x + (Math.random() - 0.5) * (big ? 40 : 16), lakeY - 2, (Math.random() - 0.5) * (big ? 5 : 3) - pool.vs * 0.4, -1.5 - Math.random() * (big ? 5 : 3), 2 + Math.random() * 3);
+  if (big) pool.ripples.push({ wx: x + pool.scroll, t: 0, r0: 10 });
+}
+// a drop of spray: falls back to the water (pool.spray, drawn in render-pool.js)
+function poolDrop(x, y, vx, vy, s, white) {
+  if (pool.spray.length > 260) return;
+  pool.spray.push({ x: x, y: y, vx: vx, vy: vy, s: s, life: 40 + Math.random() * 20, hue: white ? -1 : Math.floor(Math.random() * 360) });
+}
+
+// the moving world: the scroll, the spawn's wake and spray, her rings in the air, the spider's body on the
+// shore. Runs in the fight and in the cutscenes.
+function poolWorldFx() {
+  const P = pool, S = P.spawn, lakeY = poolLakeY();
+  P.scroll += P.vs;
+  const k = Math.min(1, P.vs / POOL_SCROLL);
+  if (S.rise > 0.4 && S.sink < 0.85) {
+    // the water churning round its base, thrown up and left behind; a bow wave piling up behind it
+    const base = poolSpawnPt(0, 0.6);
+    const n = 1 + (k > 0.5 ? 2 : 0) + (S.lurchV > 1 ? 4 : 0);
+    for (let i = 0; i < n; i++) {
+      if (Math.random() > 0.25 + k) continue;
+      const u = (Math.random() - 0.35) * 2.2;
+      poolDrop(S.x + u * S.R, lakeY - 1, -P.vs * (0.4 + Math.random() * 0.5) + u * 0.6, -1.5 - Math.random() * (2 + 4.5 * k), 1.5 + Math.random() * 3, Math.random() < 0.6);
+    }
+    if (Math.random() < 0.6 * k) poolDrop(S.x + S.R * (0.85 + Math.random() * 0.35), lakeY - 2, 1.5 + Math.random() * 2 - P.vs * 0.3, -2.5 - Math.random() * 3.5, 2 + Math.random() * 3, true);
+    if (P.t % (k > 0.3 ? 12 : 30) === 0) P.ripples.push({ wx: base.x + P.scroll + (Math.random() - 0.5) * S.R * 0.6, t: 0, r0: S.R * 0.7 });
+  }
+  P.ripples.forEach(r => r.t++);
+  P.ripples = P.ripples.filter(r => r.t < 110);
+  P.spray.forEach(d => {
+    d.x += d.vx; d.y += d.vy; d.vy += 0.22; d.life--;
+    if (d.y > lakeY + 4 && d.vy > 0) d.life = 0;
+  });
+  P.spray = P.spray.filter(d => d.life > 0);
+  P.rings.forEach(r => r.t++);
+  P.rings = P.rings.filter(r => r.t < POOL_RING_LIFE);
+  const sp = P.spider;
+  if (sp.state === 'dead') sp.x = sp.wx - P.scroll;
+}
+
+// after the spawn sinks the view runs back along the shore to where Ilythra fell; if she fell far behind,
+// her body is brought up just out of sight
+function poolPanToBody() {
+  const P = pool, sp = P.spider, bs = poolBodySpot();
+  P.vs = 0;
+  let cur = sp.wx - P.scroll;
+  if (cur < -width * 0.7 || cur > width + 60) { sp.wx = P.scroll - width * 0.45; cur = -width * 0.45; }
+  P.panFrom = P.scroll; P.panBy = cur - bs.x;
 }
 function poolIchor(x, y, n) {
   for (let i = 0; i < n; i++) particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.7) * 5, size: 2 + Math.random() * 3, life: 16 + Math.random() * 14, color: Math.random() < 0.5 ? '#e9f6ff' : 'hsl(' + (180 + Math.floor(Math.random() * 120)) + ',70%,72%)' });
 }
 
-// ---- the tentacles that lash up out of the water ----
-// phase: warn (bubbles and ripples at the spot), rise, hold (swaying), fall; cut when severed
+// ---- the tentacles that lash out of its side ----
+// They come only from the right: one shoots out of the spawn's left flank, level with where he was, and reaches
+// across the screen past him. phase: warn (the flesh bulges and glows where it will burst out, and a faint line
+// of light shows its path), rise (shooting out), hold (writhing), fall (pulling back); cut when severed
 function poolLashExt(L) {
   if (L.phase === 'warn') return 0;
   if (L.phase === 'rise') return Math.min(1, L.t / POOL_LASH_RISE);
@@ -239,34 +342,44 @@ function poolLashExt(L) {
   if (L.phase === 'fall') return Math.max(0, 1 - L.t / POOL_LASH_FALL);
   return Math.max(0, L.cutAt * (1 - L.t / 18));
 }
+// where it comes out of the body: on the left flank at height L.y
+function poolLashBase(L) {
+  const S = pool.spawn, cy = poolSpawnCY();
+  const v = Math.max(-0.9, Math.min(0.55, (L.y - cy) / S.Ry));
+  return poolSpawnPt(-0.9 * (1 + 0.22 * v), v);
+}
 function poolLashPts(L) {
-  const lakeY = poolLakeY(), k = poolLashExt(L), n = 18, pts = [];
+  const b = poolLashBase(L), k = poolLashExt(L), n = 20, pts = [];
   for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    const x = L.x + Math.sin(u * 3 + pool.t * 0.12 + L.seed) * 14 * u + L.lean * u * u * 46;
-    const y = lakeY + 6 - L.h * k * u;
-    pts.push({ x: x, y: y, r: 15 * (1 - u * 0.8) + 2 });
+    const u = i / n, d = L.len * k * u;
+    const x = b.x - d;
+    const y = b.y + (L.y - b.y) * Math.min(1, u * 4) + Math.sin(u * 5 - pool.t * 0.2 + L.seed) * 12 * u + L.curl * u * u * u * 40;
+    pts.push({ x: x, y: y, r: 16 * (1 - u * 0.8) + 2 });
   }
   return pts;
 }
 function poolAddLash() {
-  const P = pool, S = P.spawn, lakeY = poolLakeY();
-  const x = Math.max(width * 0.12, Math.min(S.x - S.R * 0.9, dragon.x + dragon.vx * 12 + (Math.random() - 0.5) * 30));
-  const h = Math.max(110, Math.min(lakeY - 24, lakeY - dragon.y + 50));   // its tip reaches just above where he was
-  P.lashes.push({ x: x, h: h, phase: 'warn', t: 0, hp: POOL_LASH_HP, seed: Math.random() * 10, lean: dragon.x < x ? -1 : 1, flash: 0, cutAt: 1, hit: false });
+  const P = pool, S = P.spawn, lakeY = poolLakeY(), cy = poolSpawnCY();
+  const y = Math.max(cy - S.Ry * 0.85, Math.min(lakeY - 22, dragon.y + dragon.velocity * 6 + (Math.random() - 0.5) * 20));
+  const L = { x: 0, y: y, len: 0, phase: 'warn', t: 0, hp: POOL_LASH_HP, seed: Math.random() * 10, curl: Math.random() < 0.5 ? -1 : 1, flash: 0, cutAt: 1, hit: false };
+  const b = poolLashBase(L);
+  L.x = b.x;
+  L.len = Math.max(150, Math.min(width * 0.95, b.x - dragon.x + 90));   // reaching well past him
+  P.lashes.push(L);
 }
 
 // ---- the weeping slime it spits from its eyes in arcs ----
+// eyes: [u across, v down, size in Rx], up the whole tall body, clear of the mask and the maw
 function poolSpawnEyes() {
-  return [[-0.45, -0.28, 0.15], [0.12, -0.62, 0.17], [0.42, -0.2, 0.13], [-0.18, 0.06, 0.11], [0.6, -0.5, 0.09], [-0.66, 0.1, 0.1], [0.24, 0.12, 0.12], [-0.08, -0.36, 0.1]];
+  return [[-0.5, -0.16, 0.16], [0.15, -0.72, 0.18], [0.46, -0.14, 0.15], [-0.4, 0.13, 0.13], [0.55, -0.48, 0.11], [-0.5, -0.62, 0.11], [0.45, 0.33, 0.13], [-0.05, -0.9, 0.1], [0.1, 0.05, 0.1]];
 }
 function poolSpit() {
-  const P = pool, S = P.spawn, cy = poolSpawnCY();
+  const P = pool, S = P.spawn;
   const eyes = poolSpawnEyes();
   const n = S.hp < 50 ? 4 : 3;
   for (let i = 0; i < n; i++) {
     const e = eyes[(i * 3 + P.t) % eyes.length];
-    const x = S.x + e[0] * S.R, y = cy + e[1] * S.R;
+    const ep = poolSpawnPt(e[0], e[1]), x = ep.x, y = ep.y;
     const T = 46 + i * 9;
     const tx = dragon.x + (Math.random() - 0.5) * 40 + dragon.vx * 6, ty = dragon.y + (Math.random() - 0.5) * 30;
     P.globs.push({ x: x, y: y, vx: (tx - x) / T, vy: (ty - y - 0.5 * POOL_GLOB_G * T * T) / T, r: 8, hue: Math.random() * 360, life: 240 });
@@ -293,6 +406,10 @@ function updatePool() {
   levelTimerSeconds = P.fightT / 60;
   if (P.t % 20 === 0) updateLevelBadgeUI();
   const lakeY = poolLakeY(), S = P.spawn;
+  // the chase gathers speed as the fight begins; it halts while Seluna's chains hold the spawn
+  if (P.bind > 0) P.vs *= 0.9;
+  else P.vs += (POOL_SCROLL - P.vs) * (P.fightT < 200 ? 0.02 : 0.05);
+  poolWorldFx();
 
   // flight (same as the main game)
   dragon.velocity += dragon.gravity;
@@ -321,7 +438,7 @@ function updatePool() {
     if (state !== 'PLAYING') return;
     dragon.y = lakeY - dragon.size / 2 - 1;
     dragon.velocity = -7.5;
-    poolSplash(dragon.x, 14, true);
+    poolSplash(dragon.x, 18, true);
   }
 
   updatePoolSpawn();
@@ -338,13 +455,32 @@ function updatePool() {
 function updatePoolSpawn() {
   const P = pool, S = P.spawn, lakeY = poolLakeY();
   S.bob = Math.sin(P.t * 0.03) * 4;
-  S.x = S.x0 + Math.sin(P.t * 0.011) * 14;
+  if (P.bind > 0) {
+    // held fast in her chains: no sway, no heave, no attacks; it strains and wails against them
+    P.bind--;
+    S.burns.forEach(b => { b.heat *= 0.985; });
+    if (S.flash > 0) S.flash--;
+    if (S.wail > 0) S.wail--;
+    if (P.bind % 50 === 25) { S.wail = 30; sound.spawnWail(0.5); }
+    if (P.bind === 0) { S.lurchV = 4; sound.chainRattle(0.4); }   // it tears free and lurches away
+    if (poolSpawnDist(dragon.x, dragon.y, dragon.size * 0.3) < 0.92 && dragon.y < lakeY) {
+      if (poolHitDragon(S.x)) dragon.vx = -9; else dragon.vx = Math.min(dragon.vx, -6);
+    }
+    return;
+  }
+  // it backs away through the water: a slow sway, and now and then a heave backward that throws up spray
+  if (--S.lurchCool <= 0) {
+    S.lurchV = 3.2;
+    S.lurchCool = 220 + Math.floor(Math.random() * 200);
+    P.ripples.push({ wx: S.x + P.scroll, t: 0, r0: S.R });
+  }
+  S.lurch += S.lurchV; S.lurchV *= 0.88; S.lurch *= 0.975;
+  S.x = S.x0 + Math.sin(P.t * 0.011) * 14 + S.lurch;
   if (S.flash > 0) S.flash--;
   if (S.wail > 0) S.wail--;
   S.burns.forEach(b => { b.heat *= 0.985; });
-  const cy = poolSpawnCY();
   // touching the mass costs a heart and throws him back
-  if (Math.hypot(dragon.x - S.x, dragon.y - cy) < S.R * 0.9 + dragon.size * 0.3 && dragon.y < lakeY) {
+  if (poolSpawnDist(dragon.x, dragon.y, dragon.size * 0.3) < 0.92 && dragon.y < lakeY) {
     if (poolHitDragon(S.x)) dragon.vx = -9;
     else dragon.vx = Math.min(dragon.vx, -6);
     if (state !== 'PLAYING') return;
@@ -368,9 +504,48 @@ function updatePoolSpawn() {
   }
 }
 
+// her levitation: she casts it on the shore (a sigil under her feet lifts her), runs across the air with a
+// ring of light hanging where each foot fell, throws a bolt from up there, then comes back down to the shore
+function poolSeluAirH() { return Math.max(60, poolFeetY() - (poolLakeY() - height * 0.14)); }
+function updatePoolSeluRun() {
+  const P = pool, U = P.selu, S = P.spawn, home = poolSeluSpot(), airH = poolSeluAirH();
+  U.run = true; U.dir = 1;
+  U.ph += 0.12 + Math.min(P.vs, 4.5) * 0.07;
+  if (U.fly === 'none') {
+    U.x += (home.x - U.x) * 0.05; U.alt = 0;
+    if (--U.flyCool <= 0 && U.wind <= 0) { U.fly = 'cast'; U.ft = 0; sound.magicShimmer(0.8); }
+    return;
+  }
+  U.ft++;
+  if (U.fly === 'cast') {
+    const k = Math.min(1, U.ft / 34);
+    U.alt = airH * k * k * (3 - 2 * k);
+    U.ph -= 0.08;                                     // she slows as the spell takes her
+    if (U.ft >= 34) { U.fly = 'run'; U.ft = 0; U.flyX = Math.min(width * 0.5, S.x - S.R * 1.8); }
+  } else if (U.fly === 'run') {
+    U.ph += 0.1;                                      // running fast now, on nothing
+    U.x += (U.flyX - U.x) * 0.03;
+    U.alt = airH + Math.sin(U.ft * 0.06) * 14;
+    if (U.ft % 7 === 0) {
+      const p = POOL_SELU_SC * 1.25;
+      P.rings.push({ wx: U.x + (Math.sin(U.ph) * 1.3 * p) + P.scroll, y: U.y - U.alt, t: 0 });
+      if (U.ft % 14 === 0) sound.magicShimmer(0.25, 0.15);
+    }
+    if (U.ft === 46 && U.wind <= 0 && !U.bolt) U.wind = 20;   // a bolt from the air
+    if (U.ft >= 130) { U.fly = 'down'; U.ft = 0; }
+  } else if (U.fly === 'down') {
+    const k = Math.min(1, U.ft / 40);
+    U.alt = airH * (1 - k * k);
+    U.x += (home.x - U.x) * 0.04;
+    if (U.ft % 7 === 0 && k < 0.8) P.rings.push({ wx: U.x + P.scroll, y: U.y - U.alt, t: 0 });
+    if (U.ft >= 40) { U.fly = 'none'; U.alt = 0; U.flyCool = (U.fury ? 300 : 460) + Math.floor(Math.random() * 260); }
+  }
+}
+
 function updatePoolSelu() {
   const P = pool, U = P.selu, S = P.spawn, cy = poolSpawnCY();
   if (U.bolt) { if (++U.bolt.t > 14) U.bolt = null; }
+  updatePoolSeluRun();
   // her ward on him, turning one blow
   if (P.ward <= 0 && --U.wardCool <= 0) {
     P.ward = 1;
@@ -378,7 +553,24 @@ function updatePoolSelu() {
     sound.magicShimmer(0.9);
     if (!U.wardSaid) { U.wardSaid = true; poolSay('SELU', POOL_LINES.ward, 220); }
   }
-  // her lightning: a wind-up with her hand raised, then the bolt. A tentacle up over the shore or a spawnling
+  // her restraining spell: a wind-up, then chains of violet light seize the spawn and hold it still
+  if (U.bindWind > 0) {
+    if (--U.bindWind === 0) {
+      P.bind = POOL_BIND_FRAMES;
+      P.lashes.forEach(L => { if (L.phase === 'warn') L.gone = true; else if (L.phase === 'rise' || L.phase === 'hold') { L.phase = 'fall'; L.t = 0; } });
+      P.weep = 0; S.swell = 0;
+      sound.chainRattle(0.7); sound.magicShimmer(1.4, 0.4);
+      poolSayOnce('bind', 'SELU', POOL_LINES.bind, 220);
+    }
+    return;
+  }
+  if (P.bind <= 0 && U.wind <= 0 && !U.bolt && P.fightT > 300 && --U.bindCool <= 0) {
+    U.bindWind = POOL_BIND_WIND;
+    U.bindCool = U.fury ? 600 : POOL_BIND_EVERY;
+    sound.magicShimmer(0.6);
+    return;
+  }
+  // her lightning: a wind-up with her hand raised, then the bolt. A tentacle reaching out or a spawnling
   // near him takes it first; otherwise the mass itself
   if (U.wind > 0) {
     if (--U.wind === 0) {
@@ -388,7 +580,7 @@ function updatePoolSelu() {
       if (ling) { target = { x: ling.x, y: ling.y }; poolKillLing(ling); }
       else if (lash && Math.random() < 0.6) { const pts = poolLashPts(lash); const tip = pts[Math.floor(pts.length * 0.6)]; target = { x: tip.x, y: tip.y }; poolCutLash(lash); }
       else {
-        target = { x: S.x - S.R * 0.3 + (Math.random() - 0.5) * S.R * 0.6, y: cy - S.R * 0.2 + (Math.random() - 0.5) * S.R * 0.5 };
+        target = poolSpawnPt(-0.3 + (Math.random() - 0.5) * 0.6, -0.15 + (Math.random() - 0.5) * 0.8);
         S.hp = Math.max(0, S.hp - POOL_BOLT_DMG * (U.fury ? 1.5 : 1));
         S.flash = 8;
         poolIchor(target.x, target.y, 8);
@@ -431,12 +623,14 @@ function updatePoolSpider() {
   if (sp.state === 'dead' || sp.state === 'mount') return;
   const doomed = S.hp <= POOL_SPIDER_DIES_AT && !sp.dead;
   if (sp.state === 'shore') {
-    sp.x += (home.x - sp.x) * 0.1; sp.y = home.y; sp.dir = 1;
-    sp.ph += 0.05;
+    // running along the shore to keep pace with it
+    sp.x += (home.x + Math.sin(sp.t * 0.02) * 16 - sp.x) * 0.1; sp.y = home.y; sp.dir = 1;
+    sp.ph += 0.06 + Math.min(P.vs, 4.5) * 0.11;
     if (sp.t >= (doomed ? 30 : sp.wait)) {
       const a = Math.PI * (1.05 + Math.random() * 0.25);       // onto its upper left flank
-      sp.ax = Math.cos(a) * S.R * 0.97; sp.ay = Math.sin(a) * S.R * 0.92;   // on its surface
-      poolSpiderLeap(sp, S.x + sp.ax, cy + sp.ay, 46, 'bite');
+      const sn = Math.sin(a);
+      sp.ax = Math.cos(a) * S.R * 0.97 * (1 + 0.22 * sn); sp.ay = sn * S.Ry * 0.92;   // on its surface
+      poolSpiderLeap(sp, S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean(), cy + sp.ay, 46, 'bite');
       sound.spiderHiss();
       if (P.fightT < 400) poolSayOnce('fight1', 'SELU', POOL_LINES.fight1, 150);
     }
@@ -449,7 +643,7 @@ function updatePoolSpider() {
       if (sp.next === 'bite') { sp.state = 'bite'; sp.t = 0; sp.dir = 1; }
       else if (sp.next === 'dead') {
         sp.state = 'dead'; sp.dead = true; sp.t = 0;
-        const b = poolBodySpot(); sp.x = b.x; sp.y = b.y;
+        const b = poolBodySpot(); sp.x = b.x; sp.y = b.y; sp.wx = b.x + P.scroll;   // left behind on the shore
         sound.collapseBoom();
         P.shake = 6;
         P.selu.fury = true;
@@ -458,20 +652,20 @@ function updatePoolSpider() {
       } else { sp.state = 'shore'; sp.t = 0; sp.wait = 110 + Math.floor(Math.random() * 70); sp.x = home.x; sp.y = home.y; }
     }
   } else if (sp.state === 'bite') {
-    sp.x = S.x + sp.ax + Math.sin(sp.t * 0.9) * 1.5;
+    sp.x = S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean() + Math.sin(sp.t * 0.9) * 1.5;
     sp.y = cy + sp.ay;
     sp.ph += 0.15;
     if (sp.t % 22 === 11) {
       S.hp = Math.max(0, S.hp - POOL_BITE_DMG);
       S.flash = 4;
-      poolIchor(sp.x + 14, sp.y, 6);
+      poolIchor(sp.x + 20, sp.y, 6);
       if (sp.t % 44 === 11) sound.spiderSquish();
     }
     if (doomed) { sp.state = 'seized'; sp.t = 0; S.wail = 60; sound.spawnWail(1.0); poolSay('SELU', POOL_LINES.seized, 160); }
     else if (sp.t >= 160) poolSpiderLeap(sp, home.x, home.y, 46, 'shore');
   } else if (sp.state === 'seized') {
     // tentacles wrap her and squeeze, then hurl her onto the shore
-    sp.x = S.x + sp.ax + (Math.random() - 0.5) * 4;
+    sp.x = S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean() + (Math.random() - 0.5) * 4;
     sp.y = cy + sp.ay - Math.min(40, sp.t * 0.6) + (Math.random() - 0.5) * 4;
     sp.ph += 0.6;
     if (sp.t % 30 === 0) sound.spiderHiss();
@@ -494,12 +688,13 @@ function updatePoolMissiles() {
   P.lashes.forEach(L => {
     L.t++;
     if (L.flash > 0) L.flash--;
-    if (L.phase === 'warn' && L.t >= POOL_LASH_WARN) { L.phase = 'rise'; L.t = 0; poolSplash(L.x, 16, true); sound.whoosh(); }
+    const lb = poolLashBase(L); L.x = lb.x;
+    if (L.phase === 'warn' && L.t >= POOL_LASH_WARN) { L.phase = 'rise'; L.t = 0; poolIchor(lb.x, lb.y, 14); sound.whoosh(); }
     else if (L.phase === 'rise' && L.t >= POOL_LASH_RISE) { L.phase = 'hold'; L.t = 0; }
     else if (L.phase === 'hold' && L.t >= POOL_LASH_HOLD) { L.phase = 'fall'; L.t = 0; }
     else if (L.phase === 'fall' && L.t >= POOL_LASH_FALL) L.gone = true;
     else if (L.phase === 'cut' && L.t >= 18) L.gone = true;
-    if (L.phase === 'warn' && L.t % 4 === 0) particles.push({ x: L.x + (Math.random() - 0.5) * 30, y: lakeY - 1, vx: 0, vy: -0.6 - Math.random(), size: 2 + Math.random() * 2, life: 12, color: 'rgba(230,220,255,0.8)' });
+    if (L.phase === 'warn' && L.t % 4 === 0) particles.push({ x: lb.x + (Math.random() - 0.5) * 16, y: lb.y + (Math.random() - 0.5) * 16, vx: -0.5 - Math.random(), vy: (Math.random() - 0.5), size: 2 + Math.random() * 2, life: 14, color: 'rgba(230,220,255,0.8)' });
     if ((L.phase === 'rise' || L.phase === 'hold') && !L.hit && invulnerableTimer <= 0) {
       const hit = poolLashPts(L).some(p => Math.hypot(p.x - dragon.x, p.y - dragon.y) < p.r + half);
       if (hit) { L.hit = true; poolHitDragon(L.x); }
@@ -540,7 +735,7 @@ function poolFlames() {
       if (L.phase !== 'rise' && L.phase !== 'hold' && L.phase !== 'fall') continue;
       if (poolLashPts(L).some(p => Math.hypot(p.x - f.x, p.y - f.y) < p.r + 6)) {
         f.life = 0; f.hitPool = true; L.flash = 4;
-        if (--L.hp <= 0) { poolCutLash(L); poolScore(POOL_PTS_LASH, L.x - 30, lakeY - L.h * 0.6, 'SEVERED', '#ffcf6b'); }
+        if (--L.hp <= 0) { poolCutLash(L); poolScore(POOL_PTS_LASH, L.x - L.len * 0.5, L.y - 20, 'SEVERED', '#ffcf6b'); }
         return;
       }
     }
@@ -551,15 +746,16 @@ function poolFlames() {
       if (!g.dead && Math.hypot(g.x - f.x, g.y - f.y) < g.r + 8) { poolKillLing(g); f.life = 0; f.hitPool = true; poolScore(POOL_PTS_LING, g.x, g.y - 12); return; }
     }
     const dx = f.x - S.x, dy = f.y - cy;
-    if (Math.hypot(dx, dy) < S.R * 0.95) {
+    if (poolSpawnDist(f.x, f.y, 0) < 0.95) {
       f.life = 0; f.hitPool = true;
-      S.hp = Math.max(0, S.hp - POOL_FLAME_DMG);
+      S.hp = Math.max(0, S.hp - POOL_FLAME_DMG * (P.bind > 0 ? POOL_BIND_DMG : 1));
       S.flash = Math.max(S.flash, 3);
       burned = true;
       // a scorch where it struck, kept in the body's own frame
-      const near = S.burns.find(b => Math.hypot(b.x - dx / S.R, b.y - dy / S.R) < 0.18);
+      const bu = (dx + dy / S.Ry * S.R * poolSpawnLean()) / S.R, bv = dy / S.Ry;
+      const near = S.burns.find(b => Math.hypot(b.x - bu, (b.y - bv) * 2.5) < 0.2);
       if (near) near.heat = Math.min(1, near.heat + 0.2);
-      else if (S.burns.length < 22) S.burns.push({ x: dx / S.R, y: dy / S.R, s: 0.1 + Math.random() * 0.08, heat: 1 });
+      else if (S.burns.length < 30) S.burns.push({ x: bu, y: bv, s: 0.1 + Math.random() * 0.08, heat: 1 });
       for (let p = 0; p < 3; p++) particles.push({ x: f.x, y: f.y, vx: -1 - Math.random() * 3, vy: (Math.random() - 0.5) * 4, size: 2 + Math.random() * 3, life: 12 + Math.random() * 8, color: Math.random() < 0.5 ? '#f1c40f' : '#e67e22' });
     }
   });
@@ -577,13 +773,13 @@ function poolBeginAftermath() {
   P.globs = []; P.lings = [];
   P.say = null;
   P.title = 0;
-  P.ward = 0;
+  P.ward = 0; P.bind = 0; P.selu.bindWind = 0;
   isHoldingAction = false;
   holdTimer = 0;
   invulnerableTimer = 0;
   const sp = P.spider;
-  if (!sp.dead) { const b = poolBodySpot(); sp.state = 'dead'; sp.dead = true; sp.x = b.x; sp.y = b.y; sp.rot = 0; }
-  P.selu.wind = 0; P.selu.bolt = null;
+  if (!sp.dead) { const b = poolBodySpot(); sp.state = 'dead'; sp.dead = true; sp.x = b.x; sp.y = b.y; sp.rot = 0; sp.wx = b.x + P.scroll; }
+  P.selu.wind = 0; P.selu.bolt = null; P.selu.fly = 'none'; P.selu.run = false;
   P.steps = poolAfterSteps();
   P.i = 0;
   poolStepBegin();
@@ -603,6 +799,12 @@ function updatePoolScene() {
   if (S.flash > 0) S.flash--;
   if (S.wail > 0) S.wail--;
   if (U.bolt && ++U.bolt.t > 14) U.bolt = null;
+  // the chase slows to a stop once it is dead; she comes down out of the air
+  if (s.act !== 'toBody') P.vs *= 0.965;
+  if (P.vs < 0.05) P.vs = 0;
+  U.alt *= 0.9; if (U.alt < 0.5) U.alt = 0;
+  U.run = false;
+  poolWorldFx();
   // he hovers over the shore
   const hx = s.act === 'break' ? null : Math.max(dragon.baseX + 30, width * 0.3), hy = height * 0.3;
   if (hx !== null) {
@@ -620,10 +822,10 @@ function updatePoolScene() {
     if (P.st === 150) P.title = 230;
   } else if (s.act === 'dismount') {
     // she slides down off the spider onto her rock; the spider crouches beside her
-    const k = Math.min(1, P.st / 50), home = poolSpiderHome(), rock = poolSeluSpot();
+    const k = Math.min(1, P.st / 50), home = poolSpiderHome(), rock = poolSeluSpot(), seat = 30 * POOL_SPIDER_SC;
     U.mounted = k <= 0;
     U.x = home.x + (rock.x - home.x) * k;
-    U.y = home.y - 30 + (rock.y - home.y + 30) * k - Math.sin(k * Math.PI) * 26;
+    U.y = home.y - seat + (rock.y - home.y + seat) * k - Math.sin(k * Math.PI) * 40;
     U.dir = -1;
     if (k >= 1) { U.dir = 1; U.y = rock.y; }
     if (P.st === 20) sound.flap();
@@ -635,13 +837,16 @@ function updatePoolScene() {
     if (P.st % 5 === 0) poolSplash(S.x + (Math.random() - 0.5) * S.R * 2, 2, true);
     if (P.st % 40 === 0) sound.fireRoar();
   } else if (s.act === 'toBody') {
-    // she climbs down from her rock and walks to the spider's body at the water's edge
-    const from = poolSeluSpot(), to = { x: poolBodySpot().x - 30, y: lakeY - 4 };
-    const k = Math.min(1, P.st / 120);
-    U.x = from.x + (to.x - from.x) * k;
-    U.y = from.y + (to.y - from.y) * Math.min(1, k * 3);
-    U.walk = k < 1 ? P.st * 0.2 : 0;
-    U.dir = 1;
+    // the view runs back along the shore and she runs back with it to the spider's body
+    const k = Math.min(1, P.st / 120), e = k * k * (3 - 2 * k);
+    P.scroll = P.panFrom + P.panBy * e;
+    if (P.st === 1) { U.from = U.x; }
+    const from = U.from !== undefined ? U.from : poolSeluSpot().x, to = poolBodySpot().x + 26 * POOL_SELU_SC;
+    U.x = from + (to - from) * e;
+    U.y = poolFeetY();
+    U.run = k < 1; U.ph += 0.3;
+    U.walk = 0;
+    U.dir = -1;
     U.kneel = P.st > 125 ? Math.min(1, (P.st - 125) / 20) : 0;
   } else if (s.act === 'infect') {
     U.kneel = 1;
@@ -652,10 +857,10 @@ function updatePoolScene() {
     U.kneel = Math.max(0, 1 - P.st / 30);
     U.infect = 1;
     U.lift = Math.min(1, P.st / 80);
-    U.dir = 1;
+    U.dir = dragon.x < U.x ? -1 : 1;
   } else if (s.act === 'strike') {
     U.lift = 1; U.infect = 1;
-    if (P.st === 12) U.bolt = { t: 0, x: dragon.x - 30, y: dragon.y, seed: 7, sick: true, short: true };
+    if (P.st === 12) U.bolt = { t: 0, x: dragon.x + (U.x > dragon.x ? 30 : -30), y: dragon.y, seed: 7, sick: true, short: true };
   } else if (s.act === 'jenkins') {
     U.lift = 1; U.infect = 1;
     P.jenk = Math.min(1, P.st / 30);
@@ -671,7 +876,7 @@ function updatePoolScene() {
     U.lift = Math.max(0, 1 - Math.max(0, P.st - 150) / 50);
     if (P.st === 170) { U.collapse = 1; sound.hit(); }
     // the slime torn out of her rises in glistening threads and burns away in the dark
-    if (P.st < 170 && P.st % 2 === 0) particles.push({ x: U.x + (Math.random() - 0.5) * 16, y: U.y - 20 - U.lift * 40 - Math.random() * 20, vx: (Math.random() - 0.5) * 1.2, vy: -1.5 - Math.random() * 2.5, size: 2 + Math.random() * 3, life: 40 + Math.random() * 30, color: Math.random() < 0.3 ? '#ffd27a' : 'hsl(' + Math.floor(Math.random() * 360) + ',80%,75%)' });
+    if (P.st < 170 && P.st % 2 === 0) particles.push({ x: U.x + (Math.random() - 0.5) * 20, y: U.y - 12 * POOL_SELU_SC * 1.25 - U.lift * 40 + (Math.random() - 0.5) * 24, vx: (Math.random() - 0.5) * 1.2, vy: -1.5 - Math.random() * 2.5, size: 2 + Math.random() * 3, life: 40 + Math.random() * 30, color: Math.random() < 0.3 ? '#ffd27a' : 'hsl(' + Math.floor(Math.random() * 360) + ',80%,75%)' });
   } else if (s.act === 'banish') {
     P.nyar = Math.max(0, 1 - P.st / 60);
     P.jenk = Math.max(0, 1 - P.st / 50);
@@ -715,7 +920,7 @@ function poolTap() {
     // finish what the step was doing before moving on
     if (s.act === 'rise') { pool.spawn.rise = 1; P.title = Math.max(P.title, 160); }
     if (s.act === 'die') { pool.spawn.dead = 1; pool.spawn.sink = 1; }
-    if (s.act === 'toBody') { const to = poolBodySpot(); P.selu.x = to.x - 30; P.selu.y = poolLakeY() - 4; P.selu.kneel = 1; P.selu.walk = 0; }
+    if (s.act === 'toBody') { P.scroll = P.panFrom + P.panBy; P.selu.x = poolBodySpot().x + 26 * POOL_SELU_SC; P.selu.y = poolFeetY(); P.selu.kneel = 1; P.selu.walk = 0; P.selu.dir = -1; poolWorldFx(); }
     if (s.act === 'dismount') P.selu.mounted = false;
     if (s.act === 'banish') { P.nyar = 0; P.jenk = 0; }
     if (s.act === 'point') P.crack = 1;
@@ -725,5 +930,5 @@ function poolTap() {
 
 function poolFinish() {
   resetPool();
-  startSurfaceScene();
+  startSurfaceScene(true);
 }

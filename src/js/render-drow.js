@@ -274,7 +274,11 @@ function drawDrowFigure(x, y, sc, dir, o) {
   const R = (cx, cy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(cx * p, cy * p, w * p, h * p); };
   const armor = o.queen ? '#2a1846' : '#1f1830', trim = o.queen ? '#c0a0ff' : '#8f6ad8';
   const base = o.seated ? 0 : -6;
-  if (!o.seated) { R(-1.6, -6, 1.4, 6, '#14101d'); R(0.4, -6, 1.4, 6, '#14101d'); }   // legs when standing
+  if (!o.seated && o.run !== undefined) {              // running: legs striding, the back one darker
+    const s = Math.sin(o.run), c = Math.cos(o.run);
+    R(-0.6 - s * 1.8, -6, 1.4, 6 - Math.max(0, c) * 1.6, '#0c0913');
+    R(-0.6 + s * 1.8, -6, 1.4, 6 - Math.max(0, -c) * 1.6, '#14101d');
+  } else if (!o.seated) { R(-1.6, -6, 1.4, 6, '#14101d'); R(0.4, -6, 1.4, 6, '#14101d'); }   // legs when standing
   // hair streaming behind
   const flow = Math.sin(Date.now() / 300 + x) * 0.4;
   R(-4.2, base - 13.5, 2.6, o.queen ? 10 : 7 + flow, DROW_HAIR_D);

@@ -855,7 +855,8 @@ const SPEAKERS = {
   CYN:  { name: 'CYNDRAXX', border: '#d9a93a', frame: '#f1c40f', label: '#b5651d' },
   CLEM: { name: 'CLEMENT THE SIMPLE', border: '#9b8cc4', frame: '#9b8cc4', label: '#5b4a8c' },
   JENK: { name: 'BROWN JENKINS', border: '#7fae4a', frame: '#8fc455', label: '#4d7a1e' },
-  SELU: { name: 'QUEEN SELUNA KILNSHAY\'D', border: '#9a6cff', frame: '#b98cff', label: '#5b2a9a' }
+  SELU: { name: 'QUEEN SELUNA KILNSHAY\'D', border: '#9a6cff', frame: '#b98cff', label: '#5b2a9a' },
+  ANGEL: { name: 'THE ANGEL THAT WEEPS', border: '#8fb8e8', frame: '#cfe4ff', label: '#3d6a9a' }   // speaking through the possessed queen (pool.js)
 };
 SPEAKERS.THINK = SPEAKERS.CYN;
 // A dialogue box at the top of the screen, sized to its text, with an optional row of choice buttons
@@ -906,7 +907,7 @@ function drawCathDialogue(s, S) {
         ctx.beginPath(); ctx.arc(px + P * 0.246, py + P * 0.39, P * 0.016, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(px + P * 0.39, py + P * 0.383, P * 0.016, 0, Math.PI * 2); ctx.fill();
       }
-    } else if (who === 'SELU') {
+    } else if (who === 'SELU' || who === 'ANGEL') {
       const seluImg = seluPortraitImg.complete && seluPortraitImg.naturalWidth;
       ctx.drawImage(seluImg ? seluPortraitImg : seluPortrait(), px, py, P, P);
       if (seluImg) {                                  // her violet eyes glow
@@ -916,7 +917,7 @@ function drawCathDialogue(s, S) {
         ctx.restore();
       }
       if (s.angry) { ctx.fillStyle = 'rgba(255,40,70,' + (0.18 + Math.sin(S.clock * 0.2) * 0.08) + ')'; ctx.fillRect(px, py, P, P); }
-      if (s.infected) {                               // the Angel's slime in her (pool.js): shifting color, pale eyes, tears
+      if (s.infected || who === 'ANGEL') {            // the Angel's slime in her (pool.js): shifting color, pale eyes, tears
         ctx.save();
         ctx.globalCompositeOperation = 'color';
         ctx.fillStyle = 'hsla(' + ((S.clock * 3) % 360) + ',70%,55%,0.45)';

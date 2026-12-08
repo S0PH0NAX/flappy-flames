@@ -29,7 +29,7 @@ const NAVE_ANGEL_GAP = [560, 280];   // world px between pedestals at the start:
 const NAVE_BANNER_IGNITE = 16;       // flame-frames of fire on a banner to set it alight
 const NAVE_BANNER_BURN = 100;        // frames for the cloth to burn away
 const NAVE_PILLAR_CLIMB = 170;       // frames for the fire to climb the pillar to the vault
-const NAVE_BURN_DOWN = 6;            // banners burned: the cathedral burns down
+const NAVE_BURN_DOWN = 12;           // banners burned: the cathedral burns down
 const NAVE_PTS_BANNER = 30, NAVE_PTS_BURNDOWN = 1000;
 const NAVE_BANNER_WORDS = ['PURITY', 'SUBSERVIENCE', 'OBEDIENCE', 'PENITENCE', 'SACRIFICE', 'HUMILITY', 'SILENCE', 'DEVOTION', 'KNEEL', 'ATONE', 'SUBMIT', 'REPENT'];
 const NAVE_EXIT_WALL_AT = [520, 720];   // px ahead the end wall appears (normal, burning down)

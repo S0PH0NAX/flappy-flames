@@ -1,117 +1,265 @@
-// render-pool.js — Drawing for the breeding pool fight (pool.js): the lake chamber (cached), the shifting
-// iridescent water, the spawn of the Angel that Weeps (a wobbling mass of pale flesh with weeping eyes, a
+// render-pool.js — Drawing for the breeding pool fight (pool.js): the scrolling cavern and shore, the shifting
+// iridescent water streaming past with its wake, foam and spray, the spawn of the Angel that Weeps (a wobbling mass of pale flesh with weeping eyes, a
 // cracked porcelain mask sunk in it, a maw, tentacles, scorch marks), the tentacles lashing up out of the water,
 // the slime and spawnlings, Queen Seluna on her rock (her lightning, her ward on him, the infection), her
 // spider Ilythra (leaping, biting, seized, dead on the shore), Brown Jenkins, Nyarlathotep rising out of the
 // dark, the cracked roof and the daylight, the spawn's health bar and the lines spoken in the fight.
 // Classic script: shares global scope with the other src/js files.
 
+// the still part of the chamber: the dark above the lake and faint glows of fungus far off (cached per size)
 let poolChamberCache = null;
 function poolChamber() {
   const W = width, H = height;
   if (poolChamberCache && poolChamberCache.W === W && poolChamberCache.H === H) return poolChamberCache;
-  const lakeY = poolLakeY();
+  const farY = poolFarY();
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, lakeY);
+  const bg = g.createLinearGradient(0, 0, 0, farY);
   bg.addColorStop(0, '#030207'); bg.addColorStop(0.6, '#0f0819'); bg.addColorStop(1, '#1a0e2a');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // faint glows of fungus far off in the dark
-  g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 6; i++) {
-    const x = hash2(i, 301) * W, y = lakeY - 40 - hash2(i, 302) * H * 0.25, r = 60 + hash2(i, 303) * 90;
-    const gl = g.createRadialGradient(x, y, 2, x, y, r);
-    gl.addColorStop(0, drowNeon(DROW_NEON[i % 4], 45, 0.16)); gl.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gl; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  g.globalCompositeOperation = 'source-over';
-  // the far walls of the chamber
-  g.fillStyle = '#0b0714';
-  g.beginPath(); g.moveTo(0, lakeY);
-  for (let k = 0; k <= 24; k++) g.lineTo(k / 24 * W, lakeY - 36 - hash2(k, 304) * 70);
-  g.lineTo(W, lakeY); g.fill();
-  g.fillStyle = '#07040d';
-  g.beginPath(); g.moveTo(0, lakeY);
-  for (let k = 0; k <= 16; k++) g.lineTo(k / 16 * W, lakeY - 14 - hash2(k, 305) * 30);
-  g.lineTo(W, lakeY); g.fill();
-  // the roof and its stalactites, then the thin place: cracks and pale roots pushing down through the stone
-  g.fillStyle = '#05030a';
-  g.fillRect(0, 0, W, 12);
-  const cx = poolCrackX();
-  for (let i = 0; i < 26; i++) {
-    const x = hash2(i, 306) * W;
-    if (Math.abs(x - cx) < 46) continue;
-    const w = 12 + hash2(i, 307) * 30, h = 26 + hash2(i, 308) * H * 0.2;
-    g.beginPath(); g.moveTo(x - w / 2, 0); g.lineTo(x + w / 2, 0); g.lineTo(x + Math.sin(i) * 5, h); g.closePath(); g.fill();
-  }
-  g.strokeStyle = '#1c1426'; g.lineWidth = 2;
-  for (let k = 0; k < 7; k++) {
-    g.beginPath(); let x = cx + (k - 3) * 8, y = 0; g.moveTo(x, y);
-    for (let j = 0; j < 5; j++) { x += (hash2(k * 7 + j, 309) - 0.5) * 18; y += 6 + hash2(k * 7 + j, 310) * 8; g.lineTo(x, y); }
-    g.stroke();
-  }
-  g.strokeStyle = '#6e5a48'; g.lineCap = 'round';
-  for (let k = 0; k < 6; k++) {
-    g.lineWidth = 2.5 - k * 0.25;
-    const x0 = cx - 30 + k * 12, L = 30 + hash2(k, 311) * 50;
-    g.beginPath(); g.moveTo(x0, 0); g.quadraticCurveTo(x0 + (hash2(k, 312) - 0.5) * 30, L * 0.5, x0 + (hash2(k, 313) - 0.5) * 20, L); g.stroke();
-  }
-  // the shore, on its own layer so it sits over the water: dark rock running out into it, and the queen's rock
-  const sc = document.createElement('canvas');
-  sc.width = W; sc.height = H;
-  const sg = sc.getContext('2d');
-  poolPaintShore(sg, W, lakeY);
-  poolChamberCache = { W: W, H: H, c: c, shore: sc };
+  poolChamberCache = { W: W, H: H, c: c };
   return poolChamberCache;
 }
-function poolPaintShore(g, W, lakeY) {
-  const sx = W * 0.38;
-  g.fillStyle = '#120c1b';
-  g.beginPath(); g.moveTo(0, lakeY - 10);
-  for (let k = 0; k <= 10; k++) { const u = k / 10; g.lineTo(u * sx, lakeY - 10 + Math.pow(u, 3) * 16 + (hash2(k, 314) - 0.5) * 4); }
-  g.lineTo(sx + 10, lakeY + 8); g.lineTo(sx * 0.6, lakeY + 26); g.lineTo(0, lakeY + 34); g.closePath(); g.fill();
-  g.fillStyle = '#1d1528'; g.fillRect(0, lakeY - 11, sx * 0.9, 2);
-  const r = poolSeluSpot();
-  g.fillStyle = '#18101f';
-  g.beginPath(); g.moveTo(r.x - 26, lakeY - 6); g.lineTo(r.x - 20, r.y + 2); g.lineTo(r.x - 6, r.y - 2); g.lineTo(r.x + 14, r.y); g.lineTo(r.x + 24, r.y + 6); g.lineTo(r.x + 28, lakeY - 6); g.fill();
-  g.fillStyle = '#2a1f38'; g.fillRect(r.x - 18, r.y - 1, 34, 2);
+
+// a ridge of rock along the far side, scrolled at its own parallax
+function poolRidge(off, step, baseY, minH, varH, col, salt) {
+  const i0 = Math.floor(off / step);
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(0, baseY + 2);
+  for (let i = i0; i <= i0 + Math.ceil(width / step) + 1; i++) ctx.lineTo(i * step - off, baseY - minH - hash2(i, salt) * varH);
+  ctx.lineTo(width, baseY + 2); ctx.closePath(); ctx.fill();
+}
+function poolCell(i, salt) { return hash2(i | 0, salt); }
+
+// the moving cavern: far glows, the far walls, the roof and its stalactites, all passing at their own depths
+function drawPoolBackdrop(P) {
+  const W = width, H = height, farY = poolFarY(), sc = P.scroll;
+  ctx.drawImage(poolChamber().c, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  { const step = 220, off = sc * 0.1, i0 = Math.floor(off / step);
+    for (let i = i0 - 1; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      const x = i * step + poolCell(i, 301) * 160 - off, y = farY - 40 - poolCell(i, 302) * H * 0.25, r = 60 + poolCell(i, 303) * 90;
+      const gl = ctx.createRadialGradient(x, y, 2, x, y, r);
+      gl.addColorStop(0, drowNeon(DROW_NEON[((i % 4) + 4) % 4], 45, 0.16)); gl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gl; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    } }
+  ctx.restore();
+  poolRidge(sc * 0.18, 44, farY, 40, 80, '#0b0714', 304);
+  poolRidge(sc * 0.32, 30, farY, 14, 36, '#07040d', 305);
+  // neon specks of fungus on the far shore
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  { const step = 34, off = sc * 0.32, i0 = Math.floor(off / step);
+    for (let i = i0; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (poolCell(i, 205) < 0.4) continue;
+      ctx.fillStyle = drowNeon(DROW_NEON[((i % 4) + 4) % 4], 65, 0.35 + Math.sin(P.clock * 0.05 + i) * 0.2);
+      ctx.fillRect(i * step + poolCell(i, 207) * 20 - off, farY - 10 - poolCell(i, 206) * 40, 2, 2);
+    } }
+  ctx.restore();
+  // the roof and its stalactites (clear of the thin place once she shows it to him)
+  ctx.fillStyle = '#05030a';
+  ctx.fillRect(0, 0, W, 12);
+  const cx = poolCrackX(), clear = P.after;
+  { const step = 40, off = sc * 0.55, i0 = Math.floor(off / step);
+    for (let i = i0 - 1; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (poolCell(i, 309) < 0.25) continue;
+      const x = i * step + poolCell(i, 306) * 26 - off;
+      if (clear && Math.abs(x - cx) < 50) continue;
+      const w = 12 + poolCell(i, 307) * 30, h = 26 + poolCell(i, 308) * H * 0.18;
+      ctx.beginPath(); ctx.moveTo(x - w / 2, 0); ctx.lineTo(x + w / 2, 0); ctx.lineTo(x + Math.sin(i) * 5, h); ctx.closePath(); ctx.fill();
+    } }
+  if (clear) {
+    // the thin place: cracks and pale roots pushing down through the stone
+    ctx.strokeStyle = '#1c1426'; ctx.lineWidth = 2;
+    for (let k = 0; k < 7; k++) {
+      ctx.beginPath(); let x = cx + (k - 3) * 8, y = 0; ctx.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += (hash2(k * 7 + j, 309) - 0.5) * 18; y += 6 + hash2(k * 7 + j, 310) * 8; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#6e5a48'; ctx.lineCap = 'round';
+    for (let k = 0; k < 6; k++) {
+      ctx.lineWidth = 2.5 - k * 0.25;
+      const x0 = cx - 30 + k * 12, L = 30 + hash2(k, 311) * 50;
+      ctx.beginPath(); ctx.moveTo(x0, 0); ctx.quadraticCurveTo(x0 + (hash2(k, 312) - 0.5) * 30, L * 0.5, x0 + (hash2(k, 313) - 0.5) * 20, L); ctx.stroke();
+    }
+  }
 }
 
+// the lake, from its far edge to the shore: shifting iridescent bands and waves streaming past, nearer
+// water moving faster; it burns once the spawn is dead
 function drawPoolWater(P) {
-  const W = width, H = height, lakeY = poolLakeY(), t = P.clock;
+  const W = width, farY = poolFarY(), lakeY = poolLakeY(), shY = poolShoreY(), t = P.clock, sc = P.scroll;
   const dead = P.spawn.dead || 0;
-  const bands = 28, bh = (H - lakeY) / bands;
+  const bot = shY + 14, bands = 24, bh = (bot - farY) / bands;
   for (let b = 0; b < bands; b++) {
-    const y = lakeY + b * bh, depth = b / bands;
+    const y = farY + b * bh, depth = b / bands;
     const gr = ctx.createLinearGradient(0, 0, W, 0);
     for (let k = 0; k <= 4; k++) {
-      const hue = (t * 1.6 + b * 9 + k * 70 + Math.sin(t * 0.02 + b * 0.3) * 40) % 360;
-      const l = 20 + 16 * (1 - depth) + Math.sin(t * 0.08 + b + k) * 5;
+      const hue = (t * 1.6 + b * 9 + k * 70 + sc * 0.4 + Math.sin(t * 0.02 + b * 0.3) * 40) % 360;
+      const l = 16 + 18 * depth + Math.sin(t * 0.08 + b + k) * 5;
       gr.addColorStop(k / 4, dead > 0.3 ? 'hsla(' + (10 + k * 6) + ',80%,' + (l * 0.75) + '%,1)' : 'hsla(' + hue + ',55%,' + l + '%,1)');
     }
     ctx.fillStyle = gr; ctx.fillRect(0, y, W, bh + 1);
   }
-  ctx.fillStyle = 'rgba(5,2,10,0.5)'; ctx.fillRect(0, lakeY, W, H - lakeY);
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
-  for (let k = 0; k < 7; k++) { const y = lakeY + 8 + k * (H - lakeY) / 8; ctx.beginPath(); for (let x = 0; x <= W; x += 16) { const yy = y + Math.sin(x * 0.04 + t * 0.06 + k) * 2; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke(); }
-  // the pool burning once the spawn is dead: low fires across the water where it sank
+  ctx.fillStyle = 'rgba(5,2,10,0.45)'; ctx.fillRect(0, farY, W, bot - farY);
+  // the far edge catching the light
+  ctx.fillStyle = 'rgba(220,210,255,0.18)'; ctx.fillRect(0, farY, W, 1.5);
+  // wave crests streaming past: far ones slow and small, near ones fast and tall
+  const rows = 11;
+  for (let k = 0; k < rows; k++) {
+    const u = k / (rows - 1), y = farY + 4 + u * (shY - farY - 2);
+    const par = 0.45 + 0.6 * u, amp = 1 + u * 3.2, fq = 0.05 - u * 0.025, off = sc * par;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.07 + u * 0.12) + ')'; ctx.lineWidth = 1 + u;
+    ctx.beginPath();
+    for (let x = -8; x <= W + 8; x += 10) {
+      const yy = y + Math.sin((x + off) * fq + t * 0.05 + k * 1.7) * amp + Math.sin((x + off) * fq * 2.3 - t * 0.03 + k) * amp * 0.4;
+      x > -8 ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy);
+    }
+    ctx.stroke();
+    // flecks of foam riding the crests
+    const step = 60 - u * 20, i0 = Math.floor(off / step);
+    ctx.fillStyle = 'rgba(240,245,255,' + (0.15 + u * 0.3) + ')';
+    for (let i = i0; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (hash2(i, 330 + k) < 0.55) continue;
+      const fx = i * step + hash2(i, 350 + k) * step - off;
+      const fy = y + Math.sin((fx + off) * fq + t * 0.05 + k * 1.7) * amp - 1;
+      ctx.fillRect(fx, fy, 4 + u * 10 * hash2(i, 370 + k), 1 + u);
+    }
+  }
+  // the pool burning once the spawn is dead: low fires all across the water
   const S = P.spawn;
   if (dead > 0.3) {
     const k = Math.min(1, (dead - 0.3) / 0.4);
-    for (let i = 0; i < 8; i++) {
-      const fx = S.x0 + (i - 3.5) * W * 0.07, fl = 0.6 + 0.4 * Math.sin(t * 0.05 + i * 1.3);
-      drawFlame(fx, lakeY + 4, 26 * k, (30 + 20 * fl) * k, 50 + i * 2.7, 0.85 * k);
+    const step = Math.max(70, W * 0.14), i0 = Math.floor(sc / step);
+    for (let i = i0 - 1; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      const fx = i * step + hash2(i, 391) * step * 0.6 - sc, fy = lakeY + 2 + hash2(i, 392) * (shY - lakeY - 14);
+      const near = (fy - farY) / (shY - farY), fl = 0.6 + 0.4 * Math.sin(t * 0.05 + i * 1.3);
+      drawFlame(fx, fy, (16 + 16 * near) * k, (22 + 26 * fl * near + 10) * k, 50 + (i % 9) * 2.7, 0.85 * k);
     }
   }
-  // the spawn's reflection and glow on the water
+  // the spawn's glow on the water
   if (S.rise > 0 && S.sink < 1) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const gl = ctx.createRadialGradient(S.x, lakeY + 10, 4, S.x, lakeY + 10, S.R * 1.6);
-    gl.addColorStop(0, 'rgba(200,220,255,' + 0.14 * S.rise * (1 - S.sink) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gl; ctx.fillRect(S.x - S.R * 1.6, lakeY, S.R * 3.2, S.R * 1.6);
+    const gl = ctx.createRadialGradient(S.x, lakeY + 10, 4, S.x, lakeY + 10, S.R * 2);
+    gl.addColorStop(0, 'rgba(200,220,255,' + 0.16 * S.rise * (1 - S.sink) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(S.x - S.R * 2, farY, S.R * 4, shY - farY);
     ctx.restore();
   }
+}
+
+// the waves it leaves: rings spreading from where it passed, carried off with the water (a V of wake behind it)
+function drawPoolRipples(P) {
+  const farY = poolFarY(), lakeY = poolLakeY(), shY = poolShoreY();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, farY + 1, width, shY - farY + 4); ctx.clip();
+  ctx.lineCap = 'round';
+  P.ripples.forEach(r => {
+    const x = r.wx - P.scroll, rx = r.r0 * 0.6 + r.t * 1.1, ry = rx * 0.26, a = 0.38 * (1 - r.t / 110);
+    if (x + rx < 0 || x - rx > width) return;
+    ctx.strokeStyle = 'rgba(235,240,255,' + a + ')'; ctx.lineWidth = Math.max(0.6, 2 - r.t / 60);
+    ctx.beginPath(); ctx.ellipse(x, lakeY + 6, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(160,190,255,' + a * 0.5 + ')'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, lakeY + 6, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// white water churned up round its base, and the bow wave it shoves ahead as it backs away
+function drawPoolFoam(P) {
+  const S = P.spawn, lakeY = poolLakeY(), t = P.t;
+  if (S.rise <= 0.2 || S.sink >= 0.9) return;
+  const k = Math.min(1, P.vs / POOL_SCROLL), w = S.R * 1.15, a = Math.min(1, S.rise) * (1 - S.sink);
+  ctx.save();
+  ctx.globalAlpha = a;
+  // the bow wave: a hump of water on its right
+  const bx = S.x + S.R * 0.95;
+  const gr = ctx.createLinearGradient(0, lakeY - 14 * k - 4, 0, lakeY + 8);
+  gr.addColorStop(0, 'rgba(240,245,255,0.85)'); gr.addColorStop(1, 'rgba(120,140,200,0.2)');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(bx - S.R * 0.5, lakeY + 6);
+  ctx.quadraticCurveTo(bx, lakeY - 16 * k - 4 + Math.sin(t * 0.2) * 2, bx + S.R * 0.55, lakeY + 6);
+  ctx.closePath(); ctx.fill();
+  // foam round the base
+  for (let i = 0; i < 18; i++) {
+    const u = i / 17 - 0.5, fx = S.x + u * w * 2.1, wob = Math.sin(t * 0.25 + i * 1.9);
+    const fr = 4 + Math.abs(Math.sin(i * 7.3)) * 6 + wob * 2;
+    ctx.fillStyle = i % 3 ? 'rgba(240,244,255,0.75)' : 'rgba(200,215,255,0.6)';
+    ctx.beginPath(); ctx.ellipse(fx, lakeY + 4 + Math.sin(i * 3.1) * 3, fr * 1.6, fr * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // a trail of froth streaming off behind it
+  for (let i = 0; i < 10; i++) {
+    const d = ((t * P.vs * 0.5 + i * 23) % 230), fx = S.x - S.R * 0.9 - d, al = (1 - d / 230) * 0.5 * k;
+    ctx.fillStyle = 'rgba(235,240,255,' + al + ')';
+    ctx.fillRect(fx, lakeY + 6 + Math.sin(i * 2.7) * (4 + d * 0.06), 8 + (i % 3) * 5, 2);
+  }
+  ctx.restore();
+}
+
+// the spray: drops thrown up from the water, falling back
+function drawPoolSpray(P) {
+  P.spray.forEach(d => {
+    const a = Math.min(1, d.life / 20);
+    ctx.fillStyle = d.hue < 0 ? 'rgba(238,244,255,' + 0.85 * a + ')' : 'hsla(' + d.hue + ',60%,75%,' + 0.85 * a + ')';
+    ctx.fillRect(d.x, d.y, d.s, d.s * 1.3);
+  });
+}
+
+// the shore along the bottom of the screen, streaming past: wet black rock, pebbles, lumps of stone and
+// clumps of glowing fungus, with the water lapping at its edge
+function poolShoreEdge(wx) {
+  const c = Math.floor(wx / 60), f = wx / 60 - c, e = f * f * (3 - 2 * f);
+  return (hash2(c, 314) * (1 - e) + hash2(c + 1, 314) * e) * 10 - 5 + Math.sin(wx * 0.05) * 1.5;
+}
+function drawPoolShore(P) {
+  const W = width, H = height, shY = poolShoreY(), off = P.scroll, t = P.clock;
+  // the water lapping at the edge
+  ctx.fillStyle = 'rgba(230,236,255,0.35)';
+  ctx.beginPath(); ctx.moveTo(0, shY + 6);
+  for (let x = 0; x <= W + 10; x += 10) ctx.lineTo(x, shY - 3 + poolShoreEdge(x + off) + Math.sin((x + off) * 0.07 + t * 0.12) * 2.5);
+  ctx.lineTo(W, shY + 6); ctx.closePath(); ctx.fill();
+  // lumps of rock along the edge, behind the shore
+  { const step = 150, i0 = Math.floor(off / step);
+    for (let i = i0 - 1; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (hash2(i, 316) < 0.45) continue;
+      const x = i * step + hash2(i, 317) * 90 - off, w = 18 + hash2(i, 318) * 30, h = 10 + hash2(i, 319) * 22;
+      ctx.fillStyle = '#0e0916';
+      ctx.beginPath(); ctx.moveTo(x - w, shY + 6); ctx.lineTo(x - w * 0.5, shY - h * 0.6); ctx.lineTo(x - w * 0.1, shY - h); ctx.lineTo(x + w * 0.4, shY - h * 0.7); ctx.lineTo(x + w, shY + 6); ctx.fill();
+      ctx.fillStyle = 'rgba(150,120,220,0.25)'; ctx.fillRect(x - w * 0.5, shY - h * 0.6, w * 0.4, 1.5);
+    } }
+  // the shore itself
+  ctx.fillStyle = '#120c1b';
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W + 10; x += 10) ctx.lineTo(x, shY + poolShoreEdge(x + off));
+  ctx.lineTo(W + 10, H); ctx.closePath(); ctx.fill();
+  const sg = ctx.createLinearGradient(0, shY, 0, H);
+  sg.addColorStop(0, 'rgba(60,40,90,0.35)'); sg.addColorStop(0.3, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,0.4)');
+  ctx.fillStyle = sg; ctx.fillRect(0, shY - 6, W, H - shY + 6);
+  // the wet edge catching the colors of the water
+  ctx.strokeStyle = 'hsla(' + (t * 1.6 % 360) + ',60%,70%,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 0; x <= W + 10; x += 10) { const y = shY + poolShoreEdge(x + off) + 1; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.stroke();
+  // pebbles
+  { const step = 26, i0 = Math.floor(off / step);
+    for (let i = i0; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (hash2(i, 320) < 0.4) continue;
+      const x = i * step + hash2(i, 321) * 18 - off, y = shY + 8 + hash2(i, 322) * (H - shY - 12), r = 1.5 + hash2(i, 323) * 4;
+      ctx.fillStyle = '#231a30'; ctx.beginPath(); ctx.ellipse(x, y, r * 1.4, r, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(170,150,220,0.25)'; ctx.fillRect(x - r * 0.6, y - r * 0.8, r, 1);
+    } }
+  // clumps of glowing fungus
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  { const step = 110, i0 = Math.floor(off / step);
+    for (let i = i0 - 1; i <= i0 + Math.ceil(W / step) + 1; i++) {
+      if (hash2(i, 324) < 0.55) continue;
+      const x = i * step + hash2(i, 325) * 70 - off, y = shY + 10 + hash2(i, 326) * (H - shY - 20);
+      const hue = DROW_NEON[((i % 4) + 4) % 4];
+      const gl = ctx.createRadialGradient(x, y, 1, x, y, 26);
+      gl.addColorStop(0, drowNeon(hue, 55, 0.3)); gl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gl; ctx.fillRect(x - 26, y - 26, 52, 52);
+      for (let k = 0; k < 3; k++) { ctx.fillStyle = drowNeon(hue, 65, 0.8); ctx.beginPath(); ctx.ellipse(x - 6 + k * 6, y - k % 2 * 3, 3.5, 2.2, 0, Math.PI, 0); ctx.fill(); }
+    } }
+  ctx.restore();
 }
 
 // one tentacle from (x0, y0), rising with a curl; u along it from base to tip
@@ -135,34 +283,50 @@ function poolFleshCol(dead) {
   return u => dead > 0.3 ? 'hsl(15,20%,' + (32 - dead * 14 + u * 6) + '%)' : 'hsl(' + (300 - u * 40) + ',18%,' + (62 - u * 14) + '%)';
 }
 
+// the spawn: a tall wobbling column of pale flesh rising out of the water, wider at the base, leaning back
+// as it is dragged through the lake; folds of skin, weeping eyes up its whole height, the mask, the maw
 function drawPoolSpawn(P) {
   const S = P.spawn;
   if (S.rise <= 0 || S.sink >= 1) return;
   const W = width, lakeY = poolLakeY(), t = P.t;
-  const R = S.R, x = S.x, cy = poolSpawnCY() + S.sink * R * 1.7;
-  const dead = S.dead || 0;
+  const R = S.R, Ry = S.Ry, x = S.x, cy = poolSpawnCY() + S.sink * Ry * 1.7;
+  const dead = S.dead || 0, lean = poolSpawnLean();
+  const pt = (u, v) => ({ x: x + u * R - v * R * lean, y: cy + v * Ry });
   const swell = 1 + S.swell * 0.07 + (S.wail > 0 ? Math.sin(t * 0.5) * 0.025 : 0);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, lakeY + 3); ctx.clip();
-  // the tentacles that never leave it, curling up out of the water around it
+  // the tentacles that never leave it, curling up out of the water around it, and a crown of them on top
   const col = poolFleshCol(dead);
-  const thrash = S.wail > 0 ? 2.2 : 1;
-  [[-1.05, -2.1, -1.4, 1.25], [-0.72, -1.85, -0.9, 1.0], [0.74, -1.3, 0.9, 1.0], [1.05, -1.05, 1.3, 1.2]].forEach((d, i) => {
-    drawPoolTentacle(x + d[0] * R, lakeY + 6, R * d[3] * (1 - S.sink * 0.6), d[1] + Math.sin(t * 0.03 * thrash + i) * 0.15, d[2], t * thrash, i * 3 + S.seed, R * 0.13, col);
+  const thrash = P.bind > 0 ? 3 : S.wail > 0 ? 2.2 : 1;
+  if (P.bind > 0) ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2);   // straining against her chains
+  // rising out of the water round it
+  [[-1.45, -1.9, -1.1, 0.6], [-1.2, -1.75, -1.0, 0.75], [-0.85, -1.6, -0.6, 0.55], [0.9, -1.4, 0.7, 0.55], [1.2, -1.25, 0.9, 0.7], [1.5, -1.1, 1.1, 0.5]].forEach((d, i) => {
+    drawPoolTentacle(x + d[0] * R, lakeY + 6, Ry * d[3] * (1 - S.sink * 0.6), d[1] + Math.sin(t * 0.03 * thrash + i) * 0.15, d[2], t * thrash, i * 3 + S.seed, R * 0.15, col);
   });
-  // the body: a wobbling mass
+  // trailing out of its back and flanks, streaming behind it as it is dragged
+  [[0.85, -0.55, -0.35, 1.1], [0.9, -0.15, 0.1, 1.0], [0.8, 0.25, 0.35, 0.9], [-0.85, -0.4, -2.6, 0.7], [-0.9, 0.1, 2.5, 0.6]].forEach((d, i) => {
+    const b = pt(d[0], d[1]);
+    drawPoolTentacle(b.x, b.y, R * d[3], d[2] + Math.sin(t * 0.05 * thrash + i * 1.7) * 0.3, (i % 2 ? 1 : -1) * 0.9, t * thrash, i * 7 + S.seed + 4, R * 0.11, col);
+  });
+  // a crown of them on top
+  [[-0.25, -2.0, -1.4], [0.2, -1.2, 1.3], [0.0, -1.6, 0.6], [-0.4, -2.3, -0.9], [0.35, -0.95, 1.6]].forEach((d, i) => {
+    const b = pt(d[0], -0.88);
+    drawPoolTentacle(b.x, b.y, R * (0.9 + (i % 3) * 0.15), d[1] + Math.sin(t * 0.04 * thrash + i * 2) * 0.25, d[2], t * thrash, i * 5 + S.seed + 9, R * 0.1, col);
+  });
+  // the body
   const path = () => {
     ctx.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const a = i / 48 * Math.PI * 2;
-      const r = R * swell * (1 + 0.07 * Math.sin(3 * a + t * 0.05 + S.seed) + 0.05 * Math.sin(5 * a - t * 0.07) + 0.03 * Math.sin(9 * a + t * 0.11));
-      const px = x + Math.cos(a) * r, py = cy + Math.sin(a) * r * 0.95;
-      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    for (let i = 0; i <= 56; i++) {
+      const a = i / 56 * Math.PI * 2, sn = Math.sin(a);
+      const r = swell * (1 + 0.06 * Math.sin(3 * a + t * 0.05 + S.seed) + 0.04 * Math.sin(5 * a - t * 0.07) + 0.025 * Math.sin(9 * a + t * 0.11));
+      const p = pt(Math.cos(a) * r * (1 + 0.22 * sn), sn * swell * (1 + 0.03 * Math.sin(4 * a + t * 0.06)));
+      i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
     }
     ctx.closePath();
   };
   path();
-  const bg = ctx.createRadialGradient(x - R * 0.3, cy - R * 0.45, R * 0.1, x, cy, R * 1.1);
+  const top = pt(-0.3, -0.5);
+  const bg = ctx.createRadialGradient(top.x, top.y, R * 0.1, x, cy, Ry * 1.1);
   if (dead > 0.3) { bg.addColorStop(0, '#6a4a40'); bg.addColorStop(0.6, '#3a2420'); bg.addColorStop(1, '#170c0a'); }
   else { bg.addColorStop(0, '#f1e6ee'); bg.addColorStop(0.45, '#bca6bd'); bg.addColorStop(1, '#5d4562'); }
   ctx.fillStyle = bg; ctx.fill();
@@ -170,43 +334,52 @@ function drawPoolSpawn(P) {
   path(); ctx.clip();
   // an oily, shifting sheen
   ctx.globalCompositeOperation = 'lighter';
-  const sh = ctx.createLinearGradient(x - R, cy - R, x + R, cy + R);
+  const sh = ctx.createLinearGradient(x - R, cy - Ry, x + R, cy + Ry);
   for (let k = 0; k <= 4; k++) sh.addColorStop(k / 4, 'hsla(' + ((t * 2 + k * 80) % 360) + ',80%,60%,' + 0.14 * (1 - dead) + ')');
-  ctx.fillStyle = sh; ctx.fillRect(x - R * 1.2, cy - R * 1.2, R * 2.4, R * 2.4);
+  ctx.fillStyle = sh; ctx.fillRect(x - R * 1.6, cy - Ry * 1.2, R * 3.2, Ry * 2.4);
   ctx.globalCompositeOperation = 'source-over';
+  // folds of skin ringing the column, and a shadowed side
+  ctx.strokeStyle = 'rgba(70,40,70,' + 0.3 * (1 - dead * 0.5) + ')'; ctx.lineWidth = 2;
+  for (let k = 0; k < 6; k++) {
+    const v = -0.78 + k * 0.27 + Math.sin(t * 0.04 + k) * 0.015;
+    const a = pt(-1.2, v), b = pt(1.2, v), m = pt(0, v + 0.05);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(m.x, m.y + R * 0.15, b.x, b.y); ctx.stroke();
+  }
+  const sd = ctx.createLinearGradient(x - R, 0, x + R * 1.2, 0);
+  sd.addColorStop(0, 'rgba(0,0,0,0)'); sd.addColorStop(0.6, 'rgba(0,0,0,0)'); sd.addColorStop(1, 'rgba(40,10,40,0.45)');
+  ctx.fillStyle = sd; ctx.fillRect(x - R * 1.6, cy - Ry * 1.2, R * 3.2, Ry * 2.4);
   // pale blue veins
   ctx.strokeStyle = 'rgba(120,160,220,' + 0.35 * (1 - dead) + ')'; ctx.lineWidth = 1.2;
-  for (let k = 0; k < 7; k++) {
-    const a = k * 0.9 + S.seed;
-    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * R * 0.2, cy + Math.sin(a) * R * 0.2);
-    ctx.quadraticCurveTo(x + Math.cos(a + 0.4) * R * 0.6, cy + Math.sin(a + 0.4) * R * 0.6, x + Math.cos(a + 0.2) * R * 0.95, cy + Math.sin(a + 0.2) * R * 0.9);
-    ctx.stroke();
+  for (let k = 0; k < 9; k++) {
+    const a = k * 0.8 + S.seed, c0 = pt(Math.cos(a) * 0.2, Math.sin(a) * 0.15), c1 = pt(Math.cos(a + 0.4) * 0.6, Math.sin(a + 0.4) * 0.5), c2 = pt(Math.cos(a + 0.2) * 0.95, Math.sin(a + 0.2) * 0.85);
+    ctx.beginPath(); ctx.moveTo(c0.x, c0.y); ctx.quadraticCurveTo(c1.x, c1.y, c2.x, c2.y); ctx.stroke();
   }
   // scorch marks where his fire struck
   S.burns.forEach(b => {
-    const bx = x + b.x * R, by = cy + b.y * R;
+    const bp = pt(b.x, b.y);
     ctx.fillStyle = 'rgba(30,12,8,0.75)';
-    ctx.beginPath(); ctx.ellipse(bx, by, b.s * R, b.s * R * 0.7, b.x, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(bp.x, bp.y, b.s * R, b.s * R * 0.7, b.x, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,120,40,' + 0.5 * b.heat + ')';
-    ctx.beginPath(); ctx.ellipse(bx, by, b.s * R * 0.5, b.s * R * 0.35, b.x, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(bp.x, bp.y, b.s * R * 0.5, b.s * R * 0.35, b.x, 0, Math.PI * 2); ctx.fill();
   });
   // the maw, gaping as it wails or swells to spit
   const open = Math.max(S.swell, S.wail > 0 ? 0.6 + Math.sin(t * 0.4) * 0.3 : 0.08);
-  const mx = x + R * 0.12, my = cy + R * 0.32;
+  const mp = pt(0.02, 0.24), mx = mp.x, my = mp.y;
   ctx.fillStyle = '#1a0614';
-  ctx.beginPath(); ctx.ellipse(mx, my, R * 0.22, R * 0.04 + R * 0.16 * open, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(mx, my, R * 0.26, R * 0.05 + R * 0.2 * open, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#efe6d8';
   for (let k = -3; k <= 3; k++) {
-    const tx = mx + k * R * 0.055, ht = R * 0.05 * open + 1;
-    ctx.beginPath(); ctx.moveTo(tx - 2, my - R * 0.04 - R * 0.16 * open * 0.9); ctx.lineTo(tx + 2, my - R * 0.04 - R * 0.16 * open * 0.9); ctx.lineTo(tx, my - R * 0.04 - R * 0.16 * open * 0.9 + ht); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(tx - 2, my + R * 0.04 + R * 0.16 * open * 0.9); ctx.lineTo(tx + 2, my + R * 0.04 + R * 0.16 * open * 0.9); ctx.lineTo(tx, my + R * 0.04 + R * 0.16 * open * 0.9 - ht); ctx.fill();
+    const tx = mx + k * R * 0.065, ht = R * 0.06 * open + 1, oy = R * 0.05 + R * 0.2 * open * 0.9;
+    ctx.beginPath(); ctx.moveTo(tx - 2, my - oy); ctx.lineTo(tx + 2, my - oy); ctx.lineTo(tx, my - oy + ht); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx - 2, my + oy); ctx.lineTo(tx + 2, my + oy); ctx.lineTo(tx, my + oy - ht); ctx.fill();
   }
   ctx.restore();
   // the Angel's cracked porcelain mask, sunk in the flesh
-  drawPoolMask(x - R * 0.12, cy - R * 0.38, R * 0.36, t, dead, S.wail > 0);
+  const mk = pt(-0.08, -0.45);
+  drawPoolMask(mk.x, mk.y, R * 0.42, t, dead, S.wail > 0);
   // its eyes, weeping
   poolSpawnEyes().forEach((e, i) => {
-    const ex = x + e[0] * R, ey = cy + e[1] * R, er = e[2] * R;
+    const ep = pt(e[0], e[1]), ex = ep.x, ey = ep.y, er = e[2] * R;
     const blink = Math.max(0.12, Math.min(1, Math.abs(Math.sin(t * 0.013 + i * 1.7)) * 4)) * (1 - dead * 0.85);
     ctx.fillStyle = '#7a5a72';
     ctx.beginPath(); ctx.ellipse(ex, ey, er * 1.15, er * 0.8, 0, 0, Math.PI * 2); ctx.fill();
@@ -224,10 +397,10 @@ function drawPoolSpawn(P) {
     // the tears, running down the flesh
     if (dead < 0.6) {
       ctx.fillStyle = 'rgba(200,230,255,0.75)';
-      const run = R * 0.5;
+      const run = Math.min(R * 0.7, Ry * 0.22);
       for (let k = 0; k < 2; k++) {
         const d = (t * 0.8 + i * 13 + k * run * 0.5) % run;
-        ctx.beginPath(); ctx.ellipse(ex + Math.sin(i) * 2, ey + er * 0.6 + d, 1.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex + Math.sin(i) * 2, ey + er * 0.6 + d, 1.8, 2.8, 0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.strokeStyle = 'rgba(200,230,255,0.25)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(ex, ey + er * 0.6); ctx.lineTo(ex + Math.sin(i) * 2, ey + er * 0.6 + run); ctx.stroke();
@@ -237,12 +410,12 @@ function drawPoolSpawn(P) {
   if (S.flash > 0) { ctx.save(); path(); ctx.fillStyle = 'rgba(255,255,255,' + S.flash * 0.04 + ')'; ctx.fill(); ctx.restore(); }
   // burning as it dies
   if (dead > 0) {
-    for (let i = 0; i < 7; i++) {
-      const a = -Math.PI * (0.1 + i / 7 * 0.8);
-      drawFlame(x + Math.cos(a) * R * 0.75, cy + Math.sin(a) * R * 0.6 + R * 0.2, R * 0.5 * Math.min(1, dead * 2), R * (0.6 + 0.3 * Math.sin(t * 0.1 + i)), i * 3.1, Math.min(1, dead * 2) * (1 - S.sink * 0.5));
+    for (let i = 0; i < 9; i++) {
+      const fp = pt((i % 2 ? 0.5 : -0.5) * (0.6 + (i % 3) * 0.2), -0.85 + i * 0.18);
+      drawFlame(fp.x, fp.y, R * 0.5 * Math.min(1, dead * 2), R * (0.6 + 0.3 * Math.sin(t * 0.1 + i)), i * 3.1, Math.min(1, dead * 2) * (1 - S.sink * 0.5));
     }
   } else {
-    S.burns.forEach((b, i) => { if (b.heat > 0.45) drawFlame(x + b.x * R, cy + b.y * R + 4, b.s * R * 1.6, b.s * R * 3 * b.heat, i * 2.3, b.heat); });
+    S.burns.forEach((b, i) => { if (b.heat > 0.45) { const bp = pt(b.x, b.y); drawFlame(bp.x, bp.y + 4, b.s * R * 1.6, b.s * R * 3 * b.heat, i * 2.3, b.heat); } });
   }
   ctx.restore();
 }
@@ -290,25 +463,35 @@ function drawPoolMask(x, y, s, t, dead, wail) {
   ctx.restore();
 }
 
+// a tentacle shooting out of its side. While it gathers, the flesh bulges and glows where it will burst out and
+// a faint wavering line of light runs out from there across the screen at its height
 function drawPoolLash(L, t) {
-  const lakeY = poolLakeY();
+  const b = poolLashBase(L);
   if (L.phase === 'warn') {
-    // bubbles and rings on the water, a glow brightening below: the warning
     const u = L.t / POOL_LASH_WARN;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const gl = ctx.createRadialGradient(L.x, lakeY + 4, 2, L.x, lakeY + 4, 36);
-    gl.addColorStop(0, 'rgba(200,170,255,' + (0.2 + u * 0.5) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gl; ctx.fillRect(L.x - 36, lakeY - 30, 72, 66);
+    const r = 18 + u * 22;
+    const gl = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, r);
+    gl.addColorStop(0, 'rgba(220,190,255,' + (0.3 + u * 0.6) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(b.x - r, b.y - r, r * 2, r * 2);
+    // the path it will take
+    ctx.strokeStyle = 'rgba(200,170,255,' + (0.08 + u * 0.3) * (0.7 + 0.3 * Math.sin(t * 0.5)) + ')';
+    ctx.lineWidth = 2 + u * 4; ctx.setLineDash([10, 8]); ctx.lineDashOffset = t * 2;
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - L.len * Math.min(1, u * 1.5), L.y); ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,' + (0.25 + u * 0.4) + ')'; ctx.lineWidth = 1.5;
-    for (let r = 0; r < 3; r++) { const rr = ((L.t * 0.7 + r * 10) % 30) + 4; ctx.beginPath(); ctx.ellipse(L.x, lakeY + 2, rr, rr * 0.25, 0, 0, Math.PI * 2); ctx.stroke(); }
+    // the bulge in the flesh, swelling
+    ctx.fillStyle = 'hsl(300,18%,' + (64 + u * 10) + '%)';
+    ctx.beginPath(); ctx.ellipse(b.x - u * 6, b.y, 6 + u * 12, 8 + u * 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(80,40,80,0.5)';
+    ctx.beginPath(); ctx.ellipse(b.x - u * 8, b.y, 2 + u * 4, 3 + u * 6, 0, 0, Math.PI * 2); ctx.fill();
     return;
   }
   const pts = poolLashPts(L);
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, width, lakeY + 4); ctx.clip();
+  ctx.beginPath(); ctx.rect(0, 0, width, poolLakeY() + 4); ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = 'hsla(' + (t * 3 % 360) + ',90%,70%,0.14)'; ctx.lineWidth = 26; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'hsla(' + (t * 3 % 360) + ',90%,70%,0.14)'; ctx.lineWidth = 28; ctx.lineCap = 'round';
   ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
   ctx.globalCompositeOperation = 'source-over';
   const burnt = 1 - L.hp / POOL_LASH_HP;
@@ -316,11 +499,67 @@ function drawPoolLash(L, t) {
     const u = k / (pts.length - 1);
     ctx.fillStyle = L.flash > 0 ? '#fff4e0' : 'hsl(' + (300 - u * 40) + ',' + (18 - burnt * 10) + '%,' + (60 - u * 14 - burnt * 25) + '%)';
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-    if (k % 2 === 0 && u < 0.9) { ctx.fillStyle = 'rgba(245,220,235,0.7)'; ctx.beginPath(); ctx.arc(p.x - p.r * 0.55 * L.lean, p.y, p.r * 0.3, 0, Math.PI * 2); ctx.fill(); }
+    // suckers along its underside
+    if (k % 2 === 0 && u < 0.92) { ctx.fillStyle = 'rgba(245,220,235,0.75)'; ctx.beginPath(); ctx.arc(p.x, p.y + p.r * 0.55, p.r * 0.3, 0, Math.PI * 2); ctx.fill(); }
   });
   ctx.restore();
-  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
-  for (let r = 0; r < 2; r++) { const rr = ((t * 0.8 + r * 14) % 28) + 10; ctx.beginPath(); ctx.ellipse(L.x, lakeY + 4, rr, rr * 0.25, 0, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+// Seluna's restraining spell: rings of violet glyphs locked round the spawn, chains of light anchoring it to
+// the lake bed, and a beam from her hand as the spell takes hold
+function drawPoolBind(P) {
+  const S = P.spawn, U = P.selu, t = P.clock;
+  if (P.bind <= 0 && U.bindWind <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  if (U.bindWind > 0) {
+    // glyphs gathering on the spawn as she winds up
+    const k = 1 - U.bindWind / POOL_BIND_WIND;
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2 + t * 0.06, q = poolSpawnPt(Math.cos(a) * 1.3 * (1 - k * 0.3), Math.sin(a) * 0.9);
+      ctx.fillStyle = 'rgba(210,170,255,' + 0.8 * k + ')';
+      ctx.fillRect(q.x - 2, q.y - 4, 4, 2); ctx.fillRect(q.x - 1, q.y - 2, 2, 6);
+    }
+    ctx.restore();
+    return;
+  }
+  const a = Math.min(1, (POOL_BIND_FRAMES - P.bind) / 10, P.bind / 20);
+  // the beam from her hand as it takes hold
+  const since = POOL_BIND_FRAMES - P.bind;
+  if (since < 26) {
+    const h = poolSeluHand(U, POOL_SELU_SC), q = poolSpawnPt(-0.3, -0.2), ba = 1 - since / 26;
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? 'rgba(250,240,255,' + ba + ')' : 'rgba(160,100,255,' + 0.6 * ba + ')';
+      ctx.lineWidth = pass ? 3 : 12;
+      ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+    }
+  }
+  // chains of light from the rings down into the water
+  const lakeY = poolLakeY();
+  [-1.05, 1.05].forEach((u, i) => {
+    const top = poolSpawnPt(u * 0.9, -0.15 + i * 0.2), bx = top.x + (i ? 30 : -30);
+    ctx.strokeStyle = 'rgba(190,140,255,' + 0.7 * a + ')'; ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]); ctx.lineDashOffset = -t;
+    ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(bx, lakeY + 4); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(220,190,255,' + 0.6 * a + ')';
+    ctx.beginPath(); ctx.ellipse(bx, lakeY + 4, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  // the rings of glyphs, tight round its body, turning
+  [-0.62, -0.1, 0.38].forEach((v, i) => {
+    const c = poolSpawnPt(0, v), rx = S.R * 1.12 * (1 + 0.22 * v) + Math.sin(t * 0.4 + i) * 1.5, ry = rx * 0.28;
+    ctx.strokeStyle = 'rgba(180,120,255,' + 0.85 * a + ')'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(250,235,255,' + 0.9 * a + ')'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(240,220,255,' + a + ')';
+    for (let k = 0; k < 12; k++) {
+      const an = k / 12 * Math.PI * 2 + t * 0.05 * (i % 2 ? -1 : 1);
+      if (Math.sin(an) < -0.2) continue;               // the far side is behind it
+      const x = c.x + Math.cos(an) * rx, y = c.y + Math.sin(an) * ry;
+      ctx.fillRect(x - 2.5, y - 4, 5, 2); ctx.fillRect(x - 1, y - 3, 2, 7);
+    }
+  });
+  ctx.restore();
 }
 
 function drawPoolGlob(g, t) {
@@ -347,17 +586,27 @@ function drawPoolLing(g, t) {
 }
 
 function drawPoolSpider(P) {
-  const sp = P.spider, S = P.spawn, U = P.selu, sc = 1.5;
+  const sp = P.spider, S = P.spawn, U = P.selu, sc = POOL_SPIDER_SC;
+  if (sp.x < -120 || sp.x > width + 120) return;
   if (sp.state === 'dead') {
-    // on her back at the water's edge, legs drawn up
-    ctx.fillStyle = 'rgba(190,220,255,0.35)';
-    ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2, 34, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(sp.x, sp.y - 40); ctx.scale(1, -1);
+    // on her back on the shore, legs drawn up
+    ctx.fillStyle = 'rgba(190,220,255,0.3)';
+    ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2, 23 * sc, 3.5 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(sp.x, sp.y - 27 * sc); ctx.scale(1, -1);
     drawSpiderSteed(0, 0, sc, 1.2, -1, null, { markHue: 265, eyes: '#4a3a5a' });
     ctx.restore();
     return;
   }
   if (sp.state === 'mount') { drawSpiderSteed(sp.x, sp.y + 2, sc, 0, 1, U.mounted ? 'queen' : null, { markHue: 265 }); return; }
+  if (sp.state === 'shore') {
+    // her shadow, and grit kicked up from the shore as she runs
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(sp.x - 4 * sc, sp.y + 3, 22 * sc, 3 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    if (P.vs > 1) {
+      ctx.fillStyle = 'rgba(120,100,150,0.5)';
+      for (let k = 0; k < 4; k++) { const d = (P.t * 2 + k * 9) % 36; ctx.fillRect(sp.x - 30 * sc - d, sp.y - d * 0.3 - (k % 2) * 3, 3, 2); }
+    }
+  }
   ctx.save();
   ctx.translate(sp.x, sp.y + 2);
   if (sp.state === 'leap' || sp.state === 'thrown') ctx.rotate(sp.rot);
@@ -366,68 +615,114 @@ function drawPoolSpider(P) {
   ctx.restore();
   if (sp.state === 'seized') {
     // tentacles coiled around her, squeezing
-    const col = poolFleshCol(0), cy = poolSpawnCY();
+    const col = poolFleshCol(0);
     for (let k = 0; k < 3; k++) {
-      const bx = S.x - S.R * (0.5 + k * 0.15), by = cy + S.R * (0.2 - k * 0.25);
-      ctx.strokeStyle = col(0.3); ctx.lineWidth = 7 - k; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(bx, by);
-      ctx.bezierCurveTo(sp.x + 30, sp.y - 40 + k * 10, sp.x - 30, sp.y - 30 + k * 12, sp.x + Math.sin(P.t * 0.3 + k) * 8, sp.y - 20 + k * 8);
+      const b = poolSpawnPt(-0.5 - k * 0.15, 0.1 - k * 0.2);
+      ctx.strokeStyle = col(0.3); ctx.lineWidth = 9 - k * 1.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(b.x, b.y);
+      ctx.bezierCurveTo(sp.x + 40, sp.y - 50 + k * 12, sp.x - 40, sp.y - 40 + k * 14, sp.x + Math.sin(P.t * 0.3 + k) * 10, sp.y - 26 + k * 10);
       ctx.stroke();
     }
   }
 }
 
-// Seluna: on her rock, casting; kneeling by her spider; taken by the slime; collapsed
+// the rings of light hanging in the air where her feet fell as she ran across it
+function drawPoolRings(P) {
+  if (!P.rings.length) return;
+  const p = POOL_SELU_SC * 1.25;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  P.rings.forEach(r => {
+    const x = r.wx - P.scroll, u = r.t / POOL_RING_LIFE, a = (1 - u) * (r.t < 4 ? r.t / 4 : 1);
+    const rx = p * (2.2 + u * 5), ry = rx * 0.32;
+    ctx.strokeStyle = 'rgba(190,140,255,' + 0.8 * a + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(x, r.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(245,230,255,' + 0.9 * a + ')'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, r.y, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+    // little marks round the rim
+    ctx.fillStyle = 'rgba(210,170,255,' + 0.8 * a + ')';
+    for (let k = 0; k < 6; k++) { const an = k / 6 * Math.PI * 2 + r.t * 0.05; ctx.fillRect(x + Math.cos(an) * rx - 1, r.y + Math.sin(an) * ry - 1, 2, 2); }
+  });
+  ctx.restore();
+}
+
+// Seluna: running along the shore, casting, running across the air; kneeling by her spider; taken by the slime
 function poolSeluHand(U, sc) {
   const p = sc * 1.25, lift = U.lift * 40;
-  return { x: U.x + U.dir * 2.2 * p, y: U.y - lift - 20 * p };
+  return { x: U.x + U.dir * 2.2 * p, y: U.y - (U.alt || 0) - lift - 20 * p };
 }
 function drawPoolSelu(P) {
-  const U = P.selu, sc = 1.5, t = P.clock;
+  const U = P.selu, sc = POOL_SELU_SC, t = P.clock, p = sc * 1.25;
   if (U.mounted) return;   // drawn on the spider
   const lift = U.lift * 40 + (U.lift > 0 ? Math.sin(t * 0.06) * 3 : 0);
   const casting = U.wind > 0 || (U.bolt && !U.bolt.sick) || (P.steps && (poolStep() || {}).act === 'strike');
   const kneel = U.kneel > 0.5 || U.collapse > 0;
-  const y = U.y - lift + (U.walk ? Math.abs(Math.sin(U.walk)) * -2 : 0);
-  // a violet glow around her as she casts; a sickly one when the slime has her
-  if (casting || U.infect > 0 || U.fury) {
+  const running = U.run && !kneel;
+  const alt = U.alt || 0;
+  const y = U.y - alt - lift + (running ? -Math.abs(Math.sin(U.ph)) * 0.8 * p : 0);
+  // her shadow on the shore, shrinking as she rises
+  if (U.lift <= 0) {
+    const sh = Math.max(0.2, 1 - alt / 200);
+    ctx.fillStyle = 'rgba(0,0,0,' + 0.35 * sh + ')';
+    ctx.beginPath(); ctx.ellipse(U.x, U.y + 2, 4 * p * sh, 1 * p * sh, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // the levitation: a sigil turning under her feet as the spell takes her, and a glow beneath her in the air
+  if (U.fly === 'cast' || alt > 4) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const r = 40 + (U.infect > 0 ? 20 * U.infect : 0);
-    const gl = ctx.createRadialGradient(U.x, y - 20, 2, U.x, y - 20, r);
-    gl.addColorStop(0, U.infect > 0.3 ? 'hsla(' + (t * 4 % 360) + ',80%,65%,' + 0.35 * U.infect + ')' : 'rgba(170,110,255,' + (casting ? 0.35 : 0.15) + ')');
-    gl.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = gl; ctx.fillRect(U.x - r, y - 20 - r, r * 2, r * 2);
+    const k = U.fly === 'cast' ? Math.min(1, U.ft / 20) : 0.5;
+    const sx = U.x, sy = U.fly === 'cast' ? U.y : y + 2, R = 9 * p * (U.fly === 'cast' ? 0.6 + 0.4 * k : 0.5);
+    ctx.strokeStyle = 'rgba(190,140,255,' + 0.8 * k + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(sx, sy, R, R * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(sx, sy, R * 0.65, R * 0.2, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(230,200,255,' + 0.9 * k + ')';
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + t * 0.08; ctx.fillRect(sx + Math.cos(a) * R * 0.82 - 1.5, sy + Math.sin(a) * R * 0.26 - 3, 3, 2); ctx.fillRect(sx + Math.cos(a) * R * 0.82 - 0.5, sy + Math.sin(a) * R * 0.26 - 2, 1, 4); }
+    if (U.fly === 'cast') {
+      const gr = ctx.createLinearGradient(0, U.y, 0, y - 20 * p);
+      gr.addColorStop(0, 'rgba(170,110,255,' + 0.35 * k + ')'); gr.addColorStop(1, 'rgba(170,110,255,0)');
+      ctx.fillStyle = gr; ctx.fillRect(sx - R * 0.6, y - 20 * p, R * 1.2, U.y - y + 20 * p);
+    }
     ctx.restore();
   }
-  drawDrowFigure(U.x, kneel ? y - 2 : y, sc, U.dir, { queen: true, seated: kneel, raise: casting && !kneel, angry: U.infect > 0.5 });
-  const p = sc * 1.25, base = kneel ? 0 : -6;
+  // a violet glow around her as she casts; a sickly one when the slime has her
+  if (casting || U.infect > 0 || U.fury || alt > 4) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const r = 16 * p + (U.infect > 0 ? 20 * U.infect : 0), gy = y - 10 * p;
+    const gl = ctx.createRadialGradient(U.x, gy, 2, U.x, gy, r);
+    gl.addColorStop(0, U.infect > 0.3 ? 'hsla(' + (t * 4 % 360) + ',80%,65%,' + 0.35 * U.infect + ')' : 'rgba(170,110,255,' + (casting ? 0.35 : 0.15) + ')');
+    gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(U.x - r, gy - r, r * 2, r * 2);
+    ctx.restore();
+  }
+  drawDrowFigure(U.x, kneel ? y - 2 : y, sc, U.dir, { queen: true, seated: kneel, raise: casting && !kneel, angry: U.infect > 0.5, run: running ? U.ph : undefined });
+  const base = kneel ? 0 : -6;
   const ex = U.x + U.dir * 1.3 * p, ey = (kneel ? y - 2 : y) + (base - 11) * p;
+  const tw = Math.max(1.5, p * 0.45);
   // grief: tears on her cheek as she kneels
   const s = poolStep() || {};
-  if (s.sad || (U.kneel > 0.5 && U.infect <= 0)) { ctx.fillStyle = 'rgba(220,230,255,0.85)'; ctx.fillRect(ex - 0.5, ey + 1 + (t % 30) / 6, 1.5, 2.5); }
+  if (s.sad || (U.kneel > 0.5 && U.infect <= 0)) { ctx.fillStyle = 'rgba(220,230,255,0.85)'; ctx.fillRect(ex - tw / 2, ey + 1 + (t % 30) / 4, tw, tw * 1.6); }
   if (U.infect > 0) {
-    // glistening slime threads crawling up her arm and veins of shifting color under her dark skin
+    // glistening slime threads crawling up her and veins of shifting color under her dark skin
+    const fy = kneel ? y - 2 : y;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-    const top = (kneel ? y - 2 : y) - 16 * p * U.infect;
+    ctx.lineWidth = 2; ctx.lineCap = 'round';
+    const top = fy - 16 * p * U.infect;
     for (let k = 0; k < 5; k++) {
       ctx.strokeStyle = 'hsla(' + ((t * 5 + k * 70) % 360) + ',90%,70%,' + 0.7 * U.infect + ')';
-      ctx.beginPath(); ctx.moveTo(U.x + (k - 2) * 3, (kneel ? y - 2 : y));
-      for (let j = 1; j <= 6; j++) { const yy = (kneel ? y - 2 : y) + (top - (kneel ? y - 2 : y)) * j / 6; ctx.lineTo(U.x + (k - 2) * 3 + Math.sin(j * 1.7 + t * 0.1 + k) * 3, yy); }
+      ctx.beginPath(); ctx.moveTo(U.x + (k - 2) * 0.9 * p, fy);
+      for (let j = 1; j <= 6; j++) { const yy = fy + (top - fy) * j / 6; ctx.lineTo(U.x + (k - 2) * 0.9 * p + Math.sin(j * 1.7 + t * 0.1 + k) * p, yy); }
       ctx.stroke();
     }
     ctx.fillStyle = 'rgba(160,210,255,' + U.infect + ')';
-    ctx.beginPath(); ctx.arc(ex, ey, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ex, ey, p * 0.7, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     // weeping like the thing in the pool
     ctx.fillStyle = 'rgba(200,230,255,' + 0.9 * U.infect + ')';
-    for (let k = 0; k < 2; k++) ctx.fillRect(ex - 0.5, ey + 2 + ((t * 0.6 + k * 8) % 16), 1.5, 3);
+    for (let k = 0; k < 2; k++) ctx.fillRect(ex - tw / 2, ey + 2 + ((t * 0.6 + k * 8) % (5 * p)), tw, tw * 2);
   }
   // her raised hand: a charging orb of violet light
   if (casting && !kneel) {
     const h = poolSeluHand(U, sc), w = U.wind > 0 ? 1 - U.wind / 30 : 1;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const r = 6 + w * 14;
+    const r = 8 + w * 18;
     const gl = ctx.createRadialGradient(h.x, h.y, 1, h.x, h.y, r);
     gl.addColorStop(0, U.infect > 0.5 ? 'rgba(220,255,230,0.95)' : 'rgba(240,220,255,0.95)'); gl.addColorStop(0.4, U.infect > 0.5 ? 'rgba(120,255,190,0.6)' : 'rgba(170,110,255,0.6)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = gl; ctx.fillRect(h.x - r, h.y - r, r * 2, r * 2);
@@ -439,7 +734,7 @@ function drawPoolSelu(P) {
 function drawPoolBolt(P) {
   const U = P.selu, b = U.bolt;
   if (!b) return;
-  const h = poolSeluHand(U, 1.5);
+  const h = poolSeluHand(U, POOL_SELU_SC);
   const a = Math.max(0, 1 - b.t / 14);
   const tx = b.short ? h.x + (b.x - h.x) * Math.min(1, b.t / 10) : b.x, ty = b.short ? h.y + (b.y - h.y) * Math.min(1, b.t / 10) : b.y;
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -462,13 +757,16 @@ function drawPoolBolt(P) {
 
 // Nyarlathotep: a towering shape of the dark itself, a crown of writhing shadow, eyes opening all over it,
 // long arms reaching down for the queen
+function poolNyarGeom(P) {
+  const W = width, H = height, off = (1 - P.nyar) * H * 0.5;
+  return { cx: W * 0.64, top: Math.max(H * 0.3, 210) + off, bw: Math.min(W * 0.32, 170) };   // below the dialogue box
+}
 function drawNyarlathotep(P) {
   const u = P.nyar, W = width, H = height, t = P.clock, lakeY = poolLakeY();
   if (u <= 0) return;
   ctx.fillStyle = 'rgba(0,0,0,' + 0.72 * u + ')';
   ctx.fillRect(0, 0, W, H);
-  const cx = W * 0.64, off = (1 - u) * H * 0.5;
-  const top = Math.max(H * 0.3, 210) + off, bw = Math.min(W * 0.32, 170);   // below the dialogue box
+  const NG = poolNyarGeom(P), cx = NG.cx, top = NG.top, bw = NG.bw;
   ctx.save();
   ctx.globalAlpha = Math.min(1, u * 1.4);
   // the crown: tendrils of shadow, edged faintly violet
@@ -490,25 +788,12 @@ function drawNyarlathotep(P) {
   ctx.beginPath();
   ctx.moveTo(cx - bw * 0.18, top + bw * 0.16);
   ctx.quadraticCurveTo(cx - bw * 0.7, top + bw * 0.3, cx - bw * 0.62, top + bw * 0.6);
-  ctx.quadraticCurveTo(cx - bw * 0.9, lakeY - 80, cx - bw * 1.2 + Math.sin(t * 0.02) * 10, lakeY + 4);
-  ctx.lineTo(cx + bw * 1.2 + Math.sin(t * 0.025) * 10, lakeY + 4);
+  ctx.quadraticCurveTo(cx - bw * 0.9, lakeY - 80, cx - bw * 1.2 + Math.sin(t * 0.02) * 10, poolFarY() + 4);
+  ctx.lineTo(cx + bw * 1.2 + Math.sin(t * 0.025) * 10, poolFarY() + 4);
   ctx.quadraticCurveTo(cx + bw * 0.9, lakeY - 80, cx + bw * 0.62, top + bw * 0.6);
   ctx.quadraticCurveTo(cx + bw * 0.7, top + bw * 0.3, cx + bw * 0.18, top + bw * 0.16);
   ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0;
-  // the arms reaching down for her as he purges her
-  if (P.purge > 0) {
-    const U = P.selu, k = Math.min(1, P.purge * 2);
-    [-1, 1].forEach(sd => {
-      const sx = cx + sd * bw * 0.6, sy = top + bw * 0.5;
-      const ex = U.x + sd * 18, ey = U.y - 30 - U.lift * 40;
-      const mx = sx + (ex - sx) * k, my = sy + (ey - sy) * k;
-      ctx.strokeStyle = '#000'; ctx.lineWidth = 9;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + mx) / 2 + sd * 40, Math.min(sy, my) - 30, mx, my); ctx.stroke();
-      ctx.lineWidth = 3;
-      for (let f = -1; f <= 1; f++) { ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + f * 8, my + 12); ctx.stroke(); }
-    });
-  }
   // eyes opening, one after another
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 22; i++) {
@@ -527,38 +812,80 @@ function drawNyarlathotep(P) {
     ctx.globalCompositeOperation = 'lighter';
   }
   ctx.restore();
-  // threads of strange light pulling the slime out of her
-  if (P.purge > 0 && P.purge < 1) {
-    const U = P.selu, k = Math.min(1, P.purge * 3) * Math.min(1, (1 - P.purge) * 5);
-    const qx = U.x, qy = U.y - 26 - U.lift * 40;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath();
-      for (let v = 0; v <= 1.001; v += 0.05) {
-        const x = qx + (cx - qx) * v, y = qy + (top + bw * 0.2 - qy) * v + Math.sin(v * 10 + t * 0.2 + i) * 16 * Math.sin(v * Math.PI);
-        v === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = i % 2 ? 'rgba(160,90,255,' + 0.6 * k + ')' : 'rgba(80,255,160,' + 0.55 * k + ')';
-      ctx.lineWidth = 3; ctx.stroke();
+}
+
+// his reach, drawn over the shore and the queen: his arms come down to her, and a ray of strange light from his
+// head falls on her chest, threads of light pulling the slime up out of her along it
+function poolSeluChest(U) {
+  const p = POOL_SELU_SC * 1.25;
+  return { x: U.x + U.dir * 0.3 * p, y: U.y - (U.alt || 0) - U.lift * 40 - 12 * p };
+}
+function drawNyarlathotepReach(P) {
+  if (P.nyar <= 0 || P.purge <= 0) return;
+  const U = P.selu, t = P.clock, NG = poolNyarGeom(P), cx = NG.cx, top = NG.top, bw = NG.bw;
+  const q = poolSeluChest(U), qx = q.x, qy = q.y;
+  // the arms
+  const ka = Math.min(1, P.purge * 2);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, P.nyar * 1.4);
+  ctx.shadowColor = 'rgba(140,90,255,0.7)'; ctx.shadowBlur = 10;
+  ctx.lineCap = 'round';
+  [-1, 1].forEach(sd => {
+    const sx = cx + sd * bw * 0.6, sy = top + bw * 0.5;
+    const ex = qx + sd * 6 * POOL_SELU_SC, ey = qy - 4;
+    const mx = sx + (ex - sx) * ka, my = sy + (ey - sy) * ka;
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + mx) / 2 + sd * 40, Math.min(sy, my) - 30, mx, my); ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let f = -1; f <= 1; f++) { ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - sd * 10 + f * 3, my + f * 6); ctx.stroke(); }
+  });
+  ctx.restore();
+  // the ray and the threads, once the arms have her
+  const k = Math.min(1, Math.max(0, P.purge - 0.15) * 4) * Math.min(1, (1 - P.purge) * 5);
+  if (k <= 0) return;
+  const hx = cx, hy = top - 10;                         // from his faceless head
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  // the ray itself: a wide soft beam with a bright core, ending on her
+  const ang = Math.atan2(qy - hy, qx - hx), len = Math.hypot(qx - hx, qy - hy);
+  ctx.translate(hx, hy); ctx.rotate(ang);
+  const gr = ctx.createLinearGradient(0, -22, 0, 22);
+  gr.addColorStop(0, 'rgba(120,255,170,0)'); gr.addColorStop(0.5, 'rgba(140,255,190,' + 0.35 * k + ')'); gr.addColorStop(1, 'rgba(120,255,170,0)');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(len, -20 - Math.sin(t * 0.2) * 3); ctx.lineTo(len, 20 + Math.sin(t * 0.2) * 3); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(235,255,240,' + 0.85 * k + ')'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, 0); ctx.stroke();
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    for (let v = 0; v <= 1.001; v += 0.05) {
+      const x = qx + (hx - qx) * v, y = qy + (hy - qy) * v + Math.sin(v * 10 - t * 0.25 + i) * 16 * Math.sin(v * Math.PI);
+      v === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     }
-    const R = 46;
-    ctx.strokeStyle = 'rgba(150,100,255,' + 0.6 * k + ')'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(qx, qy, R, R * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10 * Math.PI * 2 + t * 0.03;
-      ctx.fillStyle = 'rgba(120,255,180,' + 0.8 * k + ')';
-      const x = qx + Math.cos(a) * R, y = qy + Math.sin(a) * R * 0.4;
-      ctx.fillRect(x - 2, y - 4, 4, 2); ctx.fillRect(x - 1, y - 2, 2, 6);
-    }
-    ctx.restore();
+    ctx.strokeStyle = i % 2 ? 'rgba(160,90,255,' + 0.6 * k + ')' : 'rgba(80,255,160,' + 0.55 * k + ')';
+    ctx.lineWidth = 3; ctx.stroke();
   }
+  // where it strikes her: a burst of light and a ring of marks round her
+  const gl = ctx.createRadialGradient(qx, qy, 2, qx, qy, 46);
+  gl.addColorStop(0, 'rgba(220,255,230,' + 0.8 * k + ')'); gl.addColorStop(0.4, 'rgba(120,255,180,' + 0.35 * k + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(qx - 46, qy - 46, 92, 92);
+  const R = 52;
+  ctx.strokeStyle = 'rgba(150,100,255,' + 0.6 * k + ')'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(qx, qy, R, R * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2 + t * 0.03;
+    ctx.fillStyle = 'rgba(120,255,180,' + 0.8 * k + ')';
+    const x = qx + Math.cos(a) * R, y = qy + Math.sin(a) * R * 0.4;
+    ctx.fillRect(x - 2, y - 4, 4, 2); ctx.fillRect(x - 1, y - 2, 2, 6);
+  }
+  ctx.restore();
 }
 
 // Brown Jenkins on the shore, and the ring of strange marks that stops her spell
 function drawPoolJenkins(P) {
   if (P.jenk <= 0) return;
   const lakeY = poolLakeY(), U = P.selu, t = P.clock;
-  const jx = Math.max(30, Math.min(U.x - 56, width * 0.2)), jy = lakeY - 9;
+  const jx = Math.min(width - 40, U.x + 34 * POOL_SELU_SC), jy = poolFeetY();
   const s = poolStep() || {};
   if (s.act === 'jenkins' && P.st < 40) {
     // he comes in a flash of sickly green
@@ -569,7 +896,7 @@ function drawPoolJenkins(P) {
     ctx.fillStyle = gl; ctx.fillRect(jx - r, jy - 30 - r, r * 2, r * 2);
     ctx.restore();
     // the ring of marks before Cyndraxx, her spell breaking on it
-    const R = 48, hx = dragon.x - 20, hy = dragon.y;
+    const R = 48, hx = dragon.x + (U.x > dragon.x ? 22 : -22), hy = dragon.y;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = 'rgba(120,255,170,' + 0.8 * k + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(hx, hy, R * 0.35, R, 0, 0, Math.PI * 2); ctx.stroke();
@@ -656,19 +983,22 @@ function drawPoolScene() {
   const s = poolStep() || {};
   ctx.save();
   if (P.shake > 0.5) ctx.translate((Math.random() - 0.5) * P.shake, (Math.random() - 0.5) * P.shake);
-  ctx.drawImage(poolChamber().c, 0, 0);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 14; i++) { ctx.fillStyle = drowNeon(DROW_NEON[i % 4], 65, 0.35 + Math.sin(P.clock * 0.05 + i) * 0.2); ctx.fillRect(hash2(i, 205) * W, lakeY - 24 - hash2(i, 206) * 50, 2, 2); }
-  ctx.restore();
+  drawPoolBackdrop(P);
   drawPoolCrack(P);
   drawNyarlathotep(P);
-  drawPoolSpawn(P);
-  P.lashes.forEach(L => { if (L.phase === 'warn') drawPoolLash(L, t); });
   drawPoolWater(P);
-  P.lashes.forEach(L => { if (L.phase !== 'warn') drawPoolLash(L, t); });
-  ctx.drawImage(poolChamber().shore, 0, 0);   // the shore over the water
+  drawPoolRipples(P);
+  drawPoolSpawn(P);
+  drawPoolFoam(P);
+  P.lashes.forEach(L => drawPoolLash(L, t));
+  drawPoolSpray(P);
+  drawPoolShore(P);           // the shore along the bottom, in front of the water
+  if (P.nyar > 0) { ctx.fillStyle = 'rgba(0,0,0,' + 0.5 * P.nyar + ')'; ctx.fillRect(0, poolFarY(), W, H - poolFarY()); }
+  drawPoolRings(P);
   drawPoolSpider(P);
   drawPoolSelu(P);
+  drawPoolBind(P);
+  drawNyarlathotepReach(P);
   drawPoolJenkins(P);
   P.lings.forEach(g => drawPoolLing(g, t));
   P.globs.forEach(g => drawPoolGlob(g, t));
@@ -716,5 +1046,6 @@ function drawPoolScene() {
   if (!P.after && state !== 'POOL') { drawPoolHpBar(P); drawPoolSay(P); }
   if (state === 'POOL' && s.say) drawCathDialogue(s, P);
   if (P.white > 0) { ctx.fillStyle = 'rgba(255,252,238,' + P.white + ')'; ctx.fillRect(0, 0, W, H); }
+  if (s.act === 'story') { const pic = POOL_STORY[s.pic]; drawStoryPicture(pic.img, pic.cap, P.st, s.frames); }
   if (P.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + P.fade / 45 + ')'; ctx.fillRect(0, 0, W, H); }
 }
