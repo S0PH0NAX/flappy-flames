@@ -153,8 +153,8 @@
           resetGame();
           if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
-          else if (inNave) startNaveLevel(false);
-          else if (inPool) startPool(false);
+          else if (inNave) startNaveLevel(false, false, true);   // from the last checkpoint (nave.js)
+          else if (inPool) startPool(false, true);              // from the last checkpoint (pool.js)
           else if (inDrow) startDrowCity(false);
           else state = 'PLAYING';
           return true;

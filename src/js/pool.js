@@ -147,7 +147,36 @@ function poolSpawnDist(px, py, pad) {
 }
 
 // intro: from the drow queen's LEAD ON (the rising and her lines); otherwise (restart, save code) the fight
-function startPool(intro) {
+// Checkpoints: as the spawn weakens past each of POOL_CHECKPOINTS (HP), the fight is saved (poolCheckpoint);
+// RESTART after a game over (startPool(false, true)) picks it up there: its HP, Ilythra already dead if she was,
+// Seluna in her fury. Any other start clears it.
+const POOL_CHECKPOINTS = [75, 50, 25];
+let poolCheckpoint = null;
+function poolCheckCheckpoint() {
+  const P = pool, hp = P.spawn.hp;
+  const reached = POOL_CHECKPOINTS.filter(c => hp <= c && hp > 0);
+  if (!reached.length) return;
+  const c = Math.min.apply(null, reached);
+  if (poolCheckpoint && poolCheckpoint.hp <= c) return;
+  poolCheckpoint = { hp: c, spiderDead: c <= POOL_SPIDER_DIES_AT || P.spider.dead };
+  P.cpFlash = 150;
+  sound.magicShimmer(0.6, 0.2);
+}
+function poolResumeCheckpoint() {
+  const P = pool, cp = poolCheckpoint;
+  if (!cp) return;
+  P.spawn.hp = cp.hp;
+  if (cp.spiderDead) {
+    const sp = P.spider, b = poolBodySpot();
+    sp.state = 'dead'; sp.dead = true; sp.t = 0; sp.x = b.x; sp.y = b.y; sp.wx = b.x + P.scroll;
+    P.selu.fury = true;
+    P.said.fight1 = true;
+  }
+  P.cpFlash = 150;
+}
+
+function startPool(intro, resume) {
+  if (!resume) poolCheckpoint = null;
   resetDrow();
   obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
   trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = []; flames = [];
@@ -186,6 +215,7 @@ function startPool(intro) {
     state = 'POOL';
     poolStepBegin();
   } else {
+    if (resume) poolResumeCheckpoint();
     poolBeginFight();
   }
   updateLevelBadgeUI();
@@ -449,6 +479,8 @@ function updatePool() {
   if (P.shake > 0) P.shake *= 0.88;
   if (P.wardPop > 0) P.wardPop--;
   if (P.say && ++P.say.t >= P.say.dur) P.say = null;
+  if (P.cpFlash > 0) P.cpFlash--;
+  poolCheckCheckpoint();
   levelTimerSeconds = P.fightT / 60;
   if (P.t % 20 === 0) updateLevelBadgeUI();
   const lakeY = poolLakeY(), S = P.spawn;
@@ -1074,6 +1106,7 @@ function playMournChime() {
 }
 
 function poolFinish() {
+  poolCheckpoint = null;
   resetPool();
   startSurfaceScene(true);
 }

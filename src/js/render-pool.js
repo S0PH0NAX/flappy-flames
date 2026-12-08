@@ -981,6 +981,14 @@ function drawPoolHpBar(P) {
   for (let i = 0; i <= 4; i++) gr.addColorStop(i / 4, 'hsl(' + ((P.clock * 2 + i * 60) % 360) + ',60%,70%)');
   ctx.fillStyle = gr; ctx.fillRect(bx, by + 4, bw * k, bh);
   if (S.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by + 4, bw * k, bh); }
+  // the checkpoints: gold once reached; CHECKPOINT shown beside the name for a moment
+  POOL_CHECKPOINTS.forEach(c => { const got = poolCheckpoint && poolCheckpoint.hp <= c; ctx.fillStyle = got ? '#f1c40f' : 'rgba(241,196,15,0.45)'; ctx.beginPath(); ctx.moveTo(bx + bw * c / POOL_HP, by + 2); ctx.lineTo(bx + bw * c / POOL_HP - 4, by - 4); ctx.lineTo(bx + bw * c / POOL_HP + 4, by - 4); ctx.closePath(); ctx.fill(); });
+  if (P.cpFlash > 0) {
+    ctx.globalAlpha = Math.min(1, P.cpFlash / 30) * (0.7 + Math.sin(P.clock * 0.25) * 0.3);
+    ctx.fillStyle = '#f1c40f'; ctx.textAlign = 'right';
+    ctx.fillText('CHECKPOINT', bx + bw, by + bh + 26);
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  }
   // the mark where the spider is seized
   if (!P.spider.dead) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(bx + bw * POOL_SPIDER_DIES_AT / POOL_HP - 1, by + 3, 2, bh + 2); }
   ctx.strokeStyle = '#b8a8e8'; ctx.lineWidth = 1.5; ctx.strokeRect(bx, by + 4, bw, bh);

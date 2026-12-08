@@ -49,7 +49,22 @@ function naveMaxAwake() { return 2; }   // never more than two awake at once
 
 // fromWindow: he flew through the spire's window (level 5's world waits behind, untouched).
 // Otherwise (debug key, restart after a game over) level 5 is set up from scratch around it.
-function startNaveLevel(fromWindow, intro) {
+// Checkpoints: at each of NAVE_CHECKPOINTS (seconds into the nave) it is saved (naveCheckpoint): the time, the
+// banners burned, whether it is ablaze, the angels destroyed. RESTART after a game over (startNaveLevel(false,
+// false, true)) picks it up there; any other start clears it.
+const NAVE_CHECKPOINTS = [25, 50];
+let naveCheckpoint = null;
+function naveCheckCheckpoint() {
+  const N = nave;
+  const c = NAVE_CHECKPOINTS.filter(t => N.time >= t).pop();
+  if (c === undefined || (naveCheckpoint && naveCheckpoint.time >= c)) return;
+  naveCheckpoint = { time: c, burned: N.burned, inferno: N.inferno > 0, kills: N.kills };
+  floatingTexts.push({ x: Math.max(10, width / 2 - 70), y: height * 0.22, text: 'CHECKPOINT', color: '#f1c40f', alpha: 1.0, vy: -0.5 });
+  sound.magicShimmer(0.6, 0.2);
+}
+
+function startNaveLevel(fromWindow, intro, resume) {
+  if (!resume) naveCheckpoint = null;
   if (!fromWindow) {
     obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
     trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = [];
@@ -78,6 +93,13 @@ function startNaveLevel(fromWindow, intro) {
     ending: 0, kills: 0, distAcc: 0, chunks: [], holes: [], shake: 0, fromWindow: !!fromWindow,
     banners: {}, burned: 0, inferno: 0, burnedDown: false, exitWall: null, outside: null };
   if (intro) startNaveIntro();
+  if (resume && naveCheckpoint) {                      // back where the last checkpoint left it
+    const cp = naveCheckpoint;
+    nave.time = cp.time; nave.burned = cp.burned; nave.kills = cp.kills;
+    if (cp.inferno) nave.inferno = 1;
+    nave.title = 0;
+    floatingTexts.push({ x: Math.max(10, width / 2 - 70), y: height * 0.22, text: 'CHECKPOINT', color: '#f1c40f', alpha: 1.0, vy: -0.5 });
+  }
   // the window's glass bursts in with him
   const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
   for (let i = 0; i < 40; i++) {
@@ -439,6 +461,7 @@ function updateNave() {
   if (!N.ending) {
     N.time += 1 / 60;
     updateLevelBadgeUI();
+    naveCheckCheckpoint();
   }
 
   // flight (same as the main game)

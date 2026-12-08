@@ -2656,8 +2656,8 @@ function shootFire() {
           resetGame();
           if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
-          else if (inNave) startNaveLevel(false);
-          else if (inPool) startPool(false);
+          else if (inNave) startNaveLevel(false, false, true);   // from the last checkpoint (nave.js)
+          else if (inPool) startPool(false, true);              // from the last checkpoint (pool.js)
           else if (inDrow) startDrowCity(false);
           else state = 'PLAYING';
           return true;
@@ -16518,7 +16518,22 @@ function naveMaxAwake() { return 2; }   // never more than two awake at once
 
 // fromWindow: he flew through the spire's window (level 5's world waits behind, untouched).
 // Otherwise (debug key, restart after a game over) level 5 is set up from scratch around it.
-function startNaveLevel(fromWindow, intro) {
+// Checkpoints: at each of NAVE_CHECKPOINTS (seconds into the nave) it is saved (naveCheckpoint): the time, the
+// banners burned, whether it is ablaze, the angels destroyed. RESTART after a game over (startNaveLevel(false,
+// false, true)) picks it up there; any other start clears it.
+const NAVE_CHECKPOINTS = [25, 50];
+let naveCheckpoint = null;
+function naveCheckCheckpoint() {
+  const N = nave;
+  const c = NAVE_CHECKPOINTS.filter(t => N.time >= t).pop();
+  if (c === undefined || (naveCheckpoint && naveCheckpoint.time >= c)) return;
+  naveCheckpoint = { time: c, burned: N.burned, inferno: N.inferno > 0, kills: N.kills };
+  floatingTexts.push({ x: Math.max(10, width / 2 - 70), y: height * 0.22, text: 'CHECKPOINT', color: '#f1c40f', alpha: 1.0, vy: -0.5 });
+  sound.magicShimmer(0.6, 0.2);
+}
+
+function startNaveLevel(fromWindow, intro, resume) {
+  if (!resume) naveCheckpoint = null;
   if (!fromWindow) {
     obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
     trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = [];
@@ -16547,6 +16562,13 @@ function startNaveLevel(fromWindow, intro) {
     ending: 0, kills: 0, distAcc: 0, chunks: [], holes: [], shake: 0, fromWindow: !!fromWindow,
     banners: {}, burned: 0, inferno: 0, burnedDown: false, exitWall: null, outside: null };
   if (intro) startNaveIntro();
+  if (resume && naveCheckpoint) {                      // back where the last checkpoint left it
+    const cp = naveCheckpoint;
+    nave.time = cp.time; nave.burned = cp.burned; nave.kills = cp.kills;
+    if (cp.inferno) nave.inferno = 1;
+    nave.title = 0;
+    floatingTexts.push({ x: Math.max(10, width / 2 - 70), y: height * 0.22, text: 'CHECKPOINT', color: '#f1c40f', alpha: 1.0, vy: -0.5 });
+  }
   // the window's glass bursts in with him
   const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
   for (let i = 0; i < 40; i++) {
@@ -16908,6 +16930,7 @@ function updateNave() {
   if (!N.ending) {
     N.time += 1 / 60;
     updateLevelBadgeUI();
+    naveCheckCheckpoint();
   }
 
   // flight (same as the main game)
@@ -19452,7 +19475,36 @@ function poolSpawnDist(px, py, pad) {
 }
 
 // intro: from the drow queen's LEAD ON (the rising and her lines); otherwise (restart, save code) the fight
-function startPool(intro) {
+// Checkpoints: as the spawn weakens past each of POOL_CHECKPOINTS (HP), the fight is saved (poolCheckpoint);
+// RESTART after a game over (startPool(false, true)) picks it up there: its HP, Ilythra already dead if she was,
+// Seluna in her fury. Any other start clears it.
+const POOL_CHECKPOINTS = [75, 50, 25];
+let poolCheckpoint = null;
+function poolCheckCheckpoint() {
+  const P = pool, hp = P.spawn.hp;
+  const reached = POOL_CHECKPOINTS.filter(c => hp <= c && hp > 0);
+  if (!reached.length) return;
+  const c = Math.min.apply(null, reached);
+  if (poolCheckpoint && poolCheckpoint.hp <= c) return;
+  poolCheckpoint = { hp: c, spiderDead: c <= POOL_SPIDER_DIES_AT || P.spider.dead };
+  P.cpFlash = 150;
+  sound.magicShimmer(0.6, 0.2);
+}
+function poolResumeCheckpoint() {
+  const P = pool, cp = poolCheckpoint;
+  if (!cp) return;
+  P.spawn.hp = cp.hp;
+  if (cp.spiderDead) {
+    const sp = P.spider, b = poolBodySpot();
+    sp.state = 'dead'; sp.dead = true; sp.t = 0; sp.x = b.x; sp.y = b.y; sp.wx = b.x + P.scroll;
+    P.selu.fury = true;
+    P.said.fight1 = true;
+  }
+  P.cpFlash = 150;
+}
+
+function startPool(intro, resume) {
+  if (!resume) poolCheckpoint = null;
   resetDrow();
   obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
   trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = []; flames = [];
@@ -19491,6 +19543,7 @@ function startPool(intro) {
     state = 'POOL';
     poolStepBegin();
   } else {
+    if (resume) poolResumeCheckpoint();
     poolBeginFight();
   }
   updateLevelBadgeUI();
@@ -19754,6 +19807,8 @@ function updatePool() {
   if (P.shake > 0) P.shake *= 0.88;
   if (P.wardPop > 0) P.wardPop--;
   if (P.say && ++P.say.t >= P.say.dur) P.say = null;
+  if (P.cpFlash > 0) P.cpFlash--;
+  poolCheckCheckpoint();
   levelTimerSeconds = P.fightT / 60;
   if (P.t % 20 === 0) updateLevelBadgeUI();
   const lakeY = poolLakeY(), S = P.spawn;
@@ -20379,6 +20434,7 @@ function playMournChime() {
 }
 
 function poolFinish() {
+  poolCheckpoint = null;
   resetPool();
   startSurfaceScene(true);
 }
@@ -21367,6 +21423,14 @@ function drawPoolHpBar(P) {
   for (let i = 0; i <= 4; i++) gr.addColorStop(i / 4, 'hsl(' + ((P.clock * 2 + i * 60) % 360) + ',60%,70%)');
   ctx.fillStyle = gr; ctx.fillRect(bx, by + 4, bw * k, bh);
   if (S.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(bx, by + 4, bw * k, bh); }
+  // the checkpoints: gold once reached; CHECKPOINT shown beside the name for a moment
+  POOL_CHECKPOINTS.forEach(c => { const got = poolCheckpoint && poolCheckpoint.hp <= c; ctx.fillStyle = got ? '#f1c40f' : 'rgba(241,196,15,0.45)'; ctx.beginPath(); ctx.moveTo(bx + bw * c / POOL_HP, by + 2); ctx.lineTo(bx + bw * c / POOL_HP - 4, by - 4); ctx.lineTo(bx + bw * c / POOL_HP + 4, by - 4); ctx.closePath(); ctx.fill(); });
+  if (P.cpFlash > 0) {
+    ctx.globalAlpha = Math.min(1, P.cpFlash / 30) * (0.7 + Math.sin(P.clock * 0.25) * 0.3);
+    ctx.fillStyle = '#f1c40f'; ctx.textAlign = 'right';
+    ctx.fillText('CHECKPOINT', bx + bw, by + bh + 26);
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  }
   // the mark where the spider is seized
   if (!P.spider.dead) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(bx + bw * POOL_SPIDER_DIES_AT / POOL_HP - 1, by + 3, 2, bh + 2); }
   ctx.strokeStyle = '#b8a8e8'; ctx.lineWidth = 1.5; ctx.strokeRect(bx, by + 4, bw, bh);
