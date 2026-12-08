@@ -291,13 +291,13 @@ function drawPoolSpawn(P) {
   const W = width, lakeY = poolLakeY(), t = P.t;
   const R = S.R, Ry = S.Ry, x = S.x, cy = poolSpawnCY() + S.sink * Ry * 1.7;
   const dead = S.dead || 0, lean = poolSpawnLean();
-  const pt = (u, v) => ({ x: x + u * R - v * R * lean, y: cy + v * Ry });
+  const pt = (u, v) => ({ x: x + u * R - v * R * lean + poolSpawnBend(v), y: cy + v * Ry });
   const swell = 1 + S.swell * 0.07 + (S.wail > 0 ? Math.sin(t * 0.5) * 0.025 : 0);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, lakeY + 3); ctx.clip();
   // the tentacles that never leave it, curling up out of the water around it, and a crown of them on top
   const col = poolFleshCol(dead);
-  const thrash = P.bind > 0 ? 3 : S.wail > 0 ? 2.2 : 1;
+  const thrash = P.bind > 0 ? 3 : Math.max(S.wail > 0 ? 2.2 : 1, 1 + S.writhe * 2);
   if (P.bind > 0) ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2);   // straining against her chains
   // rising out of the water round it
   [[-1.45, -1.9, -1.1, 0.6], [-1.2, -1.75, -1.0, 0.75], [-0.85, -1.6, -0.6, 0.55], [0.9, -1.4, 0.7, 0.55], [1.2, -1.25, 0.9, 0.7], [1.5, -1.1, 1.1, 0.5]].forEach((d, i) => {
@@ -908,7 +908,7 @@ function drawPoolJenkins(P) {
 
 // the thin place in the roof: light seeping through as she points it out; then the hole and the daylight
 function drawPoolCrack(P) {
-  const cx = poolCrackX(), lakeY = poolLakeY();
+  const cx = poolCrackX(), lakeY = P.palace ? poolFunGeom().y : poolLakeY();
   if (P.crack <= 0 && P.broken <= 0) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (P.broken > 0) {
@@ -932,11 +932,16 @@ function drawPoolCrack(P) {
   if (P.broken > 0) { ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.ellipse(cx, 0, 34, 14, 0, 0, Math.PI * 2); ctx.fill(); }
 }
 
+// the fight's HUD at the upper left, in the strip the score would use (it is hidden in this fight): a line
+// spoken in the fight (portrait and bubble), and the spawn's life bar right below it
+const POOL_SAY_Y = 48;                       // the score's top (style.css .score-display)
+const POOL_SAY_H = 74;                       // room for the portrait or a three-line bubble
+function poolBarY() { return POOL_SAY_Y + POOL_SAY_H + 20; }
 function drawPoolSay(P) {
   const S = P.say;
   if (!S) return;
   const a = Math.min(1, S.t / 15, (S.dur - S.t) / 20);
-  const pSize = 56, pX = 12, pY = 138;
+  const pSize = 56, pX = 12, pY = POOL_SAY_Y;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.fillStyle = '#11161d'; ctx.fillRect(pX, pY, pSize, pSize);
@@ -944,27 +949,31 @@ function drawPoolSay(P) {
   if (S.who === 'SELU') { const ok = seluPortraitImg.complete && seluPortraitImg.naturalWidth; ctx.drawImage(ok ? seluPortraitImg : seluPortrait(), pX, pY, pSize, pSize); }
   else if (cynPortrait.complete && cynPortrait.naturalWidth) ctx.drawImage(cynPortrait, pX, pY, pSize, pSize);
   ctx.lineWidth = 3; ctx.strokeStyle = spk.frame; ctx.strokeRect(pX, pY, pSize, pSize);
-  ctx.font = 'bold 14px "Proxima Nova", sans-serif';
-  const lines = cathWrap(S.text, width - pSize - 60);
+  // the bubble stays clear of the hearts at the top right
+  const bX = pX + pSize + 8, maxW = Math.max(120, width - bX - 86) - 24;
+  let px = 14, lh = 18;
+  ctx.font = 'bold ' + px + 'px "Proxima Nova", sans-serif';
+  let lines = cathWrap(S.text, maxW);
+  if (lines.length > 3) { px = 12; lh = 15; ctx.font = 'bold 12px "Proxima Nova", sans-serif'; lines = cathWrap(S.text, maxW); }
   let longest = 0;
   lines.forEach(l => { longest = Math.max(longest, ctx.measureText(l).width); });
-  const bW = longest + 24, bH = lines.length * 18 + 16, bX = pX + pSize + 8, bY = pY;
+  const bW = longest + 24, bH = lines.length * lh + 14, bY = pY;
   ctx.fillStyle = '#ffffff';
   ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bX, bY, bW, bH, 9); else ctx.rect(bX, bY, bW, bH); ctx.fill();
   ctx.strokeStyle = spk.border; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#111111'; ctx.textAlign = 'left';
-  lines.forEach((l, i) => ctx.fillText(l, bX + 12, bY + 21 + i * 18));
+  lines.forEach((l, i) => ctx.fillText(l, bX + 12, bY + 7 + px + i * lh));
   ctx.restore();
 }
 
 function drawPoolHpBar(P) {
   const S = P.spawn, W = width;
-  const bw = Math.min(W - 40, 320), bx = (W - bw) / 2, by = 118, bh = 10;
+  const bw = Math.min(W - 24, 320), bx = 12, by = poolBarY(), bh = 10;
   ctx.save();
-  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'left';
   ctx.fillStyle = '#dfe9ff';
   ctx.shadowColor = 'rgba(120,170,255,0.8)'; ctx.shadowBlur = 6;
-  ctx.fillText('SPAWN OF THE ANGEL THAT WEEPS', W / 2, by - 4);
+  ctx.fillText('SPAWN OF THE ANGEL THAT WEEPS', bx, by - 4);
   ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(10,6,18,0.8)'; ctx.fillRect(bx - 2, by - 2 + 4, bw + 4, bh + 4);
   const k = S.hp / POOL_HP;
@@ -981,6 +990,7 @@ function drawPoolHpBar(P) {
 function drawPoolScene() {
   const P = pool, W = width, H = height, lakeY = poolLakeY(), t = P.t;
   const s = poolStep() || {};
+  if (P.palace) { drawPoolFuneral(P, s); drawPoolOverlays(P, s); return; }
   ctx.save();
   if (P.shake > 0.5) ctx.translate((Math.random() - 0.5) * P.shake, (Math.random() - 0.5) * P.shake);
   drawPoolBackdrop(P);
@@ -1044,8 +1054,177 @@ function drawPoolScene() {
     ctx.restore();
   }
   if (!P.after && state !== 'POOL') { drawPoolHpBar(P); drawPoolSay(P); }
+  drawPoolOverlays(P, s);
+}
+// over everything: the cutscene dialogue, the white of the break-out, the storybook, the fades
+function drawPoolOverlays(P, s) {
+  const W = width, H = height;
   if (state === 'POOL' && s.say) drawCathDialogue(s, P);
   if (P.white > 0) { ctx.fillStyle = 'rgba(255,252,238,' + P.white + ')'; ctx.fillRect(0, 0, W, H); }
   if (s.act === 'story') { const pic = POOL_STORY[s.pic]; drawStoryPicture(pic.img, pic.cap, P.st, s.frames); }
+  if (P.dark > 0) { ctx.fillStyle = 'rgba(0,0,0,' + P.dark + ')'; ctx.fillRect(0, 0, W, H); }
   if (P.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + P.fade / 45 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- Ilythra's funeral at the queen's palace (P.palace) ----
+// the city's parallax layers held still, roots hanging over the palace from the thin place in the roof,
+// mourners with candles in the street, Ilythra on her bier on the terrace, Seluna, the procession and the
+// cradle with Ilythra's child, Cyndraxx on his perch
+function drawPoolFuneral(P, s) {
+  const W = width, H = height, t = P.t, g = poolFunGeom(), gY = g.gY;
+  const L = drowLayers();
+  ctx.save();
+  if (P.shake > 0.5) ctx.translate((Math.random() - 0.5) * P.shake, (Math.random() - 0.5) * P.shake);
+  const lay = (img, BW, off) => { for (let x = -(off % BW); x < W; x += BW) ctx.drawImage(img, Math.floor(x), 0); };
+  lay(L.far, L.BW0, 140);
+  lay(L.mid, L.BW1, 260);
+  ctx.globalAlpha = 0.85; lay(L.near, L.BW2, 380); ctx.globalAlpha = 1;
+  ctx.fillStyle = '#0b0812'; ctx.fillRect(0, gY, W, H - gY);
+  for (let x = -(500 % L.FW); x < W; x += L.FW) ctx.drawImage(L.street, Math.floor(x), gY);
+  ctx.fillStyle = 'rgba(8,4,16,0.35)'; ctx.fillRect(0, 0, W, H);          // a darker night for mourning
+  drawPoolFunRoots(P);
+  drawPoolCrack(P);
+  // the mourners in the street, each with a candle
+  ctx.save(); ctx.globalAlpha = 0.9;
+  const lights = [];
+  for (let i = 0; i < 16; i++) {
+    const x = (i + hash2(i, 501) * 0.6) * W / 15 - 6;
+    if (x > g.px - 40 && x < g.px + g.pw + 40) continue;
+    const sc = 1.25 + hash2(i, 502) * 0.35, y = gY + 6 + hash2(i, 503) * 10, dir = x < g.px ? 1 : -1, p = sc * 1.25;
+    drawDrowFigure(x, y, sc, dir, { raise: P.hum > 0 && hash2(i, 504) < 0.4 });
+    lights.push({ x: x + dir * 2.3 * p, y: y - (P.hum > 0 && hash2(i, 504) < 0.4 ? 21 : 11) * p });
+  }
+  ctx.restore();
+  drawDrowPalace(g, t);
+  // the procession: knights on their spiders come up the street from the right
+  const pe = P.proc * P.proc * (3 - 2 * P.proc);
+  if (P.proc > 0) {
+    for (let i = 4; i >= 0; i--) {
+      const tx = poolFunKnight(i), sx = W + 60 + i * 50;
+      drawSpiderSteed(sx + (tx - sx) * pe, gY + 3, 1.2, P.proc < 1 ? t * 0.2 + i : 0, -1, 'knight', { look: P.proc >= 1 });
+    }
+  }
+  // candles on the terrace
+  ctx.fillStyle = '#2a1f44';
+  [0.3, 0.37, 0.63, 0.7].forEach(u => { const cx = g.x + g.w * u; ctx.fillRect(cx - 1.5, g.y - 24, 3, 24); ctx.fillRect(cx - 4, g.y - 3, 8, 3); ctx.fillStyle = '#e8e0f4'; ctx.fillRect(cx - 2, g.y - 32, 4, 8); ctx.fillStyle = '#2a1f44'; lights.push({ x: cx, y: g.y - 35, big: true }); });
+  drawPoolBier(P, g);
+  // Seluna beside the bier; she lifts her hand to bring the cradle up to her
+  const q = poolFunQueen(), qsc = 2.6, qp = qsc * 1.25;
+  const lifting = P.gift > 0.05 && P.gift < 0.6;
+  drawDrowFigure(q.x, q.y, qsc, -1, { queen: true, raise: lifting });
+  // the cradle of silk: carried by the first knight, then floating up to her hands
+  const k0 = poolFunKnight(0), lead = W + 60 + (k0 - W - 60) * pe;
+  const handX = q.x - 2.2 * qp, handY = q.y - 9 * qp;
+  const shX = q.x + 0.4 * qp, shY = q.y - 14.2 * qp;
+  let cx = lead - 22, cy = gY - 36, cradle = P.proc > 0 ? 1 : 0;
+  if (P.gift > 0) {
+    const k = Math.min(1, P.gift / 0.6), e = k * k * (3 - 2 * k);
+    cx = (lead - 22) + (handX - lead + 22) * e;
+    cy = (gY - 36) + (handY - gY + 36) * e - Math.sin(e * Math.PI) * 70;
+    cradle = P.gift < 0.6 ? 1 : Math.max(0, 1 - (P.gift - 0.6) / 0.15);
+  }
+  if (cradle > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+    gl.addColorStop(0, 'rgba(200,160,255,' + 0.6 * cradle + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(cx - 26, cy - 26, 52, 52);
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = cradle;
+    ctx.fillStyle = '#e9e4f6'; ctx.beginPath(); ctx.ellipse(cx, cy, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,130,190,0.8)'; ctx.lineWidth = 1;
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(cx + k * 4, cy - 6); ctx.quadraticCurveTo(cx + k * 5, cy, cx + k * 4, cy + 6); ctx.stroke(); }
+    ctx.restore();
+  }
+  // Ilythra's child: out of the silk into her hand, then up onto her shoulder
+  if (P.gift > 0.6) {
+    const k = Math.max(0, Math.min(1, (P.gift - 0.78) / 0.22));
+    const bx = handX + (shX - handX) * k, by = handY + 2 + (shY - handY) * k - Math.sin(k * Math.PI) * 6;
+    ctx.save(); ctx.globalAlpha = Math.min(1, (P.gift - 0.6) / 0.1);
+    ctx.globalCompositeOperation = 'lighter';
+    const bg = ctx.createRadialGradient(bx, by - 10, 0, bx, by - 10, 22);
+    bg.addColorStop(0, 'rgba(200,160,255,0.45)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg; ctx.fillRect(bx - 22, by - 32, 44, 44);
+    ctx.globalCompositeOperation = 'source-over';
+    drawSpiderSteed(bx, by, 0.6, k > 0 && k < 1 ? t * 0.4 : 0, -1, null, { markHue: 265, eyes: '#efd6ff' });
+    ctx.restore();
+  }
+  // candle flames and pale lights rising, brighter while the city sings
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const hum = P.hum > 0 ? Math.min(1, P.hum / 30) : 0;
+  lights.forEach((l, i) => {
+    const f = 0.8 + Math.sin(t * 0.3 + i * 1.7) * 0.15 + hum * 0.4, r = (l.big ? 14 : 8) * f;
+    const gl = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r);
+    gl.addColorStop(0, 'rgba(255,220,170,0.9)'); gl.addColorStop(0.3, 'rgba(255,170,90,0.4)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+    ctx.fillStyle = '#fff2c8'; ctx.fillRect(l.x - 1, l.y - 2 * f, 2, 3 * f);
+  });
+  P.lights.forEach(l => {
+    const a = Math.min(1, l.life / 60) * 0.7, r = 6;
+    const gl = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r);
+    gl.addColorStop(0, drowNeon(l.hue, 80, a)); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+  });
+  ctx.restore();
+  // Cyndraxx on his perch
+  if (!(s.act === 'break' && P.white >= 1)) drawDragon(dragon.x, dragon.y);
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 20px serif';
+  P.notes.forEach(n => { ctx.globalAlpha = Math.min(1, n.life / 40); ctx.fillStyle = n.color; ctx.fillText(n.glyph, n.x, n.y); });
+  ctx.restore();
+  drawParticles();
+  P.rocks.forEach(r => {
+    ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.r);
+    ctx.fillStyle = '#2a2230'; ctx.fillRect(-r.s / 2, -r.s / 2, r.s, r.s * 0.8);
+    ctx.fillStyle = '#4a3e52'; ctx.fillRect(-r.s / 2, -r.s / 2, r.s, 2);
+    ctx.restore();
+  });
+  ctx.restore();
+  const vg = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.3, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // the prompt while he can sing
+  if (s.act === 'sing') {
+    const a = Math.min(1, P.st / 30, (s.frames - P.st) / 40) * (0.75 + Math.sin(P.clock * 0.08) * 0.25);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
+    fitFont('SING FOR ILYTHRA', 22, W - 30);
+    ctx.fillStyle = '#e7d6ff'; ctx.shadowColor = 'rgba(160,100,255,0.9)'; ctx.shadowBlur = 12;
+    ctx.fillText('SING FOR ILYTHRA', W / 2, Math.max(70, g.y - 190));
+    ctx.restore();
+  }
+}
+// roots hanging through the cavern roof over the palace, around the thin place
+function drawPoolFunRoots(P) {
+  const cx = poolCrackX();
+  ctx.save();
+  ctx.fillStyle = '#0a0612'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(width, 0);
+  for (let k = 20; k >= 0; k--) { const x = k / 20 * width; ctx.lineTo(x, 10 + hash2(k, 521) * 16 + (Math.abs(x - cx) < 60 ? -6 : 0)); }
+  ctx.closePath(); ctx.fill();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    let x = cx + (hash2(i, 522) - 0.5) * 150, y = 8;
+    const len = 30 + hash2(i, 523) * 80, sway = Math.sin(P.clock * 0.02 + i) * 3;
+    ctx.strokeStyle = i % 3 ? '#3b2a1e' : '#5a4230'; ctx.lineWidth = 3.2 - (i % 3);
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 1; j <= 5; j++) { x += (hash2(i * 9 + j, 524) - 0.5) * 12 + sway * j / 5; y += len / 5; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// Ilythra lying in state on a stone bier draped in violet, a shroud of silver silk over her
+function drawPoolBier(P, g) {
+  const b = poolFunBier(), top = b.y - 20;
+  ctx.fillStyle = '#1d1530'; ctx.fillRect(b.x - 50, top + 6, 8, 14); ctx.fillRect(b.x + 42, top + 6, 8, 14);
+  ctx.fillStyle = '#4a3e66'; ctx.fillRect(b.x - 56, top, 112, 8);
+  ctx.fillStyle = '#4a2382'; ctx.fillRect(b.x - 48, top + 2, 96, 14);
+  ctx.fillStyle = 'rgba(220,210,255,0.8)'; ctx.fillRect(b.x - 48, top + 15, 96, 1);
+  drawSpiderSteed(b.x, top, 1.25, 1.1, -1, null, { markHue: 265, eyes: '#4a3a5a' });
+  ctx.save();
+  ctx.globalAlpha = 0.32; ctx.fillStyle = '#dcd6f0';
+  ctx.beginPath(); ctx.ellipse(b.x - 6, top - 26, 40, 15, -0.08, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.6; ctx.strokeStyle = '#f2eeff'; ctx.lineWidth = 0.8;
+  for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(b.x - 6 + k * 10, top - 40); ctx.quadraticCurveTo(b.x - 6 + k * 12, top - 26, b.x - 6 + k * 10, top - 12); ctx.stroke(); }
+  ctx.restore();
+  // glowing fungus blossoms laid around her
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 7; k++) { ctx.fillStyle = drowNeon(DROW_NEON[k % 4], 70, 0.7); ctx.fillRect(b.x - 46 + k * 15, top - 2 - (k % 2) * 2, 3, 3); }
+  ctx.restore();
 }

@@ -202,6 +202,10 @@
     #game-container.cinematic .bottom-controls-bar {
       visibility: hidden;
     }
+    /* the breeding pool fight: no points; its dialogue uses the score's strip */
+    #game-container.no-score .score-display {
+      visibility: hidden;
+    }
     /* the festival roof: FIRE becomes a blue SING button */
     .fire-btn.sing-btn {
       background: #2f80ed !important;

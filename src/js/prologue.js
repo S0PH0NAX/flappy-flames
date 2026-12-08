@@ -90,6 +90,7 @@ let sunnyScroll = 0;     // foreground scroll of the sunny scenes, in px
 let sunnyBirds = [];
 let fireBtnDisabledShown = false;
 let cinematicShown = false;
+let noScoreShown = false;
 
 function inPrologue() { return currentLevel <= 0; }
 
@@ -116,6 +117,8 @@ function khaleesiRidingNow() {
 function updateFireButtonLock() {
   const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
+  const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
+  if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
   updateSingButton();
   const off = fireDisabled() && !singBtnShown;
   if (off !== fireBtnDisabledShown) {
@@ -634,7 +637,7 @@ function proBaa() {
 const FEST_HALL_W = 206, FEST_WALL_H = 48, FEST_ROOF_H = 58, FEST_SQUARE_W = 244, FEST_GAP = 18;
 const FEST_POLE_DX = 112;           // maypole position within the square
 const FEST_W = FEST_HALL_W + FEST_GAP + FEST_SQUARE_W;
-const FEST_LAND_FRAMES = 40, FEST_SING_FRAMES = 480, FEST_IMG_FRAMES = 270, FEST_AFTER_FRAMES = 230;
+const FEST_LAND_FRAMES = 40, FEST_SING_FRAMES = 480, FEST_IMG_FRAMES = 540, FEST_AFTER_FRAMES = 230;
 const FEST_CAPTIONS = [
   'The whole village sang together, and Dragon Queen Sarai sang loudest of all...',
   '...while Cyndraxx spread his great wings and flapped along to the music.'
@@ -781,6 +784,7 @@ let singBtnShown = false;
 const SING_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];   // C major pentatonic, two octaves
 
 function festCanSing() {
+  if (poolCanSing()) return true;                      // Ilythra's funeral (pool.js)
   const F = pro && pro.fest;
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
 }
@@ -822,6 +826,7 @@ function playSingChime() {
 
 // press SING: a happy hop and wing flap, a burst of notes and hearts, the crowd cheers
 function festSing() {
+  if (poolCanSing()) { poolSing(); return; }
   const F = pro.fest;
   if (F.singCool > 0) return;
   F.singCool = 14;
@@ -846,7 +851,7 @@ function festSing() {
 // 4. capture1.png (Khaleesi cut out of the net and dragged away), then capture2.png (Cyndraxx wakes and escapes)
 const CAP_FIRE = 70, CAP_HIT = 98, CAP_DRAG = 135, CAP_OVER = 215, CAP_CLOSE = 250;
 const CAP_FALL_FRAMES = 330;                       // close-up of the fall
-const CAP_IMG_FRAMES = 270;                        // each story image (about 4.5 s)
+const CAP_IMG_FRAMES = 540;                        // each story image (about 9 s)
 const CAP_IMG1 = CAP_CLOSE + CAP_FALL_FRAMES;
 const CAP_IMG2 = CAP_IMG1 + CAP_IMG_FRAMES;
 const CAP_END = CAP_IMG2 + CAP_IMG_FRAMES;

@@ -389,10 +389,11 @@ function drawDrowClimbers() {
 }
 
 // ---- the queen's palace and terrace ----
-function drawDrowPalace() {
+// G, T: a terrace geometry and clock of its own (Ilythra's funeral in render-pool.js); otherwise the city's
+function drawDrowPalace(G, T) {
   const D = drow;
-  if (!D.terrace) return;
-  const g = drowTerraceGeom(), gY = drowFloorY(), t = D.t;
+  if (!G && !(D && D.terrace)) return;
+  const g = G || drowTerraceGeom(), gY = G && G.gY !== undefined ? G.gY : drowFloorY(), t = G ? T : D.t;
   const cx = g.x + g.w / 2;
   // the palace behind: a great ribbed dome on crooked legs, twin hooked spires, rows of violet windows
   ctx.save();
@@ -437,7 +438,7 @@ function drawDrowPalace() {
   drawSpiderSteed(g.px - 26, gY + 3, 1.2, 0, 1, 'knight', { look: true });
   drawSpiderSteed(g.px + g.pw + 26, gY + 3, 1.2, 0, -1, 'knight', { look: true });
   // LAND HERE while flying in
-  if (state === 'PLAYING' && D.terrace.announced) {
+  if (!G && state === 'PLAYING' && D.terrace.announced) {
     const ax = g.x + g.w * 0.3;
     const ay = g.y - 60 - Math.abs(Math.sin(Date.now() / 220)) * 10;
     ctx.save();

@@ -45,13 +45,21 @@ const POOL_LINES = {
   inf2: 'This vessel is mine. Die now, dragon.',          // the Angel that Weeps, speaking through her
   j1: 'No, little queen. Brown Jenkins thinks not. The dragon belongs to Nyarlathotep until his debt is paid.',
   j2: 'The seed of the Angel that Weeps is in her. Brown Jenkins will call upon his master.',
-  narr: 'Something older than the stone looks down through the dark. Nyarlathotep, the Crawling Chaos, does not share what the Angel has touched.',
+  narr: 'Something older than the cosmos looks down through the dark. Nyarlathotep, the Crawling Chaos, looks upon the spawn of his mortal enemy, the Angel that Weeps.',
   j3: 'It is done. The seed is torn out of her, and Nyarlathotep keeps what he takes. Remember, dragon: every kindness of Nyarlathotep is added to your debt.',
   c1: 'Seluna? Are you yourself?',
   s3: 'I am... myself. I remember a voice that wept and wept, and then something vast that was not afraid of it.',
   s4: 'I will carry Ilythra home. She will lie in state in my palace, and all of Sherazzendar will sing her into the dark.',
   c2: 'She fought bravely. I am sorry, Seluna.',
-  s5: 'Go back to your sky, Cyndraxx. There, above the water, where the roots break the stone. The roof is thin. Break it, and the surface is yours.',
+  // the funeral at her palace (P.palace)
+  fun0: 'In the palace of Sherazzendar, Ilythra lies in state. The whole city has come with candles to sing her into the dark.',
+  f1: 'She carried me when I was a child too small for the saddle, and she never once let me fall. Sing with us, dragon. She fought beside you.',
+  f2: 'Then I will sing for her.',
+  pro0: 'The singing fades. Up the long street comes a procession of the queen\'s knights, and the first of them carries a cradle of silk.',
+  f3: 'A child of Ilythra. The last of her brood, hatched in the dark while we fought.',
+  f4: 'I will raise you as your mother raised me, little one. Sherazzendar will not be without her line.',
+  f5: 'She has her mother\'s eyes.',
+  s5: 'Go back to your sky, Cyndraxx. Look up, above my palace, where the roots break the stone. The roof is thin there. Break it, and the surface is yours.',
   break: 'He drives himself up into the cracked stone. It gives way.'
 };
 
@@ -61,7 +69,7 @@ const POOL_STORY = {
   grief: { src: 'assets/images/seluna_grief.webp', alt: 'assets/images/seluna_grief.jpg', cap: 'Seluna held Ilythra and wept, and would not be comforted.' },
   slime: { src: 'assets/images/seluna_slime.jpg', cap: 'The weeping slime rose out of the pool and poured over the queen, and the tears of the Angel sank into her skin.' }
 };
-const POOL_STORY_FRAMES = 300;
+const POOL_STORY_FRAMES = 540;     // 9 s each, long enough to read the caption (a tap moves on)
 // a WebP picture falls back to its JPEG on browsers that can't show WebP (iOS before 14)
 Object.keys(POOL_STORY).forEach(k => {
   const pic = POOL_STORY[k], im = new Image();
@@ -77,7 +85,9 @@ function resetPool() { pool = null; }
 // the beheading music, as in the siege-tower fight
 function poolMusicOn() { return !!pool && (state === 'PLAYING' || state === 'POOL'); }
 // HUD hidden in the cutscenes
-function poolCinematic() { return !!pool && state === 'POOL'; }
+function poolCinematic() { return !!pool && state === 'POOL' && !poolCanSing(); }
+// the funeral: while he sings the FIRE button is a SING button (festCanSing() / festSing() in prologue.js)
+function poolCanSing() { return !!pool && state === 'POOL' && !!pool.steps && (poolStep() || {}).act === 'sing'; }
 
 // The fight is a chase: the spawn backs away through the water on the right half of the screen while the
 // world scrolls past (P.scroll, speed P.vs), the shore runs along the bottom and Ilythra and Seluna run on it.
@@ -97,23 +107,42 @@ function poolFeetY() { const s = poolShoreY(); return Math.round(s + (height - g
 function poolSeluSpot() { return { x: Math.max(40, width * 0.1), y: poolFeetY() }; }
 function poolSpiderHome() { return { x: Math.max(110, width * 0.32), y: poolFeetY() }; }
 function poolBodySpot() { return { x: width * 0.4, y: poolFeetY() }; }    // where the spider's body lies
-function poolCrackX() { return width * 0.46; }
+function poolCrackX() { return pool && pool.palace ? width * 0.5 + poolFunGeom().w * 0.25 : width * 0.46; }
+// the funeral at her palace: the terrace in the middle of the screen (the same shape as drowTerraceGeom())
+const POOL_FUN_SING = 600;          // frames he can sing for Ilythra
+const POOL_PTS_SING = 50;
+function poolFunGeom() {
+  // the street sits well above the button strip, so the mourners show while he sings
+  const gY = height - groundHeight - Math.max(56, height * 0.07), w = Math.min(DROW_TERRACE_W, width * 0.86), pw = w * 0.42;
+  const x = (width - w) / 2, y = gY - Math.max(140, gY * 0.3);
+  return { x: x, y: y, w: w, deckH: 22, px: x + (w - pw) / 2, pw: pw, gY: gY };
+}
+function poolFunPerch() { const g = poolFunGeom(); return { x: g.x + g.w * 0.16, y: g.y - dragon.size / 2 + 4 }; }
+function poolFunBier() { const g = poolFunGeom(); return { x: g.x + g.w * 0.5, y: g.y }; }
+function poolFunQueen() { const g = poolFunGeom(); return { x: g.x + g.w * 0.82, y: g.y }; }
+// the knights of the procession stop along the street to the right of the pillar
+function poolFunKnight(i) { const g = poolFunGeom(); return g.px + g.pw + 72 + i * 48; }
 function poolSpawnRx() { return Math.max(56, Math.min(width * 0.17, 120)); }
 function poolSpawnRy(Rx) { return Math.min((poolLakeY() - height * 0.18) / 1.6, Rx * 3.6); }
 function poolSpawnCY() { const S = pool.spawn; return poolLakeY() + S.Ry * (1 - 1.6 * S.rise) + S.bob; }
 // a point on the spawn's surface or inside it: u across (-1..1 of Rx), v down (-1..1 of Ry); it is wider at
 // the bottom and leans back as it is dragged through the water
 function poolSpawnLean() { return pool.after ? 0 : 0.14 * Math.min(1, pool.vs / POOL_SCROLL); }
+// when it writhes its body bends side to side in a wave running up it (S.writhe 0..1)
+function poolSpawnBend(v) {
+  const S = pool.spawn;
+  return S.writhe > 0 ? Math.sin(v * 3.2 - pool.t * 0.17 + S.seed) * S.R * 0.38 * S.writhe * (0.6 + 0.4 * (1 - v) / 2) : 0;
+}
 function poolSpawnPt(u, v) {
   const S = pool.spawn, cy = poolSpawnCY() + S.sink * S.Ry * 1.7;
-  return { x: S.x + u * S.R - v * S.R * poolSpawnLean(), y: cy + v * S.Ry };
+  return { x: S.x + u * S.R - v * S.R * poolSpawnLean() + poolSpawnBend(v), y: cy + v * S.Ry };
 }
 // normalised distance from its middle: < 1 is inside the body
 function poolSpawnDist(px, py, pad) {
   const S = pool.spawn, cy = poolSpawnCY();
   const v = (py - cy) / (S.Ry + pad);
   const w = (S.R + pad) * Math.max(0.5, 1 + 0.22 * Math.max(-1, Math.min(1, v)));
-  const u = (px - S.x + v * S.R * poolSpawnLean()) / w;
+  const u = (px - S.x + v * S.R * poolSpawnLean() - poolSpawnBend(Math.max(-1, Math.min(1, v)))) / w;
   return Math.hypot(u, v);
 }
 
@@ -136,7 +165,8 @@ function startPool(intro) {
     t: 0, clock: 0, fightT: 0, title: 0, shake: 0, fade: intro ? 45 : 30,
     scroll: 0, vs: 0, panFrom: 0, panBy: 0, ripples: [], spray: [], rings: [],
     spawn: { x0: width - R * 0.8, x: width - R * 0.8, R: R, Ry: poolSpawnRy(R), rise: intro ? 0 : 1, bob: 0, hp: POOL_HP, flash: 0,
-      swell: 0, burns: [], dead: 0, sink: 0, wail: 0, seed: Math.random() * 100, lurch: 0, lurchV: 0, lurchCool: 300 },
+      swell: 0, burns: [], dead: 0, sink: 0, wail: 0, seed: Math.random() * 100, lurch: 0, lurchV: 0, lurchCool: 300,
+      off: 0, offT: 0, roamCool: 200, writhe: 0, writheT: 0, writheCool: 360 },
     selu: { mounted: !!intro, wind: 0, bolt: null, cool: 150, wardCool: 360, fury: false, wardSaid: false,
       x: poolSeluSpot().x, y: poolSeluSpot().y, kneel: 0, infect: 0, lift: 0, dir: 1, walk: 0, collapse: 0,
       ph: 0, run: false, fly: 'none', ft: 0, alt: 0, flyCool: 360, flyX: 0, bindWind: 0, bindCool: 520 },
@@ -200,6 +230,18 @@ function poolAfterSteps() {
     { say: 'SELU', text: POOL_LINES.s3, sad: true },
     { say: 'SELU', text: POOL_LINES.s4, sad: true },
     { say: 'CYN', text: POOL_LINES.c2 },
+    { act: 'fadeOut', frames: 70, noSkip: true },     // the lake shore fades out...
+    { act: 'palace', frames: 150 },                    // ...and in on Ilythra lying in state at the palace
+    { say: 'NARR', text: POOL_LINES.fun0 },
+    { say: 'SELU', text: POOL_LINES.f1, sad: true },
+    { say: 'CYN', text: POOL_LINES.f2 },
+    { act: 'sing', frames: POOL_FUN_SING },            // the SING button
+    { act: 'procession', frames: 300 },
+    { say: 'NARR', text: POOL_LINES.pro0 },
+    { act: 'gift', frames: 230 },                      // the cradle floats up to her; the little spider climbs out
+    { say: 'SELU', text: POOL_LINES.f3, sad: true },
+    { say: 'SELU', text: POOL_LINES.f4 },
+    { say: 'CYN', text: POOL_LINES.f5 },
     { say: 'SELU', text: POOL_LINES.s5 },
     { act: 'point', frames: 110 },
     { act: 'break', frames: 260, noSkip: true },
@@ -227,6 +269,10 @@ function poolStepBegin() {
   else if (s.act === 'summon') { sound.collapseBoom(); sound.heartbeat(0.8); }
   else if (s.act === 'purge') { sound.magicShimmer(2.6, 0.45); sound.spawnWail(1.0); }
   else if (s.act === 'banish') sound.teleportWhoosh();
+  else if (s.act === 'palace') poolEnterPalace();
+  else if (s.act === 'sing') { P.singCool = 0; P.notes = P.notes || []; }
+  else if (s.act === 'procession') P.proc = 0;
+  else if (s.act === 'gift') sound.magicShimmer(1.4, 0.35);
   else if (s.act === 'point') sound.magicShimmer(1.0);
   else if (s.act === 'break') sound.whoosh();
   else if (s.act === 'end') poolFinish();
@@ -254,10 +300,10 @@ function poolBeginFight() {
 function poolSay(who, text, dur) { pool.say = { who: who, text: text, t: 0, dur: dur || 220 }; }
 function poolSayOnce(key, who, text, dur) { if (pool.said[key]) return; pool.said[key] = true; poolSay(who, text, dur); }
 
-function poolScore(pts, x, y, label, color) {
-  const r = addScore(pts);
-  floatingTexts.push({ x: Math.max(10, Math.min(width - 160, x)), y: y, text: (label ? label + ' +' : '+') + r.totalPts, color: color || '#ffb347', alpha: 1.0, vy: -0.8 });
-}
+// points still count (save codes keep the score) but nothing is shown in this fight: no score, no floating numbers
+function poolScore(pts) { addScore(pts); }
+// the score is hidden while the pool fight is on screen; its strip holds the fight's dialogue (render-pool.js)
+function poolHideScore() { return !!pool && !poolCinematic() && poolView(); }
 
 // a hit on him: Seluna's ward turns it, otherwise a heart
 function poolHitDragon(fromX) {
@@ -475,7 +521,27 @@ function updatePoolSpawn() {
     P.ripples.push({ wx: S.x + P.scroll, t: 0, r0: S.R });
   }
   S.lurch += S.lurchV; S.lurchV *= 0.88; S.lurch *= 0.975;
-  S.x = S.x0 + Math.sin(P.t * 0.011) * 14 + S.lurch;
+  // it roams back and forth across the right of the screen: surging in toward him, falling back to the edge
+  const hurt0 = 1 - S.hp / POOL_HP;
+  if (--S.roamCool <= 0) {
+    const minOff = Math.min(0, dragon.baseX + dragon.size + 30 + S.R * 1.1 - S.x0);   // never right on top of him
+    S.offT = Math.abs(S.offT) > width * 0.05 ? -Math.random() * width * 0.05 : Math.max(minOff, -width * (0.14 + Math.random() * 0.16));
+    S.roamCool = Math.round(150 + Math.random() * 150 - hurt0 * 50);
+  }
+  const was = S.off;
+  S.off += Math.max(-2.6, Math.min(2.6, (S.offT - S.off) * 0.035));
+  if (S.off - was < -1.2 && Math.random() < 0.6) poolDrop(S.x - S.R * (0.9 + Math.random() * 0.3), lakeY - 2, -1.5 - Math.random() * 2, -2.5 - Math.random() * 3.5, 2 + Math.random() * 3, true);   // its front shoving the water
+  // and now and then it writhes: a wave of bending runs up its body, its tentacles thrash, it wails
+  if (S.writheT > 0) {
+    S.writheT--;
+    const k = S.writheT / 130;
+    S.writhe = Math.sin(Math.PI * k);
+    if (S.writheT === 90) { S.wail = Math.max(S.wail, 40); sound.spawnWail(0.7); }
+  } else {
+    S.writhe = 0;
+    if (--S.writheCool <= 0) { S.writheT = 130; S.writheCool = Math.round(260 + Math.random() * 260 - hurt0 * 80); }
+  }
+  S.x = S.x0 + S.off + Math.sin(P.t * 0.011) * 14 + S.lurch;
   if (S.flash > 0) S.flash--;
   if (S.wail > 0) S.wail--;
   S.burns.forEach(b => { b.heat *= 0.985; });
@@ -652,7 +718,7 @@ function updatePoolSpider() {
       } else { sp.state = 'shore'; sp.t = 0; sp.wait = 110 + Math.floor(Math.random() * 70); sp.x = home.x; sp.y = home.y; }
     }
   } else if (sp.state === 'bite') {
-    sp.x = S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean() + Math.sin(sp.t * 0.9) * 1.5;
+    sp.x = S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean() + poolSpawnBend(sp.ay / S.Ry) + Math.sin(sp.t * 0.9) * 1.5;
     sp.y = cy + sp.ay;
     sp.ph += 0.15;
     if (sp.t % 22 === 11) {
@@ -665,7 +731,7 @@ function updatePoolSpider() {
     else if (sp.t >= 160) poolSpiderLeap(sp, home.x, home.y, 46, 'shore');
   } else if (sp.state === 'seized') {
     // tentacles wrap her and squeeze, then hurl her onto the shore
-    sp.x = S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean() + (Math.random() - 0.5) * 4;
+    sp.x = S.x + sp.ax - sp.ay / S.Ry * S.R * poolSpawnLean() + poolSpawnBend(sp.ay / S.Ry) + (Math.random() - 0.5) * 4;
     sp.y = cy + sp.ay - Math.min(40, sp.t * 0.6) + (Math.random() - 0.5) * 4;
     sp.ph += 0.6;
     if (sp.t % 30 === 0) sound.spiderHiss();
@@ -805,8 +871,10 @@ function updatePoolScene() {
   U.alt *= 0.9; if (U.alt < 0.5) U.alt = 0;
   U.run = false;
   poolWorldFx();
+  if (s.act === 'fadeOut') P.dark = Math.min(1, P.st / 60);
+  if (P.palace) updatePoolFuneral(P, s);
   // he hovers over the shore
-  const hx = s.act === 'break' ? null : Math.max(dragon.baseX + 30, width * 0.3), hy = height * 0.3;
+  const hx = (s.act === 'break' || P.palace) ? null : Math.max(dragon.baseX + 30, width * 0.3), hy = height * 0.3;
   if (hx !== null) {
     dragon.x += (hx - dragon.x) * 0.04;
     dragon.y += (hy + Math.sin(P.clock * 0.05) * 8 - dragon.y) * 0.05;
@@ -889,7 +957,7 @@ function updatePoolScene() {
     const cx = poolCrackX();
     if (P.st < 90) {
       dragon.x += (cx - dragon.x) * 0.06;
-      dragon.y += (height * 0.32 - dragon.y) * 0.06;
+      dragon.y += ((P.palace ? Math.min(height * 0.32, poolFunGeom().y - 150) : height * 0.32) - dragon.y) * 0.06;
       if (P.st % 18 === 0) { dragon.wingState = 1; sound.flap(); }
     } else {
       dragon.x += (cx - dragon.x) * 0.2;
@@ -903,7 +971,7 @@ function updatePoolScene() {
     }
     if (P.st > 150) P.white = Math.min(1, (P.st - 150) / 100);
   }
-  P.rocks.forEach(r => { r.x += r.vx; r.y += r.vy; r.vy += 0.3; r.r += r.vr; if (r.y > lakeY && !r.splashed) { r.splashed = true; poolSplash(r.x, 6, true); } });
+  P.rocks.forEach(r => { r.x += r.vx; r.y += r.vy; r.vy += 0.3; r.r += r.vr; if (r.y > lakeY && !r.splashed && !P.palace) { r.splashed = true; poolSplash(r.x, 6, true); } });
   P.rocks = P.rocks.filter(r => r.y < height + 20);
   if (s.frames && P.st >= s.frames) poolNext();
 }
@@ -916,7 +984,10 @@ function poolTap() {
     poolNext();
     return;
   }
+  if (s.act === 'sing') { poolSing(); return; }        // at the funeral a tap sings too
   if (s.act && !s.noSkip && P.st > 40) {
+    if (s.act === 'procession') P.proc = 1;
+    if (s.act === 'gift') P.gift = 1;
     // finish what the step was doing before moving on
     if (s.act === 'rise') { pool.spawn.rise = 1; P.title = Math.max(P.title, 160); }
     if (s.act === 'die') { pool.spawn.dead = 1; pool.spawn.sink = 1; }
@@ -926,6 +997,80 @@ function poolTap() {
     if (s.act === 'point') P.crack = 1;
     poolNext();
   }
+}
+
+// ---- the funeral at her palace (after the lake shore fades out) ----
+function poolEnterPalace() {
+  const P = pool, p = poolFunPerch();
+  P.palace = true;
+  P.dark = 0; P.fade = 45;
+  P.crack = 0; P.nyar = 0; P.jenk = 0; P.white = 0;
+  P.rocks = []; particles = [];
+  P.notes = []; P.lights = []; P.hum = 0; P.proc = 0; P.gift = 0; P.sung = 0;
+  dragon.x = p.x; dragon.y = p.y; dragon.velocity = 0;
+}
+function updatePoolFuneral(P, s) {
+  const p = poolFunPerch();
+  if (s.act !== 'break') {                             // he sits on his perch at the end of the terrace
+    dragon.x += (p.x - dragon.x) * 0.15;
+    dragon.y += (p.y - dragon.y) * 0.15;
+    dragon.velocity = 0;
+    if (P.clock % 40 === 0) dragon.wingState = 0.5;
+  }
+  if (P.singCool > 0) P.singCool--;
+  if (P.hum > 0) P.hum--;
+  if (P.singT > 0) P.singT--;
+  // pale lights drift up from the mourners' candles, more of them while they sing
+  if (Math.random() < (P.hum > 0 ? 0.35 : 0.08)) {
+    const g = poolFunGeom();
+    P.lights.push({ x: Math.random() * width, y: g.y + (g.gY - g.y) * (0.6 + Math.random() * 0.4), vx: (Math.random() - 0.5) * 0.3, vy: -0.4 - Math.random() * 0.5, life: 200 + Math.random() * 120, hue: [185, 265, 300][Math.floor(Math.random() * 3)], ph: Math.random() * 6 });
+  }
+  P.lights.forEach(l => { l.x += l.vx + Math.sin(l.ph + l.life * 0.03) * 0.25; l.y += l.vy; l.life--; });
+  P.lights = P.lights.filter(l => l.life > 0 && l.y > -10);
+  P.notes.forEach(n => { n.x += n.vx; n.y += n.vy; n.vy *= 0.985; n.life--; });
+  P.notes = P.notes.filter(n => n.life > 0);
+  if (s.act === 'procession') P.proc = Math.min(1, P.st / 260);
+  if (s.act === 'gift') { P.proc = 1; P.gift = Math.min(1, P.st / 200); if (P.st === 120) sound.spiderHiss(); }
+}
+// press SING at the funeral: a soft, low phrase, notes and pale lights rising, the city sings with him
+function poolSing() {
+  const P = pool;
+  if (P.singCool > 0) return;
+  P.singCool = 16;
+  P.singT = 30;
+  P.hum = 70;
+  P.sung++;
+  playMournChime();
+  poolScore(POOL_PTS_SING);
+  dragon.wingState = 1;
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * 0.3, sp = 0.8 + Math.random() * 0.9;
+    P.notes.push({ x: dragon.x + 16, y: dragon.y - 26, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 110,
+                   glyph: ['♪', '♫', '♩'][i % 3], color: ['#e8ddff', '#bfe6ff', '#d8b8ff'][i % 3] });
+  }
+}
+// a slow falling phrase in A minor pentatonic, softer and lower than the festival chime
+const MOURN_SCALE = [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+function playMournChime() {
+  if (sound.muted) return;
+  sound.init();
+  const c = sound.ctx;
+  if (!c) return;
+  const top = 3 + Math.floor(Math.random() * 4), now = c.currentTime;
+  [0, 1, 2].forEach(i => {
+    const f = MOURN_SCALE[Math.max(0, top - i * (1 + (Math.random() < 0.4 ? 1 : 0)))];
+    const t0 = now + i * 0.22;
+    ['sine', 'triangle'].forEach((type, j) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f * (j ? 2 : 1), t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(j ? 0.025 : 0.1, t0 + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.3);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + 1.4);
+    });
+  });
 }
 
 function poolFinish() {
