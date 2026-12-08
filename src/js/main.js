@@ -110,6 +110,7 @@
       if (state === 'CATHEDRAL') { updateCathedralScene(); return; }
       if (state === 'DROW') { updateDrowScene(); return; }            // the parley with the drow queen, the lake (drow.js)
       if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
+      if (state === 'DUNGEON') { updateDungeonScene(); return; }      // Sarai's cell and the stair out (dungeon.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
       if (state === 'SURFACE') { updateSurface(); return; }
       if (state === 'BOSS') { updateBossLogic(); return; }
@@ -161,6 +162,7 @@
         }
       }
 
+      if (state === 'PLAYING' && dungeon) { updateDungeon(); return; }   // Sarai's escape from the dungeon (dungeon.js)
       if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
       if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
       if (state === 'PLAYING' && drow) { updateDrow(); return; }   // Sherazzendar, the drow city (drow.js)
@@ -578,6 +580,13 @@
       }
       if (state === 'SURFACE') {  // climbing back to the surface (render-cave.js)
         drawSurfaceScene();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (dungeonView()) {        // Sarai's escape from the dungeon (render-dungeon.js)
+        drawDungeonScene();
+        if (state === 'PAUSED') renderPauseScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

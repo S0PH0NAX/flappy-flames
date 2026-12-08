@@ -105,10 +105,8 @@
       let hasKhaleesiOnTower = false;
 
       let allowKhaleesi = false;
-      if (currentLevel === 2 && !level2KhaleesiSpawned && Math.random() < 0.15) {
-        allowKhaleesi = true;
-        level2KhaleesiSpawned = true;
-      } else if (currentLevel >= 3 && Math.random() < 0.05) {
+      // she is in the slavers' dungeon until after level 2 (dungeon.js), so she waits on towers only from level 3
+      if (currentLevel >= 3 && Math.random() < 0.05) {
         allowKhaleesi = true;
       }
 

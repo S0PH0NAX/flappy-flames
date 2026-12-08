@@ -168,6 +168,11 @@
         if (progressBarFill) progressBarFill.style.width = '100%';
         return;
       }
+      if (typeof dungeon !== 'undefined' && dungeon) {   // the dungeon escape (dungeon.js): how far along she is
+        levelBadge.innerText = 'DUNGEON';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
+        return;
+      }
       if (typeof pool !== 'undefined' && pool) {   // the breeding pool fight (pool.js): the bar is the spawn's health burned away
         levelBadge.innerText = 'BOSS';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - pool.spawn.hp / POOL_HP) * 100) + '%';

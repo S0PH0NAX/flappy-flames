@@ -13,7 +13,11 @@
         'My beloved Cyndraxx, you will now',
         'encounter the nobles. DO NOT BURN',
         'THE NOBLES! Bring me their heads to',
-        'mount on the city walls!'] }
+        'mount on the city walls!'] },
+      DUNGEON_CLEAR: { px: 14, lineH: 21, lines: [
+        'I am free, my love! Find me on',
+        'the battlements, and we will burn',
+        'their towers together.'] }
     };
     function levelSpeechHeight(type) {
       const sp = LEVEL_SPEECH[type];
@@ -50,6 +54,9 @@
         buttonText = "START LEVEL 2";
       } else if (levelDialogueType === 'LEVEL2_CLEAR') {
         title = "LEVEL 2 CONQUERED!";
+        buttonText = "CONTINUE";
+      } else if (levelDialogueType === 'DUNGEON_CLEAR') {
+        title = "SARAI ESCAPED THE DUNGEON!";
         buttonText = "START LEVEL 3";
       } else if (levelDialogueType === 'BOSS_CLEAR') {
         title = "SIEGE TOWER DESTROYED!";

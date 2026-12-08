@@ -858,6 +858,8 @@ const SPEAKERS = {
   SELU: { name: 'QUEEN SELUNA KILNSHAY\'D', border: '#9a6cff', frame: '#b98cff', label: '#5b2a9a' },
   ANGEL: { name: 'THE ANGEL THAT WEEPS', border: '#8fb8e8', frame: '#cfe4ff', label: '#3d6a9a' }   // speaking through the possessed queen (pool.js)
 };
+SPEAKERS.SARAI = { name: 'DRAGON QUEEN SARAI', border: '#2f9a5f', frame: '#e8b33a', label: '#1f6a3f' };   // the dungeon (dungeon.js)
+SPEAKERS.GUARD = { name: 'SLAVER GUARD', border: '#8e2a2a', frame: '#9aa3ad', label: '#6a1c1c' };
 SPEAKERS.THINK = SPEAKERS.CYN;
 // A dialogue box at the top of the screen, sized to its text, with an optional row of choice buttons
 // (s.choice: an array of { id, label, col, edge }, or true for the cathedral's REST / FIGHT ON).
@@ -930,6 +932,10 @@ function drawCathDialogue(s, S) {
         [0.44, 0.715].forEach((ex, i) => { const d = ((S.clock * 0.5 + i * 9) % (P * 0.3)); ctx.fillRect(px + P * ex - 1, py + P * 0.57 + d, 2, P * 0.05); });
         ctx.restore();
       }
+    } else if (who === 'SARAI') {
+      if (khaleesiFrame1.complete && khaleesiFrame1.naturalWidth) ctx.drawImage(khaleesiFrame1, px, py, P, P);
+    } else if (who === 'GUARD') {
+      ctx.drawImage(dunGuardPortrait(), px, py, P, P);
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
     }

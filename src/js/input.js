@@ -26,6 +26,8 @@
         if (levelDialogueType === 'VICTORY') {
           resetGame();
           state = 'PLAYING';
+        } else if (levelDialogueType === 'LEVEL2_CLEAR') {
+          startDungeon(true);                          // Sarai's escape from the dungeon comes before level 3 (dungeon.js)
         } else {
           state = 'PLAYING';
           dragon.velocity = dragon.jump;
@@ -184,6 +186,8 @@
       if (state === 'SURFACE') { surfaceTap(); return; }   // cathedral cutscene: advance, REST / FIGHT ON
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
+      if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
+      if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
 
       if (state === 'LEVEL_DIALOGUE') {
@@ -274,6 +278,7 @@
     }
 
     function handleActionRelease() {
+      if (dungeon) dunRelease();                       // the dungeon: let go to hide
       isHoldingAction = false;
       holdTimer = 0;
     }
@@ -350,6 +355,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && !e.repeat) startDrowCity(true);                 // debug: Sherazzendar, from the end of cave 2
   if (e.code === 'KeyW' && !e.repeat) startPool(true);                     // debug: the breeding pool, from the spawn rising
   if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
+  if (e.code === 'KeyD' && !e.repeat) { currentLevel = 3; startDungeon(true); }   // debug: the dungeon escape, from the cell
+  if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
   if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
@@ -383,6 +390,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     sound.init();
     if (festCanSing()) { festSing(); return; }
+    if (dungeonPlaying()) { dunAssassinate(); return; }
     if (naveIntroBusy()) return;
     if ((state === 'PLAYING' || state === 'BOSS') && isFlapLockActive) {
       shootFire();
@@ -392,6 +400,7 @@ window.addEventListener('keydown', (e) => {
   // Allow Mode Toggle in PLAYING and BOSS modes
   if (e.code === 'KeyM' && !e.repeat) {
     e.preventDefault();
+    if (dungeonPlaying()) { dunJump(); return; }
     toggleModeSwitch();
   }
 
@@ -422,12 +431,14 @@ window.addEventListener('keydown', (e) => {
     }
 
     isolateBtnTouch(toggleFireModeBtn, () => {
+      if (dungeonPlaying()) { dunJump(); return; }     // in the dungeon the MODE button is JUMP
       toggleModeSwitch();
     });
 
     isolateBtnTouch(manualFireBtn, () => {
       sound.init();
       if (festCanSing()) { festSing(); return; }   // on the festival roof the button sings
+      if (dungeonPlaying()) { dunAssassinate(); return; }   // in the dungeon it is ASSASSINATE
       if (state === 'PLAYING' || state === 'BOSS') {
         shootFire();
       }

@@ -91,6 +91,7 @@ let sunnyBirds = [];
 let fireBtnDisabledShown = false;
 let cinematicShown = false;
 let noScoreShown = false;
+let dungeonModeShown = false;
 
 function inPrologue() { return currentLevel <= 0; }
 
@@ -115,11 +116,14 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
   updateSingButton();
+  updateDungeonButtons();                              // the dungeon: ASSASSINATE and JUMP (dungeon.js)
+  const dun = !!dungeon;
+  if (dun !== dungeonModeShown) { dungeonModeShown = dun; container.classList.toggle('dungeon-mode', dun); }
   const off = fireDisabled() && !singBtnShown;
   if (off !== fireBtnDisabledShown) {
     fireBtnDisabledShown = off;

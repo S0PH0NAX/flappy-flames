@@ -214,6 +214,22 @@
     .fire-btn.sing-btn:active {
       box-shadow: 0 2px 0 #1b4f9c !important;
     }
+    /* the dungeon: FIRE is ASSASSINATE, MODE is JUMP, no hearts */
+    .fire-btn.assassin-btn {
+      background: #4a1c22 !important;
+      box-shadow: 0 4px 0 #2a0c10 !important;
+      font-size: 11px !important;
+      letter-spacing: 0 !important;
+      opacity: 0.55;
+    }
+    .fire-btn.assassin-btn.dun-ready {
+      background: #b3202e !important;
+      box-shadow: 0 4px 0 #6a0e16, 0 0 14px rgba(255,60,60,0.8) !important;
+      opacity: 1;
+    }
+    #game-container.dungeon-mode .hearts-display {
+      visibility: hidden;
+    }
     /* no fire in the prologue */
     .fire-btn.disabled {
       opacity: 0.35;
