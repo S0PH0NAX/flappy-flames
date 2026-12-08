@@ -6,9 +6,10 @@
 // is held (fireDisabled() in prologue.js). After DROW_LAND_AT seconds the queen's terrace comes in with a
 // LAND HERE arrow and the scroll eases down (drowSpeed(), like the village festival). Touching it lands him:
 // state 'DROW', the parley with Queen Seluna Kilnshay'd (steps like the cathedral's, drawCathDialogue()).
-// LEAD ON: she rides her giant spider to the lake of tears, a tentacle moves on its shimmering surface, he
-// burns it (a column of fire), and she sends him up to the surface. IT IS NOT MY CONCERN: she banishes him,
-// and he loses a heart container for good. Either way startSurfaceScene() (cave.js) and then level 4.
+// LEAD ON: she rides her giant spider to the lake of tears, a tentacle moves on its shimmering surface, and a
+// spawn of the Angel that Weeps rises out of it: the breeding pool fight (startPool(), pool.js), which ends with
+// him breaking up through the cavern roof. IT IS NOT MY CONCERN: she banishes him, and he loses a heart
+// container for good, then startSurfaceScene() (cave.js). Either way level 4 follows.
 // Drawing: render-drow.js. Classic script: shares global scope with the other src/js files.
 
 const DROW_LAND_AT = 62;             // seconds of flight before the queen's terrace comes in
@@ -16,7 +17,7 @@ const DROW_REVEAL = 400;             // frames of the opening shot
 const DROW_SPEED = 2.5, DROW_APPROACH_SPEED = 1.1;
 const DROW_GAP = [330, 150];         // world px between structures: base + random
 const DROW_TERRACE_W = 300;
-const DROW_PTS_LAND = 500, DROW_PTS_POOL = 1000;
+const DROW_PTS_LAND = 500;
 const DROW_CODE = 14;                // save-code level character "E"
 const DROW_TITLE = ['SHERAZZENDAR', 'City of the Drow'];
 const DROW_LINES = {
@@ -34,9 +35,7 @@ const DROW_LINES = {
   angry1: 'Not your concern? Thousands of my people lie dead, and you tell me it is not your concern?',
   angry2: 'Then you are no friend of Sherazzendar. Leave my city, dragon, and leave a piece of your heart behind.',
   lake1: 'There. The lake of tears. My people drank from it once. Now nothing that touches it lives, or lives as it was.',
-  think: 'This is a breeding pool of the Angel that Weeps. It must not be allowed to spread.',
-  lake2: 'Fire. Perhaps that is the only word the thing understands. Sherazzendar will remember this, Cyndraxx.',
-  lake3: 'Go now, back to the light. The way up is open to you.'
+  think: 'This is a breeding pool of the Angel that Weeps. It must not be allowed to spread.'
 };
 
 let drow = null;          // the city flight (state PLAYING)
@@ -309,10 +308,7 @@ function drowLeadSteps() {
     { act: 'lake', frames: 150 },
     { say: 'SELU', text: DROW_LINES.lake1 },
     { say: 'THINK', text: DROW_LINES.think },
-    { act: 'burn', frames: 300 },
-    { say: 'SELU', text: DROW_LINES.lake2 },
-    { say: 'SELU', text: DROW_LINES.lake3 },
-    { act: 'up', frames: 60 }
+    { act: 'pool' }                      // the spawn rises: the breeding pool fight (pool.js)
   ];
 }
 function drowRefuseSteps() {
@@ -336,7 +332,7 @@ function startDrowParley() {
   floatingTexts.push({ x: Math.max(10, Math.min(width - 220, g.x)), y: g.y - 70, text: 'WELCOME TO SHERAZZENDAR +' + r.totalPts, color: '#c9a8ff', alpha: 1.0, vy: -0.8 });
   drowScene = { steps: drowParleySteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
     from: { x: dragon.x, y: dragon.y }, glide: 0, scroll0: D.scroll, queen: 0, lake: false,
-    ride: 0, burn: 0, banish: 0, gone: false, fade: 0, choice: null };
+    ride: 0, banish: 0, gone: false, fade: 0, choice: null };
   D.thought = null;
 }
 
@@ -353,9 +349,9 @@ function drowNext() {
   if (!s) return;
   if (s.act === 'queen') sound.spiderHiss();
   else if (s.act === 'ride') { S.lake = true; sound.whoosh(); }
-  else if (s.act === 'burn') sound.bigBreath();
   else if (s.act === 'banish') { sound.magicShimmer(1.6); sound.teleportWhoosh(); }
   else if (s.act === 'up') drowFinish();
+  else if (s.act === 'pool') startPool(true);
 }
 
 function updateDrowScene() {
@@ -388,17 +384,8 @@ function updateDrowScene() {
     S.ride = S.t / s.frames;
     if (S.t % 20 === 0) { dragon.wingState = 1; sound.flap(); }
   }
-  if (s.act === 'lake' || s.act === 'burn' || (S.lake && S.ride >= 1)) {
+  if (s.act === 'lake' || (S.lake && S.ride >= 1)) {
     if (S.clock % 22 === 0) dragon.wingState = 1;
-  }
-  if (s.act === 'burn') {
-    S.burn = S.t / s.frames;
-    if (S.t === 60) { sound.collapseBoom(); sound.fireRoar(); }
-    if (S.t > 60 && S.t % 18 === 0) sound.fireRoar();
-    if (S.t === 140) {
-      const r = addScore(DROW_PTS_POOL);
-      floatingTexts.push({ x: Math.max(10, width / 2 - 130), y: height * 0.28, text: 'THE POOL BURNS +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -0.6 });
-    }
   }
   if (s.act === 'banish') {
     S.banish = S.t / s.frames;

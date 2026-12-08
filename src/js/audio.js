@@ -480,6 +480,77 @@
         lfo.start(now); lfo.stop(now + 0.8);
       }
 
+      // the spawn in the breeding pool wailing: a low, sobbing moan that sags downward, with a wet gurgle under it
+      spawnWail(vol) {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const v = vol || 1, now = c.currentTime, dur = 1.1 + v * 0.5;
+        const out = c.createGain();
+        out.gain.setValueAtTime(0.0001, now);
+        out.gain.exponentialRampToValueAtTime(0.14 * v, now + 0.12);
+        out.gain.setValueAtTime(0.14 * v, now + dur * 0.55);
+        out.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 1300; lp.Q.value = 3;
+        lp.connect(out).connect(c.destination);
+        const lfo = c.createOscillator();
+        lfo.frequency.value = 4.2;                 // the sob
+        const lg = c.createGain();
+        lg.gain.value = 14;
+        lfo.connect(lg);
+        [196, 233, 147].forEach((f, i) => {
+          const o = c.createOscillator();
+          o.type = i === 2 ? 'sawtooth' : 'triangle';
+          o.frequency.setValueAtTime(f * 1.15, now);
+          o.frequency.exponentialRampToValueAtTime(f * 0.7, now + dur);
+          o.detune.value = (i - 1) * 12;
+          lg.connect(o.frequency);
+          const og = c.createGain(); og.gain.value = i === 2 ? 0.35 : 0.6;
+          o.connect(og).connect(lp);
+          o.start(now); o.stop(now + dur + 0.05);
+        });
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 320; bp.Q.value = 2;
+        const ng = c.createGain(); ng.gain.value = 0.25;
+        n.connect(bp).connect(ng).connect(lp);
+        n.start(now); n.stop(now + dur);
+        lfo.start(now); lfo.stop(now + dur + 0.05);
+      }
+
+      // Queen Seluna's lightning: a sharp crackle and a falling electric chirp
+      arcaneBolt(vol) {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const v = vol || 1, now = c.currentTime;
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 2200;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.22 * v, now + 0.005);
+        for (let k = 1; k < 6; k++) g.gain.setValueAtTime(0.22 * v * (k % 2 ? 0.35 : 1), now + k * 0.03);   // crackling
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+        n.connect(hp).connect(g).connect(c.destination);
+        n.start(now); n.stop(now + 0.34);
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(2400, now);
+        o.frequency.exponentialRampToValueAtTime(180, now + 0.25);
+        const og = c.createGain();
+        og.gain.setValueAtTime(0.0001, now);
+        og.gain.exponentialRampToValueAtTime(0.07 * v, now + 0.01);
+        og.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        o.connect(og).connect(c.destination);
+        o.start(now); o.stop(now + 0.3);
+      }
+
       // Clement screaming as the tentacles tear out of his head: a raw, cracking voice and a wet tearing noise
       clementScream(vol) {
         if (this.muted || this.hidden) return;
@@ -899,7 +970,7 @@ knightHit() {
 
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
         const dm = drowMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake
-        const sadMusic = dm === 'sad' || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
+        const sadMusic = dm === 'sad' || poolMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // the prologue keeps the opening-screen music until the net drags them over the wall
         const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
           (inPrologue() && (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER')));

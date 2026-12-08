@@ -916,6 +916,19 @@ function drawCathDialogue(s, S) {
         ctx.restore();
       }
       if (s.angry) { ctx.fillStyle = 'rgba(255,40,70,' + (0.18 + Math.sin(S.clock * 0.2) * 0.08) + ')'; ctx.fillRect(px, py, P, P); }
+      if (s.infected) {                               // the Angel's slime in her (pool.js): shifting color, pale eyes, tears
+        ctx.save();
+        ctx.globalCompositeOperation = 'color';
+        ctx.fillStyle = 'hsla(' + ((S.clock * 3) % 360) + ',70%,55%,0.45)';
+        ctx.fillRect(px, py, P, P);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(150,200,255,0.8)';
+        [0.44, 0.715].forEach(ex => { ctx.beginPath(); ctx.arc(px + P * ex, py + P * 0.535, P * 0.035, 0, Math.PI * 2); ctx.fill(); });
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(210,235,255,0.85)';
+        [0.44, 0.715].forEach((ex, i) => { const d = ((S.clock * 0.5 + i * 9) % (P * 0.3)); ctx.fillRect(px + P * ex - 1, py + P * 0.57 + d, 2, P * 0.05); });
+        ctx.restore();
+      }
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
     }

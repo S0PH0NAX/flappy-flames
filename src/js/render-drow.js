@@ -1,7 +1,7 @@
 // render-drow.js — Drawing for Sherazzendar (drow.js): the cavern city in parallax lit by neon fungus and
 // glowing plants, the towers and hanging palaces he flies through, the drow on spider steeds and spider carts,
 // the queen's terrace and palace, Queen Seluna Kilnshay'd (portrait and sprite), the ride to the lake of
-// tears and the burning of the pool, and her banishing him.
+// tears (the fight there is pool.js / render-pool.js), and her banishing him.
 // Classic script: shares global scope with the other src/js files.
 
 const DROW_NEON = [185, 300, 95, 265];      // cyan, magenta, lime, violet
@@ -600,9 +600,7 @@ function drawDrowLakeScenes() {
   const S = drowScene, s = drowStep() || {}, W = width, H = height, t = S.clock;
   if (s.act === 'ride') { drawDrowRide(S); return; }
   const lakeY = H * 0.6;
-  const burnU = s.act === 'burn' ? S.burn : (S.burn >= 1 ? 1 : 0);
   ctx.save();
-  if (s.act === 'burn' && S.t > 60 && S.t < 200) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
   // the cavern chamber
   const bg = ctx.createLinearGradient(0, 0, 0, lakeY);
   bg.addColorStop(0, '#030207'); bg.addColorStop(1, '#120a1f');
@@ -620,7 +618,7 @@ function drawDrowLakeScenes() {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 14; i++) { ctx.fillStyle = drowNeon(DROW_NEON[i % 4], 65, 0.4 + Math.sin(t * 0.05 + i) * 0.2); ctx.fillRect(hash2(i, 205) * W, lakeY - 20 - hash2(i, 206) * 50, 2, 2); }
   ctx.restore();
-  // the water: bands of shifting, sickly colors, dimming to a dull red glow once it burns
+  // the water: bands of shifting, sickly colors
   const bands = 40, bh = (H - lakeY) / bands;
   for (let b = 0; b < bands; b++) {
     const y = lakeY + b * bh, depth = b / bands;
@@ -628,41 +626,21 @@ function drawDrowLakeScenes() {
     for (let k = 0; k <= 4; k++) {
       const hue = (t * 1.6 + b * 9 + k * 70 + Math.sin(t * 0.02 + b * 0.3) * 40) % 360;
       const l = 22 + 16 * (1 - depth) + Math.sin(t * 0.08 + b + k) * 5;
-      const col = burnU > 0.4 ? 'hsla(' + (10 + k * 6) + ',80%,' + (l * 0.7) + '%,1)' : 'hsla(' + hue + ',55%,' + l + '%,1)';
-      gr.addColorStop(k / 4, col);
+      gr.addColorStop(k / 4, 'hsla(' + hue + ',55%,' + l + '%,1)');
     }
     ctx.fillStyle = gr; ctx.fillRect(0, y, W, bh + 1);
   }
   ctx.fillStyle = 'rgba(5,2,10,0.5)'; ctx.fillRect(0, lakeY, W, H - lakeY);
   ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1;
   for (let k = 0; k < 8; k++) { const y = lakeY + 8 + k * (H - lakeY) / 9; ctx.beginPath(); for (let x = 0; x <= W; x += 16) { const yy = y + Math.sin(x * 0.04 + t * 0.06 + k) * 2; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke(); }
-  // the tentacle moving over the surface (thrashing, then sinking, as the fire takes it)
-  const sink = s.act === 'burn' ? Math.max(0, (S.t - 140) / 120) : (S.burn >= 1 ? 1 : 0);
-  if (sink < 1) drawLakeTentacle(W * (0.62 + Math.sin(t * 0.008) * 0.12), lakeY, t, s.act === 'burn' && S.t > 60 ? 3 : 1, sink);
+  // the tentacle moving over the surface
+  drawLakeTentacle(W * (0.62 + Math.sin(t * 0.008) * 0.12), lakeY, t, 1, 0);
   // the shore and the queen on her spider
   ctx.fillStyle = '#100a19';
   ctx.beginPath(); ctx.moveTo(0, lakeY - 14); ctx.quadraticCurveTo(W * 0.22, lakeY - 22, W * 0.34, lakeY + 6); ctx.quadraticCurveTo(W * 0.24, lakeY + 30, W * 0.12, lakeY + 46); ctx.lineTo(0, lakeY + 54); ctx.fill();
   drawSpiderSteed(W * 0.14, lakeY - 14, 1.5, 0, 1, 'queen', { markHue: 265 });
-  // Cyndraxx: over the shore, then out over the water to burn it
-  const k = s.act === 'burn' ? Math.min(1, S.t / 50) : (S.burn >= 1 ? 1 : 0);
-  dragon.x = W * (0.3 + k * 0.12); dragon.y = H * (0.36 - k * 0.04) + Math.sin(t * 0.05) * 6;
-  // the fire: his breath down to the water, then a column of flame roaring up to the roof
-  if (s.act === 'burn' && S.t > 30 && S.t < 230) {
-    const fx = W * (0.62 + Math.sin(t * 0.008) * 0.12);
-    const mx = dragon.x + 26, my = dragon.y + 4;
-    for (let i = 0; i < 10; i++) { const u = i / 10; drawFlame(mx + (fx - mx) * u, my + (lakeY - my) * u + 10, 14 + u * 22, 26 + u * 20, i + t * 0.1, 0.9); }
-  }
-  if (s.act === 'burn' && S.t > 60) {
-    const u = Math.min(1, (S.t - 60) / 40) * Math.max(0, Math.min(1, (300 - S.t) / 70));
-    const fx = W * (0.62 + Math.sin(t * 0.008) * 0.12);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const gl = ctx.createRadialGradient(fx, lakeY - H * 0.25, 10, fx, lakeY - H * 0.25, H * 0.6);
-    gl.addColorStop(0, 'rgba(255,150,60,' + 0.45 * u + ')'); gl.addColorStop(1, 'rgba(255,90,20,0)');
-    ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-    for (let i = 0; i < 7; i++) drawFlame(fx + Math.sin(t * 0.2 + i) * 8, lakeY + 6 - i * (lakeY / 7) * u, 90 * u * (1 - i * 0.08), lakeY / 5 * u + 40, 300 + i, u);
-    if (Math.random() < 0.6) particles.push({ x: fx + (Math.random() - 0.5) * 80, y: lakeY, vx: (Math.random() - 0.5) * 2, vy: -2 - Math.random() * 3, size: 3 + Math.random() * 5, life: 40, color: 'rgba(200,200,210,0.5)', isSmoke: true });
-  }
+  // Cyndraxx over the shore
+  dragon.x = W * 0.3; dragon.y = H * 0.36 + Math.sin(t * 0.05) * 6;
   drawDragon(dragon.x, dragon.y);
   drawParticles();
   ctx.restore();

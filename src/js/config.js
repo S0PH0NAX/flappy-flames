@@ -168,6 +168,11 @@
         if (progressBarFill) progressBarFill.style.width = '100%';
         return;
       }
+      if (typeof pool !== 'undefined' && pool) {   // the breeding pool fight (pool.js): the bar is the spawn's health burned away
+        levelBadge.innerText = 'BOSS';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - pool.spawn.hp / POOL_HP) * 100) + '%';
+        return;
+      }
       if (typeof drow !== 'undefined' && drow) {   // Sherazzendar (drow.js)
         levelBadge.innerText = 'SHERAZZENDAR';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, drow.time / DROW_LAND_AT * 100) + '%';

@@ -146,11 +146,13 @@
           const proLvl = inPrologue() ? currentLevel : null;   // dying in the prologue restarts that prologue level
           const caveLvl = caveLevel;                            // ...and in the caves, that cave level
           const inNave = !!nave;                                // ...and in level 5's cathedral, the nave
+          const inPool = !!pool;                                // ...and at the breeding pool, the fight
           const inDrow = !!drow;                                // ...and in Sherazzendar, the city
           resetGame();
           if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
           else if (inNave) startNaveLevel(false);
+          else if (inPool) startPool(false);
           else if (inDrow) startDrowCity(false);
           else state = 'PLAYING';
           return true;
@@ -181,6 +183,7 @@
       if (state === 'BOSS_FALL') { bossFallTap(clickX, clickY); return; }   // the boss ending, Brown Jenkins (boss-fall.js)
       if (state === 'SURFACE') { surfaceTap(); return; }   // cathedral cutscene: advance, REST / FIGHT ON
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
+      if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
 
       if (state === 'LEVEL_DIALOGUE') {
@@ -345,6 +348,8 @@ window.addEventListener('keydown', (e) => {
   if (state === 'BOSS_FALL' && !e.repeat && bossFallKey(e.code)) return;    // A = accept, R = reject
   if (state === 'DROW' && !e.repeat && drowKey(e.code)) return;             // L = lead on, X = not my concern
   if (e.code === 'KeyO' && !e.repeat) startDrowCity(true);                 // debug: Sherazzendar, from the end of cave 2
+  if (e.code === 'KeyW' && !e.repeat) startPool(true);                     // debug: the breeding pool, from the spawn rising
+  if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
   if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
@@ -532,6 +537,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
         else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
         else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
         else if (inPrologue()) startPrologueLevel(currentLevel);

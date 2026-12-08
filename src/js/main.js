@@ -109,6 +109,7 @@
       if (state === 'BOSS_INTRO') { updateBossIntro(); return; }
       if (state === 'CATHEDRAL') { updateCathedralScene(); return; }
       if (state === 'DROW') { updateDrowScene(); return; }            // the parley with the drow queen, the lake (drow.js)
+      if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
       if (state === 'SURFACE') { updateSurface(); return; }
       if (state === 'BOSS') { updateBossLogic(); return; }
@@ -160,6 +161,7 @@
         }
       }
 
+      if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
       if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
       if (state === 'PLAYING' && drow) { updateDrow(); return; }   // Sherazzendar, the drow city (drow.js)
       if (state === 'PLAYING' && caveLevel > 0 && cave) { updateCave(); return; }   // the dark cave levels (cave.js)
@@ -576,6 +578,14 @@
       }
       if (state === 'SURFACE') {  // climbing back to the surface (render-cave.js)
         drawSurfaceScene();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (poolView()) {           // the breeding pool fight (render-pool.js)
+        drawPoolScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;
