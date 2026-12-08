@@ -21,7 +21,7 @@ const DUN_HOP = 2.6;           // forward speed through the air
 const DUN_COVER_RANGE = 360;   // how far she will run for cover
 const DUN_KILL_RANGE = 56;
 const DUN_PTS_KILL = 250, DUN_PTS_ESCAPE = 1000;
-const DUN_LEN = 3900, DUN_EXIT = 3720;
+const DUN_LEN = 7300, DUN_EXIT = 7120;
 const DUN_TITLE = ['THE DUNGEON', 'Beneath the slavers’ keep'];
 const DUN_LINES = {
   d0: 'Far below the slavers’ keep, Dragon Queen Sarai waits in a cell. Her two guards have been drinking since sundown.',
@@ -42,19 +42,28 @@ const DUN_LINES = {
 // heights are px above the floor line dunFloorY()
 const DUN_COLS = [
   [-200, 980, 0], [780, 240, 66], [1020, 600, 0], [1620, 260, 70], [1880, 190, 140],
-  [2070, 690, 0], [2760, 240, 62], [3000, 1100, 0]
+  [2070, 690, 0], [2760, 240, 62], [3000, 760, 0], [3760, 220, 68], [3980, 120, 136],
+  [4100, 640, 0], [4740, 280, 64], [5020, 700, 0], [5720, 200, 70], [5920, 200, 138],
+  [6120, 260, 70], [6380, 1100, 0]
 ];
-const DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96]];
-// cover: x, kind, on (-1 the floor, or a ledge index)
+const DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
+// cover: x, kind, on (-1 the floor, a small number a ledge index, or the height of the raised column it stands on)
 const DUN_COVER = [
   [450, 'crate', -1], [600, 'rack', -1], [905, 'barrels', 66], [1090, 'crate', -1], [1200, 'armor', 0],
   [1500, 'rack', -1], [1720, 'crate', 70], [1925, 'barrels', 140], [2170, 'crate', -1], [2400, 'armor', 1],
-  [2640, 'rack', -1], [2850, 'barrels', 62], [3110, 'crate', -1], [3330, 'rack', -1], [3540, 'armor', -1]
+  [2640, 'rack', -1], [2850, 'barrels', 62], [3110, 'crate', -1], [3330, 'rack', -1], [3540, 'armor', -1],
+  [3860, 'crate', 68], [4030, 'barrels', 136], [4190, 'rack', -1], [4330, 'armor', 2], [4620, 'crate', -1],
+  [4840, 'barrels', 64], [5110, 'crate', -1], [5300, 'crate', 3], [5480, 'rack', -1], [5570, 'armor', -1],
+  [5800, 'crate', 70], [5980, 'barrels', 138], [6200, 'armor', 70], [6460, 'crate', -1], [6620, 'rack', 4],
+  [6820, 'barrels', -1], [6980, 'armor', -1]
 ];
 // guards: x, on (as cover), how long they look away and how long they search (frames), start offset, jug
 const DUN_GUARDS = [
   [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1580, -1, 330, 200, 260], [2010, 140, 280, 230, 60],
-  [2540, -1, 220, 200, 180], [2500, 1, 300, 240, 0], [2960, 62, 260, 220, 90], [3470, -1, 320, 260, 200, true]
+  [2540, -1, 220, 200, 180], [2500, 1, 300, 240, 0], [2960, 62, 260, 220, 90], [3470, -1, 320, 260, 200],
+  [3700, -1, 260, 220, 40], [3940, 68, 280, 240, 140], [4500, 2, 300, 230, 80], [4700, -1, 240, 200, 210],
+  [4990, 64, 300, 250, 0], [5520, 3, 270, 230, 120], [5650, -1, 250, 210, 60], [6090, 138, 300, 260, 170],
+  [6330, 70, 260, 220, 30], [6780, 4, 280, 240, 100], [7060, -1, 320, 260, 200, true]   // the last: back with his jug
 ];
 
 let dungeon = null;
@@ -163,9 +172,18 @@ function dunBeginPlay(fresh) {
   dunCheckpoint();
   updateLevelBadgeUI();
 }
+// a save point after every kill: the guards she killed stay dead. Her spot is kept only if no living guard,
+// as he stands at a restart (looking away), could see her there; otherwise she restarts at the last safe spot.
 function dunCheckpoint() {
-  const D = dungeon;
-  D.cp = { x: D.s.x, y: D.s.y, ledge: D.s.ledge, killed: D.guards.filter(g => !g.alive).map(g => g.i) };
+  const D = dungeon, s = D.s;
+  const killed = D.guards.filter(g => !g.alive).map(g => g.i);
+  const seen = D.guards.some(g => {
+    if (!g.alive) return false;
+    const cn = dunGuardCone({ x: g.x, y: g.y, face: 1, st: 'away' });
+    return dunInCone(cn, s.x, s.y - 46) || dunInCone(cn, s.x, s.y - 23) || dunInCone(cn, s.x, s.y - 26);
+  });
+  if (seen && D.cp) D.cp.killed = killed;
+  else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed };
 }
 function dunRestart() {
   const D = dungeon, cp = D.cp;
@@ -175,6 +193,7 @@ function dunRestart() {
   s.x = cp.x; s.y = cp.y !== undefined ? cp.y : dunFloorY(); s.ledge = cp.ledge || -1; s.vy = 0; s.ground = true;
   s.mode = 'idle'; s.target = null; s.hidden = false; s.hideT = 0; s.killT = 0; s.victim = null;
   D.caught = null; D.hold = false; D.fade = 40; D.thought = null;
+  D.grace = 100;                                       // a moment to reach cover before anyone can see her
   dunSeekCover();
 }
 
@@ -456,9 +475,10 @@ function updateDungeon() {
   // being seen
   const crouch = s.mode === 'hide' || s.mode === 'exposed';
   const head = crouch ? 26 : 46;
+  if (D.grace > 0) D.grace--;
   for (let i = 0; i < D.guards.length; i++) {
     const g = D.guards[i];
-    if (!g.alive || s.hidden) continue;
+    if (!g.alive || s.hidden || D.grace > 0) continue;
     const cn = dunGuardCone(g);
     if (!cn) continue;
     if (dunInCone(cn, s.x, s.y - head) || dunInCone(cn, s.x, s.y - head * 0.5)) {

@@ -64,7 +64,12 @@ function drawDungeonScene() {
   dunDrawDrunk(D, fY, t);
   // Sarai, then what she hides behind, then a faint outline of her when hidden
   const pose = dunSaraiPose(s);
-  if (!(D.out > 0.9)) drawDunSarai(s.x, s.y, s.face, pose, s.anim, s.dagger, s.killT, D.reach);
+  if (!(D.out > 0.9)) {
+    ctx.save();
+    if (D.grace > 0 && Math.floor(t / 5) % 2) ctx.globalAlpha = 0.45;   // flickering while no one can see her yet
+    drawDunSarai(s.x, s.y, s.face, pose, s.anim, s.dagger, s.killT, D.reach);
+    ctx.restore();
+  }
   dunDrawCellBars(D, fY);
   D.cover.forEach(c => { if (c.x - cam > -90 && c.x - cam < W + 90) dunDrawCover(c); });
   if (s.hidden && !D.caught) {
@@ -505,7 +510,7 @@ function dunDrawCover(c) {
 
 // her thought, with her portrait, at the upper left
 function dunDrawThought(text, a) {
-  const pSize = 58, pX = 12, pY = 48;
+  const pSize = 58, pX = 12, pY = 96;              // below the score
   ctx.save();
   ctx.globalAlpha = Math.max(0, a);
   ctx.fillStyle = '#11161d'; ctx.fillRect(pX, pY, pSize, pSize);
