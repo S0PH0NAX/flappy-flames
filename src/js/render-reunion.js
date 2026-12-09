@@ -1,0 +1,475 @@
+// render-reunion.js — drawing for reunion.js: the empty castle heights at dusk (bare towers, the landing tower,
+// Sarai's tall tower with its balcony, the keep behind them), her leap onto his back, the embrace picture, the
+// throne room (King Creon on his huge throne, Phaeton, the gold knights, Threnody's change), the colossus
+// bursting out of the keep, and the painted dialogue portraits of Phaeton, Creon and Threnody (SPEAKERS).
+// Classic script: shares global scope with the other src/js/*.js files.
+
+SPEAKERS.PHAE = { name: 'PHAETON THE WIZARD', border: '#3fbf86', frame: '#7dffb0', label: '#1f6a4a', portrait: () => reuPortrait('PHAE') };
+SPEAKERS.CREON = { name: 'KING CREON', border: '#b5651d', frame: '#f1c40f', label: '#8a3a12', portrait: () => reuPortrait('CREON') };
+SPEAKERS.THREN = { name: 'THRENODY, GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
+
+// ---- painted portraits (128 px), made once ----
+const reuPortraits = {};
+function reuPortrait(who) {
+  if (reuPortraits[who]) return reuPortraits[who];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (who === 'PHAE') {
+    // a hooded wizard, his face lit green from below, a long silver beard
+    const bg = g.createRadialGradient(64, 80, 10, 64, 64, 90); bg.addColorStop(0, '#163b2c'); bg.addColorStop(1, '#05100c');
+    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    R(18, 30, 92, 98, '#1c1640'); R(26, 18, 76, 30, '#241c52'); R(36, 8, 56, 20, '#2c2262');
+    R(30, 40, 68, 88, '#120e2c');                       // the hood's shadow
+    R(44, 46, 40, 34, '#c9b8a0'); R(44, 46, 8, 34, '#a8957c');
+    R(48, 56, 10, 4, '#1a1a1a'); R(70, 56, 10, 4, '#1a1a1a');
+    R(50, 57, 4, 2, '#8affc0'); R(72, 57, 4, 2, '#8affc0');   // a green glint in his eyes
+    R(46, 52, 14, 2, '#d8d8d8'); R(68, 52, 14, 2, '#d8d8d8'); // brows
+    R(62, 60, 5, 10, '#a8957c');
+    R(42, 72, 44, 14, '#e4e4ea'); R(46, 84, 36, 18, '#d8d8e0'); R(52, 100, 24, 16, '#cacad4'); R(58, 114, 12, 10, '#bdbdc8');
+    R(56, 76, 16, 3, '#6a5a50');
+    for (let i = 0; i < 10; i++) R(30 + i * 7, 112 + (i % 2) * 3, 3, 3, '#9fe8c4');   // silver-green embroidery
+    const gl = g.createLinearGradient(0, 128, 0, 40); gl.addColorStop(0, 'rgba(125,255,176,0.35)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
+    g.fillStyle = gl; g.fillRect(30, 40, 68, 88);
+  } else if (who === 'CREON') {
+    // a heavy king: tall crown, ermine collar, grey beard, frightened eyes
+    R(0, 0, 128, 128, '#3a1010'); R(0, 0, 128, 40, '#4a1414');
+    R(20, 92, 88, 36, '#a01e2a'); R(14, 90, 100, 14, '#f2f0ea');
+    for (let i = 0; i < 8; i++) R(20 + i * 12, 94, 3, 5, '#151515');
+    R(34, 40, 60, 54, '#e3b18a'); R(30, 54, 6, 16, '#d49c74'); R(92, 54, 6, 16, '#d49c74');
+    R(34, 40, 10, 54, '#cf9a72');
+    R(44, 56, 12, 9, '#ffffff'); R(72, 56, 12, 9, '#ffffff');
+    R(48, 58, 5, 5, '#222'); R(76, 58, 5, 5, '#222');
+    R(42, 50, 16, 3, '#8a8a8a'); R(70, 50, 16, 3, '#8a8a8a');   // brows raised in fear
+    R(60, 64, 9, 12, '#d08a68'); R(58, 74, 13, 3, '#b8705a');
+    R(38, 78, 52, 22, '#b9b9b9'); R(46, 96, 36, 10, '#a8a8a8'); R(56, 84, 16, 5, '#5a2020');
+    R(30, 22, 68, 20, '#e8b33a'); R(30, 38, 68, 4, '#b5651d');
+    [32, 50, 66, 84].forEach(x => R(x, 10, 10, 14, '#e8b33a'));
+    R(60, 26, 8, 8, '#d41f3a'); R(40, 28, 6, 6, '#2e86de'); R(82, 28, 6, 6, '#27ae60');
+  } else if (who === 'THREN') {
+    // a gold helm with a visor slit and a white plume
+    const bg = g.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, '#2a2110'); bg.addColorStop(1, '#120d04');
+    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    R(46, 4, 30, 22, '#f2f2f2'); R(34, 12, 18, 12, '#e0e0e0');
+    R(28, 22, 72, 74, '#2a1c05'); R(32, 26, 64, 66, '#f4c430'); R(32, 26, 16, 66, '#a87a10'); R(76, 30, 8, 30, '#fff1a8');
+    R(42, 54, 50, 7, '#120c02'); R(62, 61, 8, 16, '#120c02');
+    for (let i = 0; i < 5; i++) R(48 + i * 9, 70, 3, 3, '#120c02');
+    R(20, 96, 88, 32, '#2a1c05'); R(24, 98, 80, 30, '#f4c430'); R(24, 98, 20, 30, '#a87a10');
+    R(52, 104, 24, 4, '#a87a10'); R(62, 100, 4, 20, '#a87a10');
+  }
+  reuPortraits[who] = c;
+  return c;
+}
+
+// ---- the castle heights ----
+function reuDrawBareTower(T) {
+  const r = reuTowerRect(T);
+  if (r.x > width + 80 || r.x + r.w < -80) return;
+  drawMasonry(r.x, r.y, r.w, r.h, stonePalette, T);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(r.x, r.y, 3, r.h);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(r.x + r.w - 3, r.y, 3, r.h);
+  // a corbelled walkway and merlons: nobody on them
+  drawMasonry(r.x - 6, r.y - 4, r.w + 12, 12, stonePalette, T);
+  const mw = 12, n = Math.max(3, Math.floor((r.w + 12) / (mw * 2)));
+  const step = (r.w + 12) / n;
+  for (let i = 0; i < n; i++) { ctx.fillStyle = stonePalette.main; ctx.fillRect(r.x - 6 + i * step + 2, r.y - 16, mw, 12); ctx.fillStyle = stonePalette.light; ctx.fillRect(r.x - 6 + i * step + 2, r.y - 16, mw, 2); }
+  // dark windows, one faintly lit
+  for (let wy = r.y + 40; wy < r.y + r.h - 40; wy += 90) {
+    const lit = hash2(T.seed, wy) < 0.25;
+    ctx.fillStyle = lit ? '#e8a64a' : '#0b0f15';
+    ctx.fillRect(r.x + r.w / 2 - 7, wy, 14, 22);
+    ctx.beginPath(); ctx.arc(r.x + r.w / 2, wy, 7, Math.PI, 0); ctx.fill();
+  }
+  if (T.banner) {
+    const bx = r.x + r.w / 2 - 12, by = r.y + 14;
+    ctx.fillStyle = '#8e1b1b'; ctx.fillRect(bx, by, 24, 52);
+    ctx.beginPath(); ctx.moveTo(bx, by + 52); ctx.lineTo(bx + 12, by + 62); ctx.lineTo(bx + 24, by + 52); ctx.fill();
+    ctx.fillStyle = '#e8b33a'; ctx.fillRect(bx + 6, by + 18, 12, 4); [7, 11, 15].forEach(x => ctx.fillRect(bx + x, by + 12, 2, 6));
+  }
+}
+
+const reuLandOwner = { brickSeed: 311, brickStyle: 2 };
+const reuSaraiOwner = { brickSeed: 523, brickStyle: 3 };
+const reuKeepOwner = { brickSeed: 77, brickStyle: 0 };
+
+// the keep behind the two towers, dim with distance; S.keepCrack / burst break it open
+function reuDrawKeep(g, S) {
+  const gY = reuFloorY();
+  const kx = g.x + 40, kw = g.sx + g.sw + 70 - kx, ky = Math.max(40, gY * 0.2);
+  ctx.save();
+  drawMasonry(kx, ky, kw, gY - ky, stonePalette, reuKeepOwner);
+  ctx.fillStyle = 'rgba(20,14,30,0.55)'; ctx.fillRect(kx, ky, kw, gY - ky);    // haze of distance
+  // battlements and two corner turrets
+  for (let x = kx; x < kx + kw - 8; x += 22) { ctx.fillStyle = '#24303c'; ctx.fillRect(x, ky - 12, 12, 12); }
+  [kx - 14, kx + kw - 22].forEach(tx => { ctx.fillStyle = '#26323e'; ctx.fillRect(tx, ky - 50, 36, gY - ky + 50); ctx.fillStyle = '#3a2a4a';
+    ctx.beginPath(); ctx.moveTo(tx - 4, ky - 50); ctx.lineTo(tx + 18, ky - 96); ctx.lineTo(tx + 40, ky - 50); ctx.fill(); });
+  // tall lit windows of the throne room
+  const burst = S && S.burst > 0.3 ? 1 : 0;
+  for (let i = 0; i < 4; i++) {
+    const wx = kx + kw * (0.18 + i * 0.2), wy = ky + (gY - ky) * 0.35;
+    ctx.fillStyle = burst ? '#b8ffd8' : '#f3b75a';
+    ctx.fillRect(wx - 6, wy, 12, 40); ctx.beginPath(); ctx.arc(wx, wy, 6, Math.PI, 0); ctx.fill();
+  }
+  // a green glow building inside while the spell is cast
+  if (S && S.throneGlow) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(125,255,176,' + 0.2 * S.throneGlow + ')'; ctx.fillRect(kx, ky, kw, gY - ky);
+  }
+  ctx.restore();
+  return { kx: kx, kw: kw, ky: ky };
+}
+
+function reuDrawLandTower(g) {
+  const gY = reuFloorY();
+  drawMasonry(g.x, g.y, g.w, gY - g.y, stonePalette, reuLandOwner);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(g.x, g.y, 3, gY - g.y);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(g.x + g.w - 3, g.y, 3, gY - g.y);
+  // a flat roof with a low parapet at each end, and a worn gold rose let into the stone
+  drawMasonry(g.x - 6, g.y - 4, g.w + 12, 12, stonePalette, reuLandOwner);
+  ctx.fillStyle = stonePalette.main; ctx.fillRect(g.x - 6, g.y - 14, 14, 10); ctx.fillRect(g.x + g.w - 8, g.y - 14, 14, 10);
+  ctx.fillStyle = 'rgba(232,179,58,0.55)'; ctx.fillRect(g.x + g.w * 0.25, g.y - 4, g.w * 0.5, 3);
+  for (let wy = g.y + 46; wy < gY - 40; wy += 96) { ctx.fillStyle = '#0b0f15'; ctx.fillRect(g.x + g.w / 2 - 8, wy, 16, 24); ctx.beginPath(); ctx.arc(g.x + g.w / 2, wy, 8, Math.PI, 0); ctx.fill(); }
+}
+
+function reuDrawSaraiTower(g, S) {
+  const gY = reuFloorY();
+  drawMasonry(g.sx, g.sy, g.sw, gY - g.sy, stonePalette, reuSaraiOwner);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(g.sx, g.sy, 3, gY - g.sy);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(g.sx + g.sw - 3, g.sy, 3, gY - g.sy);
+  // conical slate roof with a green and gold pennant: her colors
+  ctx.fillStyle = '#2b2f4a';
+  ctx.beginPath(); ctx.moveTo(g.sx - 10, g.sy + 2); ctx.lineTo(g.sx + g.sw / 2, g.sy - g.sw * 1.05); ctx.lineTo(g.sx + g.sw + 10, g.sy + 2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3c4266';
+  ctx.beginPath(); ctx.moveTo(g.sx + g.sw / 2, g.sy - g.sw * 1.05); ctx.lineTo(g.sx + g.sw + 10, g.sy + 2); ctx.lineTo(g.sx + g.sw / 2 + 6, g.sy + 2); ctx.closePath(); ctx.fill();
+  const tipX = g.sx + g.sw / 2, tipY = g.sy - g.sw * 1.05;
+  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(tipX - 1, tipY - 26, 2, 26);
+  const wave = Math.sin(Date.now() / 260) * 3;
+  ctx.fillStyle = '#2f7a4f'; ctx.beginPath(); ctx.moveTo(tipX + 1, tipY - 26); ctx.lineTo(tipX + 24, tipY - 21 + wave); ctx.lineTo(tipX + 1, tipY - 15); ctx.fill();
+  ctx.fillStyle = '#e8b33a'; ctx.fillRect(tipX + 1, tipY - 22, 14, 2);
+  // a high window, lit
+  ctx.fillStyle = '#f3c26a'; ctx.fillRect(g.sx + g.sw / 2 - 6, g.sy + 22, 12, 18); ctx.beginPath(); ctx.arc(g.sx + g.sw / 2, g.sy + 22, 6, Math.PI, 0); ctx.fill();
+  // the door onto her balcony on the left face, and the balcony ledge
+  const d = S ? S.door : 0;
+  const dx = g.sx - 2, dy = g.balY - 34;
+  ctx.fillStyle = '#0b0f15'; ctx.fillRect(dx, dy, 6, 34);
+  if (d > 0) {
+    const gl = ctx.createRadialGradient(dx, dy + 18, 2, dx, dy + 18, 50);
+    gl.addColorStop(0, 'rgba(255,214,140,' + 0.7 * d + ')'); gl.addColorStop(1, 'rgba(255,214,140,0)');
+    ctx.fillStyle = gl; ctx.fillRect(dx - 50, dy - 32, 100, 100);
+    ctx.fillStyle = 'rgba(255,214,140,' + d + ')'; ctx.fillRect(dx, dy, 6, 34);
+  }
+  ctx.fillStyle = '#3e5871'; ctx.fillRect(g.balX, g.balY, g.sx - g.balX + 2, 6);
+  ctx.fillStyle = '#1a252f'; ctx.fillRect(g.balX, g.balY + 6, g.sx - g.balX + 2, 4);
+  ctx.beginPath(); ctx.moveTo(g.balX + 4, g.balY + 10); ctx.lineTo(g.sx, g.balY + 10); ctx.lineTo(g.sx, g.balY + 26); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(g.balX, g.balY - 12, 3, 12);                                    // the parapet she leaps from
+  ctx.fillRect(g.balX, g.balY - 12, g.sx - g.balX, 3);
+}
+
+const REU_SARAI_SC = 1.6;
+// where Sarai stands, runs and flies: returns { x, y, sc, rot } or null when she is on his back
+function reuSaraiPose(S, g) {
+  if (!S || S.onBack) return null;
+  const stand = { x: g.balX + 14, y: g.balY - 10 * REU_SARAI_SC };
+  if (S.door < 1) return { x: g.sx + 4 - S.door * (g.sx + 4 - stand.x), y: stand.y, sc: REU_SARAI_SC, rot: 0, a: S.door };
+  if (S.leap <= 0) return { x: stand.x, y: stand.y, sc: REU_SARAI_SC, rot: 0, a: 1 };
+  // she steps onto the parapet, then leaps in an arc down onto his back
+  const seat = { x: dragon.x - 6.5, y: dragon.y - 16.6 };
+  const u = S.leap;
+  if (u < 0.2) { const k = u / 0.2; return { x: stand.x - 8 * k, y: stand.y - 10 * k, sc: REU_SARAI_SC, rot: 0, a: 1 }; }
+  const k = (u - 0.2) / 0.8, e = k;
+  const x0 = stand.x - 8, y0 = stand.y - 10;
+  const x = x0 + (seat.x - x0) * e;
+  const y = y0 + (seat.y - y0) * e - Math.sin(Math.PI * e) * 46;
+  return { x: x, y: y, sc: REU_SARAI_SC + (0.85 - REU_SARAI_SC) * e, rot: -0.5 * Math.sin(Math.PI * e), a: 1, air: true };
+}
+function reuDrawSarai(P, t) {
+  ctx.save();
+  ctx.globalAlpha = P.a;
+  ctx.translate(P.x, P.y);
+  ctx.rotate(P.rot);
+  if (P.air) {                                       // her hair and cloak streaming as she falls
+    ctx.fillStyle = '#1f5536';
+    ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(14 + Math.sin(t * 0.5) * 3, -10); ctx.lineTo(16, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b8431f';
+    ctx.beginPath(); ctx.moveTo(2, -16); ctx.lineTo(16 + Math.sin(t * 0.6) * 2, -20); ctx.lineTo(6, -8); ctx.closePath(); ctx.fill();
+  }
+  drawKhaleesiSprite(0, 0, P.sc);
+  ctx.restore();
+}
+
+function reuDrawLandHere(g) {
+  const ax = g.x + g.w * 0.42;
+  const ay = g.y - 64 - Math.abs(Math.sin(Date.now() / 220)) * 10;
+  ctx.save();
+  ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax - 12, ay); ctx.lineTo(ax + 12, ay); ctx.lineTo(ax + 12, ay + 10); ctx.lineTo(ax + 20, ay + 10);
+  ctx.lineTo(ax, ay + 28); ctx.lineTo(ax - 20, ay + 10); ctx.lineTo(ax - 12, ay + 10); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 3; ctx.strokeText('LAND HERE', ax, ay - 6); ctx.fillText('LAND HERE', ax, ay - 6);
+  ctx.textAlign = 'left';
+  ctx.restore();
+}
+
+function drawReunionScene() {
+  const R = reunion, S = R.scene, s = reuStep() || {};
+  const W = width, H = height;
+  if (S && s.act === 'story') { drawStoryPicture(reuEmbraceImg, REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
+  if (S && S.throne) { drawThroneRoom(S, s); return; }
+
+  ctx.save();
+  if (S && S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+  drawNightSky();
+  drawMoon();
+  drawGiantClouds();
+  drawParallaxCastleBackground();
+  const g = R.land ? reuLandGeom() : null;
+  let keep = null;
+  if (g) keep = reuDrawKeep(g, S);
+  // the colossus breaking out of the keep (render-colossus.js)
+  if (S && s.act === 'burst' && keep) reuDrawBurst(S, keep);
+  else if (S && (s.act === 'fight' || (s.say === 'SARAI' && S.burst > 0)) && keep) reuDrawBurst(S, keep, true);
+  R.towers.forEach(reuDrawBareTower);
+  if (g) { reuDrawLandTower(g); reuDrawSaraiTower(g, S); }
+  drawGround();
+  if (g && !S && state === 'PLAYING' && R.land.announced) reuDrawLandHere(g);
+
+  drawDragon(dragon.x, dragon.y);
+  const P = g ? reuSaraiPose(S, g) : null;
+  if (P && (P.a > 0)) reuDrawSarai(P, R.t);
+  drawParticles();
+  if (S) {
+    S.sparks.forEach(p => {
+      ctx.globalAlpha = Math.min(1, p.life / 30);
+      ctx.fillStyle = p.col;
+      if (p.heart) { heartPath(p.x, p.y, 9); ctx.fill(); } else ctx.fillRect(p.x, p.y, 3, 3);
+    });
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  if (R.title > 0 && !S) {
+    const a = Math.min(1, R.title / 40, (240 - R.title) / 30);
+    ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe9b0';
+    fitFont(REU_TITLE[0], 28, W - 30);
+    ctx.shadowColor = 'rgba(255,190,90,0.8)'; ctx.shadowBlur = 14;
+    ctx.fillText(REU_TITLE[0], W / 2, H * 0.3);
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 15px "Proxima Nova", sans-serif'; ctx.fillStyle = '#e8d2a8';
+    ctx.fillText(REU_TITLE[1], W / 2, H * 0.3 + 28);
+    ctx.restore();
+  }
+  if (R.thought && state !== 'REUNION') drowDrawThought(R.thought.text, Math.min(1, R.thought.t / 20, (R.thought.dur - R.thought.t) / 20));
+  if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
+  if (S && s.say) drawCathDialogue(s, S);
+  if (S && S.flash > 0) { ctx.fillStyle = 'rgba(220,255,235,' + S.flash + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S && S.cut > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.cut + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S && s.act === 'cut') { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
+  if (R.fadeIn > 0) { ctx.fillStyle = 'rgba(0,0,0,' + R.fadeIn / 50 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- the throne room ----
+let reuThroneCache = null;
+function reuThroneLayer() {
+  const W = width, H = height;
+  if (reuThroneCache && reuThroneCache.w === W && reuThroneCache.h === H) return reuThroneCache.c;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const floorY = Math.round(H * 0.74);
+  // back wall
+  const wall = g.createLinearGradient(0, 0, 0, floorY); wall.addColorStop(0, '#120e18'); wall.addColorStop(1, '#2a2230');
+  g.fillStyle = wall; g.fillRect(0, 0, W, floorY);
+  for (let y = 0; y < floorY; y += 18) for (let x = (y / 18) % 2 ? -20 : 0; x < W; x += 40) {
+    g.fillStyle = hash2(x, y) < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.12)'; g.fillRect(x + 1, y + 1, 38, 16);
+  }
+  // tall arched windows with moonlight, and columns between them
+  const nCol = Math.max(3, Math.round(W / 120));
+  for (let i = 0; i <= nCol; i++) {
+    const cx = (i + 0.5) * W / nCol - W / nCol / 2;
+    if (i < nCol) {
+      const wx = cx + W / nCol / 2, wy = H * 0.12, ww = 30, wh = H * 0.34;
+      g.fillStyle = '#1b2a44'; g.fillRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.arc(wx, wy, ww / 2, Math.PI, 0); g.fill();
+      g.fillStyle = '#3a5a88'; g.fillRect(wx - ww / 2 + 3, wy + 2, ww - 6, wh - 4);
+      g.strokeStyle = '#141018'; g.lineWidth = 2; g.beginPath(); g.moveTo(wx, wy - 12); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh * 0.45); g.lineTo(wx + ww / 2, wy + wh * 0.45); g.stroke();
+      const shaft = g.createLinearGradient(wx, wy, wx + 40, floorY);
+      shaft.addColorStop(0, 'rgba(140,170,230,0.16)'); shaft.addColorStop(1, 'rgba(140,170,230,0)');
+      g.fillStyle = shaft; g.beginPath(); g.moveTo(wx - ww / 2, wy + wh); g.lineTo(wx + ww / 2, wy + wh); g.lineTo(wx + ww / 2 + 50, floorY); g.lineTo(wx - ww / 2 + 30, floorY); g.fill();
+      // a crimson banner with the king's crown
+      const bx = wx - 13, by = wy + wh + 10;
+      if (by + 70 < floorY) { g.fillStyle = '#7d1420'; g.fillRect(bx, by, 26, 60); g.beginPath(); g.moveTo(bx, by + 60); g.lineTo(bx + 13, by + 70); g.lineTo(bx + 26, by + 60); g.fill();
+        g.fillStyle = '#e8b33a'; g.fillRect(bx + 6, by + 24, 14, 5); [7, 12, 17].forEach(x => g.fillRect(bx + x, by + 17, 2, 7)); }
+    }
+    g.fillStyle = '#3a3040'; g.fillRect(cx - 12, 0, 24, floorY);
+    g.fillStyle = '#4a4052'; g.fillRect(cx - 12, 0, 6, floorY);
+    g.fillStyle = '#251e2a'; g.fillRect(cx + 8, 0, 4, floorY);
+    g.fillStyle = '#4e4458'; g.fillRect(cx - 16, floorY - 16, 32, 16);
+  }
+  // floor: polished checkered marble and the long carpet
+  for (let y = floorY; y < H; y += 20) for (let x = ((y - floorY) / 20) % 2 ? 0 : 20; x < W; x += 40) {
+    g.fillStyle = '#2c2433'; g.fillRect(x, y, 20, 20);
+  }
+  g.fillStyle = '#3d3445'; for (let y = floorY; y < H; y += 20) for (let x = ((y - floorY) / 20) % 2 ? 20 : 0; x < W; x += 40) g.fillRect(x, y, 20, 20);
+  g.fillStyle = '#7d1420'; g.fillRect(0, floorY + 14, W, 26);
+  g.fillStyle = '#e8b33a'; g.fillRect(0, floorY + 14, W, 2); g.fillRect(0, floorY + 38, W, 2);
+  reuThroneCache = { w: W, h: H, c: c, floorY: floorY };
+  return c;
+}
+function throneGeom() {
+  const W = width, H = height, floorY = Math.round(H * 0.74);
+  const tw = Math.min(150, W * 0.32), tx = W - tw - 14;
+  return { floorY: floorY, tx: tx, tw: tw, ty: floorY - Math.min(H * 0.5, 330), dais: 30,
+    phX: W * 0.6, knX: W * 0.08, thStart: W * 0.24, thEnd: W * 0.31 };
+}
+
+// King Creon on the throne: a heavy king in ermine, trembling when afraid
+function drawCreon(x, y, sc, afraid, t) {
+  ctx.save();
+  ctx.translate(x + (afraid ? Math.sin(t * 0.9) * 1.2 : 0), y);
+  ctx.scale(sc, sc);
+  const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+  R(-11, -6, 22, 20, '#a01e2a'); R(-13, -8, 26, 6, '#f2f0ea');               // robe, ermine collar
+  for (let i = 0; i < 5; i++) R(-11 + i * 5, -7, 1, 2, '#151515');
+  R(-12, 14, 10, 6, '#7d1420'); R(2, 14, 10, 6, '#7d1420'); R(-12, 20, 5, 2, '#3a2a1a'); R(7, 20, 5, 2, '#3a2a1a');
+  R(-7, -20, 14, 13, '#e3b18a');
+  R(-5, -16, 3, 2, '#fff'); R(2, -16, 3, 2, '#fff'); R(-4, -16, 1, 2, '#111'); R(3, -16, 1, 2, '#111');
+  R(-7, -11, 14, 6, '#b9b9b9'); R(-1, -10, 2, 1, '#5a2020');
+  R(-8, -25, 16, 5, '#e8b33a'); [-8, -3, 2, 6].forEach(a => R(a, -28, 2, 3, '#e8b33a')); R(-1, -24, 2, 2, '#d41f3a');
+  R(-14, 2, 4, 8, '#e3b18a'); R(10, 2, 4, 8, '#e3b18a');
+  if (afraid) { R(-14, -2, 4, 6, '#a01e2a'); }
+  ctx.restore();
+}
+// Phaeton: a tall hooded wizard in indigo and silver, a long beard and a staff with a green crystal
+function drawPhaeton(x, y, sc, cast, t, face) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc * (face || 1), sc);
+  const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+  // robe (feet at y = 0), facing right
+  ctx.fillStyle = '#1c1640';
+  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-6, -26); ctx.lineTo(6, -26); ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
+  R(-6, -26, 12, 4, '#2c2262');
+  for (let i = 0; i < 6; i++) R(-8 + i * 3, -2, 1, 1, '#9fe8c4');
+  R(-1, -24, 2, 22, '#2c2262');
+  // hood and face
+  R(-6, -37, 12, 12, '#241c52'); R(-4, -40, 8, 4, '#2c2262');
+  R(0, -34, 5, 6, '#c9b8a0'); R(3, -33, 1, 1, cast ? '#b8ffd8' : '#1a1a1a');
+  R(0, -29, 6, 8, '#e4e4ea'); R(1, -21, 4, 4, '#d0d0d8');
+  // staff
+  const raise = cast ? Math.min(1, cast * 4) : 0;
+  const hx = 7, hy = -18 - raise * 10;
+  R(hx - 1, hy - 24 + raise * 2, 2, 40, '#5a3a1e');
+  R(4, -20 - raise * 8, 4, 3, '#c9b8a0');                                     // his hand
+  const gx = hx, gy = hy - 27 + raise * 2;
+  ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 10 + raise * 14);
+  gl.addColorStop(0, 'rgba(180,255,210,0.9)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
+  ctx.fillStyle = gl; ctx.fillRect(gx - 26, gy - 26, 52, 52);
+  ctx.globalCompositeOperation = 'source-over';
+  R(gx - 2, gy - 3, 4, 6, '#7dffb0'); R(gx - 1, gy - 2, 1, 2, '#ffffff');
+  ctx.restore();
+}
+// a gold knight standing (drawGoldKnightFigure: 22 x 44 box, feet at y = 26)
+function drawThroneKnight(x, y, sc, opts) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  ctx.translate(-11, -26);
+  drawGoldKnightFigure({ mode: opts.kneel ? 'PROTECT' : 'WALK', state: 'X', relX: 0, heat: opts.heat || 0 }, opts.shield !== false);
+  ctx.restore();
+}
+
+function drawThroneRoom(S, s) {
+  const W = width, H = height, G = throneGeom(), t = S.clock;
+  ctx.save();
+  if (S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+  ctx.drawImage(reuThroneLayer(), 0, 0);
+  // the throne: vast, on a three-step dais
+  const fy = G.floorY;
+  for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? '#4a3a52' : '#56465e'; ctx.fillRect(G.tx - 30 + k * 10, fy - (k + 1) * 10, G.tw + 44 - k * 10, 10); }
+  const seatY = fy - G.dais - G.tw * 0.32;
+  ctx.fillStyle = '#7a5410'; ctx.fillRect(G.tx + G.tw * 0.18, G.ty, G.tw * 0.64, seatY - G.ty + 10);   // tall back
+  ctx.fillStyle = '#a01e2a'; ctx.fillRect(G.tx + G.tw * 0.24, G.ty + 26, G.tw * 0.52, seatY - G.ty - 20);
+  ctx.fillStyle = '#e8b33a';
+  ctx.beginPath(); ctx.moveTo(G.tx + G.tw * 0.14, G.ty + 4); ctx.lineTo(G.tx + G.tw * 0.5, G.ty - 46); ctx.lineTo(G.tx + G.tw * 0.86, G.ty + 4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d41f3a'; ctx.beginPath(); ctx.arc(G.tx + G.tw * 0.5, G.ty - 14, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8b33a'; ctx.fillRect(G.tx + G.tw * 0.08, seatY - 10, G.tw * 0.84, 14);   // arms and seat
+  ctx.fillRect(G.tx + G.tw * 0.04, seatY - 40, 14, 50); ctx.fillRect(G.tx + G.tw * 0.96 - 14, seatY - 40, 14, 50);
+  ctx.fillStyle = '#7a5410'; ctx.fillRect(G.tx + G.tw * 0.1, seatY + 4, G.tw * 0.8, fy - G.dais - seatY - 4);
+  const afraid = !!s.afraid || S.grow > 0;
+  drawCreon(G.tx + G.tw * 0.5, seatY - 6, 2.4, afraid, t);
+
+  // gold knights at attention along the hall; Threnody steps out of the line
+  const kSc = 2.6;
+  [G.knX - 14, G.knX + 24].forEach(x => drawThroneKnight(x, fy + 4, kSc, {}));
+  const thX = G.thStart + (G.thEnd - G.thStart) * S.knight;
+  const kneel = S.knight >= 1 && S.grow <= 0;
+  // Phaeton faces the throne, then turns to the knight to cast
+  const cast = s.act === 'spell' || s.act === 'grow' ? Math.max(0.2, S.spell) : 0;
+  drawPhaeton(G.phX, fy + 4, 3.0, cast, t, cast ? -1 : 1);
+
+  // the spell: a green sigil under the knight, runes circling, light from the staff
+  if (S.spell > 0 && S.grow < 1) {
+    const u = Math.min(1, S.spell), cx = thX, cy = fy + 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(125,255,176,' + (0.4 + 0.4 * u) + ')'; ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.28); ctx.rotate(t * 0.03);
+    [60, 44, 30].forEach((r, i) => { ctx.beginPath(); ctx.arc(0, 0, r * (0.6 + u * 0.4), 0, Math.PI * 2); ctx.stroke(); });
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44); ctx.lineTo(Math.cos(a + 2.7) * 44, Math.sin(a + 2.7) * 44); ctx.stroke(); }
+    ctx.restore();
+    ctx.font = 'bold 14px serif'; ctx.fillStyle = 'rgba(180,255,210,' + u + ')';
+    for (let k = 0; k < 8; k++) { const a = t * 0.04 + k / 8 * Math.PI * 2; ctx.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹ'[k], cx + Math.cos(a) * 50 - 4, cy - 50 + Math.sin(a) * 18); }
+    // the beam from the staff
+    const sx = G.phX - 7 * 3.0, sy = fy + 4 - 53 * 3.0;
+    const tx = cx, ty = fy - 40;
+    for (let k = 0; k < 3; k++) {
+      ctx.strokeStyle = 'rgba(160,255,200,' + (0.25 + 0.2 * Math.sin(t * 0.5 + k)) * u + ')'; ctx.lineWidth = 6 - k * 2;
+      ctx.beginPath(); ctx.moveTo(sx, sy);
+      for (let j = 1; j <= 8; j++) { const q = j / 8; ctx.lineTo(sx + (tx - sx) * q + (j < 8 ? (Math.random() - 0.5) * 10 : 0), sy + (ty - sy) * q + (j < 8 ? (Math.random() - 0.5) * 10 : 0)); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Threnody: kneels, convulses, then grows until he fills the hall
+  if (S.grow <= 0) {
+    const mad = s.mad || s.act === 'spell';
+    const jit = mad ? (Math.random() - 0.5) * 3 * Math.min(1, S.spell * 2) : 0;
+    drawThroneKnight(thX + jit, fy + 4, kSc, { kneel: kneel && !mad, heat: mad ? 0.25 + 0.2 * Math.sin(t * 0.4) : 0 });
+    if (mad) reuKnightGlow(thX + jit + 2.5 * kSc, fy + 4 - 38 * kSc, 0.6 + 0.4 * Math.sin(t * 0.3));
+  } else {
+    const u = S.grow, e = u * u;
+    const sc = kSc + e * (H * 0.95 / 50 - kSc);
+    const pulse = 1 + Math.sin(t * 0.7) * 0.04 * (1 - u);
+    ctx.save();
+    const gx = thX + (W * 0.42 - thX) * u + (Math.random() - 0.5) * 3 * (1 - u);
+    drawThroneKnight(gx, fy + 4, sc * pulse, { heat: 0.2 + 0.3 * Math.sin(t * 0.3), shield: false });
+    ctx.restore();
+    reuKnightGlow(gx + 2.5 * sc * pulse, fy + 4 - 38 * sc * pulse, 0.6 + u * 1.5);
+    // cracks spreading through the vault and the walls
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 2;
+    const n = Math.floor(u * 9);
+    for (let k = 0; k < n; k++) {
+      let x = hash2(k, 3) * W, y = 0;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let j = 0; j < 6; j++) { x += (hash2(k, j) - 0.5) * 40; y += 20 + hash2(j, k) * 20; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  }
+  S.rubble.forEach(b => { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = '#3a3040'; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); ctx.restore(); });
+  ctx.restore();
+
+  if (s.say) drawCathDialogue(s, S);
+  if (S.grow > 0.85) { ctx.fillStyle = 'rgba(200,255,225,' + (S.grow - 0.85) / 0.15 + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S.cut > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.cut + ')'; ctx.fillRect(0, 0, W, H); }
+}
+// Phaeton's green witchfire pouring out of the knight's visor
+function reuKnightGlow(x, y, a) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const r = 30 + a * 30;
+  const gl = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gl.addColorStop(0, 'rgba(160,255,200,' + Math.min(0.8, 0.5 * a) + ')'); gl.addColorStop(1, 'rgba(125,255,176,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}

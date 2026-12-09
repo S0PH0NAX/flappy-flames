@@ -581,6 +581,16 @@
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
+      if (typeof colossus !== 'undefined' && colossus) {   // Threnody the colossus (colossus.js): the bar is his life burned away
+        levelBadge.innerText = 'BOSS';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - colossus.hp / COL_HP) * 100) + '%';
+        return;
+      }
+      if (typeof reunion !== 'undefined' && reunion) {   // the castle heights after level 5 (reunion.js)
+        levelBadge.innerText = 'CASTLE';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, reunion.time / REU_LAND_AT * 100) + '%';
+        return;
+      }
       if (typeof pool !== 'undefined' && pool) {   // the breeding pool fight (pool.js): the bar is the spawn's health burned away
         levelBadge.innerText = 'BOSS';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - pool.spawn.hp / POOL_HP) * 100) + '%';
@@ -1700,8 +1710,8 @@ knightHit() {
         }
 
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake
-        const sadMusic = dm === 'sad' || poolMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
+        const dm = drowMusic() || reunionMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
+        const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // the prologue keeps the opening-screen music until the net drags them over the wall
         const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
           (inPrologue() && (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER')));
@@ -1838,7 +1848,7 @@ knightHit() {
         } else if (currentLevel === 4) {
           startLevelCelebration(5, 'LEVEL4_CLEAR');
         } else if (currentLevel === 5) {
-          startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+          startReunion(true);                       // the castle heights, the reunion with Sarai and the colossus (reunion.js, colossus.js)
         }
       }
     }
@@ -1961,6 +1971,7 @@ knightHit() {
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
       if (typeof drow !== 'undefined' && drow) lvl = DROW_CODE;
       if (typeof pool !== 'undefined' && pool) lvl = POOL_CODE;
+      if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -2000,6 +2011,8 @@ knightHit() {
       const caveCode = clean.length === 12 ? (lvlVal === CAVE_CODES[1] ? 1 : (lvlVal === CAVE_CODES[2] ? 2 : 0)) : 0;
       const cityCode = clean.length === 12 && lvlVal === DROW_CODE;
       const poolCode = clean.length === 12 && lvlVal === POOL_CODE;
+      const colCode = clean.length === 12 && lvlVal === COL_CODE;
+      if (colCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
 
@@ -2025,7 +2038,7 @@ knightHit() {
       scoreDisplay.innerText = score;
       updateHeartsDisplay();
       saveCodeBoss = isBoss;
-      saveCodeCave = poolCode ? 4 : (cityCode ? 3 : caveCode);
+      saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
       return true;
     }
 
@@ -2210,6 +2223,7 @@ knightHit() {
       blackDebris = [];
       isHoldingAction = false;
       holdTimer = 0;
+      saraiWithHim = false;
       clearLevelExtras();
       if (bossState) bossState.active = false;
       backgroundParallaxX = 0;
@@ -2653,9 +2667,13 @@ function shootFire() {
           const inNave = !!nave;                                // ...and in level 5's cathedral, the nave
           const inPool = !!pool;                                // ...and at the breeding pool, the fight
           const inDrow = !!drow;                                // ...and in Sherazzendar, the city
+          const inCol = !!colossus;                             // ...and against the colossus, the fight
+          const inReu = !!reunion;                              // ...and over the castle heights
           resetGame();
           if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
+          else if (inCol) startColossus(false, true);           // from the last checkpoint (colossus.js)
+          else if (inReu) startReunion(false);
           else if (inNave) startNaveLevel(false, false, true);   // from the last checkpoint (nave.js)
           else if (inPool) startPool(false, true);              // from the last checkpoint (pool.js)
           else if (inDrow) startDrowCity(false);
@@ -2689,6 +2707,8 @@ function shootFire() {
       if (state === 'SURFACE') { surfaceTap(); return; }   // cathedral cutscene: advance, REST / FIGHT ON
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
+      if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
+      if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
       if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
@@ -2863,6 +2883,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
   if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
+  if (e.code === 'KeyV' && !e.repeat) { resetGame(); startReunion(true); reunion.time = REU_LAND_AT - 4; }   // debug: the castle heights after level 5, just before the landing tower
+  if (e.code === 'KeyS' && !e.repeat) reuDebugThrone();                   // debug: the throne room, Phaeton and Threnody
+  if ((e.code === 'Digit0' || e.code === 'Numpad0') && !e.repeat) startColossus(true);   // debug: Threnody the colossus
   if (e.code === 'KeyU' && !e.repeat) startCaveLevel(1);                   // debug: cave 1
   if (e.code === 'KeyY' && !e.repeat) startCaveLevel(2);                   // debug: cave 2
   if (e.code === 'KeyH' && !e.repeat) startSurfaceScene();                 // debug: the climb to the surface
@@ -3051,6 +3074,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
         else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
         else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
         else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
@@ -9279,6 +9303,8 @@ function clearLevelExtras() {
   if (typeof resetDrow === 'function') resetDrow();
   if (typeof resetPool === 'function') resetPool();
   if (typeof resetDungeon === 'function') resetDungeon();
+  if (typeof resetReunion === 'function') resetReunion();
+  if (typeof resetColossus === 'function') resetColossus();
   if (typeof bossFall !== 'undefined') { bossFall = null; jenkinsRejected = false; }
 }
 
@@ -9777,19 +9803,20 @@ function sunnyScene() {
 }
 
 function fireDisabled() {
-  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire();
+  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire();
 }
 
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
 function khaleesiRidingNow() {
   if (khaleesiMounted) return false;
+  if (saraiWithHim) return true;          // reunited after level 5: she rides him for good (reunion.js), with no invincibility
   if (state === 'START') return true;
   if (state === 'CAPTURE') return true;   // bound in the net together
   return inPrologue() && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER');
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
@@ -13352,6 +13379,15 @@ function drawCathDialogue(s, S) {
       if (khaleesiFrame1.complete && khaleesiFrame1.naturalWidth) ctx.drawImage(khaleesiFrame1, px, py, P, P);
     } else if (who === 'GUARD') {
       ctx.drawImage(dunGuardPortrait(), px, py, P, P);
+    } else if (spk.portrait) {                        // painted portraits: Phaeton, King Creon, Threnody (render-reunion.js)
+      ctx.drawImage(spk.portrait(), px, py, P, P);
+      if (s.mad) {                                    // the witchfire taking him
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(125,255,176,' + (0.3 + Math.sin(S.clock * 0.4) * 0.2) + ')';
+        ctx.fillRect(px, py, P, P);
+        ctx.restore();
+      }
+      if (s.afraid) { ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + Math.sin(S.clock * 0.5) * 0.06) + ')'; ctx.fillRect(px, py, P, P); }
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
     }
@@ -22794,6 +22830,1732 @@ function dunGuardPortrait() {
 }
 </script>
 <script>
+// reunion.js — after level 5: Sarai and Cyndraxx reunite, then Phaeton makes the colossus (colossus.js).
+// startReunion() (from checkLevelProgression() in ui.js when level 5 ends): phase 'fly', a calm flight over an
+// empty part of the castle (state PLAYING, `reunion` set): bare towers (one knock each, like the drow city's),
+// no enemies, no fire needed. After REU_LAND_AT seconds a low tower with LAND HERE comes in beside Sarai's tall
+// tower, the scroll easing from REU_SPEED to REU_APPROACH_SPEED (reuSpeed()); touching either lands him
+// (startReunionScene(), state 'REUNION'). Missing them brings them round again.
+// The scene is a step list like the drow parley's (reuSteps(), lines REU_LINES, run by updateReunionScene() and
+// reunionTap()): Sarai comes out onto her tower's balcony, calls Catch me!, leaps onto his back (from then on
+// saraiWithHim is set and she always rides him, with no invincibility: khaleesiRidingNow() in prologue.js), the
+// storybook picture of them embracing (REU_STORY: assets/images/embrace.jpg; the step is skipped while the file
+// is missing), her plea to flee into the forest, his silence and doubt. Then the throne room (reuThroneSteps(),
+// `R.throne`): Phaeton tells King Creon of Clement's madness and the burned cathedral, the king wants to flee
+// north, Phaeton asks for a willing sacrifice, the gold knight Threnody offers himself, the spell, his screams,
+// and he grows into a colossus that bursts out of the keep (step 'burst', back outside), then startColossus().
+// Drawing: render-reunion.js. Classic script: shares global scope with the other src/js/*.js files.
+
+const REU_LAND_AT = 16;              // seconds of calm flight before the landing tower comes in
+const REU_SPEED = 2.5, REU_APPROACH_SPEED = 1.1;
+const REU_GAP = [300, 170];          // world px between the bare towers: base + random
+const REU_LAND_W = 120, REU_SARAI_W = 84, REU_SARAI_GAP = 44;
+const REU_PTS_LAND = 500;
+const REU_STORY = { pic: 'embrace', cap: 'Together again. Cyndraxx held her close, and for a long while neither of them spoke.' };
+const REU_STORY_FRAMES = 540;       // 9 s, long enough to read the caption (a tap moves on)
+const REU_TITLE = ['REUNION', 'The Castle Heights'];
+const REU_LINES = {
+  quiet: 'No archers. No knights. This part of the castle is empty... and quiet.',
+  missed: 'I flew past the tower. I should come round again.',
+  catchMe: 'Cyndraxx, catch me!',
+  together: 'Now we are together again and we will never be parted.',
+  flee: 'Let us give it all up, Cyndraxx. We could fly away, flee into the forest and never fight again.',
+  wrong: 'I was wrong to take up the flag of liberation. I\'m only one person, I can\'t take care of that many. I only want to care for you, dear dragon.',
+  silent: 'Cyndraxx gives no answer. His life is not his own. It is bound to Nyarlathotep.',
+  doubt1: 'Could I flee with her, and leave all of it behind?',
+  doubt2: 'If we lose ourselves in the deep forest, will Nyarlathotep and Brown Jenkins find us? I do not know.',
+  meanwhile: 'Meanwhile, in the throne room of the castle...',
+  p1: 'Majesty, Clement the Simple has gone mad, and his cathedral has been destroyed.',
+  p2: 'The dragon has killed countless soldiers and all but destroyed this castle.',
+  k1: 'Then we are finished! Ready the horses, Phaeton. We ride tonight for my brother\'s kingdom in the north.',
+  p3: 'There is no need to run, Majesty. I hold a greater power, one that no dragon could stand against.',
+  p4: 'All it needs is a willing sacrifice. A gold knight, willing to die in defense of your kingdom.',
+  k2: 'A sacrifice? Who among you would...',
+  t1: 'I\'ve pledged my life to your rule, King Creon. Gladly would I give it up.',
+  p5: 'Kneel then, Threnody. Your king thanks you.',
+  t2: 'No, not like this! What are you doing to me? No, stop!',
+  k3: 'Phaeton... what have you done?',
+  p6: 'I have given you a champion, Majesty. Go, Threnody. Kill the dragon.',
+  sarai: 'Cyndraxx, look! The keep!'
+};
+
+let reunion = null;          // the flight and the scene that follows
+let saraiWithHim = false;    // from her leap on: she rides him for good, with no invincibility
+
+const reuEmbraceImg = new Image();
+reuEmbraceImg.onerror = () => { reuEmbraceImg.failed = true; };
+reuEmbraceImg.src = 'assets/images/' + REU_STORY.pic + '.jpg';
+
+function reuView() { return !!reunion && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'REUNION'); }
+function resetReunion() { reunion = null; }
+function reuFloorY() { return height - groundHeight; }
+// HUD hidden: the whole scene, except while she is in the air and nothing is said
+function reunionCinematic() { return state === 'REUNION'; }
+// the castle heights play the village music; the throne room and the colossus the beheading music
+function reunionMusic() {
+  if (state === 'REUNION' && reunion && reunion.scene && reunion.scene.sawThrone) return 'sad';
+  if (reunion && (state === 'PLAYING' || state === 'REUNION')) return 'ui';
+  return null;
+}
+// nothing to burn here
+function reuNoFire() { return !!reunion && (state === 'PLAYING' || state === 'REUNION'); }
+
+function startReunion(fromLevel) {
+  clearLevelExtras();
+  obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
+  trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = []; flames = [];
+  particles = []; floatingTexts = []; blackDebris = [];
+  if (typeof goldKnights !== 'undefined') goldKnights = [];
+  if (bossState) bossState.active = false;
+  resetNave();
+  khaleesiMounted = false;
+  khaleesiBannerTimer = 0;
+  cathAfter = null;
+  currentLevel = 5;
+  levelTimerSeconds = 0;
+  lives = maxLives;
+  reunion = { scroll: 0, t: 0, time: 0, title: 240, fadeIn: fromLevel ? 50 : 30, towers: [], nextTower: width + 220,
+    land: null, nextLandAt: REU_LAND_AT, thought: null, quietSaid: false, distAcc: 0, scene: null };
+  dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
+  dragon.y = height * 0.38; dragon.velocity = 0; dragon.wingState = 1;
+  invulnerableTimer = 60;
+  isHoldingAction = false;
+  holdTimer = 0;
+  state = 'PLAYING';
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+}
+
+function reuThought(text, dur) { reunion.thought = { text: text, t: 0, dur: dur || 330 }; }
+
+function reuSpeed() {
+  const R = reunion;
+  if (!R.land) return REU_SPEED;
+  const x = R.land.wx - R.scroll;
+  const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+  return REU_SPEED + (REU_APPROACH_SPEED - REU_SPEED) * k;
+}
+
+// a bare tower of the castle: no archers, no knights, only stone and dark windows
+function reuMakeTower(wx) {
+  const gY = reuFloorY(), seed = Math.floor(wx) * 13 + 5;
+  const w = 62 + Math.floor(hash2(seed, 1) * 46);
+  const top = gY - gY * (0.26 + hash2(seed, 2) * 0.26);
+  return { wx: wx, w: w, top: top, seed: seed, brickSeed: seed % 997, brickStyle: Math.floor(hash2(seed, 3) * 4), noHit: false,
+    banner: hash2(seed, 4) < 0.45, roof: hash2(seed, 5) < 0.4 };
+}
+function reuTowerRect(T) { return { x: T.wx - reunion.scroll - T.w / 2, y: T.top, w: T.w, h: reuFloorY() - T.top }; }
+
+// the landing tower and Sarai's tall tower beside it (screen coordinates)
+function reuLandGeom() {
+  const R = reunion, gY = reuFloorY();
+  const x = R.land.wx - R.scroll;
+  const y = gY - Math.max(170, gY * 0.36);
+  const sx = x + REU_LAND_W + REU_SARAI_GAP;
+  const sy = Math.max(70, y - Math.max(150, gY * 0.26));
+  return { x: x, y: y, w: REU_LAND_W, sx: sx, sy: sy, sw: REU_SARAI_W,
+    balX: sx - 30, balY: sy + 74,                     // her balcony: a ledge on the tower's left face
+    doorX: sx + 4, doorY: sy + 30 };
+}
+function reuPerch() { const g = reuLandGeom(); return { x: g.x + g.w * 0.42, y: g.y - dragon.size / 2 + 2 }; }
+
+function updateReunion() {
+  const R = reunion;
+  R.t++;
+  if (R.fadeIn > 0) R.fadeIn--;
+  if (R.title > 0) R.title--;
+  if (R.thought && ++R.thought.t >= R.thought.dur) R.thought = null;
+  const speed = reuSpeed();
+  R.scroll += speed;
+  backgroundParallaxX += 0.4 * speed / REU_SPEED;
+  groundFlames = [];
+
+  R.time += 1 / 60;
+  levelTimerSeconds = R.time;
+  if (R.t % 20 === 0) updateLevelBadgeUI();
+
+  // flight (same as the main game)
+  dragon.velocity += dragon.gravity;
+  dragon.y += dragon.velocity;
+  if (isHoldingAction) {
+    holdTimer++;
+    if (holdTimer > 4 && holdTimer < 45) {
+      dragon.vx += 0.95;
+      dragon.wingState = 0.8;
+      sound.whoosh();
+    }
+  }
+  dragon.x += dragon.vx;
+  dragon.vx *= 0.90;
+  const thirty = width * 0.30;
+  if (dragon.x > dragon.baseX) {
+    let back = 1.2 * speed / REU_SPEED;
+    if (dragon.x > thirty) back = (3.5 + (dragon.x - thirty) / (width - thirty) * 9.0) * speed / REU_SPEED;
+    dragon.x = Math.max(dragon.baseX, dragon.x - back);
+  }
+  dragon.x = Math.max(dragon.size / 2, dragon.x);
+
+  // the top only stops him; the ground costs a heart
+  const gY = reuFloorY();
+  if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y + dragon.size / 2 >= gY) {
+    if (invulnerableTimer <= 0) {
+      triggerHit();
+      if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; }
+    } else {
+      dragon.y = Math.min(gY - dragon.size / 2 - 1, dragon.y);
+      if (dragon.velocity > 0) dragon.velocity = 0;
+    }
+  }
+
+  if (!R.quietSaid && R.time > 3.5) { R.quietSaid = true; reuThought(REU_LINES.quiet, 330); }
+
+  // bare towers (none around the landing towers)
+  while (R.nextTower < R.scroll + width + 160) {
+    const L = R.land;
+    if (!L || R.nextTower < L.wx - 420 || R.nextTower > L.wx + REU_LAND_W + REU_SARAI_GAP + REU_SARAI_W + 360) R.towers.push(reuMakeTower(R.nextTower));
+    R.nextTower += REU_GAP[0] + hash2(Math.floor(R.nextTower), 9) * REU_GAP[1];
+  }
+  R.towers = R.towers.filter(T => T.wx - R.scroll > -200);
+  const pad = 8, half = dragon.size / 2 - pad;
+  R.towers.forEach(T => {
+    if (T.noHit) return;
+    const r = reuTowerRect(T);
+    if (dragon.x + half > r.x && dragon.x - half < r.x + r.w && dragon.y + half > r.y - 10 && dragon.y - half < r.y + r.h) { obstacleHit(); T.noHit = true; }
+  });
+
+  // the landing tower and Sarai's tower
+  if (!R.land && R.time >= R.nextLandAt) {
+    const wx = R.scroll + width + 340;
+    R.land = { wx: wx, announced: false };
+    R.towers = R.towers.filter(T => T.wx < wx - 420);
+  }
+  if (R.land) {
+    const g = reuLandGeom();
+    if (!R.land.announced && g.x < width + 40) { R.land.announced = true; sound.magicShimmer(1.0, 0.25); }
+    const L = dragon.x - half, Rt = dragon.x + half, Tp = dragon.y - half, B = dragon.y + half;
+    const onLand = Rt > g.x && L < g.x + g.w && B > g.y - 6;
+    const onSarai = Rt > g.sx && L < g.sx + g.sw && B > g.sy;
+    if (onLand || onSarai) startReunionScene();
+    else if (g.sx + g.sw < dragon.x - 80) {
+      R.land = null;
+      R.nextLandAt = R.time + 6;
+      reuThought(REU_LINES.missed, 300);
+    }
+  }
+
+  R.distAcc += speed;
+  if (R.distAcc >= 240) { R.distAcc -= 240; addScore(1); }
+}
+
+// ---- the reunion and the throne room (state 'REUNION') ----
+function reuSteps() {
+  const steps = [
+    { act: 'land', frames: 80 },
+    { act: 'door', frames: 110 },
+    { say: 'SARAI', text: REU_LINES.catchMe },
+    { act: 'leap', frames: 110, noSkip: true },
+    { say: 'SARAI', text: REU_LINES.together }
+  ];
+  if (!reuEmbraceImg.failed) steps.push({ act: 'story', frames: REU_STORY_FRAMES });
+  return steps.concat([
+    { say: 'SARAI', text: REU_LINES.flee },
+    { say: 'SARAI', text: REU_LINES.wrong },
+    { say: 'NARR', text: REU_LINES.silent },
+    { say: 'THINK', text: REU_LINES.doubt1 },
+    { say: 'THINK', text: REU_LINES.doubt2 },
+    { act: 'cut', frames: 50, noSkip: true }
+  ], reuThroneSteps());
+}
+function reuThroneSteps() {
+  return [
+    { act: 'throne', frames: 120 },
+    { say: 'NARR', text: REU_LINES.meanwhile },
+    { say: 'PHAE', text: REU_LINES.p1 },
+    { say: 'PHAE', text: REU_LINES.p2 },
+    { say: 'CREON', text: REU_LINES.k1, afraid: true },
+    { say: 'PHAE', text: REU_LINES.p3 },
+    { say: 'PHAE', text: REU_LINES.p4 },
+    { say: 'CREON', text: REU_LINES.k2, afraid: true },
+    { act: 'step', frames: 80 },
+    { say: 'THREN', text: REU_LINES.t1 },
+    { say: 'PHAE', text: REU_LINES.p5 },
+    { act: 'spell', frames: 210, noSkip: true },
+    { say: 'THREN', text: REU_LINES.t2, mad: true },
+    { act: 'grow', frames: 240, noSkip: true },
+    { say: 'CREON', text: REU_LINES.k3, afraid: true },
+    { say: 'PHAE', text: REU_LINES.p6 },
+    { act: 'burst', frames: 230, noSkip: true },
+    { say: 'SARAI', text: REU_LINES.sarai },
+    { act: 'fight' }
+  ];
+}
+
+function startReunionScene() {
+  const R = reunion, g = reuLandGeom();
+  state = 'REUNION';
+  isHoldingAction = false;
+  holdTimer = 0;
+  flames = [];
+  invulnerableTimer = 0;
+  sound.score();
+  const r = addScore(REU_PTS_LAND);
+  floatingTexts.push({ x: Math.max(10, Math.min(width - 160, g.x)), y: g.y - 60, text: 'LANDED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.8 });
+  R.thought = null;
+  R.title = 0;
+  R.scene = { steps: reuSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
+    scroll0: R.scroll, glide: 0, door: 0, leap: 0, onBack: false, cut: 0, throne: false,
+    knight: 0, spell: 0, grow: 0, burst: 0, keepCrack: 0, shake: 0, fade: 0, flash: 0, sparks: [], rubble: [] };
+}
+
+function reuStep() { const S = reunion && reunion.scene; return S && S.steps[S.i]; }
+
+function reuNext() {
+  const S = reunion.scene;
+  S.i++; S.t = 0; S.typed = 0; S.buttons = null;
+  const s = reuStep();
+  if (!s) return;
+  if (s.act === 'door') sound.knightHit();
+  else if (s.act === 'leap') sound.whoosh();
+  else if (s.act === 'throne') { S.throne = true; S.sawThrone = true; S.cut = 1; }
+  else if (s.act === 'spell') { sound.magicShimmer(3.2, 0.4); }
+  else if (s.act === 'grow') { sound.stoneGrind(); }
+  else if (s.act === 'burst') { S.throne = false; S.cut = 1; S.flash = 0; }
+  else if (s.act === 'fight') startColossus(true);
+  if (s.say === 'THREN' && s.mad) sound.clementScream(0.7);
+}
+
+function updateReunionScene() {
+  const R = reunion, S = R && R.scene, s = reuStep();
+  if (!S || !s) return;
+  S.t++; S.clock++; R.t++;
+  if (R.fadeIn > 0) R.fadeIn--;
+  if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
+  if (S.shake > 0) S.shake *= 0.9;
+  if (S.cut > 0) S.cut = Math.max(0, S.cut - 1 / 40);
+  if (S.flash > 0) S.flash = Math.max(0, S.flash - 0.03);
+  S.sparks.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; p.life--; });
+  S.sparks = S.sparks.filter(p => p.life > 0);
+
+  if (!S.throne) {
+    // the view glides so both towers fit; he settles on the low one
+    S.glide = Math.min(1, S.glide + 1 / 70);
+    const e = S.glide * S.glide * (3 - 2 * S.glide);
+    const span = REU_LAND_W + REU_SARAI_GAP + REU_SARAI_W;
+    const g0 = R.land.wx - S.scroll0;
+    R.scroll = S.scroll0 + (g0 + span / 2 - width / 2 + 10) * e;
+    if (s.act !== 'burst' && s.act !== 'fight') {
+      const p = reuPerch();
+      dragon.x += (p.x - dragon.x) * 0.12;
+      dragon.y += (p.y - dragon.y) * 0.12;
+      dragon.velocity = 0;
+      if (S.clock % 34 === 0) dragon.wingState = 0.6;
+    }
+  }
+
+  if (s.act === 'door') S.door = Math.min(1, S.t / 60);
+  if (s.act === 'leap') {
+    S.leap = Math.min(1, S.t / 80);
+    if (S.t === 80) {
+      S.onBack = true;
+      saraiWithHim = true;                        // from here on she rides him, with no invincibility
+      dragon.wingState = 1; sound.flap(); sound.powerup();
+      for (let i = 0; i < 18; i++) {
+        const a = Math.random() * Math.PI * 2;
+        S.sparks.push({ x: dragon.x, y: dragon.y - 12, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2 - 1, life: 40 + Math.random() * 20, col: i % 2 ? '#ff6b81' : '#ffe08a', heart: i % 3 === 0 });
+      }
+    }
+  }
+  if (s.act === 'cut') S.fade = Math.min(1, S.t / 40);
+  if (s.act === 'throne') S.fade = 0;
+  if (s.act === 'step') S.knight = Math.min(1, S.t / 70);
+  if (s.act === 'spell') {
+    S.spell = S.t / s.frames;
+    if (S.t % 40 === 0) sound.arcaneBolt(0.35);
+  }
+  if (s.act === 'grow') {
+    S.grow = S.t / s.frames;
+    S.shake = Math.max(S.shake, 2 + S.grow * 7);
+    if (S.t % 30 === 0) sound.collapseBoom();
+    if (S.t > 120 && Math.random() < 0.5) S.rubble.push({ x: Math.random() * width, y: -10, vy: 2 + Math.random() * 3, s: 4 + Math.random() * 8, r: Math.random() * 6 });
+  }
+  S.rubble.forEach(b => { b.y += b.vy; b.vy += 0.2; b.r += 0.1; });
+  S.rubble = S.rubble.filter(b => b.y < height + 20);
+  if (s.act === 'burst') {
+    S.burst = S.t / s.frames;
+    if (S.t === 70) { S.shake = 14; S.flash = 1; sound.collapseBoom(); sound.towerDestroy(); sound.glassShatter(); }
+    if (S.t > 70 && S.t < 140 && S.t % 6 === 0) S.shake = Math.max(S.shake, 6);
+    if (S.t === 150 || S.t === 190) { S.shake = 8; sound.collapseBoom(); }
+    // he lifts off his tower as the thing comes out
+    if (S.t > 120) {
+      const p = reuPerch();
+      dragon.x += (p.x - 30 - dragon.x) * 0.05;
+      dragon.y += (p.y - 80 - dragon.y) * 0.05;
+      if (S.clock % 18 === 0) { dragon.wingState = 1; sound.flap(); }
+    }
+  }
+  if (s.frames && S.t >= s.frames) reuNext();
+}
+
+function reunionTap() {
+  const S = reunion && reunion.scene, s = reuStep();
+  if (!S || !s) return;
+  if (s.say) {
+    if (S.typed < s.text.length) { S.typed = s.text.length; return; }
+    reuNext();
+    return;
+  }
+  if (s.noSkip || !s.frames) return;
+  if (S.t > 30) reuNext();
+}
+
+// debug: jump the scene to the throne room
+function reuDebugThrone() {
+  startReunion(false);
+  reunion.land = { wx: reunion.scroll + width * 0.25, announced: true };
+  startReunionScene();
+  const S = reunion.scene;
+  S.glide = 1; saraiWithHim = true; S.onBack = true; S.leap = 1; S.door = 1;
+  S.i = S.steps.findIndex(s => s.act === 'throne') - 1;
+  reuNext();
+}
+</script>
+<script>
+// render-reunion.js — drawing for reunion.js: the empty castle heights at dusk (bare towers, the landing tower,
+// Sarai's tall tower with its balcony, the keep behind them), her leap onto his back, the embrace picture, the
+// throne room (King Creon on his huge throne, Phaeton, the gold knights, Threnody's change), the colossus
+// bursting out of the keep, and the painted dialogue portraits of Phaeton, Creon and Threnody (SPEAKERS).
+// Classic script: shares global scope with the other src/js/*.js files.
+
+SPEAKERS.PHAE = { name: 'PHAETON THE WIZARD', border: '#3fbf86', frame: '#7dffb0', label: '#1f6a4a', portrait: () => reuPortrait('PHAE') };
+SPEAKERS.CREON = { name: 'KING CREON', border: '#b5651d', frame: '#f1c40f', label: '#8a3a12', portrait: () => reuPortrait('CREON') };
+SPEAKERS.THREN = { name: 'THRENODY, GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
+
+// ---- painted portraits (128 px), made once ----
+const reuPortraits = {};
+function reuPortrait(who) {
+  if (reuPortraits[who]) return reuPortraits[who];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (who === 'PHAE') {
+    // a hooded wizard, his face lit green from below, a long silver beard
+    const bg = g.createRadialGradient(64, 80, 10, 64, 64, 90); bg.addColorStop(0, '#163b2c'); bg.addColorStop(1, '#05100c');
+    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    R(18, 30, 92, 98, '#1c1640'); R(26, 18, 76, 30, '#241c52'); R(36, 8, 56, 20, '#2c2262');
+    R(30, 40, 68, 88, '#120e2c');                       // the hood's shadow
+    R(44, 46, 40, 34, '#c9b8a0'); R(44, 46, 8, 34, '#a8957c');
+    R(48, 56, 10, 4, '#1a1a1a'); R(70, 56, 10, 4, '#1a1a1a');
+    R(50, 57, 4, 2, '#8affc0'); R(72, 57, 4, 2, '#8affc0');   // a green glint in his eyes
+    R(46, 52, 14, 2, '#d8d8d8'); R(68, 52, 14, 2, '#d8d8d8'); // brows
+    R(62, 60, 5, 10, '#a8957c');
+    R(42, 72, 44, 14, '#e4e4ea'); R(46, 84, 36, 18, '#d8d8e0'); R(52, 100, 24, 16, '#cacad4'); R(58, 114, 12, 10, '#bdbdc8');
+    R(56, 76, 16, 3, '#6a5a50');
+    for (let i = 0; i < 10; i++) R(30 + i * 7, 112 + (i % 2) * 3, 3, 3, '#9fe8c4');   // silver-green embroidery
+    const gl = g.createLinearGradient(0, 128, 0, 40); gl.addColorStop(0, 'rgba(125,255,176,0.35)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
+    g.fillStyle = gl; g.fillRect(30, 40, 68, 88);
+  } else if (who === 'CREON') {
+    // a heavy king: tall crown, ermine collar, grey beard, frightened eyes
+    R(0, 0, 128, 128, '#3a1010'); R(0, 0, 128, 40, '#4a1414');
+    R(20, 92, 88, 36, '#a01e2a'); R(14, 90, 100, 14, '#f2f0ea');
+    for (let i = 0; i < 8; i++) R(20 + i * 12, 94, 3, 5, '#151515');
+    R(34, 40, 60, 54, '#e3b18a'); R(30, 54, 6, 16, '#d49c74'); R(92, 54, 6, 16, '#d49c74');
+    R(34, 40, 10, 54, '#cf9a72');
+    R(44, 56, 12, 9, '#ffffff'); R(72, 56, 12, 9, '#ffffff');
+    R(48, 58, 5, 5, '#222'); R(76, 58, 5, 5, '#222');
+    R(42, 50, 16, 3, '#8a8a8a'); R(70, 50, 16, 3, '#8a8a8a');   // brows raised in fear
+    R(60, 64, 9, 12, '#d08a68'); R(58, 74, 13, 3, '#b8705a');
+    R(38, 78, 52, 22, '#b9b9b9'); R(46, 96, 36, 10, '#a8a8a8'); R(56, 84, 16, 5, '#5a2020');
+    R(30, 22, 68, 20, '#e8b33a'); R(30, 38, 68, 4, '#b5651d');
+    [32, 50, 66, 84].forEach(x => R(x, 10, 10, 14, '#e8b33a'));
+    R(60, 26, 8, 8, '#d41f3a'); R(40, 28, 6, 6, '#2e86de'); R(82, 28, 6, 6, '#27ae60');
+  } else if (who === 'THREN') {
+    // a gold helm with a visor slit and a white plume
+    const bg = g.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, '#2a2110'); bg.addColorStop(1, '#120d04');
+    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    R(46, 4, 30, 22, '#f2f2f2'); R(34, 12, 18, 12, '#e0e0e0');
+    R(28, 22, 72, 74, '#2a1c05'); R(32, 26, 64, 66, '#f4c430'); R(32, 26, 16, 66, '#a87a10'); R(76, 30, 8, 30, '#fff1a8');
+    R(42, 54, 50, 7, '#120c02'); R(62, 61, 8, 16, '#120c02');
+    for (let i = 0; i < 5; i++) R(48 + i * 9, 70, 3, 3, '#120c02');
+    R(20, 96, 88, 32, '#2a1c05'); R(24, 98, 80, 30, '#f4c430'); R(24, 98, 20, 30, '#a87a10');
+    R(52, 104, 24, 4, '#a87a10'); R(62, 100, 4, 20, '#a87a10');
+  }
+  reuPortraits[who] = c;
+  return c;
+}
+
+// ---- the castle heights ----
+function reuDrawBareTower(T) {
+  const r = reuTowerRect(T);
+  if (r.x > width + 80 || r.x + r.w < -80) return;
+  drawMasonry(r.x, r.y, r.w, r.h, stonePalette, T);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(r.x, r.y, 3, r.h);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(r.x + r.w - 3, r.y, 3, r.h);
+  // a corbelled walkway and merlons: nobody on them
+  drawMasonry(r.x - 6, r.y - 4, r.w + 12, 12, stonePalette, T);
+  const mw = 12, n = Math.max(3, Math.floor((r.w + 12) / (mw * 2)));
+  const step = (r.w + 12) / n;
+  for (let i = 0; i < n; i++) { ctx.fillStyle = stonePalette.main; ctx.fillRect(r.x - 6 + i * step + 2, r.y - 16, mw, 12); ctx.fillStyle = stonePalette.light; ctx.fillRect(r.x - 6 + i * step + 2, r.y - 16, mw, 2); }
+  // dark windows, one faintly lit
+  for (let wy = r.y + 40; wy < r.y + r.h - 40; wy += 90) {
+    const lit = hash2(T.seed, wy) < 0.25;
+    ctx.fillStyle = lit ? '#e8a64a' : '#0b0f15';
+    ctx.fillRect(r.x + r.w / 2 - 7, wy, 14, 22);
+    ctx.beginPath(); ctx.arc(r.x + r.w / 2, wy, 7, Math.PI, 0); ctx.fill();
+  }
+  if (T.banner) {
+    const bx = r.x + r.w / 2 - 12, by = r.y + 14;
+    ctx.fillStyle = '#8e1b1b'; ctx.fillRect(bx, by, 24, 52);
+    ctx.beginPath(); ctx.moveTo(bx, by + 52); ctx.lineTo(bx + 12, by + 62); ctx.lineTo(bx + 24, by + 52); ctx.fill();
+    ctx.fillStyle = '#e8b33a'; ctx.fillRect(bx + 6, by + 18, 12, 4); [7, 11, 15].forEach(x => ctx.fillRect(bx + x, by + 12, 2, 6));
+  }
+}
+
+const reuLandOwner = { brickSeed: 311, brickStyle: 2 };
+const reuSaraiOwner = { brickSeed: 523, brickStyle: 3 };
+const reuKeepOwner = { brickSeed: 77, brickStyle: 0 };
+
+// the keep behind the two towers, dim with distance; S.keepCrack / burst break it open
+function reuDrawKeep(g, S) {
+  const gY = reuFloorY();
+  const kx = g.x + 40, kw = g.sx + g.sw + 70 - kx, ky = Math.max(40, gY * 0.2);
+  ctx.save();
+  drawMasonry(kx, ky, kw, gY - ky, stonePalette, reuKeepOwner);
+  ctx.fillStyle = 'rgba(20,14,30,0.55)'; ctx.fillRect(kx, ky, kw, gY - ky);    // haze of distance
+  // battlements and two corner turrets
+  for (let x = kx; x < kx + kw - 8; x += 22) { ctx.fillStyle = '#24303c'; ctx.fillRect(x, ky - 12, 12, 12); }
+  [kx - 14, kx + kw - 22].forEach(tx => { ctx.fillStyle = '#26323e'; ctx.fillRect(tx, ky - 50, 36, gY - ky + 50); ctx.fillStyle = '#3a2a4a';
+    ctx.beginPath(); ctx.moveTo(tx - 4, ky - 50); ctx.lineTo(tx + 18, ky - 96); ctx.lineTo(tx + 40, ky - 50); ctx.fill(); });
+  // tall lit windows of the throne room
+  const burst = S && S.burst > 0.3 ? 1 : 0;
+  for (let i = 0; i < 4; i++) {
+    const wx = kx + kw * (0.18 + i * 0.2), wy = ky + (gY - ky) * 0.35;
+    ctx.fillStyle = burst ? '#b8ffd8' : '#f3b75a';
+    ctx.fillRect(wx - 6, wy, 12, 40); ctx.beginPath(); ctx.arc(wx, wy, 6, Math.PI, 0); ctx.fill();
+  }
+  // a green glow building inside while the spell is cast
+  if (S && S.throneGlow) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(125,255,176,' + 0.2 * S.throneGlow + ')'; ctx.fillRect(kx, ky, kw, gY - ky);
+  }
+  ctx.restore();
+  return { kx: kx, kw: kw, ky: ky };
+}
+
+function reuDrawLandTower(g) {
+  const gY = reuFloorY();
+  drawMasonry(g.x, g.y, g.w, gY - g.y, stonePalette, reuLandOwner);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(g.x, g.y, 3, gY - g.y);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(g.x + g.w - 3, g.y, 3, gY - g.y);
+  // a flat roof with a low parapet at each end, and a worn gold rose let into the stone
+  drawMasonry(g.x - 6, g.y - 4, g.w + 12, 12, stonePalette, reuLandOwner);
+  ctx.fillStyle = stonePalette.main; ctx.fillRect(g.x - 6, g.y - 14, 14, 10); ctx.fillRect(g.x + g.w - 8, g.y - 14, 14, 10);
+  ctx.fillStyle = 'rgba(232,179,58,0.55)'; ctx.fillRect(g.x + g.w * 0.25, g.y - 4, g.w * 0.5, 3);
+  for (let wy = g.y + 46; wy < gY - 40; wy += 96) { ctx.fillStyle = '#0b0f15'; ctx.fillRect(g.x + g.w / 2 - 8, wy, 16, 24); ctx.beginPath(); ctx.arc(g.x + g.w / 2, wy, 8, Math.PI, 0); ctx.fill(); }
+}
+
+function reuDrawSaraiTower(g, S) {
+  const gY = reuFloorY();
+  drawMasonry(g.sx, g.sy, g.sw, gY - g.sy, stonePalette, reuSaraiOwner);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(g.sx, g.sy, 3, gY - g.sy);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(g.sx + g.sw - 3, g.sy, 3, gY - g.sy);
+  // conical slate roof with a green and gold pennant: her colors
+  ctx.fillStyle = '#2b2f4a';
+  ctx.beginPath(); ctx.moveTo(g.sx - 10, g.sy + 2); ctx.lineTo(g.sx + g.sw / 2, g.sy - g.sw * 1.05); ctx.lineTo(g.sx + g.sw + 10, g.sy + 2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3c4266';
+  ctx.beginPath(); ctx.moveTo(g.sx + g.sw / 2, g.sy - g.sw * 1.05); ctx.lineTo(g.sx + g.sw + 10, g.sy + 2); ctx.lineTo(g.sx + g.sw / 2 + 6, g.sy + 2); ctx.closePath(); ctx.fill();
+  const tipX = g.sx + g.sw / 2, tipY = g.sy - g.sw * 1.05;
+  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(tipX - 1, tipY - 26, 2, 26);
+  const wave = Math.sin(Date.now() / 260) * 3;
+  ctx.fillStyle = '#2f7a4f'; ctx.beginPath(); ctx.moveTo(tipX + 1, tipY - 26); ctx.lineTo(tipX + 24, tipY - 21 + wave); ctx.lineTo(tipX + 1, tipY - 15); ctx.fill();
+  ctx.fillStyle = '#e8b33a'; ctx.fillRect(tipX + 1, tipY - 22, 14, 2);
+  // a high window, lit
+  ctx.fillStyle = '#f3c26a'; ctx.fillRect(g.sx + g.sw / 2 - 6, g.sy + 22, 12, 18); ctx.beginPath(); ctx.arc(g.sx + g.sw / 2, g.sy + 22, 6, Math.PI, 0); ctx.fill();
+  // the door onto her balcony on the left face, and the balcony ledge
+  const d = S ? S.door : 0;
+  const dx = g.sx - 2, dy = g.balY - 34;
+  ctx.fillStyle = '#0b0f15'; ctx.fillRect(dx, dy, 6, 34);
+  if (d > 0) {
+    const gl = ctx.createRadialGradient(dx, dy + 18, 2, dx, dy + 18, 50);
+    gl.addColorStop(0, 'rgba(255,214,140,' + 0.7 * d + ')'); gl.addColorStop(1, 'rgba(255,214,140,0)');
+    ctx.fillStyle = gl; ctx.fillRect(dx - 50, dy - 32, 100, 100);
+    ctx.fillStyle = 'rgba(255,214,140,' + d + ')'; ctx.fillRect(dx, dy, 6, 34);
+  }
+  ctx.fillStyle = '#3e5871'; ctx.fillRect(g.balX, g.balY, g.sx - g.balX + 2, 6);
+  ctx.fillStyle = '#1a252f'; ctx.fillRect(g.balX, g.balY + 6, g.sx - g.balX + 2, 4);
+  ctx.beginPath(); ctx.moveTo(g.balX + 4, g.balY + 10); ctx.lineTo(g.sx, g.balY + 10); ctx.lineTo(g.sx, g.balY + 26); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2c3e50';
+  ctx.fillRect(g.balX, g.balY - 12, 3, 12);                                    // the parapet she leaps from
+  ctx.fillRect(g.balX, g.balY - 12, g.sx - g.balX, 3);
+}
+
+const REU_SARAI_SC = 1.6;
+// where Sarai stands, runs and flies: returns { x, y, sc, rot } or null when she is on his back
+function reuSaraiPose(S, g) {
+  if (!S || S.onBack) return null;
+  const stand = { x: g.balX + 14, y: g.balY - 10 * REU_SARAI_SC };
+  if (S.door < 1) return { x: g.sx + 4 - S.door * (g.sx + 4 - stand.x), y: stand.y, sc: REU_SARAI_SC, rot: 0, a: S.door };
+  if (S.leap <= 0) return { x: stand.x, y: stand.y, sc: REU_SARAI_SC, rot: 0, a: 1 };
+  // she steps onto the parapet, then leaps in an arc down onto his back
+  const seat = { x: dragon.x - 6.5, y: dragon.y - 16.6 };
+  const u = S.leap;
+  if (u < 0.2) { const k = u / 0.2; return { x: stand.x - 8 * k, y: stand.y - 10 * k, sc: REU_SARAI_SC, rot: 0, a: 1 }; }
+  const k = (u - 0.2) / 0.8, e = k;
+  const x0 = stand.x - 8, y0 = stand.y - 10;
+  const x = x0 + (seat.x - x0) * e;
+  const y = y0 + (seat.y - y0) * e - Math.sin(Math.PI * e) * 46;
+  return { x: x, y: y, sc: REU_SARAI_SC + (0.85 - REU_SARAI_SC) * e, rot: -0.5 * Math.sin(Math.PI * e), a: 1, air: true };
+}
+function reuDrawSarai(P, t) {
+  ctx.save();
+  ctx.globalAlpha = P.a;
+  ctx.translate(P.x, P.y);
+  ctx.rotate(P.rot);
+  if (P.air) {                                       // her hair and cloak streaming as she falls
+    ctx.fillStyle = '#1f5536';
+    ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(14 + Math.sin(t * 0.5) * 3, -10); ctx.lineTo(16, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b8431f';
+    ctx.beginPath(); ctx.moveTo(2, -16); ctx.lineTo(16 + Math.sin(t * 0.6) * 2, -20); ctx.lineTo(6, -8); ctx.closePath(); ctx.fill();
+  }
+  drawKhaleesiSprite(0, 0, P.sc);
+  ctx.restore();
+}
+
+function reuDrawLandHere(g) {
+  const ax = g.x + g.w * 0.42;
+  const ay = g.y - 64 - Math.abs(Math.sin(Date.now() / 220)) * 10;
+  ctx.save();
+  ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax - 12, ay); ctx.lineTo(ax + 12, ay); ctx.lineTo(ax + 12, ay + 10); ctx.lineTo(ax + 20, ay + 10);
+  ctx.lineTo(ax, ay + 28); ctx.lineTo(ax - 20, ay + 10); ctx.lineTo(ax - 12, ay + 10); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 3; ctx.strokeText('LAND HERE', ax, ay - 6); ctx.fillText('LAND HERE', ax, ay - 6);
+  ctx.textAlign = 'left';
+  ctx.restore();
+}
+
+function drawReunionScene() {
+  const R = reunion, S = R.scene, s = reuStep() || {};
+  const W = width, H = height;
+  if (S && s.act === 'story') { drawStoryPicture(reuEmbraceImg, REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
+  if (S && S.throne) { drawThroneRoom(S, s); return; }
+
+  ctx.save();
+  if (S && S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+  drawNightSky();
+  drawMoon();
+  drawGiantClouds();
+  drawParallaxCastleBackground();
+  const g = R.land ? reuLandGeom() : null;
+  let keep = null;
+  if (g) keep = reuDrawKeep(g, S);
+  // the colossus breaking out of the keep (render-colossus.js)
+  if (S && s.act === 'burst' && keep) reuDrawBurst(S, keep);
+  else if (S && (s.act === 'fight' || (s.say === 'SARAI' && S.burst > 0)) && keep) reuDrawBurst(S, keep, true);
+  R.towers.forEach(reuDrawBareTower);
+  if (g) { reuDrawLandTower(g); reuDrawSaraiTower(g, S); }
+  drawGround();
+  if (g && !S && state === 'PLAYING' && R.land.announced) reuDrawLandHere(g);
+
+  drawDragon(dragon.x, dragon.y);
+  const P = g ? reuSaraiPose(S, g) : null;
+  if (P && (P.a > 0)) reuDrawSarai(P, R.t);
+  drawParticles();
+  if (S) {
+    S.sparks.forEach(p => {
+      ctx.globalAlpha = Math.min(1, p.life / 30);
+      ctx.fillStyle = p.col;
+      if (p.heart) { heartPath(p.x, p.y, 9); ctx.fill(); } else ctx.fillRect(p.x, p.y, 3, 3);
+    });
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+
+  if (R.title > 0 && !S) {
+    const a = Math.min(1, R.title / 40, (240 - R.title) / 30);
+    ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe9b0';
+    fitFont(REU_TITLE[0], 28, W - 30);
+    ctx.shadowColor = 'rgba(255,190,90,0.8)'; ctx.shadowBlur = 14;
+    ctx.fillText(REU_TITLE[0], W / 2, H * 0.3);
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 15px "Proxima Nova", sans-serif'; ctx.fillStyle = '#e8d2a8';
+    ctx.fillText(REU_TITLE[1], W / 2, H * 0.3 + 28);
+    ctx.restore();
+  }
+  if (R.thought && state !== 'REUNION') drowDrawThought(R.thought.text, Math.min(1, R.thought.t / 20, (R.thought.dur - R.thought.t) / 20));
+  if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
+  if (S && s.say) drawCathDialogue(s, S);
+  if (S && S.flash > 0) { ctx.fillStyle = 'rgba(220,255,235,' + S.flash + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S && S.cut > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.cut + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S && s.act === 'cut') { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
+  if (R.fadeIn > 0) { ctx.fillStyle = 'rgba(0,0,0,' + R.fadeIn / 50 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- the throne room ----
+let reuThroneCache = null;
+function reuThroneLayer() {
+  const W = width, H = height;
+  if (reuThroneCache && reuThroneCache.w === W && reuThroneCache.h === H) return reuThroneCache.c;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const floorY = Math.round(H * 0.74);
+  // back wall
+  const wall = g.createLinearGradient(0, 0, 0, floorY); wall.addColorStop(0, '#120e18'); wall.addColorStop(1, '#2a2230');
+  g.fillStyle = wall; g.fillRect(0, 0, W, floorY);
+  for (let y = 0; y < floorY; y += 18) for (let x = (y / 18) % 2 ? -20 : 0; x < W; x += 40) {
+    g.fillStyle = hash2(x, y) < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.12)'; g.fillRect(x + 1, y + 1, 38, 16);
+  }
+  // tall arched windows with moonlight, and columns between them
+  const nCol = Math.max(3, Math.round(W / 120));
+  for (let i = 0; i <= nCol; i++) {
+    const cx = (i + 0.5) * W / nCol - W / nCol / 2;
+    if (i < nCol) {
+      const wx = cx + W / nCol / 2, wy = H * 0.12, ww = 30, wh = H * 0.34;
+      g.fillStyle = '#1b2a44'; g.fillRect(wx - ww / 2, wy, ww, wh); g.beginPath(); g.arc(wx, wy, ww / 2, Math.PI, 0); g.fill();
+      g.fillStyle = '#3a5a88'; g.fillRect(wx - ww / 2 + 3, wy + 2, ww - 6, wh - 4);
+      g.strokeStyle = '#141018'; g.lineWidth = 2; g.beginPath(); g.moveTo(wx, wy - 12); g.lineTo(wx, wy + wh); g.moveTo(wx - ww / 2, wy + wh * 0.45); g.lineTo(wx + ww / 2, wy + wh * 0.45); g.stroke();
+      const shaft = g.createLinearGradient(wx, wy, wx + 40, floorY);
+      shaft.addColorStop(0, 'rgba(140,170,230,0.16)'); shaft.addColorStop(1, 'rgba(140,170,230,0)');
+      g.fillStyle = shaft; g.beginPath(); g.moveTo(wx - ww / 2, wy + wh); g.lineTo(wx + ww / 2, wy + wh); g.lineTo(wx + ww / 2 + 50, floorY); g.lineTo(wx - ww / 2 + 30, floorY); g.fill();
+      // a crimson banner with the king's crown
+      const bx = wx - 13, by = wy + wh + 10;
+      if (by + 70 < floorY) { g.fillStyle = '#7d1420'; g.fillRect(bx, by, 26, 60); g.beginPath(); g.moveTo(bx, by + 60); g.lineTo(bx + 13, by + 70); g.lineTo(bx + 26, by + 60); g.fill();
+        g.fillStyle = '#e8b33a'; g.fillRect(bx + 6, by + 24, 14, 5); [7, 12, 17].forEach(x => g.fillRect(bx + x, by + 17, 2, 7)); }
+    }
+    g.fillStyle = '#3a3040'; g.fillRect(cx - 12, 0, 24, floorY);
+    g.fillStyle = '#4a4052'; g.fillRect(cx - 12, 0, 6, floorY);
+    g.fillStyle = '#251e2a'; g.fillRect(cx + 8, 0, 4, floorY);
+    g.fillStyle = '#4e4458'; g.fillRect(cx - 16, floorY - 16, 32, 16);
+  }
+  // floor: polished checkered marble and the long carpet
+  for (let y = floorY; y < H; y += 20) for (let x = ((y - floorY) / 20) % 2 ? 0 : 20; x < W; x += 40) {
+    g.fillStyle = '#2c2433'; g.fillRect(x, y, 20, 20);
+  }
+  g.fillStyle = '#3d3445'; for (let y = floorY; y < H; y += 20) for (let x = ((y - floorY) / 20) % 2 ? 20 : 0; x < W; x += 40) g.fillRect(x, y, 20, 20);
+  g.fillStyle = '#7d1420'; g.fillRect(0, floorY + 14, W, 26);
+  g.fillStyle = '#e8b33a'; g.fillRect(0, floorY + 14, W, 2); g.fillRect(0, floorY + 38, W, 2);
+  reuThroneCache = { w: W, h: H, c: c, floorY: floorY };
+  return c;
+}
+function throneGeom() {
+  const W = width, H = height, floorY = Math.round(H * 0.74);
+  const tw = Math.min(150, W * 0.32), tx = W - tw - 14;
+  return { floorY: floorY, tx: tx, tw: tw, ty: floorY - Math.min(H * 0.5, 330), dais: 30,
+    phX: W * 0.6, knX: W * 0.08, thStart: W * 0.24, thEnd: W * 0.31 };
+}
+
+// King Creon on the throne: a heavy king in ermine, trembling when afraid
+function drawCreon(x, y, sc, afraid, t) {
+  ctx.save();
+  ctx.translate(x + (afraid ? Math.sin(t * 0.9) * 1.2 : 0), y);
+  ctx.scale(sc, sc);
+  const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+  R(-11, -6, 22, 20, '#a01e2a'); R(-13, -8, 26, 6, '#f2f0ea');               // robe, ermine collar
+  for (let i = 0; i < 5; i++) R(-11 + i * 5, -7, 1, 2, '#151515');
+  R(-12, 14, 10, 6, '#7d1420'); R(2, 14, 10, 6, '#7d1420'); R(-12, 20, 5, 2, '#3a2a1a'); R(7, 20, 5, 2, '#3a2a1a');
+  R(-7, -20, 14, 13, '#e3b18a');
+  R(-5, -16, 3, 2, '#fff'); R(2, -16, 3, 2, '#fff'); R(-4, -16, 1, 2, '#111'); R(3, -16, 1, 2, '#111');
+  R(-7, -11, 14, 6, '#b9b9b9'); R(-1, -10, 2, 1, '#5a2020');
+  R(-8, -25, 16, 5, '#e8b33a'); [-8, -3, 2, 6].forEach(a => R(a, -28, 2, 3, '#e8b33a')); R(-1, -24, 2, 2, '#d41f3a');
+  R(-14, 2, 4, 8, '#e3b18a'); R(10, 2, 4, 8, '#e3b18a');
+  if (afraid) { R(-14, -2, 4, 6, '#a01e2a'); }
+  ctx.restore();
+}
+// Phaeton: a tall hooded wizard in indigo and silver, a long beard and a staff with a green crystal
+function drawPhaeton(x, y, sc, cast, t, face) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc * (face || 1), sc);
+  const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+  // robe (feet at y = 0), facing right
+  ctx.fillStyle = '#1c1640';
+  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-6, -26); ctx.lineTo(6, -26); ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
+  R(-6, -26, 12, 4, '#2c2262');
+  for (let i = 0; i < 6; i++) R(-8 + i * 3, -2, 1, 1, '#9fe8c4');
+  R(-1, -24, 2, 22, '#2c2262');
+  // hood and face
+  R(-6, -37, 12, 12, '#241c52'); R(-4, -40, 8, 4, '#2c2262');
+  R(0, -34, 5, 6, '#c9b8a0'); R(3, -33, 1, 1, cast ? '#b8ffd8' : '#1a1a1a');
+  R(0, -29, 6, 8, '#e4e4ea'); R(1, -21, 4, 4, '#d0d0d8');
+  // staff
+  const raise = cast ? Math.min(1, cast * 4) : 0;
+  const hx = 7, hy = -18 - raise * 10;
+  R(hx - 1, hy - 24 + raise * 2, 2, 40, '#5a3a1e');
+  R(4, -20 - raise * 8, 4, 3, '#c9b8a0');                                     // his hand
+  const gx = hx, gy = hy - 27 + raise * 2;
+  ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 10 + raise * 14);
+  gl.addColorStop(0, 'rgba(180,255,210,0.9)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
+  ctx.fillStyle = gl; ctx.fillRect(gx - 26, gy - 26, 52, 52);
+  ctx.globalCompositeOperation = 'source-over';
+  R(gx - 2, gy - 3, 4, 6, '#7dffb0'); R(gx - 1, gy - 2, 1, 2, '#ffffff');
+  ctx.restore();
+}
+// a gold knight standing (drawGoldKnightFigure: 22 x 44 box, feet at y = 26)
+function drawThroneKnight(x, y, sc, opts) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  ctx.translate(-11, -26);
+  drawGoldKnightFigure({ mode: opts.kneel ? 'PROTECT' : 'WALK', state: 'X', relX: 0, heat: opts.heat || 0 }, opts.shield !== false);
+  ctx.restore();
+}
+
+function drawThroneRoom(S, s) {
+  const W = width, H = height, G = throneGeom(), t = S.clock;
+  ctx.save();
+  if (S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+  ctx.drawImage(reuThroneLayer(), 0, 0);
+  // the throne: vast, on a three-step dais
+  const fy = G.floorY;
+  for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? '#4a3a52' : '#56465e'; ctx.fillRect(G.tx - 30 + k * 10, fy - (k + 1) * 10, G.tw + 44 - k * 10, 10); }
+  const seatY = fy - G.dais - G.tw * 0.32;
+  ctx.fillStyle = '#7a5410'; ctx.fillRect(G.tx + G.tw * 0.18, G.ty, G.tw * 0.64, seatY - G.ty + 10);   // tall back
+  ctx.fillStyle = '#a01e2a'; ctx.fillRect(G.tx + G.tw * 0.24, G.ty + 26, G.tw * 0.52, seatY - G.ty - 20);
+  ctx.fillStyle = '#e8b33a';
+  ctx.beginPath(); ctx.moveTo(G.tx + G.tw * 0.14, G.ty + 4); ctx.lineTo(G.tx + G.tw * 0.5, G.ty - 46); ctx.lineTo(G.tx + G.tw * 0.86, G.ty + 4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d41f3a'; ctx.beginPath(); ctx.arc(G.tx + G.tw * 0.5, G.ty - 14, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8b33a'; ctx.fillRect(G.tx + G.tw * 0.08, seatY - 10, G.tw * 0.84, 14);   // arms and seat
+  ctx.fillRect(G.tx + G.tw * 0.04, seatY - 40, 14, 50); ctx.fillRect(G.tx + G.tw * 0.96 - 14, seatY - 40, 14, 50);
+  ctx.fillStyle = '#7a5410'; ctx.fillRect(G.tx + G.tw * 0.1, seatY + 4, G.tw * 0.8, fy - G.dais - seatY - 4);
+  const afraid = !!s.afraid || S.grow > 0;
+  drawCreon(G.tx + G.tw * 0.5, seatY - 6, 2.4, afraid, t);
+
+  // gold knights at attention along the hall; Threnody steps out of the line
+  const kSc = 2.6;
+  [G.knX - 14, G.knX + 24].forEach(x => drawThroneKnight(x, fy + 4, kSc, {}));
+  const thX = G.thStart + (G.thEnd - G.thStart) * S.knight;
+  const kneel = S.knight >= 1 && S.grow <= 0;
+  // Phaeton faces the throne, then turns to the knight to cast
+  const cast = s.act === 'spell' || s.act === 'grow' ? Math.max(0.2, S.spell) : 0;
+  drawPhaeton(G.phX, fy + 4, 3.0, cast, t, cast ? -1 : 1);
+
+  // the spell: a green sigil under the knight, runes circling, light from the staff
+  if (S.spell > 0 && S.grow < 1) {
+    const u = Math.min(1, S.spell), cx = thX, cy = fy + 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(125,255,176,' + (0.4 + 0.4 * u) + ')'; ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.28); ctx.rotate(t * 0.03);
+    [60, 44, 30].forEach((r, i) => { ctx.beginPath(); ctx.arc(0, 0, r * (0.6 + u * 0.4), 0, Math.PI * 2); ctx.stroke(); });
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44); ctx.lineTo(Math.cos(a + 2.7) * 44, Math.sin(a + 2.7) * 44); ctx.stroke(); }
+    ctx.restore();
+    ctx.font = 'bold 14px serif'; ctx.fillStyle = 'rgba(180,255,210,' + u + ')';
+    for (let k = 0; k < 8; k++) { const a = t * 0.04 + k / 8 * Math.PI * 2; ctx.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹ'[k], cx + Math.cos(a) * 50 - 4, cy - 50 + Math.sin(a) * 18); }
+    // the beam from the staff
+    const sx = G.phX - 7 * 3.0, sy = fy + 4 - 53 * 3.0;
+    const tx = cx, ty = fy - 40;
+    for (let k = 0; k < 3; k++) {
+      ctx.strokeStyle = 'rgba(160,255,200,' + (0.25 + 0.2 * Math.sin(t * 0.5 + k)) * u + ')'; ctx.lineWidth = 6 - k * 2;
+      ctx.beginPath(); ctx.moveTo(sx, sy);
+      for (let j = 1; j <= 8; j++) { const q = j / 8; ctx.lineTo(sx + (tx - sx) * q + (j < 8 ? (Math.random() - 0.5) * 10 : 0), sy + (ty - sy) * q + (j < 8 ? (Math.random() - 0.5) * 10 : 0)); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Threnody: kneels, convulses, then grows until he fills the hall
+  if (S.grow <= 0) {
+    const mad = s.mad || s.act === 'spell';
+    const jit = mad ? (Math.random() - 0.5) * 3 * Math.min(1, S.spell * 2) : 0;
+    drawThroneKnight(thX + jit, fy + 4, kSc, { kneel: kneel && !mad, heat: mad ? 0.25 + 0.2 * Math.sin(t * 0.4) : 0 });
+    if (mad) reuKnightGlow(thX + jit + 2.5 * kSc, fy + 4 - 38 * kSc, 0.6 + 0.4 * Math.sin(t * 0.3));
+  } else {
+    const u = S.grow, e = u * u;
+    const sc = kSc + e * (H * 0.95 / 50 - kSc);
+    const pulse = 1 + Math.sin(t * 0.7) * 0.04 * (1 - u);
+    ctx.save();
+    const gx = thX + (W * 0.42 - thX) * u + (Math.random() - 0.5) * 3 * (1 - u);
+    drawThroneKnight(gx, fy + 4, sc * pulse, { heat: 0.2 + 0.3 * Math.sin(t * 0.3), shield: false });
+    ctx.restore();
+    reuKnightGlow(gx + 2.5 * sc * pulse, fy + 4 - 38 * sc * pulse, 0.6 + u * 1.5);
+    // cracks spreading through the vault and the walls
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 2;
+    const n = Math.floor(u * 9);
+    for (let k = 0; k < n; k++) {
+      let x = hash2(k, 3) * W, y = 0;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let j = 0; j < 6; j++) { x += (hash2(k, j) - 0.5) * 40; y += 20 + hash2(j, k) * 20; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  }
+  S.rubble.forEach(b => { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = '#3a3040'; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); ctx.restore(); });
+  ctx.restore();
+
+  if (s.say) drawCathDialogue(s, S);
+  if (S.grow > 0.85) { ctx.fillStyle = 'rgba(200,255,225,' + (S.grow - 0.85) / 0.15 + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S.cut > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.cut + ')'; ctx.fillRect(0, 0, W, H); }
+}
+// Phaeton's green witchfire pouring out of the knight's visor
+function reuKnightGlow(x, y, a) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const r = 30 + a * 30;
+  const gl = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gl.addColorStop(0, 'rgba(160,255,200,' + Math.min(0.8, 0.5 * a) + ')'); gl.addColorStop(1, 'rgba(125,255,176,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+</script>
+<script>
+// colossus.js — Threnody the colossus, the fight after the reunion (reunion.js). State PLAYING with `colossus` set.
+// Phaeton's spell made the gold knight Threnody a giant of gold armor with green witchfire behind his visor. He
+// holds the right of the screen, stepping slowly back over the castle as the world scrolls (COL_SCROLL), and
+// fights with:
+//   thrust: his greatsword raised, a dashed line of light tracking Cyndraxx, then locked (COL_THRUST_LOCK), and
+//           the blade driven along it (dodge off the line);
+//   slam:   the sword lifted overhead and brought down in front of him: a shockwave rolls along the ground and
+//           rubble falls from the sky where markers flicker at the top of the screen;
+//   bash:   his shield hurled out on his stretching arm at a ring that follows Cyndraxx, then locks;
+//   guard:  the shield raised before his helm; fire clangs off it.
+// Fire to the visor (his eyes) does COL_HEAD_DMG, anywhere else on the armor COL_BODY_DMG. Touching him, the blade,
+// the shield, the shockwave or rubble costs a heart; the ground costs a heart, the top of the screen only stops him.
+// Sarai rides on Cyndraxx's back the whole fight (saraiWithHim, no invincibility) and calls out advice
+// (showKhaleesiBanner). Checkpoints at COL_CHECKPOINTS (HP); RESTART after a game over calls startColossus(false,
+// true). At 0 HP the ending (state 'COLOSSUS', colEndSteps()): he falls to his knees, the witchfire pours out,
+// the giant armor breaks apart around Threnody, his last words, then the VICTORY celebration.
+// Save-code level character COL_CODE "G". Drawing: render-colossus.js.
+
+const COL_HP = 100;
+const COL_HEAD_DMG = 0.15;           // per flame on the visor
+const COL_BODY_DMG = 0.03;           // per flame on the armor
+const COL_SCROLL = 1.2;
+const COL_SWORD_L = 40;              // blade length, in colossus units (colU() px each)
+const COL_ARM_L = 34;                // how far his arms reach from the shoulder (witchfire lets them stretch)
+const COL_THRUST_WIND = 62, COL_THRUST_LOCK = 22, COL_THRUST_GO = 9, COL_THRUST_HOLD = 16, COL_THRUST_BACK = 22;
+const COL_SLAM_WIND = 58, COL_SLAM_GO = 9, COL_SLAM_HOLD = 30;
+const COL_BASH_WIND = 46, COL_BASH_LOCK = 18, COL_BASH_GO = 12, COL_BASH_HOLD = 10, COL_BASH_BACK = 24;
+const COL_GUARD = 150;
+const COL_CHECKPOINTS = [66, 33];
+const COL_PTS_HEAD = 4, COL_PTS_KILL = 2000;
+const COL_CODE = 16;                 // save-code level character "G"
+const COL_TITLE = ['THRENODY THE COLOSSUS', 'Phaeton\'s champion'];
+const COL_LINES = {
+  start: 'His eyes, Cyndraxx! The witchfire burns behind his visor. Burn it!',
+  thrust: 'Watch the blade! Get off that line of light!',
+  slam: 'The ground is shaking! Stay high and watch the sky!',
+  bash: 'His shield! Get away from the ring!',
+  guard: 'He is hiding behind his shield. Wait for him to lower it!',
+  armor: 'His armor is too thick there. Aim for his eyes!',
+  plea: 'Dragon... I can hear him in my head... End this. Please.',
+  pity: 'He is suffering, Cyndraxx. Finish it. Set him free.',
+  e1: 'Thank you, dragon. Tell my king... I kept my oath.',
+  e2: 'Rest now, brave knight. It was Phaeton who did this to you, not Cyndraxx.',
+  e3: 'Phaeton. I will remember that name.'
+};
+
+let colossus = null;
+let colCheckpoint = null;
+
+function colView() { return !!colossus && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'COLOSSUS'); }
+function resetColossus() { colossus = null; }
+function colCinematic() { return state === 'COLOSSUS'; }
+function colMusicOn() { return !!colossus && (state === 'PLAYING' || state === 'COLOSSUS'); }
+function colFloorY() { return height - groundHeight; }
+// one colossus unit in px: he stands about 100 units tall
+function colU() { return Math.max(3, Math.min((colFloorY() - 30) * 0.78 / 100, width / 78)); }
+function colX() { const C = colossus; return width - 13 * colU() + (C ? C.step : 0); }
+// local (units, feet at 0, facing left) to screen, and back
+function colToScreen(lx, ly) { const u = colU(); return { x: colX() + lx * u, y: colFloorY() + ly * u }; }
+function colToLocal(x, y) { const u = colU(); return { x: (x - colX()) / u, y: (y - colFloorY()) / u }; }
+// his body, in units: rectangles plus the head circle
+const COL_BODY = [
+  { x: -10, y: -40, w: 9, h: 40 }, { x: 1, y: -40, w: 9, h: 40 },      // legs
+  { x: -13, y: -72, w: 26, h: 34 },                                    // cuirass and tassets
+  { x: -18, y: -78, w: 11, h: 11 }, { x: 7, y: -78, w: 11, h: 11 }     // pauldrons
+];
+function colHead() { return { x: -1, y: -84, r: 8 }; }
+function colShoulder(front) { return front ? { x: -13, y: -71 } : { x: 12, y: -71 }; }
+
+function startColossus(intro, resume) {
+  if (!resume) colCheckpoint = null;
+  resetReunion();
+  clearLevelExtras();
+  obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
+  trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = []; flames = [];
+  particles = []; floatingTexts = []; blackDebris = [];
+  if (bossState) bossState.active = false;
+  khaleesiMounted = false;
+  khaleesiBannerTimer = 0;
+  saraiWithHim = true;             // she rides him for the whole fight, with no invincibility
+  currentLevel = 5;
+  levelTimerSeconds = 0;
+  lives = maxLives;                // every heart refilled for the fight
+  isHoldingAction = false;
+  holdTimer = 0;
+  colossus = {
+    t: 0, fightT: 0, hp: COL_HP, scroll: 0, step: 0, stepPh: 0, title: intro ? 0 : 200, fade: intro ? 40 : 30,
+    atk: null, cool: 150, last: '', flash: 0, heat: 0, shake: 0, clangCool: 0, said: {}, say: null, cpFlash: 0,
+    waves: [], rubble: [], dust: [], scorch: [],
+    // the ending (state 'COLOSSUS')
+    steps: null, i: 0, st: 0, typed: 0, clock: 0, buttons: null, kneel: 0, broken: 0, pieces: []
+  };
+  if (resume && colCheckpoint) { colossus.hp = colCheckpoint.hp; colossus.cpFlash = 150; colossus.said.start = true; }
+  dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
+  dragon.y = height * 0.36; dragon.velocity = 0; dragon.wingState = 1;
+  invulnerableTimer = 60;
+  state = 'PLAYING';
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+  setTimeout(() => { if (colossus && !colossus.said.start && state === 'PLAYING') { colossus.said.start = true; showKhaleesiBanner(COL_LINES.start, 300); } }, intro ? 1800 : 3600);
+}
+
+function colSayOnce(key, text, dur) {
+  const C = colossus;
+  if (C.said[key]) return;
+  C.said[key] = true;
+  showKhaleesiBanner(text, dur || 240);
+}
+// Threnody speaking through the witchfire: a bubble with his portrait (render-colossus.js)
+function colThrenSay(text, dur) { colossus.say = { text: text, t: 0, dur: dur || 300 }; }
+
+function colCheckCheckpoint() {
+  const C = colossus;
+  const reached = COL_CHECKPOINTS.filter(c => C.hp <= c && C.hp > 0);
+  if (!reached.length) return;
+  const c = Math.min.apply(null, reached);
+  if (colCheckpoint && colCheckpoint.hp <= c) return;
+  colCheckpoint = { hp: c };
+  C.cpFlash = 150;
+  sound.magicShimmer(0.6, 0.2);
+}
+
+// slower and more deliberate at full strength, quicker as he weakens
+function colPace() { return 1 - 0.35 * (1 - colossus.hp / COL_HP); }
+
+function colPickAttack() {
+  const C = colossus;
+  const bag = ['thrust', 'thrust', 'slam', 'bash', 'guard'].filter(a => a !== C.last);
+  const kind = bag[Math.floor(Math.random() * bag.length)];
+  C.last = kind;
+  const pace = colPace();
+  C.atk = { kind: kind, t: 0, pace: pace, tx: dragon.x, ty: dragon.y, locked: false, hitDone: false };
+  if (kind === 'thrust') { sound.swordRing(); }
+  else if (kind === 'slam') {
+    sound.stoneGrind();
+    const n = 3 + Math.round((1 - pace) * 6);
+    const span = colX() - 20 * colU() - 30;
+    for (let i = 0; i < n; i++) C.rubble.push({ x: 20 + Math.random() * span, y: -24, vy: 0, warn: Math.round(COL_SLAM_WIND * pace) + 10 + i * 6, r: 11 + Math.random() * 7, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.2, land: false });
+  }
+  else if (kind === 'bash') { sound.knightHit(); }
+  else if (kind === 'guard') { sound.knightHit(); }
+  colSayOnce(kind, COL_LINES[kind]);
+}
+
+// ---- the pose: where his hands, sword and shield are this frame (units) ----
+function colPose() {
+  const C = colossus, A = C.atk, u = colU();
+  const sF = colShoulder(true), sB = colShoulder(false);
+  const P = { hand: { x: -16, y: -46 }, swordA: -Math.PI * 0.62, sword: true, shield: { x: -3, y: -56 }, shieldR: 13, swordHot: false,
+    shieldHot: false, lean: 0, glint: 0 };
+  if (C.kneel > 0) return P;
+  if (!A) return P;
+  const toLocal = (x, y) => colToLocal(x, y);
+  if (A.kind === 'thrust') {
+    const W = A.w, t = A.t;
+    const tgt = toLocal(A.tx, A.ty);
+    const d = Math.hypot(tgt.x - sF.x, tgt.y - sF.y) || 1;
+    const dx = (tgt.x - sF.x) / d, dy = (tgt.y - sF.y) / d;
+    if (t < W) {
+      // sword raised straight up, a glint at its tip
+      P.hand = { x: sF.x + 2, y: sF.y - 18 }; P.swordA = -Math.PI / 2 - 0.08; P.glint = t / W; P.lean = -0.04;
+    } else {
+      const k = t - W, go = A.go, hold = A.hold;
+      let ext;
+      if (k < go) ext = k / go;
+      else if (k < go + hold) ext = 1;
+      else ext = Math.max(0, 1 - (k - go - hold) / COL_THRUST_BACK);
+      const reach = -4 + ext * COL_ARM_L;
+      P.hand = { x: sF.x + dx * reach, y: sF.y + dy * reach };
+      P.swordA = Math.atan2(dy, dx);
+      P.swordHot = k >= 2 && k < go + hold;
+      P.lean = -0.08 * ext;
+    }
+  } else if (A.kind === 'slam') {
+    const W = A.w, t = A.t;
+    if (t < W) { const k = Math.min(1, t / 20); P.hand = { x: sF.x + 4 * k, y: sF.y - 26 * k }; P.swordA = -Math.PI / 2 - 0.25 * k; P.glint = t / W; P.lean = 0.05 * k; }
+    else {
+      const k = Math.min(1, (t - W) / COL_SLAM_GO);
+      const a0 = -Math.PI / 2 - 0.25, a1 = Math.PI * 0.62;          // from overhead, down in front of him
+      P.swordA = a0 + (a1 - a0) * k * k;
+      P.hand = { x: sF.x - 6 - 10 * k, y: sF.y - 26 + 56 * k };
+      P.swordHot = k > 0.2 && t - W < COL_SLAM_GO + 4;
+      P.lean = -0.12 * k;
+    }
+  } else if (A.kind === 'bash') {
+    const W = A.w, t = A.t;
+    const tgt = toLocal(A.tx, A.ty);
+    if (t < W) { P.shield = { x: sB.x + 6, y: -60 }; P.lean = 0.05; }
+    else {
+      const k = t - W;
+      let e;
+      if (k < COL_BASH_GO) e = k / COL_BASH_GO;
+      else if (k < COL_BASH_GO + COL_BASH_HOLD) e = 1;
+      else e = Math.max(0, 1 - (k - COL_BASH_GO - COL_BASH_HOLD) / COL_BASH_BACK);
+      const from = { x: -3, y: -56 };
+      P.shield = { x: from.x + (tgt.x - from.x) * e, y: from.y + (tgt.y - from.y) * e };
+      P.shieldHot = e > 0.35 && k < COL_BASH_GO + COL_BASH_HOLD;
+      P.lean = -0.06 * e;
+    }
+  } else if (A.kind === 'guard') {
+    const k = Math.min(1, A.t / 14, (COL_GUARD - A.t) / 14);
+    P.shield = { x: -3 - 6 * k, y: -56 - 28 * k };
+  }
+  return P;
+}
+function colSwordTip(P) { return { x: P.hand.x + Math.cos(P.swordA) * COL_SWORD_L, y: P.hand.y + Math.sin(P.swordA) * COL_SWORD_L }; }
+function colGuarding(P) { return !!colossus.atk && colossus.atk.kind === 'guard' && P.shield.y < -76; }
+
+function distToSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+  const k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+  return Math.hypot(px - ax - dx * k, py - ay - dy * k);
+}
+
+function colHitDragon(fromX) {
+  if (invulnerableTimer > 0) return false;
+  triggerHit();
+  dragon.vx += (fromX !== undefined && fromX < dragon.x) ? 5 : -7;
+  for (let i = 0; i < 10; i++) particles.push({ x: dragon.x, y: dragon.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 2 + Math.random() * 3, life: 20 + Math.random() * 15, color: i % 2 ? '#fff1a8' : '#c0182c' });
+  return true;
+}
+
+function updateColossus() {
+  const C = colossus;
+  C.t++; C.fightT++;
+  if (C.fade > 0) C.fade--;
+  if (C.title > 0) C.title--;
+  if (C.flash > 0) C.flash--;
+  if (C.cpFlash > 0) C.cpFlash--;
+  if (C.clangCool > 0) C.clangCool--;
+  if (C.shake > 0) C.shake *= 0.86;
+  C.heat = Math.max(0, C.heat - 0.004);
+  if (C.say && ++C.say.t >= C.say.dur) C.say = null;
+  if (C.fightT === 30 && C.title <= 0 && !C.said.title) { C.said.title = true; C.title = 200; }
+  levelTimerSeconds = C.fightT / 60;
+  if (C.t % 20 === 0) updateLevelBadgeUI();
+  colCheckCheckpoint();
+
+  // the world scrolls slowly; he steps back with it, heavy footfalls
+  C.scroll += COL_SCROLL;
+  backgroundParallaxX += 0.4 * COL_SCROLL / 2.5;
+  C.stepPh += 0.035;
+  C.step = Math.sin(C.stepPh) * 4;
+  if (Math.floor((C.stepPh - 0.035) / Math.PI) !== Math.floor(C.stepPh / Math.PI)) C.shake = Math.max(C.shake, 3);   // a footfall
+
+  // flight (same as the main game)
+  dragon.velocity += dragon.gravity;
+  dragon.y += dragon.velocity;
+  if (isHoldingAction) {
+    holdTimer++;
+    if (holdTimer > 4 && holdTimer < 45) {
+      dragon.vx += 0.95;
+      dragon.wingState = 0.8;
+      sound.whoosh();
+    }
+  }
+  dragon.x += dragon.vx;
+  dragon.vx *= 0.90;
+  const thirty = width * 0.30;
+  if (dragon.x > dragon.baseX) {
+    let back = 1.2;
+    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    dragon.x = Math.max(dragon.baseX, dragon.x - back);
+  }
+  dragon.x = Math.max(dragon.size / 2, dragon.x);
+  const gY = colFloorY();
+  if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y + dragon.size / 2 >= gY) {
+    if (invulnerableTimer <= 0) {
+      triggerHit();
+      if (state !== 'PLAYING' && state !== 'GAMEOVER') return;
+      if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; }
+    } else {
+      dragon.y = Math.min(gY - dragon.size / 2 - 1, dragon.y);
+      if (dragon.velocity > 0) dragon.velocity = 0;
+    }
+  }
+  if (state !== 'PLAYING') return;
+
+  // attacks
+  if (!C.atk) {
+    if (--C.cool <= 0 && C.fightT > 90) colPickAttack();
+  } else {
+    const A = C.atk;
+    A.t++;
+    A.w = Math.round((A.kind === 'thrust' ? COL_THRUST_WIND : A.kind === 'slam' ? COL_SLAM_WIND : A.kind === 'bash' ? COL_BASH_WIND : 0) * A.pace);
+    A.go = COL_THRUST_GO; A.hold = COL_THRUST_HOLD;
+    const lockAt = A.kind === 'thrust' ? A.w - COL_THRUST_LOCK : A.kind === 'bash' ? A.w - COL_BASH_LOCK : 0;
+    if ((A.kind === 'thrust' || A.kind === 'bash') && A.t < lockAt) { A.tx += (dragon.x - A.tx) * 0.25; A.ty += (dragon.y - A.ty) * 0.25; }
+    if ((A.kind === 'thrust' || A.kind === 'bash') && A.t === lockAt) { A.locked = true; sound.magicShimmer(0.3, 0.15); }
+    if (A.kind === 'thrust' && A.t === A.w + 1) { sound.swordSwing(); C.shake = Math.max(C.shake, 3); }
+    if (A.kind === 'bash' && A.t === A.w + 1) sound.whoosh();
+    if (A.kind === 'slam' && A.t === A.w + COL_SLAM_GO) colSlamImpact();
+    const end = A.kind === 'thrust' ? A.w + COL_THRUST_GO + COL_THRUST_HOLD + COL_THRUST_BACK
+      : A.kind === 'slam' ? A.w + COL_SLAM_GO + COL_SLAM_HOLD
+      : A.kind === 'bash' ? A.w + COL_BASH_GO + COL_BASH_HOLD + COL_BASH_BACK : COL_GUARD;
+    if (A.t >= end) { C.atk = null; C.cool = Math.round((70 + Math.random() * 50) * A.pace); }
+  }
+
+  // what can hurt him: the blade, the shield, his body
+  const P = colPose(), u = colU();
+  const dl = colToLocal(dragon.x, dragon.y), dr = (dragon.size / 2 - 6) / u;
+  if (P.swordHot) {
+    const tip = colSwordTip(P);
+    if (distToSeg(dl.x, dl.y, P.hand.x, P.hand.y, tip.x, tip.y) < dr + 1.2) colHitDragon(colX());
+  }
+  if (P.shieldHot && Math.hypot(dl.x - P.shield.x, dl.y - P.shield.y) < P.shieldR * 0.85 + dr) { if (colHitDragon(colX())) { sound.knightHit(); C.shake = 6; } }
+  const H = colHead();
+  const touching = COL_BODY.some(r => dl.x + dr > r.x && dl.x - dr < r.x + r.w && dl.y + dr > r.y && dl.y - dr < r.y + r.h) || Math.hypot(dl.x - H.x, dl.y - H.y) < H.r + dr;
+  if (touching) { colHitDragon(colX()); dragon.x = Math.min(dragon.x, colX() - 22 * u); }
+  if (state !== 'PLAYING') return;
+
+  colUpdateHazards();
+  if (state !== 'PLAYING') return;
+  colFlames(P);
+
+  if (C.hp <= 50 && !C.said.plea) { C.said.plea = true; colThrenSay(COL_LINES.plea, 320); }
+  if (C.hp <= 20 && !C.said.pity) { C.said.pity = true; showKhaleesiBanner(COL_LINES.pity, 260); }
+  if (C.hp <= 0) colBeginEnd();
+}
+
+function colSlamImpact() {
+  const C = colossus, P = colPose(), tip = colToScreen(colSwordTip(P).x, colSwordTip(P).y);
+  const gY = colFloorY();
+  C.shake = 14;
+  sound.collapseBoom();
+  C.waves.push({ x: Math.min(tip.x, colX() - 20 * colU()), h: 70 + (1 - colossus.atk.pace) * 50, v: 6 + (1 - colossus.atk.pace) * 3, life: 0 });
+  for (let i = 0; i < 26; i++) C.dust.push({ x: tip.x + (Math.random() - 0.5) * 60, y: gY - Math.random() * 10, vx: (Math.random() - 0.5) * 5, vy: -1 - Math.random() * 4, life: 40 + Math.random() * 30, s: 4 + Math.random() * 8 });
+}
+
+function colUpdateHazards() {
+  const C = colossus, gY = colFloorY();
+  C.waves.forEach(w => {
+    w.x -= w.v; w.life++;
+    if (Math.abs(dragon.x - w.x) < 24 && dragon.y + dragon.size / 2 - 8 > gY - w.h) colHitDragon(w.x + 40);
+    if (w.life % 3 === 0) C.dust.push({ x: w.x + Math.random() * 20, y: gY - 4, vx: 1 + Math.random(), vy: -1 - Math.random() * 3, life: 30, s: 4 + Math.random() * 6 });
+  });
+  C.waves = C.waves.filter(w => w.x > -40);
+  C.rubble.forEach(b => {
+    if (b.warn > 0) { b.warn--; return; }
+    b.vy += 0.45; b.y += b.vy; b.rot += b.spin;
+    if (!b.land && Math.hypot(dragon.x - b.x, dragon.y - b.y) < b.r + dragon.size / 2 - 8) { colHitDragon(b.x); b.land = true; b.y = gY + 99; }
+    if (b.y + b.r >= gY && !b.land) {
+      b.land = true;
+      for (let i = 0; i < 8; i++) C.dust.push({ x: b.x, y: gY - 4, vx: (Math.random() - 0.5) * 4, vy: -1 - Math.random() * 3, life: 30, s: 3 + Math.random() * 5 });
+      if (Math.random() < 0.5) sound.knightHit();
+    }
+  });
+  C.rubble = C.rubble.filter(b => !b.land);
+  C.dust.forEach(d => { d.x += d.vx - COL_SCROLL; d.y += d.vy; d.vy *= 0.95; d.life--; });
+  C.dust = C.dust.filter(d => d.life > 0);
+}
+
+// his fire: the visor takes real damage, the armor very little, the raised shield none
+function colFlames(P) {
+  const C = colossus, u = colU(), H = colHead();
+  let armorHits = 0;
+  flames.forEach(f => {
+    if (f.life <= 0 || f.hitCol) return;
+    const l = colToLocal(f.x, f.y);
+    const fr = 3 / u;
+    if (Math.hypot(l.x - P.shield.x, l.y - P.shield.y) < P.shieldR) {
+      f.life = 0; f.hitCol = true;
+      if (C.clangCool <= 0) { sound.knightHit(); C.clangCool = 12; }
+      shieldBlockSpark(f.x, f.y);
+      return;
+    }
+    if (Math.hypot(l.x - H.x, l.y - H.y) < H.r + fr) {
+      f.life = 0; f.hitCol = true;
+      C.hp = Math.max(0, C.hp - COL_HEAD_DMG);
+      C.flash = Math.max(C.flash, 4);
+      addScore(COL_PTS_HEAD);
+      for (let p = 0; p < 4; p++) particles.push({ x: f.x, y: f.y, vx: 1 + Math.random() * 3, vy: (Math.random() - 0.5) * 4, size: 2 + Math.random() * 3, life: 14 + Math.random() * 8, color: Math.random() < 0.5 ? '#b8ffd8' : '#f1c40f' });
+      return;
+    }
+    if (COL_BODY.some(r => l.x > r.x - fr && l.x < r.x + r.w + fr && l.y > r.y - fr && l.y < r.y + r.h + fr)) {
+      f.life = 0; f.hitCol = true;
+      C.hp = Math.max(0, C.hp - COL_BODY_DMG);
+      C.heat = Math.min(1, C.heat + 0.01);
+      armorHits++;
+      if (C.clangCool <= 0) { sound.knightHit(); C.clangCool = 18; }
+      if (Math.random() < 0.4) shieldBlockSpark(f.x, f.y);
+    }
+  });
+  if (armorHits) { C.armorHits = (C.armorHits || 0) + armorHits; if (C.armorHits > 60) colSayOnce('armor', COL_LINES.armor, 240); }
+}
+
+// ---- the ending (state 'COLOSSUS') ----
+function colEndSteps() {
+  return [
+    { act: 'kneel', frames: 170, noSkip: true },
+    { act: 'break', frames: 170, noSkip: true },
+    { say: 'THREN', text: COL_LINES.e1 },
+    { say: 'SARAI', text: COL_LINES.e2 },
+    { say: 'THINK', text: COL_LINES.e3 },
+    { act: 'end', frames: 60, noSkip: true }
+  ];
+}
+function colBeginEnd() {
+  const C = colossus;
+  state = 'COLOSSUS';
+  colCheckpoint = null;
+  C.atk = null; C.waves = []; C.rubble = [];
+  flames = [];
+  isHoldingAction = false;
+  invulnerableTimer = 0;
+  khaleesiBannerTimer = 0;
+  C.say = null;
+  const r = addScore(COL_PTS_KILL);
+  floatingTexts.push({ x: width * 0.3, y: height * 0.3, text: 'COLOSSUS FELLED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.6 });
+  sound.powerup();
+  C.steps = colEndSteps(); C.i = 0; C.st = 0; C.typed = 0; C.clock = 0;
+  C.shake = 10;
+  sound.collapseBoom();
+}
+function colStep() { const C = colossus; return C && C.steps ? C.steps[C.i] : null; }
+function colNext() {
+  const C = colossus;
+  C.i++; C.st = 0; C.typed = 0;
+  const s = colStep();
+  if (!s) return;
+  if (s.act === 'break') { sound.towerDestroy(); sound.glassShatter(); colBreakArmor(); }
+  if (s.act === 'end') { /* fade, then the celebration */ }
+}
+function colBreakArmor() {
+  const C = colossus, u = colU();
+  // the giant plates fly apart; Threnody, a man again, lies among them
+  COL_BODY.concat([{ x: -6, y: -90, w: 12, h: 14 }, { x: -12, y: -56, w: 24, h: 16 }]).forEach(r => {
+    for (let k = 0; k < 3; k++) {
+      const s = colToScreen(r.x + Math.random() * r.w, r.y + C.kneel * 30 + Math.random() * r.h);
+      C.pieces.push({ x: s.x, y: s.y, vx: (Math.random() - 0.7) * 6, vy: -3 - Math.random() * 5, w: r.w * u * (0.3 + Math.random() * 0.3), h: r.h * u * (0.15 + Math.random() * 0.2), rot: 0, spin: (Math.random() - 0.5) * 0.2, rest: false });
+    }
+  });
+}
+function updateColossusEnd() {
+  const C = colossus, s = colStep();
+  if (!s) return;
+  C.st++; C.clock++; C.t++;
+  if (C.shake > 0) C.shake *= 0.9;
+  if (C.flash > 0) C.flash--;
+  if (s.say) C.typed = Math.min(s.text.length, C.typed + 0.9);
+  const gY = colFloorY();
+  // Cyndraxx and Sarai hover, watching
+  dragon.velocity = 0;
+  dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.03;
+  dragon.y += (height * 0.36 + Math.sin(C.clock * 0.05) * 8 - dragon.y) * 0.05;
+  if (C.clock % 22 === 0) { dragon.wingState = 1; }
+  if (s.act === 'kneel') {
+    C.kneel = Math.min(1, C.st / 120);
+    if (C.st === 60 || C.st === 120) { C.shake = 10; sound.collapseBoom(); }
+    if (C.st % 3 === 0) C.dust.push({ x: colX() + (Math.random() - 0.5) * 40 * colU(), y: gY - Math.random() * 6, vx: (Math.random() - 0.5) * 3, vy: -0.5 - Math.random() * 2, life: 50, s: 5 + Math.random() * 8 });
+  }
+  if (s.act === 'break') C.broken = Math.min(1, C.st / 40);
+  C.pieces.forEach(p => {
+    if (p.rest) return;
+    p.vy += 0.35; p.x += p.vx; p.y += p.vy; p.rot += p.spin;
+    if (p.y + p.h / 2 > gY) { p.y = gY - p.h / 2; p.vy *= -0.25; p.vx *= 0.6; p.spin *= 0.5; if (Math.abs(p.vy) < 0.8) p.rest = true; }
+  });
+  C.dust.forEach(d => { d.x += d.vx; d.y += d.vy; d.vy *= 0.95; d.life--; });
+  C.dust = C.dust.filter(d => d.life > 0);
+  if (s.frames && C.st >= s.frames) {
+    if (s.act === 'end') { colFinish(); return; }
+    colNext();
+  }
+}
+function colossusTap() {
+  const C = colossus, s = colStep();
+  if (!C || !s) return;
+  if (s.say) {
+    if (C.typed < s.text.length) { C.typed = s.text.length; return; }
+    colNext();
+    return;
+  }
+}
+function colFinish() {
+  resetColossus();
+  startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+}
+</script>
+<script>
+// render-colossus.js — drawing for colossus.js: the castle at dusk scrolling past, Threnody the colossus (gold
+// plate, white plume, green witchfire in his visor and the rune Phaeton burned into his cuirass), his greatsword
+// and shield, the warnings (the dashed line of a thrust, the ring of a bash, the cracked ground and the rubble
+// markers of a slam), shockwaves, rubble and dust, his life bar on the ground strip, his voice in a bubble, the
+// ending (kneeling, the armor breaking apart around the man), and reuDrawBurst() for reunion.js (the colossus
+// breaking out of the keep). Classic script: shares global scope with the other src/js/*.js files.
+
+const COL_GREEN = '125,255,176';
+
+// the figure, in colossus units (feet at 0, facing left), drawn at screen (x, footY) with u px per unit.
+// P: pose from colPose(); o: { heat, flash, kneel, step, rise, t }
+function drawColossusFigure(x, footY, u, P, o) {
+  const heat = o.heat || 0, kneel = o.kneel || 0, t = o.t || 0;
+  const gold = lerpColor('#f4c430', '#ff7a30', heat * 0.7);
+  const dark = lerpColor('#a87a10', '#9e3a0e', heat * 0.7);
+  const light = lerpColor('#fff1a8', '#ffd2a0', heat * 0.7);
+  const out = '#2a1c05';
+  const sp = o.step || 0;
+  const flashOn = (o.flash || 0) > 0;
+  ctx.save();
+  ctx.translate(x, footY + (o.rise || 0) * u);
+  ctx.scale(u, u);
+  const box = (bx, by, bw, bh, col, ol) => { ctx.fillStyle = out; ctx.fillRect(bx - (ol || 1), by - (ol || 1), bw + (ol || 1) * 2, bh + (ol || 1) * 2); ctx.fillStyle = col; ctx.fillRect(bx, by, bw, bh); };
+
+  // legs: greaves, knee cops, sabatons (folded when he kneels)
+  const legH = 40 - kneel * 22;
+  const lift = Math.max(0, Math.sin(sp)) * 2 * (1 - kneel);
+  const drawLeg = (lx, col, liftY) => {
+    box(lx, -legH - liftY, 9, legH - 3, col);
+    ctx.fillStyle = light; ctx.fillRect(lx + 2, -legH - liftY + 2, 2, legH - 8);
+    box(lx - 1, -legH * 0.55 - liftY, 11, 6, light);
+    box(lx - 4, -4 - liftY, 14, 4, dark);
+  };
+  drawLeg(1, dark, kneel ? 0 : lift);
+  drawLeg(-10, gold, kneel ? 0 : Math.max(0, -Math.sin(sp)) * 2);
+
+  ctx.translate(0, kneel * 22);
+  ctx.rotate(-(P.lean || 0) - kneel * 0.12);
+  // the far arm, reaching to the shield
+  const sB = colShoulder(false);
+  ctx.strokeStyle = out; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(sB.x, sB.y + 2); ctx.lineTo(P.shield.x + 4, P.shield.y); ctx.stroke();
+  ctx.strokeStyle = dark; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(sB.x, sB.y + 2); ctx.lineTo(P.shield.x + 4, P.shield.y); ctx.stroke();
+
+  // tassets and cuirass with the rune of the spell
+  box(-14, -44, 28, 8, dark);
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = gold; ctx.fillRect(-13 + i * 7, -43, 6, 6); }
+  box(-13, -72, 26, 30, gold);
+  ctx.fillStyle = dark; ctx.fillRect(-13, -72, 6, 30); ctx.fillRect(-13, -45, 26, 3);
+  ctx.fillStyle = light; ctx.fillRect(4, -70, 4, 14);
+  ctx.strokeStyle = dark; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(-8, -66); ctx.lineTo(0, -58); ctx.lineTo(8, -66); ctx.stroke();
+  const pulse = 0.55 + 0.35 * Math.sin(t * 0.08);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(' + COL_GREEN + ',' + pulse * (1 - (o.broken || 0)) + ')'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(0, -55, 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -62); ctx.lineTo(0, -48); ctx.moveTo(-5, -55); ctx.lineTo(5, -55); ctx.moveTo(-3.5, -58.5); ctx.lineTo(3.5, -51.5); ctx.stroke();
+  // seams of witchfire between the plates
+  ctx.strokeStyle = 'rgba(' + COL_GREEN + ',' + 0.35 * pulse + ')'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(-13, -44); ctx.lineTo(13, -44); ctx.moveTo(-10, -72); ctx.lineTo(10, -72); ctx.stroke();
+  ctx.restore();
+
+  // pauldrons
+  [[-18, '#'], [7, '#']].forEach(([px], i) => {
+    ctx.fillStyle = out; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(px - 1, -79, 13, 13, 4); else ctx.rect(px - 1, -79, 13, 13); ctx.fill();
+    ctx.fillStyle = i ? dark : light; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(px, -78, 11, 11, 4); else ctx.rect(px, -78, 11, 11); ctx.fill();
+    ctx.fillStyle = gold; ctx.fillRect(px + 1, -72, 9, 2);
+  });
+
+  // the helm: a closed great helm with a visor slit and a white plume streaming back
+  const wave = Math.sin(t * 0.07) * 1.5;
+  ctx.fillStyle = '#f2f2f2';
+  ctx.beginPath(); ctx.moveTo(-2, -93); ctx.quadraticCurveTo(6, -104, 18 + wave, -98); ctx.quadraticCurveTo(10, -97, 4, -91); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d8d8d8';
+  ctx.beginPath(); ctx.moveTo(2, -93); ctx.quadraticCurveTo(10, -99, 20 + wave, -94); ctx.quadraticCurveTo(10, -94, 4, -91); ctx.closePath(); ctx.fill();
+  box(-8, -93, 15, 18, gold);
+  ctx.fillStyle = dark; ctx.fillRect(-8, -93, 4, 18);
+  ctx.fillStyle = light; ctx.fillRect(2, -91, 2, 8);
+  ctx.fillStyle = '#120c02'; ctx.fillRect(-8, -86, 11, 2.4); ctx.fillRect(-5, -83.6, 2, 5);
+  for (let i = 0; i < 3; i++) ctx.fillRect(-7 + i * 3, -80, 1.2, 1.2);
+  // the eyes: witchfire behind the visor (white-hot when burned)
+  const eye = (1 - (o.broken || 0)) * (kneel > 0.5 ? Math.max(0, 1 - (kneel - 0.5) * 1.5) : 1);
+  if (eye > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const ex = -3, ey = -84.8;
+    const gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, 10);
+    gl.addColorStop(0, flashOn ? 'rgba(255,255,255,0.95)' : 'rgba(' + COL_GREEN + ',' + 0.8 * eye + ')');
+    gl.addColorStop(1, 'rgba(' + COL_GREEN + ',0)');
+    ctx.fillStyle = gl; ctx.fillRect(ex - 10, ey - 10, 20, 20);
+    ctx.fillStyle = flashOn ? '#ffffff' : 'rgba(210,255,230,' + eye + ')';
+    ctx.fillRect(-7, -85.6, 3, 1.4); ctx.fillRect(-2.5, -85.6, 3, 1.4);
+    ctx.restore();
+  }
+
+  // the shield: a great kite shield with a red boss and a gold cross
+  ctx.save();
+  ctx.translate(P.shield.x, P.shield.y);
+  const guard = P.shield.y < -76;
+  ctx.rotate(guard ? -0.1 : 0.05);
+  const S = 13;
+  const shape = () => { ctx.beginPath(); ctx.moveTo(-S * 0.75, -S); ctx.lineTo(S * 0.75, -S); ctx.lineTo(S * 0.75, S * 0.15); ctx.quadraticCurveTo(S * 0.65, S * 0.85, 0, S * 1.3); ctx.quadraticCurveTo(-S * 0.65, S * 0.85, -S * 0.75, S * 0.15); ctx.closePath(); };
+  shape(); ctx.lineWidth = 2.4; ctx.strokeStyle = out; ctx.stroke();
+  ctx.fillStyle = gold; ctx.fill();
+  ctx.fillStyle = dark; ctx.fillRect(-S * 0.75, -S, S * 0.3, S * 1.1);
+  ctx.fillStyle = light; ctx.fillRect(-0.6, -S + 1, 1.2, S * 2.2); ctx.fillRect(-S * 0.65, -1.5, S * 1.3, 1.2);
+  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(0, -1, 2.8, 0, Math.PI * 2); ctx.fill();
+  if (P.shieldHot) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + COL_GREEN + ',0.25)'; shape(); ctx.fill(); }
+  ctx.restore();
+
+  // the sword arm and the greatsword
+  if (P.sword) {
+    const sF = colShoulder(true), h = P.hand;
+    const mx = (sF.x + h.x) / 2, my = (sF.y + h.y) / 2;
+    const dx = h.x - sF.x, dy = h.y - sF.y, L = Math.hypot(dx, dy) || 1;
+    const bend = Math.max(0, 16 - L * 0.4);
+    const ex = mx + (-dy / L) * bend * -1, ey = my + (dx / L) * bend * -1 + bend * 0.3;
+    ctx.strokeStyle = out; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(sF.x, sF.y + 2); ctx.lineTo(ex, ey); ctx.lineTo(h.x, h.y); ctx.stroke();
+    ctx.strokeStyle = gold; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(sF.x, sF.y + 2); ctx.lineTo(ex, ey); ctx.lineTo(h.x, h.y); ctx.stroke();
+    ctx.fillStyle = light; ctx.beginPath(); ctx.arc(ex, ey, 2.4, 0, Math.PI * 2); ctx.fill();
+    const tip = colSwordTip(P), ca = Math.cos(P.swordA), sa = Math.sin(P.swordA);
+    if (P.swordHot) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(' + COL_GREEN + ',0.35)'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(h.x + ca * 6, h.y + sa * 6); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = out; ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.moveTo(h.x + ca * 4, h.y + sa * 4); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+    ctx.strokeStyle = '#dfe6ee'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(h.x + ca * 4, h.y + sa * 4); ctx.lineTo(tip.x - ca * 2, tip.y - sa * 2); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(h.x + ca * 6, h.y + sa * 6 - 0.6); ctx.lineTo(tip.x - ca * 3, tip.y - sa * 3 - 0.6); ctx.stroke();
+    // crossguard, grip, pommel
+    const px = -sa, py = ca;
+    ctx.strokeStyle = dark; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(h.x + ca * 4 + px * 6, h.y + sa * 4 + py * 6); ctx.lineTo(h.x + ca * 4 - px * 6, h.y + sa * 4 - py * 6); ctx.stroke();
+    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(h.x - ca * 5, h.y - sa * 5); ctx.lineTo(h.x + ca * 3, h.y + sa * 3); ctx.stroke();
+    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(h.x - ca * 6, h.y - sa * 6, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(h.x, h.y, 2.6, 0, Math.PI * 2); ctx.fill();   // gauntlet
+    if (P.glint > 0) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const r = 3 + 4 * Math.abs(Math.sin(t * 0.3));
+      ctx.fillStyle = 'rgba(255,255,230,' + Math.min(1, P.glint * 1.5) + ')';
+      ctx.beginPath(); ctx.moveTo(tip.x - r, tip.y); ctx.lineTo(tip.x, tip.y - 0.6); ctx.lineTo(tip.x + r, tip.y); ctx.lineTo(tip.x, tip.y + 0.6); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(tip.x, tip.y - r); ctx.lineTo(tip.x + 0.6, tip.y); ctx.lineTo(tip.x, tip.y + r); ctx.lineTo(tip.x - 0.6, tip.y); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// the castle at dusk: sky, distant walls, and cracked flagstones scrolling past
+function drawColBackdrop(C) {
+  drawNightSky();
+  drawMoon();
+  drawGiantClouds();
+  drawParallaxCastleBackground();
+  const gY = colFloorY(), W = width;
+  // a ruined curtain wall in the middle distance
+  const off = (C.scroll * 0.5) % 220;
+  for (let x = -off - 220; x < W + 220; x += 220) {
+    const seg = Math.floor((x + C.scroll * 0.5) / 220);
+    const h = 70 + hash2(seg, 7) * 60;
+    ctx.fillStyle = '#1f2833'; ctx.fillRect(x, gY - h, 200, h);
+    for (let m = 0; m < 200; m += 20) ctx.fillRect(x + m, gY - h - 10, 11, 10);
+    if (hash2(seg, 9) < 0.5) { ctx.fillStyle = '#0d1218'; ctx.beginPath(); ctx.moveTo(x + 60, gY - h - 10); ctx.lineTo(x + 100, gY - h + 30); ctx.lineTo(x + 130, gY - h - 10); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,200,120,0.5)'; if (hash2(seg, 3) < 0.6) ctx.fillRect(x + 150, gY - h + 24, 6, 12);
+  }
+  ctx.fillStyle = 'rgba(30,20,30,0.25)'; ctx.fillRect(0, 0, W, gY);
+  drawGround();
+  // flagstones and rubble on the ground strip
+  const off2 = C.scroll % 48;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  for (let x = -off2; x < W; x += 48) { ctx.fillRect(x, gY + 10, 2, groundHeight - 10); }
+  for (let i = 0; i < 8; i++) {
+    const wx = Math.floor((C.scroll + i * 97) / 97);
+    const sx = ((i * 97 - C.scroll) % (W + 60) + W + 60) % (W + 60) - 30;
+    ctx.fillStyle = hash2(wx, i) < 0.5 ? '#3a4552' : '#2a3440';
+    ctx.fillRect(sx, gY + 12 + hash2(i, wx) * 20, 8 + hash2(wx, 2) * 8, 5);
+  }
+}
+
+function drawColossusScene() {
+  const C = colossus, W = width, H = height, gY = colFloorY(), u = colU();
+  const ending = state === 'COLOSSUS';
+  const s = ending ? colStep() || {} : {};
+  ctx.save();
+  if (C.shake > 0.5) ctx.translate((Math.random() - 0.5) * C.shake, (Math.random() - 0.5) * C.shake);
+  drawColBackdrop(C);
+  const P = colPose();
+
+  // warnings: the slam's cracked ground and the rubble markers
+  const A = !ending && C.atk;
+  if (A && A.kind === 'slam' && A.t < A.w + COL_SLAM_GO) {
+    const k = Math.min(1, A.t / 20);
+    const x0 = colX() - 50 * u, x1 = colX() - 18 * u;
+    const gr = ctx.createLinearGradient(0, gY - 40, 0, gY + 6);
+    gr.addColorStop(0, 'rgba(255,60,40,0)'); gr.addColorStop(1, 'rgba(255,60,40,' + (0.35 + 0.2 * Math.sin(C.t * 0.4)) * k + ')');
+    ctx.fillStyle = gr; ctx.fillRect(x0, gY - 40, x1 - x0, 46);
+  }
+  C.rubble.forEach(b => {
+    if (b.warn > 0) {
+      if (Math.floor(b.warn / 6) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,90,60,0.9)';
+        ctx.beginPath(); ctx.moveTo(b.x - 9, 6); ctx.lineTo(b.x + 9, 6); ctx.lineTo(b.x, 20); ctx.closePath(); ctx.fill();
+      }
+      return;
+    }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+    ctx.fillStyle = '#2c3e50'; ctx.fillRect(-b.r, -b.r * 0.8, b.r * 2, b.r * 1.6);
+    ctx.fillStyle = '#3e5871'; ctx.fillRect(-b.r, -b.r * 0.8, b.r * 2, 3);
+    ctx.fillStyle = '#1a252f'; ctx.fillRect(-b.r + 2, 0, b.r * 2 - 4, 2);
+    ctx.restore();
+  });
+
+  // the colossus
+  if (C.broken < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - C.broken;
+    drawColossusFigure(colX(), gY, u, P, { heat: C.heat, flash: C.flash, kneel: C.kneel, step: C.stepPh * 2, t: C.t, broken: C.broken });
+    ctx.restore();
+  }
+  if (C.broken > 0) {
+    // the plates flying apart; the witchfire leaving him; the man inside
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const cx = colX(), cy = gY - 50 * u + C.kneel * 22 * u;
+    const gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, 60 * u * (1 - C.broken * 0.6));
+    gl.addColorStop(0, 'rgba(' + COL_GREEN + ',' + 0.6 * (1 - C.broken) + ')'); gl.addColorStop(1, 'rgba(' + COL_GREEN + ',0)');
+    ctx.fillStyle = gl; ctx.fillRect(0, 0, W, gY);
+    ctx.restore();
+  }
+  if (C.broken >= 1 || (ending && C.broken > 0.6)) {
+    // the colossus is gone: the giant plates lie scattered and Threnody, a man again, lies among them
+    ctx.save(); ctx.translate(colX() - 10 * u, gY - 6); ctx.rotate(-Math.PI / 2); ctx.scale(1.4, 1.4); ctx.translate(-11, -26);
+    drawGoldKnightFigure({ mode: 'WALK', state: 'X', relX: 0, heat: 0 }, false);
+    ctx.restore();
+  }
+  C.pieces.forEach(p => {
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.fillStyle = '#2a1c05'; ctx.fillRect(-p.w / 2 - 1, -p.h / 2 - 1, p.w + 2, p.h + 2);
+    ctx.fillStyle = '#f4c430'; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    ctx.fillStyle = '#a87a10'; ctx.fillRect(-p.w / 2, -p.h / 2, p.w * 0.25, p.h);
+    ctx.restore();
+  });
+  // shockwaves rolling along the ground
+  C.waves.forEach(w => {
+    ctx.save();
+    const gr = ctx.createLinearGradient(w.x - 10, 0, w.x + 40, 0);
+    gr.addColorStop(0, 'rgba(120,90,60,0.95)'); gr.addColorStop(1, 'rgba(120,90,60,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(w.x - 16, gY); ctx.quadraticCurveTo(w.x - 4, gY - w.h * 1.1, w.x + 12, gY - w.h * 0.6); ctx.lineTo(w.x + 50, gY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(' + COL_GREEN + ',0.35)';
+    ctx.fillRect(w.x - 8, gY - 3, 60, 3);
+    ctx.restore();
+  });
+  C.dust.forEach(d => { ctx.fillStyle = 'rgba(120,105,95,' + Math.min(0.5, d.life / 60) + ')'; ctx.beginPath(); ctx.arc(d.x, d.y, d.s, 0, Math.PI * 2); ctx.fill(); });
+
+  // the thrust's line of light and the bash's ring
+  if (A && (A.kind === 'thrust' || A.kind === 'bash') && A.t < A.w) {
+    const flick = A.locked ? 1 : 0.45 + 0.3 * Math.sin(C.t * 0.6);
+    ctx.save();
+    if (A.kind === 'thrust') {
+      const sF = colToScreen(colShoulder(true).x, colShoulder(true).y);
+      const dx = A.tx - sF.x, dy = A.ty - sF.y, L = Math.hypot(dx, dy) || 1;
+      const ex = sF.x + dx / L * 2000, ey = sF.y + dy / L * 2000;
+      ctx.setLineDash([10, 8]); ctx.lineDashOffset = -C.t * 2;
+      ctx.strokeStyle = A.locked ? 'rgba(255,90,70,' + flick + ')' : 'rgba(' + COL_GREEN + ',' + flick + ')';
+      ctx.lineWidth = A.locked ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(sF.x, sF.y); ctx.lineTo(ex, ey); ctx.stroke();
+    } else {
+      const r = 13 * u * (A.locked ? 1 : 1.2 + 0.1 * Math.sin(C.t * 0.3));
+      ctx.strokeStyle = A.locked ? 'rgba(255,90,70,' + flick + ')' : 'rgba(' + COL_GREEN + ',' + flick + ')';
+      ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = C.t;
+      ctx.beginPath(); ctx.arc(A.tx, A.ty, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  ctx.restore();
+
+  // HUD
+  if (!ending) {
+    drawColHpBar(C);
+    if (C.say) colDrawThrenBubble(C.say.text, Math.min(1, C.say.t / 20, (C.say.dur - C.say.t) / 20));
+    if (C.title > 0) {
+      const a = Math.min(1, C.title / 40, (200 - C.title) / 30);
+      ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff1a8';
+      fitFont(COL_TITLE[0], 26, W - 30);
+      ctx.shadowColor = 'rgba(' + COL_GREEN + ',0.8)'; ctx.shadowBlur = 14;
+      ctx.fillText(COL_TITLE[0], W / 2, H * 0.24);
+      ctx.shadowBlur = 0;
+      ctx.font = 'bold 15px "Proxima Nova", sans-serif'; ctx.fillStyle = '#d8f5e4';
+      ctx.fillText(COL_TITLE[1], W / 2, H * 0.24 + 26);
+      ctx.restore();
+    }
+    if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
+  } else if (s.say) drawCathDialogue(s, C);
+  if (C.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + C.fade / 40 + ')'; ctx.fillRect(0, 0, W, H); }
+  if (ending && s.act === 'end') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, C.st / 50) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// his life on the ground strip, with gold marks at the checkpoints
+function drawColHpBar(C) {
+  const gY = colFloorY(), W = width;
+  const bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = gY - 24, bh = 10;   // just above the button strip, which covers the ground
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  ctx.fillStyle = '#3a2a08'; ctx.fillRect(bx, by, bw, bh);
+  const k = C.hp / COL_HP;
+  const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#f4c430'); gr.addColorStop(1, '#7dffb0');
+  ctx.fillStyle = gr; ctx.fillRect(bx, by, bw * k, bh);
+  COL_CHECKPOINTS.forEach(c => { ctx.fillStyle = colCheckpoint && colCheckpoint.hp <= c ? '#ffffff' : '#e8b33a'; ctx.fillRect(bx + bw * c / COL_HP - 1, by - 3, 2, bh + 6); });
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff1a8';
+  ctx.fillText('THRENODY THE COLOSSUS', W / 2, by - 7);
+  if (C.cpFlash > 0) { ctx.globalAlpha = Math.min(1, C.cpFlash / 30); ctx.fillStyle = '#ffe08a'; ctx.fillText('CHECKPOINT', W / 2, by - 24); }
+  ctx.restore();
+}
+
+// Threnody's voice, low on the screen with his portrait
+function colDrawThrenBubble(text, a) {
+  const pSize = 54, pX = 12, pY = colFloorY() - 150;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, a);
+  ctx.fillStyle = '#11161d'; ctx.fillRect(pX, pY, pSize, pSize);
+  ctx.drawImage(reuPortrait('THREN'), pX, pY, pSize, pSize);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + COL_GREEN + ',' + (0.25 + 0.15 * Math.sin(Date.now() / 120)) + ')'; ctx.fillRect(pX + pSize * 0.33, pY + pSize * 0.42, pSize * 0.4, pSize * 0.06); ctx.restore();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#f4c430'; ctx.strokeRect(pX, pY, pSize, pSize);
+  ctx.font = 'bold 14px "Proxima Nova", sans-serif';
+  const maxW = width - pX - pSize - 34;
+  const lines = cathWrap(text, maxW);
+  let longest = 0; lines.forEach(l => { longest = Math.max(longest, ctx.measureText(l).width); });
+  const bW = longest + 24, bH = lines.length * 18 + 14, bX = pX + pSize + 10, bY = pY + 4;
+  ctx.fillStyle = 'rgba(255,250,230,0.95)';
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bX, bY, bW, bH, 9); else ctx.rect(bX, bY, bW, bH); ctx.fill();
+  ctx.fillStyle = '#3a2a08'; ctx.textAlign = 'left';
+  lines.forEach((l, i) => ctx.fillText(l, bX + 12, bY + 19 + i * 18));
+  ctx.restore();
+}
+
+// ---- reunion.js: the colossus breaking out of the keep behind the towers ----
+function reuDrawBurst(S, keep, settled) {
+  const t = settled ? 999 : S.t, u = colU(), gY = reuFloorY();
+  const cx = colX();
+  if (t < 70) {
+    // the keep trembles, the throne room's windows burning green
+    S.throneGlow = Math.min(1, t / 60) * (0.6 + 0.4 * Math.sin(t * 0.4));
+    return;
+  }
+  S.throneGlow = Math.max(0, 1 - (t - 70) / 60);
+  // a jagged hole torn in the keep's wall
+  const hx = cx, hy = keep.ky + 30;
+  ctx.save();
+  ctx.fillStyle = '#07090d';
+  ctx.beginPath();
+  for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI * 2, r = 30 * u * (0.7 + hash2(k, 5) * 0.4); ctx.lineTo(hx + Math.cos(a) * r * 0.75, hy + 20 * u + Math.sin(a) * r); }
+  ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(hx, hy + 20 * u, 0, hx, hy + 20 * u, 40 * u);
+  gl.addColorStop(0, 'rgba(' + COL_GREEN + ',0.35)'); gl.addColorStop(1, 'rgba(' + COL_GREEN + ',0)');
+  ctx.fillStyle = gl; ctx.fillRect(hx - 40 * u, hy - 20 * u, 80 * u, 80 * u);
+  ctx.restore();
+  // he rises through it and steps forward
+  const k = Math.min(1, (t - 70) / 110), e = 1 - (1 - k) * (1 - k);
+  const P = { hand: { x: -16, y: -46 }, swordA: -Math.PI * 0.62, sword: true, shield: { x: -3, y: -56 }, shieldR: 13, lean: 0, glint: 0 };
+  if (t < 150) { P.hand = { x: -20, y: -80 }; P.swordA = -Math.PI / 2 - 0.3; P.shield = { x: -10, y: -70 }; }   // arms flung up, bursting out
+  drawColossusFigure(cx, gY, u, P, { rise: (1 - e) * 70, t: S.clock, step: 0 });
+  // stones flying from the breach
+  if (!settled && t < 140 && S.clock % 2 === 0) S.sparks.push({ x: hx + (Math.random() - 0.5) * 40 * u, y: hy + Math.random() * 30 * u, vx: (Math.random() - 0.6) * 7, vy: -3 - Math.random() * 5, g: 0.3, life: 60, col: Math.random() < 0.5 ? '#3e5871' : '#2c3e50' });
+}
+</script>
+<script>
 // main.js — Hit handling, level celebration, update() (physics/collisions), render(), main loop
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
@@ -22906,6 +24668,8 @@ function dunGuardPortrait() {
       if (state === 'CATHEDRAL') { updateCathedralScene(); return; }
       if (state === 'DROW') { updateDrowScene(); return; }            // the parley with the drow queen, the lake (drow.js)
       if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
+      if (state === 'REUNION') { updateReunionScene(); return; }      // the reunion and the throne room (reunion.js)
+      if (state === 'COLOSSUS') { updateColossusEnd(); return; }     // the colossus falls (colossus.js)
       if (state === 'DUNGEON') { updateDungeonScene(); return; }      // Sarai's cell and the stair out (dungeon.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
       if (state === 'SURFACE') { updateSurface(); return; }
@@ -22959,6 +24723,8 @@ function dunGuardPortrait() {
       }
 
       if (state === 'PLAYING' && dungeon) { updateDungeon(); return; }   // Sarai's escape from the dungeon (dungeon.js)
+      if (state === 'PLAYING' && colossus) { updateColossus(); return; }   // Threnody the colossus (colossus.js)
+      if (state === 'PLAYING' && reunion) { updateReunion(); return; }     // the castle heights after level 5 (reunion.js)
       if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
       if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
       if (state === 'PLAYING' && drow) { updateDrow(); return; }   // Sherazzendar, the drow city (drow.js)
@@ -23383,6 +25149,22 @@ function dunGuardPortrait() {
       if (dungeonView()) {        // Sarai's escape from the dungeon (render-dungeon.js)
         drawDungeonScene();
         if (state === 'PAUSED') renderPauseScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (colView()) {            // Threnody the colossus (render-colossus.js)
+        drawColossusScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (reuView()) {            // the castle heights, the reunion, the throne room (render-reunion.js)
+        drawReunionScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

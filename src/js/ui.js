@@ -60,7 +60,7 @@
         } else if (currentLevel === 4) {
           startLevelCelebration(5, 'LEVEL4_CLEAR');
         } else if (currentLevel === 5) {
-          startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+          startReunion(true);                       // the castle heights, the reunion with Sarai and the colossus (reunion.js, colossus.js)
         }
       }
     }
@@ -183,6 +183,7 @@
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
       if (typeof drow !== 'undefined' && drow) lvl = DROW_CODE;
       if (typeof pool !== 'undefined' && pool) lvl = POOL_CODE;
+      if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -222,6 +223,8 @@
       const caveCode = clean.length === 12 ? (lvlVal === CAVE_CODES[1] ? 1 : (lvlVal === CAVE_CODES[2] ? 2 : 0)) : 0;
       const cityCode = clean.length === 12 && lvlVal === DROW_CODE;
       const poolCode = clean.length === 12 && lvlVal === POOL_CODE;
+      const colCode = clean.length === 12 && lvlVal === COL_CODE;
+      if (colCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
 
@@ -247,7 +250,7 @@
       scoreDisplay.innerText = score;
       updateHeartsDisplay();
       saveCodeBoss = isBoss;
-      saveCodeCave = poolCode ? 4 : (cityCode ? 3 : caveCode);
+      saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
       return true;
     }
 
@@ -432,6 +435,7 @@
       blackDebris = [];
       isHoldingAction = false;
       holdTimer = 0;
+      saraiWithHim = false;
       clearLevelExtras();
       if (bossState) bossState.active = false;
       backgroundParallaxX = 0;

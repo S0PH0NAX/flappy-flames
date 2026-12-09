@@ -173,6 +173,16 @@
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
+      if (typeof colossus !== 'undefined' && colossus) {   // Threnody the colossus (colossus.js): the bar is his life burned away
+        levelBadge.innerText = 'BOSS';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - colossus.hp / COL_HP) * 100) + '%';
+        return;
+      }
+      if (typeof reunion !== 'undefined' && reunion) {   // the castle heights after level 5 (reunion.js)
+        levelBadge.innerText = 'CASTLE';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, reunion.time / REU_LAND_AT * 100) + '%';
+        return;
+      }
       if (typeof pool !== 'undefined' && pool) {   // the breeding pool fight (pool.js): the bar is the spawn's health burned away
         levelBadge.innerText = 'BOSS';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - pool.spawn.hp / POOL_HP) * 100) + '%';

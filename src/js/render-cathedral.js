@@ -936,6 +936,15 @@ function drawCathDialogue(s, S) {
       if (khaleesiFrame1.complete && khaleesiFrame1.naturalWidth) ctx.drawImage(khaleesiFrame1, px, py, P, P);
     } else if (who === 'GUARD') {
       ctx.drawImage(dunGuardPortrait(), px, py, P, P);
+    } else if (spk.portrait) {                        // painted portraits: Phaeton, King Creon, Threnody (render-reunion.js)
+      ctx.drawImage(spk.portrait(), px, py, P, P);
+      if (s.mad) {                                    // the witchfire taking him
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(125,255,176,' + (0.3 + Math.sin(S.clock * 0.4) * 0.2) + ')';
+        ctx.fillRect(px, py, P, P);
+        ctx.restore();
+      }
+      if (s.afraid) { ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + Math.sin(S.clock * 0.5) * 0.06) + ')'; ctx.fillRect(px, py, P, P); }
     } else if (cynPortrait.complete && cynPortrait.naturalWidth) {
       ctx.drawImage(cynPortrait, px, py, P, P);
     }

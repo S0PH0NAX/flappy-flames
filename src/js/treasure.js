@@ -48,6 +48,8 @@ function clearLevelExtras() {
   if (typeof resetDrow === 'function') resetDrow();
   if (typeof resetPool === 'function') resetPool();
   if (typeof resetDungeon === 'function') resetDungeon();
+  if (typeof resetReunion === 'function') resetReunion();
+  if (typeof resetColossus === 'function') resetColossus();
   if (typeof bossFall !== 'undefined') { bossFall = null; jenkinsRejected = false; }
 }
 

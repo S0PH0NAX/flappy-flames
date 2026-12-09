@@ -110,6 +110,8 @@
       if (state === 'CATHEDRAL') { updateCathedralScene(); return; }
       if (state === 'DROW') { updateDrowScene(); return; }            // the parley with the drow queen, the lake (drow.js)
       if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
+      if (state === 'REUNION') { updateReunionScene(); return; }      // the reunion and the throne room (reunion.js)
+      if (state === 'COLOSSUS') { updateColossusEnd(); return; }     // the colossus falls (colossus.js)
       if (state === 'DUNGEON') { updateDungeonScene(); return; }      // Sarai's cell and the stair out (dungeon.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
       if (state === 'SURFACE') { updateSurface(); return; }
@@ -163,6 +165,8 @@
       }
 
       if (state === 'PLAYING' && dungeon) { updateDungeon(); return; }   // Sarai's escape from the dungeon (dungeon.js)
+      if (state === 'PLAYING' && colossus) { updateColossus(); return; }   // Threnody the colossus (colossus.js)
+      if (state === 'PLAYING' && reunion) { updateReunion(); return; }     // the castle heights after level 5 (reunion.js)
       if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
       if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
       if (state === 'PLAYING' && drow) { updateDrow(); return; }   // Sherazzendar, the drow city (drow.js)
@@ -587,6 +591,22 @@
       if (dungeonView()) {        // Sarai's escape from the dungeon (render-dungeon.js)
         drawDungeonScene();
         if (state === 'PAUSED') renderPauseScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (colView()) {            // Threnody the colossus (render-colossus.js)
+        drawColossusScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (reuView()) {            // the castle heights, the reunion, the throne room (render-reunion.js)
+        drawReunionScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

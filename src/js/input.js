@@ -150,9 +150,13 @@
           const inNave = !!nave;                                // ...and in level 5's cathedral, the nave
           const inPool = !!pool;                                // ...and at the breeding pool, the fight
           const inDrow = !!drow;                                // ...and in Sherazzendar, the city
+          const inCol = !!colossus;                             // ...and against the colossus, the fight
+          const inReu = !!reunion;                              // ...and over the castle heights
           resetGame();
           if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
+          else if (inCol) startColossus(false, true);           // from the last checkpoint (colossus.js)
+          else if (inReu) startReunion(false);
           else if (inNave) startNaveLevel(false, false, true);   // from the last checkpoint (nave.js)
           else if (inPool) startPool(false, true);              // from the last checkpoint (pool.js)
           else if (inDrow) startDrowCity(false);
@@ -186,6 +190,8 @@
       if (state === 'SURFACE') { surfaceTap(); return; }   // cathedral cutscene: advance, REST / FIGHT ON
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
+      if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
+      if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
       if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
@@ -360,6 +366,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
   if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
+  if (e.code === 'KeyV' && !e.repeat) { resetGame(); startReunion(true); reunion.time = REU_LAND_AT - 4; }   // debug: the castle heights after level 5, just before the landing tower
+  if (e.code === 'KeyS' && !e.repeat) reuDebugThrone();                   // debug: the throne room, Phaeton and Threnody
+  if ((e.code === 'Digit0' || e.code === 'Numpad0') && !e.repeat) startColossus(true);   // debug: Threnody the colossus
   if (e.code === 'KeyU' && !e.repeat) startCaveLevel(1);                   // debug: cave 1
   if (e.code === 'KeyY' && !e.repeat) startCaveLevel(2);                   // debug: cave 2
   if (e.code === 'KeyH' && !e.repeat) startSurfaceScene();                 // debug: the climb to the surface
@@ -548,6 +557,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
         else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
         else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
         else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
