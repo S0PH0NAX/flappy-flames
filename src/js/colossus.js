@@ -24,6 +24,7 @@ const COL_SWORD_L = 40;              // blade length, in colossus units (colU() 
 const COL_ARM_L = 34;                // how far his arms reach from the shoulder (witchfire lets them stretch)
 const COL_THRUST_WIND = 62, COL_THRUST_LOCK = 22, COL_THRUST_GO = 9, COL_THRUST_HOLD = 16, COL_THRUST_BACK = 22;
 const COL_SLAM_WIND = 58, COL_SLAM_GO = 9, COL_SLAM_HOLD = 30;
+const COL_BOULDER_R = 30;      // the slam brings down one big boulder, not a shower of small ones
 const COL_BASH_WIND = 46, COL_BASH_LOCK = 18, COL_BASH_GO = 12, COL_BASH_HOLD = 10, COL_BASH_BACK = 24;
 const COL_GUARD = 150;
 const COL_CHECKPOINTS = [66, 33];
@@ -87,6 +88,7 @@ function startColossus(intro, resume) {
     t: 0, fightT: 0, hp: COL_HP, scroll: 0, step: 0, stepPh: 0, title: intro ? 0 : 200, fade: intro ? 40 : 30,
     atk: null, cool: 150, last: '', flash: 0, heat: 0, shake: 0, clangCool: 0, said: {}, say: null, cpFlash: 0,
     waves: [], rubble: [], dust: [], scorch: [],
+    structs: [], nextStruct: 0,       // the houses and walls he crushes as he backs away (colUpdateStructs())
     // the ending (state 'COLOSSUS')
     steps: null, i: 0, st: 0, typed: 0, clock: 0, buttons: null, kneel: 0, broken: 0, pieces: []
   };
@@ -133,9 +135,11 @@ function colPickAttack() {
   if (kind === 'thrust') { sound.swordRing(); }
   else if (kind === 'slam') {
     sound.stoneGrind();
-    const n = 3 + Math.round((1 - pace) * 6);
-    const span = colX() - 20 * colU() - 30;
-    for (let i = 0; i < n; i++) C.rubble.push({ x: 20 + Math.random() * span, y: -24, vy: 0, warn: Math.round(COL_SLAM_WIND * pace) + 10 + i * 6, r: 11 + Math.random() * 7, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.2, land: false });
+    // one great block of the keep falls where a column of light marks the ground: near him, so he either boosts
+    // past it or holds back (he rests at baseX and can only boost forward)
+    const bx = dragon.baseX - 10 + Math.random() * 130;
+    C.rubble.push({ x: bx, y: -40, vy: 0, warn: Math.round(COL_SLAM_WIND * pace) + 30, warn0: Math.round(COL_SLAM_WIND * pace) + 30,
+      r: COL_BOULDER_R, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.06, land: false });
   }
   else if (kind === 'bash') { sound.knightHit(); }
   else if (kind === 'guard') { sound.knightHit(); }
@@ -311,6 +315,7 @@ function updateColossus() {
   if (state !== 'PLAYING') return;
 
   colUpdateHazards();
+  colUpdateStructs();
   if (state !== 'PLAYING') return;
   colFlames(P);
 
@@ -328,6 +333,38 @@ function colSlamImpact() {
   for (let i = 0; i < 26; i++) C.dust.push({ x: tip.x + (Math.random() - 0.5) * 60, y: gY - Math.random() * 10, vx: (Math.random() - 0.5) * 5, vy: -1 - Math.random() * 4, life: 40 + Math.random() * 30, s: 4 + Math.random() * 8 });
 }
 
+// The little houses, walls and towers of the castle town: they scroll in from behind him (the right) and he crushes
+// each underfoot as he steps back, leaving a smoking heap that scrolls on past Cyndraxx. Only scenery: no hits.
+const COL_STRUCT_KINDS = ['house', 'house', 'wall', 'tower', 'house', 'wall'];
+function colMakeStruct(wx, broken) {
+  const seed = Math.floor(wx * 7.3) + 11, kind = COL_STRUCT_KINDS[Math.floor(hash2(seed, 2) * COL_STRUCT_KINDS.length)];
+  const w = kind === 'wall' ? 140 + hash2(seed, 3) * 70 : kind === 'tower' ? 62 + hash2(seed, 3) * 18 : 90 + hash2(seed, 3) * 36;
+  const h = kind === 'wall' ? 110 + hash2(seed, 4) * 30 : kind === 'tower' ? 180 + hash2(seed, 4) * 50 : 100 + hash2(seed, 4) * 26;
+  return { wx: wx, kind: kind, w: w, h: h, seed: seed, crush: broken ? 1 : 0, crushing: !!broken };
+}
+function colUpdateStructs() {
+  const C = colossus, u = colU(), heel = colX() + 6 * u;
+  if (!C.structs.length) {                          // the first ones: those he has already passed lie in ruins
+    for (let x = 20; x < width + 200; x += 180 + Math.random() * 100) C.structs.push(colMakeStruct(C.scroll + x, x < heel));
+    C.nextStruct = C.scroll + width + 260;
+  }
+  while (C.nextStruct < C.scroll + width + 260) { C.structs.push(colMakeStruct(C.nextStruct, false)); C.nextStruct += 170 + Math.random() * 130; }
+  const gY = colFloorY();
+  C.structs.forEach(s => {
+    const sx = s.wx - C.scroll;
+    if (!s.crushing && sx + s.w * 0.3 < heel) {
+      s.crushing = true;
+      C.shake = Math.max(C.shake, 5);
+      sound.collapseBoom();
+      for (let i = 0; i < 18; i++) C.dust.push({ x: sx + Math.random() * s.w, y: gY - Math.random() * s.h, vx: (Math.random() - 0.6) * 6, vy: -1 - Math.random() * 4, life: 40, s: 5 + Math.random() * 9 });
+      for (let i = 0; i < 14; i++) particles.push({ x: sx + Math.random() * s.w, y: gY - s.h * Math.random(), vx: (Math.random() - 0.7) * 6, vy: -2 - Math.random() * 5, size: 2 + Math.random() * 4, life: 30 + Math.random() * 30, color: ['#8a6a48', '#b8ab8e', '#6b3a12', '#c0392b'][i % 4], gravity: 0.25 });
+    }
+    if (s.crushing && s.crush < 1) s.crush = Math.min(1, s.crush + 1 / 26);
+    if (s.crush >= 1 && C.t % 9 === 0 && Math.random() < 0.5 && sx > -40) C.dust.push({ x: sx + s.w * (0.3 + Math.random() * 0.4), y: gY - 8, vx: 0.3, vy: -0.8, life: 50, s: 6 + Math.random() * 6 });
+  });
+  C.structs = C.structs.filter(s => s.wx - C.scroll + s.w > -60);
+}
+
 function colUpdateHazards() {
   const C = colossus, gY = colFloorY();
   C.waves.forEach(w => {
@@ -338,12 +375,12 @@ function colUpdateHazards() {
   C.waves = C.waves.filter(w => w.x > -40);
   C.rubble.forEach(b => {
     if (b.warn > 0) { b.warn--; return; }
-    b.vy += 0.45; b.y += b.vy; b.rot += b.spin;
+    b.vy += 0.36; b.y += b.vy; b.rot += b.spin;
     if (!b.land && Math.hypot(dragon.x - b.x, dragon.y - b.y) < b.r + dragon.size / 2 - 8) { colHitDragon(b.x); b.land = true; b.y = gY + 99; }
     if (b.y + b.r >= gY && !b.land) {
       b.land = true;
-      for (let i = 0; i < 8; i++) C.dust.push({ x: b.x, y: gY - 4, vx: (Math.random() - 0.5) * 4, vy: -1 - Math.random() * 3, life: 30, s: 3 + Math.random() * 5 });
-      if (Math.random() < 0.5) sound.knightHit();
+      for (let i = 0; i < 22; i++) C.dust.push({ x: b.x, y: gY - 4, vx: (Math.random() - 0.5) * 9, vy: -1 - Math.random() * 5, life: 30, s: 5 + Math.random() * 9 });
+      sound.collapseBoom(); C.shake = Math.max(C.shake || 0, 8);
     }
   });
   C.rubble = C.rubble.filter(b => !b.land);

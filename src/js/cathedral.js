@@ -204,6 +204,9 @@ function startCathedralScene() {
   }
 }
 
+// set once he has met Clement the Simple in the cathedral (the REST path); Brown Jenkins explains who Clement is otherwise (boss-fall.js)
+let metClement = false;
+
 function cathStep() { return cathScene && cathScene.steps[cathScene.i]; }
 
 // HUD and buttons hide once we are inside (prologue.js updateFireButtonLock reads this)
@@ -220,6 +223,7 @@ function cathNext() {
   S.buttons = null;
   const s = cathStep();
   if (!s) return;
+  if (s.act === 'priest') metClement = true;
   if (s.act === 'heart') {
     maxLives = Math.min(CATH_MAX_LIVES, maxLives + 1);
     lives = maxLives;

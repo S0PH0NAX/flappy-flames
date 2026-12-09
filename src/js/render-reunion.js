@@ -217,6 +217,7 @@ function drawReunionScene() {
   const W = width, H = height;
   if (S && s.act === 'story') { drawStoryPicture(reuEmbraceImg, REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
   if (S && S.throne) { drawThroneRoom(S, s); return; }
+  if (S && S.cath) { reuDrawCathTrip(S); return; }
 
   ctx.save();
   if (S && S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
@@ -472,4 +473,28 @@ function reuKnightGlow(x, y, a) {
   gl.addColorStop(0, 'rgba(160,255,200,' + Math.min(0.8, 0.5 * a) + ')'); gl.addColorStop(1, 'rgba(125,255,176,0)');
   ctx.fillStyle = gl; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   ctx.restore();
+}
+
+// the return trip (reunion.js, act 'toCath'): the slavers' cathedral at night, and they fly in through its great window
+function reuDrawCathTrip(S) {
+  const W = width, H = height, t = S.t, Lo = naveOutsideLayout();
+  drawNightSky();
+  drawMoon();
+  drawGiantClouds();
+  drawParallaxCastleBackground();
+  drawCathExterior(Lo.x0, Lo.gY, Lo.s, { west: true, broken: S.cathBroken ? 2 : undefined, t: t });
+  drawGround();
+  if (!S.cathBroken) {
+    // smaller as they near the far wall
+    const sc = 1 - 0.45 * Math.min(1, t / 200);
+    ctx.save();
+    ctx.translate(dragon.x, dragon.y); ctx.scale(sc, sc); ctx.translate(-dragon.x, -dragon.y);
+    drawDragon(dragon.x, dragon.y);
+    ctx.restore();
+  }
+  drawParticles();
+  const fin = Math.max(0, 1 - t / 30);
+  if (fin > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fin + ')'; ctx.fillRect(0, 0, W, H); }
+  const fout = Math.max(0, (t - 205) / 45);
+  if (fout > 0) { ctx.fillStyle = 'rgba(255,250,235,' + Math.min(1, fout) + ')'; ctx.fillRect(0, 0, W, H); }
 }

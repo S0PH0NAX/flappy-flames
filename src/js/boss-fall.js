@@ -332,6 +332,10 @@ const BF_LINES = {
   j8: 'It grows inside of Clement the Simple.',
   c3: 'Clement the Simple. That priest. He offers forgiveness for sins, but he\'s just finding new hosts for the seed of the Angel that Weeps.',
   c4: 'He\'s too powerful. How do I kill him?',
+  c3new: 'Clement the Simple? Who is he?',                          // if he never met Clement in the level 2 cathedral (metClement)
+  j8b: 'A priest of the slavers, the keeper of their great cathedral. He offers the faithful forgiveness for their sins, but what he truly gives them is the seed of the Angel that Weeps.',
+  j8c: 'You have flown past his cathedral, dragon. You will see it again.',
+  c4new: 'Then I will find this priest. How do I kill him?',
   j9: 'Nyarlathotep will grant you power when the time comes. You made a deal, Cyndraxx.'
 };
 
@@ -363,8 +367,15 @@ function bfAcceptSteps() {
     { say: 'CYN', text: BF_LINES.c2 },
     { say: 'JENK', text: BF_LINES.j7 },
     { say: 'JENK', text: BF_LINES.j8 },
-    { say: 'CYN', text: BF_LINES.c3 },
-    { say: 'CYN', text: BF_LINES.c4 },
+    ...(metClement ? [
+      { say: 'CYN', text: BF_LINES.c3 },
+      { say: 'CYN', text: BF_LINES.c4 }
+    ] : [
+      { say: 'CYN', text: BF_LINES.c3new },
+      { say: 'JENK', text: BF_LINES.j8b },
+      { say: 'JENK', text: BF_LINES.j8c },
+      { say: 'CYN', text: BF_LINES.c4new }
+    ]),
     { say: 'JENK', text: BF_LINES.j9 },
     { act: 'leave', frames: 110 },
     { act: 'toCave', frames: 70 },

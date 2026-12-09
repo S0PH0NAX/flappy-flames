@@ -39,6 +39,8 @@ const NAVE_CINDER_FRAMES = 70;       // an angel that charged into a burning ban
 const NAVE_EXIT_LINE = 'Those were no angels of mercy. Something in that cathedral wants me dead.';
 
 let nave = null;
+let naveDone = false;        // he has been through the nave (naveReturnToLevel()); if not, Sarai takes him back after the reunion
+let naveReturnTrip = false;  // that return visit (reunion.js): Sarai rides, it always burns, and it ends in the throne room cutscene
 
 // the nave is on screen (playing, paused or game over in it)
 function naveView() { return !!nave && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER'); }
@@ -431,6 +433,7 @@ function naveSetAblaze() {
 // ---- the end: the angels fall still, he flies through the great window at the end of the nave ----
 function naveStartEnding(burnedDown) {
   const N = nave;
+  if (naveReturnTrip) burnedDown = true;     // on the return visit they burn it down together
   N.ending = 1;
   N.burnedDown = !!burnedDown;
   N.exitWall = { wx: N.scroll + width + NAVE_EXIT_WALL_AT[burnedDown ? 1 : 0] };
@@ -451,6 +454,7 @@ function updateNave() {
   N.t++;
   if (N.outside) { updateNaveOutside(); return; }
   if (N.intro) { updateNaveIntro(); return; }
+  if (naveReturnTrip && !N.saraiSaid && N.title < 120) { N.saraiSaid = true; showKhaleesiBanner('Burn it, Cyndraxx! Burn their banners and bring this place down!', 300); }   // she rides with him on the return visit
   if (N.shake > 0) N.shake *= 0.86;
   N.holes.forEach(o => o.age++);
   N.holes = N.holes.filter(o => o.bx - N.scroll * 0.55 > -o.r * 2);
@@ -784,6 +788,14 @@ function updateNaveOutside() {
 }
 
 function naveReturnToLevel() {
+  naveDone = true;
+  if (naveReturnTrip) {                       // back to the reunion: the throne room, then Threnody (reunion.js)
+    naveReturnTrip = false;
+    nave = null;
+    cathedral = null;
+    reuResumeAfterNave();
+    return;
+  }
   const nave0 = nave;
   nave = null;
   cathedral = null;

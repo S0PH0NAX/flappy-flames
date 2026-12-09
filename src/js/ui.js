@@ -436,6 +436,9 @@
       isHoldingAction = false;
       holdTimer = 0;
       saraiWithHim = false;
+      metClement = false;
+      naveDone = false;
+      naveReturnTrip = false;
       clearLevelExtras();
       if (bossState) bossState.active = false;
       backgroundParallaxX = 0;

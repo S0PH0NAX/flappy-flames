@@ -32,6 +32,8 @@ const REU_LINES = {
   silent: 'Cyndraxx gives no answer. His life is not his own. It is bound to Nyarlathotep.',
   doubt1: 'Could I flee with her, and leave all of it behind?',
   doubt2: 'If we lose ourselves in the deep forest, will Nyarlathotep and Brown Jenkins find us? I do not know.',
+  goBack: 'No. Not yet. The power that dwells in the slavers\' cathedral still lives, the thing that changed Clement. If we run, it will follow us into any forest. We must go back and confront it, together.',
+  goBack2: 'She is right. We burn it out, and then we can rest.',
   meanwhile: 'Meanwhile, in the throne room of the castle...',
   p1: 'Majesty, Clement the Simple has gone mad, and his cathedral has been destroyed.',
   p2: 'The dragon has killed countless soldiers and all but destroyed this castle.',
@@ -232,6 +234,11 @@ function reuSteps() {
     { say: 'NARR', text: REU_LINES.silent },
     { say: 'THINK', text: REU_LINES.doubt1 },
     { say: 'THINK', text: REU_LINES.doubt2 },
+    ...(naveDone ? [] : [                        // he never went into the level 5 cathedral: she takes him back there (nave.js)
+      { say: 'SARAI', text: REU_LINES.goBack },
+      { say: 'THINK', text: REU_LINES.goBack2 },
+      { act: 'toCath', frames: 250, noSkip: true }
+    ]),
     { act: 'cut', frames: 50, noSkip: true }
   ], reuThroneSteps());
 }
@@ -259,16 +266,18 @@ function reuThroneSteps() {
   ];
 }
 
-function startReunionScene() {
+function startReunionScene(quiet) {
   const R = reunion, g = reuLandGeom();
   state = 'REUNION';
   isHoldingAction = false;
   holdTimer = 0;
   flames = [];
   invulnerableTimer = 0;
-  sound.score();
-  const r = addScore(REU_PTS_LAND);
-  floatingTexts.push({ x: Math.max(10, Math.min(width - 160, g.x)), y: g.y - 60, text: 'LANDED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.8 });
+  if (!quiet) {
+    sound.score();
+    const r = addScore(REU_PTS_LAND);
+    floatingTexts.push({ x: Math.max(10, Math.min(width - 160, g.x)), y: g.y - 60, text: 'LANDED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.8 });
+  }
   R.thought = null;
   R.title = 0;
   R.scene = { steps: reuSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
@@ -290,6 +299,7 @@ function reuNext() {
   else if (s.act === 'grow') { sound.stoneGrind(); }
   else if (s.act === 'burst') { S.throne = false; S.cut = 1; S.flash = 0; }
   else if (s.act === 'fight') startColossus(true);
+  else if (s.act === 'toCath') { S.cath = true; S.fade = 0; }
   if (s.say === 'THREN' && s.mad) sound.clementScream(0.7);
 }
 
@@ -312,7 +322,7 @@ function updateReunionScene() {
     const span = REU_LAND_W + REU_SARAI_GAP + REU_SARAI_W;
     const g0 = R.land.wx - S.scroll0;
     R.scroll = S.scroll0 + (g0 + span / 2 - width / 2 + 10) * e;
-    if (s.act !== 'burst' && s.act !== 'fight') {
+    if (s.act !== 'burst' && s.act !== 'fight' && s.act !== 'toCath') {
       const p = reuPerch();
       dragon.x += (p.x - dragon.x) * 0.12;
       dragon.y += (p.y - dragon.y) * 0.12;
@@ -333,6 +343,22 @@ function updateReunionScene() {
         S.sparks.push({ x: dragon.x, y: dragon.y - 12, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2 - 1, life: 40 + Math.random() * 20, col: i % 2 ? '#ff6b81' : '#ffe08a', heart: i % 3 === 0 });
       }
     }
+  }
+  if (s.act === 'toCath') {
+    // the cathedral from outside: they fly in through its great window (render-reunion.js reuDrawCathTrip())
+    const Lo = naveOutsideLayout(), k = Math.min(1, S.t / 200), e = k * k * (3 - 2 * k);
+    dragon.x = -60 + (Lo.win.x + 60) * e;
+    dragon.y = height * 0.22 + (Lo.win.y - height * 0.22) * e - Math.sin(e * Math.PI) * height * 0.06;
+    dragon.velocity = 0;
+    if (S.t % 16 === 0) { dragon.wingState = 1; sound.flap(); }
+    if (S.t === 200) {
+      sound.glassShatter();
+      S.cathBroken = true;
+      const glass = ['#e74c3c', '#2e86de', '#f1c40f', '#27ae60', '#9b59b6', '#ffffff'];
+      for (let i = 0; i < 40; i++) particles.push({ x: Lo.win.x + (Math.random() - 0.5) * 20 * Lo.s, y: Lo.win.y + (Math.random() - 0.5) * 60 * Lo.s,
+        vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.8) * 3, size: 1.5 + Math.random() * 3, life: 30 + Math.random() * 30, color: glass[i % glass.length] });
+    }
+    if (S.t >= s.frames) { reuStartNaveTrip(); return; }
   }
   if (s.act === 'cut') S.fade = Math.min(1, S.t / 40);
   if (s.act === 'throne') S.fade = 0;
@@ -377,11 +403,30 @@ function reunionTap() {
   if (S.t > 30) reuNext();
 }
 
+// Back to the cathedral with Sarai: the nave, Clement and the angels; it always burns, then reuResumeAfterNave()
+function reuStartNaveTrip() {
+  naveReturnTrip = true;
+  startNaveLevel(false, true);
+}
+// after the nave on the return trip: back to the reunion, straight into the throne room
+function reuResumeAfterNave() {
+  startReunion(false);
+  reunion.title = 0;
+  reunion.land = { wx: reunion.scroll + width * 0.25, announced: true };
+  startReunionScene(true);
+  const S = reunion.scene;
+  S.glide = 1; S.onBack = true; S.leap = 1; S.door = 1;
+  saraiWithHim = true;
+  addScore(NAVE_PTS_ESCAPE);
+  S.i = S.steps.findIndex(s => s.act === 'throne') - 1;
+  reuNext();
+}
+
 // debug: jump the scene to the throne room
 function reuDebugThrone() {
   startReunion(false);
   reunion.land = { wx: reunion.scroll + width * 0.25, announced: true };
-  startReunionScene();
+  startReunionScene(true);
   const S = reunion.scene;
   S.glide = 1; saraiWithHim = true; S.onBack = true; S.leap = 1; S.door = 1;
   S.i = S.steps.findIndex(s => s.act === 'throne') - 1;

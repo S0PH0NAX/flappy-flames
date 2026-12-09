@@ -693,6 +693,7 @@ function drawNaveScene() {
     ctx.restore();
   }
   if (N.intro) { const s = naveIntroStep(); if (s && s.say) drawCathDialogue(s, N.intro); }
+  else if (naveReturnTrip && (state === 'PLAYING' || state === 'GAMEOVER')) renderMountedKhaleesiHUD();   // Sarai, on the return visit
   // white as he crashes in, and the light swelling at the end
   const fade = Math.max(0, 1 - t / 40);
   if (fade > 0) { ctx.fillStyle = 'rgba(255,250,235,' + Math.min(1, fade) + ')'; ctx.fillRect(0, 0, W, H); }
