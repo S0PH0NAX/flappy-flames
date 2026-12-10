@@ -38,6 +38,7 @@
       celebrationAngle = 0;
       celebrationFadeAlpha = 0;
       state = 'LEVEL_CELEBRATE';
+      fwReset();                 // a clean sky for the player's fireworks (fireworks.js)
       lives = maxLives;          // clearing a level refills every heart
       updateHeartsDisplay();
       sound.powerup();

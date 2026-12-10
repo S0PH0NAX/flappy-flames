@@ -1870,6 +1870,7 @@ knightHit() {
       celebrationAngle = 0;
       celebrationFadeAlpha = 0;
       state = 'LEVEL_CELEBRATE';
+      fwReset();                 // a clean sky for the player's fireworks (fireworks.js)
       lives = maxLives;          // clearing a level refills every heart
       updateHeartsDisplay();
       sound.powerup();
@@ -2963,7 +2964,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) {
     e.preventDefault();
     sound.init();
-    if (wedCanFire()) { wedFire(); return; }
+    if (fwCanLaunch()) { fwPress(); return; }   // FIREWORK: launched when F is let go (fireworks.js)
     if (festCanSing()) { festSing(); return; }
     if (dungeonPlaying()) { dunAssassinate(); return; }
     if (naveIntroBusy()) return;
@@ -3010,9 +3011,14 @@ window.addEventListener('keydown', (e) => {
       toggleModeSwitch();
     });
 
+    // holding FIREWORK charges a bigger shell: note when the press began (fireworks.js)
+    manualFireBtn.addEventListener('touchstart', () => { if (fwCanLaunch()) fwPress(); }, { passive: true });
+    manualFireBtn.addEventListener('mousedown', () => { if (fwCanLaunch()) fwPress(); });
+    window.addEventListener('keyup', (e) => { if (e.code === 'KeyF' && fireworks.holdStart) { if (fwCanLaunch()) fwRelease(); else fireworks.holdStart = 0; } });
+
     isolateBtnTouch(manualFireBtn, () => {
       sound.init();
-      if (wedCanFire()) { wedFire(); return; }             // at the wedding it launches fireworks (wedding.js)
+      if (fwCanLaunch()) { fwRelease(); return; }          // the wedding and level celebrations: a firework, bigger the longer it was held (fireworks.js)
       if (festCanSing()) { festSing(); return; }   // on the festival roof the button sings
       if (dungeonPlaying()) { dunAssassinate(); return; }   // in the dungeon it is ASSASSINATE
       if (state === 'PLAYING' || state === 'BOSS') {
@@ -10589,7 +10595,7 @@ function festCanSing() {
 
 let singBtnMode = null;
 function updateSingButton() {
-  const mode = festCanSing() ? 'sing' : (wedCanFire() ? 'fw' : null);   // FIREWORK: the wedding (wedding.js)
+  const mode = festCanSing() ? 'sing' : (fwCanLaunch() ? 'fw' : null);   // FIREWORK: the wedding and level celebrations (fireworks.js)
   if (mode === singBtnMode) return;
   singBtnMode = mode;
   const on = !!mode;
@@ -26703,6 +26709,277 @@ function drawColStruct(s, x, gY) {
 }
 </script>
 <script>
+// fireworks.js — Cyndraxx's fireworks, shared by Gren and Gemma's wedding (wedding.js) and the level-clear
+// celebration (main.js). The FIRE button is a FIREWORK button there (`fwCanLaunch()`): each press sends a rocket
+// from his mouth to a random point anywhere in the sky, where it bursts as one of `FW_TYPES` (peony,
+// chrysanthemum, ring, golden willow, crossette, star, heart) in one of `FW_PALETTES`. Holding the button
+// charges a bigger shell (`fwPress()` / `fwRelease()`, up to `FW_CHARGE_MS`; a growing ember at his mouth,
+// `fwDrawCharge()`, is the only hint). Points per kind, more for a big shell and for quick doubles.
+// The state is `fireworks`; call `fwReset()` before a show, `fwUpdate()` once per game step, `fwDraw()` to draw.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+const FW_COOL = 18;                 // game steps between launches
+const FW_CHARGE_MIN = 220;          // ms: a press shorter than this is a normal shell
+const FW_CHARGE_MS = 1000;          // ms: held this long, the biggest shell
+const FW_TYPES = [                  // name, points, weight
+  { id: 'peony', name: 'PEONY', pts: 30, w: 3 },
+  { id: 'chrys', name: 'CHRYSANTHEMUM', pts: 40, w: 2 },
+  { id: 'ring', name: 'RING', pts: 40, w: 2 },
+  { id: 'willow', name: 'GOLDEN WILLOW', pts: 50, w: 1.5 },
+  { id: 'crossette', name: 'CROSSETTE', pts: 60, w: 1.3 },
+  { id: 'star', name: 'STAR', pts: 70, w: 1.4 },
+  { id: 'heart', name: 'HEART', pts: 80, w: 1.4 }
+];
+const FW_PALETTES = [               // main color, accent
+  ['#ff2d78', '#ffc2da'], ['#00e5ff', '#d4fbff'], ['#86ff3c', '#eeffc8'], ['#ffd400', '#fff6b8'],
+  ['#b44dff', '#ecd0ff'], ['#ff6a00', '#ffd2a0'], ['#ffffff', '#c4e4ff'], ['#00ffa8', '#c8fff0'],
+  ['#ff3b3b', '#ffe0e0'], ['#4d82ff', '#d0ddff'], ['#ff4df0', '#ffd4fb'], ['#3dffef', '#ffe14d']
+];
+
+function fwFresh() { return { rockets: [], sparks: [], cool: 0, lastBurst: -999, combo: 0, clock: 0, holdStart: 0 }; }
+let fireworks = fwFresh();
+function fwReset() { fireworks = fwFresh(); }
+
+function fwCanLaunch() { return wedCanFire() || state === 'LEVEL_CELEBRATE'; }
+
+// the FIREWORK button: pressed (charging) and released (launch)
+function fwPress() { if (!fireworks.holdStart) fireworks.holdStart = performance.now(); }
+function fwRelease() {
+  const held = fireworks.holdStart ? performance.now() - fireworks.holdStart : 0;
+  fireworks.holdStart = 0;
+  fwLaunch(Math.max(0, Math.min(1, (held - FW_CHARGE_MIN) / (FW_CHARGE_MS - FW_CHARGE_MIN))));
+}
+function fwCharge() {
+  if (!fireworks.holdStart || !fwCanLaunch()) return 0;
+  return Math.max(0, Math.min(1, (performance.now() - fireworks.holdStart - FW_CHARGE_MIN) / (FW_CHARGE_MS - FW_CHARGE_MIN)));
+}
+function fwMouth() { return { x: dragon.x + 26, y: dragon.y - 8 }; }
+
+function fwLaunch(power) {
+  const F = fireworks;
+  if (F.cool > 0 || !fwCanLaunch()) return;
+  F.cool = FW_COOL;
+  let r = Math.random() * FW_TYPES.reduce((a, b) => a + b.w, 0), type = FW_TYPES[0];
+  for (const ty of FW_TYPES) { r -= ty.w; if (r <= 0) { type = ty; break; } }
+  let pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
+  let pal2 = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
+  if (type.id === 'willow') pal = ['#ffcc55', '#fff1c0'];
+  if (type.id === 'heart' && Math.random() < 0.6) pal = ['#ff3d7f', '#ffd0e4'];
+  const m = fwMouth();
+  // a target anywhere in the sky, not too close to him
+  const top = height * 0.07, bottom = Math.max(top + 80, (height - groundHeight) * 0.66);
+  let tx = 0, ty = 0;
+  for (let i = 0; i < 6; i++) {
+    tx = width * 0.1 + Math.random() * width * 0.8;
+    ty = top + Math.random() * (bottom - top);
+    if (Math.hypot(tx - m.x, ty - m.y) > 110) break;
+  }
+  const dist = Math.hypot(tx - m.x, ty - m.y);
+  F.rockets.push({ x: m.x, y: m.y, x0: m.x, y0: m.y, tx: tx, ty: ty, t: 0, dur: 26 + dist / 9 + power * 8,
+                   arc: 20 + Math.random() * 30, type: type, pal: pal, pal2: pal2, power: power });
+  dragon.wingState = 1;
+  fwWhistle(power);
+}
+
+function fwUpdate() {
+  const F = fireworks;
+  F.clock++;
+  if (F.cool > 0) F.cool--;
+  F.rockets.forEach(k => {
+    k.t++;
+    const u = Math.min(1, k.t / k.dur), e = 1 - (1 - u) * (1 - u);
+    const px = k.x, py = k.y;
+    k.x = k.x0 + (k.tx - k.x0) * e;
+    k.y = k.y0 + (k.ty - k.y0) * e - Math.sin(u * Math.PI) * k.arc;
+    k.vx = k.x - px; k.vy = k.y - py;
+    F.sparks.push({ x: k.x, y: k.y, vx: (Math.random() - 0.5) * 0.5, vy: 0.5, life: 18, max: 18, col: '#ffe2a0', g: 0.02, size: 1.6 + k.power });
+    if (u >= 1) { k.done = true; fwBurst(k); }
+  });
+  F.rockets = F.rockets.filter(k => !k.done);
+  F.sparks.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag || 0.982; p.vy *= p.drag || 0.982;
+    p.life--;
+    if (p.split && p.life === p.split) {
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + Math.PI / 4;
+        F.sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * 2.2, vy: Math.sin(a) * 2.2, life: 42, max: 42, col: p.col2 || p.col, g: 0.03, size: 2.2 });
+      }
+      p.life = 0;
+    }
+  });
+  F.sparks = F.sparks.filter(p => p.life > 0);
+  if (F.sparks.length > 1600) F.sparks.splice(0, F.sparks.length - 1600);
+}
+
+function fwBurst(k) {
+  const F = fireworks, ty = k.type.id;
+  const s = 1 + k.power * 0.9;                 // a charged shell is up to nearly twice as wide
+  const nk = 1 + k.power * 0.7;                // ...with more stars
+  const life = Math.round(70 * (1 + k.power * 0.35));
+  const add = (vx, vy, o) => F.sparks.push(Object.assign({ x: k.x, y: k.y, vx: vx, vy: vy, life: life, max: life, col: k.pal[0], g: 0.03, size: 2.8 + k.power * 1.2 }, o || {}));
+  if (ty === 'peony') {
+    const n = Math.round(70 * nk);
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, sp = (3.0 + Math.random() * 0.8) * s; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: i % 3 ? k.pal[0] : k.pal[1] }); }
+  } else if (ty === 'chrys') {
+    const n = Math.round(80 * nk);
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = (1.2 + Math.random() * 2.6) * s; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: k.pal[0], change: k.pal2[0], trail: true, twinkle: i % 2 === 0 }); }
+  } else if (ty === 'ring') {
+    const n = Math.round(60 * nk), tilt = Math.random() * Math.PI, sq = 0.45 + Math.random() * 0.4;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, rx = Math.cos(a) * 4.0 * s, ry = Math.sin(a) * 4.0 * s * sq;
+      add(rx * Math.cos(tilt) - ry * Math.sin(tilt), rx * Math.sin(tilt) + ry * Math.cos(tilt), { col: i % 2 ? k.pal[0] : k.pal[1], g: 0.02, drag: 0.975 });
+    }
+    for (let i = 0; i < 16; i++) { const a = Math.random() * Math.PI * 2, sp = Math.random() * 1.4 * s; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: k.pal2[0], size: 2.2 }); }
+  } else if (ty === 'willow') {
+    const n = Math.round(64 * nk);
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, sp = (1.8 + Math.random() * 1.0) * s; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: '#ffcc55', change: '#ff8a1e', life: life * 2, max: life * 2, g: 0.04, drag: 0.968, trail: true, twinkle: true, size: 2.2 + k.power }); }
+  } else if (ty === 'crossette') {
+    const n = Math.round(10 * nk);
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; add(Math.cos(a) * 3.4 * s, Math.sin(a) * 3.4 * s, { life: 58, max: 58, split: 28, col2: k.pal2[0], size: 3.6 }); }
+  } else if (ty === 'star') {
+    const pts = [];
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.42 : 1; pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+    const per = Math.round(8 * nk);
+    for (let i = 0; i < 10; i++) {
+      const p0 = pts[i], p1 = pts[(i + 1) % 10];
+      for (let j = 0; j < per; j++) {
+        const u = j / per, x = p0[0] + (p1[0] - p0[0]) * u, y = p0[1] + (p1[1] - p0[1]) * u;
+        add(x * 4.6 * s, y * 4.6 * s, { col: i % 2 ? k.pal[1] : k.pal[0], g: 0.012, drag: 0.958 });
+      }
+    }
+    for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; add(Math.cos(a) * 0.9 * s, Math.sin(a) * 0.9 * s, { col: '#ffffff', size: 2.2, g: 0.012 }); }
+  } else if (ty === 'heart') {
+    const n = Math.round(70 * nk);
+    for (let i = 0; i < n; i++) {
+      const t = i / n * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      add(hx * 0.3 * s, hy * 0.3 * s, { col: i % 4 ? k.pal[0] : k.pal[1], g: 0.01, drag: 0.958 });
+    }
+  }
+  F.sparks.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 12, max: 12, col: '#ffffff', g: 0, size: 26 * s, flash: true });
+  fwBang(k.power);
+  // points: the kind, doubled for the biggest shell, more for bursts in quick succession
+  let pts = Math.round(k.type.pts * (1 + k.power)), label = k.type.name;
+  if (k.power > 0.5) label = 'BIG ' + label;
+  F.combo = F.clock - F.lastBurst < 45 ? Math.min(3, F.combo + 1) : 0;
+  F.lastBurst = F.clock;
+  if (F.combo >= 1) { pts += 25 * F.combo; label += F.combo === 1 ? ' DOUBLE!' : ' x' + (F.combo + 1) + '!'; }
+  const r = addScore(pts);
+  const text = label + ' +' + r.totalPts;
+  const fx = Math.max(8, Math.min(k.x - 30, width - text.length * 12 - 8));   // keep the label on screen
+  floatingTexts.push({ x: fx, y: k.y + 40 * s, text: text, color: ty === 'heart' ? '#ffb3cf' : '#fff3a0', alpha: 1.0, vy: -1.2 });
+  if (pro && pro.wed && pro.wed.e) pro.wed.e.crowd.cheer = 40;   // the wedding guests cheer
+}
+
+// everything is drawn additively, so overlapping bursts glow
+function fwDraw() {
+  const F = fireworks;
+  if (!F.sparks.length && !F.rockets.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  F.sparks.forEach((p, i) => {
+    const l = p.life / p.max;
+    if (p.flash) {
+      const r = p.size * (1 + (1 - l) * 2);
+      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r * 2.5);
+      g.addColorStop(0, 'rgba(255,255,255,' + l * 0.9 + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(p.x - r * 2.5, p.y - r * 2.5, r * 5, r * 5);
+      return;
+    }
+    let a = Math.min(1, l * 1.6);
+    if (p.twinkle && l < 0.6) a *= 0.45 + 0.55 * Math.abs(Math.sin(F.clock * 0.7 + i));
+    const col = p.change && l < 0.5 ? p.change : p.col;
+    const sz = p.size * (0.55 + l * 0.6);
+    ctx.fillStyle = col;
+    ctx.globalAlpha = a * 0.22;                                   // the glow
+    ctx.fillRect(p.x - sz * 1.7, p.y - sz * 1.7, sz * 3.4, sz * 3.4);
+    if (p.trail || p.size >= 2.5) {
+      ctx.strokeStyle = col; ctx.lineWidth = sz * 0.7;
+      ctx.globalAlpha = a * 0.55;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 5, p.y - p.vy * 5); ctx.stroke();
+    }
+    ctx.globalAlpha = a;                                          // the star
+    ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    if (l > 0.55) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = a * 0.8; ctx.fillRect(p.x - sz / 4, p.y - sz / 4, sz / 2, sz / 2); }
+  });
+  ctx.globalAlpha = 1;
+  F.rockets.forEach(k => {
+    const r = 2 + k.power * 2;
+    ctx.fillStyle = 'rgba(255,220,150,0.35)'; ctx.fillRect(k.x - r * 2, k.y - r * 2, r * 4, r * 4);
+    ctx.fillStyle = '#fff6d8'; ctx.fillRect(k.x - r / 2, k.y - r / 2, r, r);
+  });
+  ctx.restore();
+}
+
+// while the button is held: an ember swelling at his mouth (the only hint that holding makes a bigger shell)
+function fwDrawCharge() {
+  if (!fireworks.holdStart || !fwCanLaunch()) return;
+  const held = performance.now() - fireworks.holdStart;
+  if (held < FW_CHARGE_MIN * 0.6) return;
+  const c = fwCharge(), m = fwMouth();
+  const r = 5 + c * 16 + Math.sin(fireworks.clock * 0.5) * (1 + c * 2);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(m.x, m.y, 1, m.x, m.y, r * 2.2);
+  g.addColorStop(0, 'rgba(255,255,230,0.95)'); g.addColorStop(0.35, 'rgba(255,190,80,' + (0.5 + c * 0.4) + ')'); g.addColorStop(1, 'rgba(255,90,40,0)');
+  ctx.fillStyle = g; ctx.fillRect(m.x - r * 2.2, m.y - r * 2.2, r * 4.4, r * 4.4);
+  if (c >= 1) {                                   // fully charged: sparks crackle round it
+    for (let i = 0; i < 6; i++) {
+      const a = fireworks.clock * 0.3 + i * 1.05, d = r * (1.2 + 0.4 * Math.sin(fireworks.clock + i));
+      ctx.fillStyle = FW_PALETTES[i][0];
+      ctx.fillRect(m.x + Math.cos(a) * d - 1.5, m.y + Math.sin(a) * d - 1.5, 3, 3);
+    }
+  }
+  ctx.restore();
+}
+
+// a rising whistle, made in Web Audio
+function fwWhistle(power) {
+  if (sound.muted || sound.hidden) return;
+  sound.init();
+  const c = sound.ctx; if (!c) return;
+  const now = c.currentTime, len = 0.55 + power * 0.25;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(650 - power * 150, now);
+  o.frequency.exponentialRampToValueAtTime(2100 - power * 400, now + len);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.035, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + len + 0.05);
+  o.connect(g); g.connect(c.destination);
+  o.start(now); o.stop(now + len + 0.07);
+}
+
+// a burst: a deep thump, a fizzing bang and a trail of crackles (bigger shells boom louder and crackle longer)
+function fwBang(power) {
+  if (sound.muted || sound.hidden) return;
+  sound.init();
+  const c = sound.ctx; if (!c) return;
+  const now = c.currentTime;
+  const o = c.createOscillator(), og = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(110 - power * 30, now); o.frequency.exponentialRampToValueAtTime(34, now + 0.4 + power * 0.3);
+  og.gain.setValueAtTime(0.26 + power * 0.14, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.45 + power * 0.35);
+  o.connect(og); og.connect(c.destination); o.start(now); o.stop(now + 0.85);
+  const n = c.createBufferSource(); n.buffer = sound.noiseBuffer();
+  const f = c.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(2600, now); f.frequency.exponentialRampToValueAtTime(240, now + 0.7 + power * 0.4);
+  const ng = c.createGain();
+  ng.gain.setValueAtTime(0.22 + power * 0.1, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.8 + power * 0.4);
+  n.connect(f); f.connect(ng); ng.connect(c.destination); n.start(now); n.stop(now + 1.25);
+  const crackles = 6 + Math.round(power * 8);
+  for (let i = 0; i < crackles; i++) {
+    const t0 = now + 0.25 + Math.random() * (0.75 + power * 0.6);
+    const cs = c.createBufferSource(); cs.buffer = sound.noiseBuffer();
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+    const cg = c.createGain();
+    cg.gain.setValueAtTime(0.05, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
+    cs.connect(hp); hp.connect(cg); cg.connect(c.destination);
+    cs.start(t0, Math.random()); cs.stop(t0 + 0.05);
+  }
+}
+</script>
+<script>
 // wedding.js — Gren and Gemma's wedding, the end of the village (prologue), after the festival storybook.
 //   Two villagers come up to the festival hall where Cyndraxx and Sarai rest and invite them to their wedding.
 //   That evening, at sunset, there is no priest: Gren and Gemma make their own vows, bind their joined hands with
@@ -26717,17 +26994,8 @@ function drawColStruct(s, x, gY) {
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
 const WED_FW_FRAMES = 1500;                 // the playable fireworks, 25 s
-const WED_FW_COOL = 30;                     // frames between launches
 const WED_TURN_FRAMES = 480;                // pleading with the guests at the drawbridge, before the net
 const WED_ROAD_H = 34;                      // the road at the castle is raised above the button strip, so the drawbridge shows
-const WED_FW_TYPES = [                      // name, points, weight
-  { id: 'peony', name: 'PEONY', pts: 30, w: 3 },
-  { id: 'ring', name: 'RING', pts: 40, w: 2 },
-  { id: 'willow', name: 'GOLDEN WILLOW', pts: 50, w: 2 },
-  { id: 'crossette', name: 'CROSSETTE', pts: 60, w: 1.5 },
-  { id: 'heart', name: 'HEART', pts: 80, w: 1 }
-];
-const WED_FW_COLORS = ['#ff4d6d', '#ffd23f', '#5ec8ff', '#b07cff', '#7dff9b', '#ff9f43', '#ffffff', '#ff7fd0'];
 const WED_POLE_DX = FEST_HALL_W + FEST_GAP + FEST_POLE_DX;   // the maypole, from the festival's left edge
 
 const WED_LINES = {
@@ -26804,7 +27072,7 @@ function startWedding(perchX, perchY, at) {
     e: e, perch: { x: perchX, y: perchY },
     gren: { p: gren, dx: WED_POLE_DX - 30 }, gemma: { p: gemma, dx: WED_POLE_DX - 6 },
     sky: 0, evening: false, cordK: 0, ribbon: null, released: false,
-    fw: { t: 0, cool: 0, rockets: [], sparks: [], lastBurst: -999, combo: 0 },
+    fw: { t: 0, vy: 0 },
     walkers: [], follow: false, eerie: false, black: 0
   };
   wedBegin();
@@ -26837,7 +27105,8 @@ function wedBegin() {
     if (W.savedDancers) { W.e.pole.dancers = W.savedDancers; W.savedDancers = null; }
   }
   if (s.act === 'fireworks') {
-    W.fw = { t: 0, cool: 0, rockets: [], sparks: [], lastBurst: -999, combo: 0, vy: 0 };
+    W.fw = { t: 0, vy: 0 };
+    fwReset();   // the shared fireworks (fireworks.js)
     dragon.velocity = dragon.jump * 1.2; W.fw.vy = dragon.velocity;
     dragon.wingState = 1; sound.flap();
     W.e.crowd.people.forEach(p => { if (p.act !== 'lute') p.act = 'wave'; });
@@ -26921,7 +27190,7 @@ function updateWedding(perchX, perchY) {
   }
 
   if (s.act === 'fireworks') wedFireworks();
-  else wedUpdateSparks();
+  else fwUpdate();
 
   if (s.act === 'return') {
     const k = Math.min(1, W.t / s.dur), q = k * k * (3 - 2 * k);
@@ -26961,7 +27230,6 @@ function wedHands() {
 function wedFireworks() {
   const W = pro.wed, F = W.fw;
   F.t++;
-  if (F.cool > 0) F.cool--;
   W.sky = 1 + 0.75 * Math.min(1, F.t / WED_FW_FRAMES);
   // flight: up and down over the square; the ground only bounces him, the top of the screen stops him
   F.vy += dragon.gravity;
@@ -26973,121 +27241,10 @@ function wedFireworks() {
   if (dragon.y + dragon.size / 2 > gy) { dragon.y = gy - dragon.size / 2; F.vy = dragon.jump * 0.8; dragon.wingState = 1; sound.flap(); }
   if (F.t === 600) showKhaleesiBanner('Look at Gemma, Cyndraxx! She is laughing like a little girl!', 220);
   if (F.t === 1080) showKhaleesiBanner('One more, my love! Make it the brightest of all!', 200);
-  wedUpdateSparks();
-  if (F.t >= WED_FW_FRAMES && !F.rockets.length && (F.sparks.length === 0 || F.t >= WED_FW_FRAMES + 120)) wedNext();
+  fwUpdate();
+  if (F.t >= WED_FW_FRAMES && !fireworks.rockets.length && (fireworks.sparks.length === 0 || F.t >= WED_FW_FRAMES + 120)) wedNext();
 }
 
-function wedFire() {
-  const W = pro.wed, F = W.fw;
-  if (F.cool > 0 || F.t >= WED_FW_FRAMES) return;
-  F.cool = WED_FW_COOL;
-  let r = Math.random() * WED_FW_TYPES.reduce((a, b) => a + b.w, 0), type = WED_FW_TYPES[0];
-  for (const ty of WED_FW_TYPES) { r -= ty.w; if (r <= 0) { type = ty; break; } }
-  const col = WED_FW_COLORS[Math.floor(Math.random() * WED_FW_COLORS.length)];
-  let col2 = WED_FW_COLORS[Math.floor(Math.random() * WED_FW_COLORS.length)];
-  if (type.id === 'heart') col2 = '#ff4d8d';
-  F.rockets.push({ x: dragon.x + 26, y: dragon.y - 14, vx: 0.6 + Math.random() * 1.4, vy: -6.4 - Math.random() * 1.8,
-                   type: type, col: type.id === 'willow' ? '#ffd76a' : col, col2: col2 });
-  dragon.wingState = 1;
-  wedWhistle();
-}
-
-function wedUpdateSparks() {
-  const W = pro.wed, F = W.fw;
-  F.rockets.forEach(k => {
-    k.x += k.vx; k.y += k.vy; k.vy += 0.1;
-    F.sparks.push({ x: k.x, y: k.y, vx: (Math.random() - 0.5) * 0.4, vy: 0.6, life: 16, max: 16, col: '#ffe9b0', g: 0.02, size: 1.4 });
-    if (k.vy > -1.3 || k.y < 46) { k.done = true; wedBurst(k); }
-  });
-  F.rockets = F.rockets.filter(k => !k.done);
-  F.sparks.forEach(p => {
-    p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag || 0.985; p.vy *= p.drag || 0.985;
-    p.life--;
-    if (p.split && p.life === p.split) {
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + Math.PI / 4;
-        F.sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6, life: 36, max: 36, col: p.col2 || p.col, g: 0.03, size: 1.6 });
-      }
-      p.life = 0;
-    }
-  });
-  F.sparks = F.sparks.filter(p => p.life > 0);
-}
-
-function wedBurst(k) {
-  const W = pro.wed, F = W.fw, ty = k.type.id;
-  const add = (vx, vy, o) => F.sparks.push(Object.assign({ x: k.x, y: k.y, vx: vx, vy: vy, life: 60, max: 60, col: k.col, g: 0.035, size: 2 }, o || {}));
-  if (ty === 'peony') {
-    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, sp = 2.2 + Math.random() * 0.6; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: i % 3 ? k.col : k.col2 }); }
-  } else if (ty === 'ring') {
-    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; add(Math.cos(a) * 3, Math.sin(a) * 3 * 0.6, { col: i % 2 ? k.col : k.col2, life: 54, max: 54 }); }
-  } else if (ty === 'willow') {
-    for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, sp = 1.4 + Math.random() * 0.8; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: '#ffd76a', life: 110, max: 110, g: 0.045, drag: 0.97, trail: true, size: 1.6 }); }
-  } else if (ty === 'crossette') {
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(Math.cos(a) * 2.6, Math.sin(a) * 2.6, { life: 52, max: 52, split: 26, col2: k.col2, size: 2.6 }); }
-  } else if (ty === 'heart') {
-    for (let i = 0; i < 50; i++) {
-      const t = i / 50 * Math.PI * 2;
-      const hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-      add(hx * 0.16, hy * 0.16, { col: i % 4 ? '#ff4d8d' : '#ffd1e8', g: 0.012, drag: 0.975, life: 74, max: 74 });
-    }
-  }
-  F.sparks.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 10, max: 10, col: '#ffffff', g: 0, size: 18, flash: true });
-  wedBang(ty === 'crossette' || ty === 'heart');
-  // points: the kind, a bonus for bursting high, more for bursts in quick succession
-  let pts = k.type.pts, label = k.type.name;
-  if (k.y < height * 0.28) { pts += 20; label = 'HIGH ' + label; }
-  F.combo = F.t - F.lastBurst < 45 ? Math.min(3, F.combo + 1) : 0;
-  F.lastBurst = F.t;
-  if (F.combo >= 1) { pts += 25 * F.combo; label += F.combo === 1 ? ' DOUBLE!' : ' x' + (F.combo + 1) + '!'; }
-  proScore(pts, label, k.x - 30, k.y + 36, k.type.id === 'heart' ? '#ffb3cf' : '#fff3a0');
-  W.e.crowd.cheer = 40;
-}
-
-// a rising whistle, made in Web Audio
-function wedWhistle() {
-  if (sound.muted || sound.hidden) return;
-  sound.init();
-  const c = sound.ctx; if (!c) return;
-  const now = c.currentTime;
-  const o = c.createOscillator(), g = c.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(700, now);
-  o.frequency.exponentialRampToValueAtTime(2100, now + 0.55);
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.035, now + 0.05);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
-  o.connect(g); g.connect(c.destination);
-  o.start(now); o.stop(now + 0.62);
-}
-
-// a burst: a deep thump, a fizzing bang and a trail of crackles
-function wedBang(big) {
-  if (sound.muted || sound.hidden) return;
-  sound.init();
-  const c = sound.ctx; if (!c) return;
-  const now = c.currentTime;
-  const o = c.createOscillator(), og = c.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(110, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.35);
-  og.gain.setValueAtTime(big ? 0.32 : 0.24, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
-  o.connect(og); og.connect(c.destination); o.start(now); o.stop(now + 0.42);
-  const n = c.createBufferSource(); n.buffer = sound.noiseBuffer();
-  const f = c.createBiquadFilter(); f.type = 'lowpass';
-  f.frequency.setValueAtTime(2600, now); f.frequency.exponentialRampToValueAtTime(260, now + 0.7);
-  const ng = c.createGain();
-  ng.gain.setValueAtTime(0.22, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
-  n.connect(f); f.connect(ng); ng.connect(c.destination); n.start(now); n.stop(now + 0.82);
-  for (let i = 0; i < (big ? 9 : 6); i++) {
-    const t0 = now + 0.25 + Math.random() * 0.75;
-    const cs = c.createBufferSource(); cs.buffer = sound.noiseBuffer();
-    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-    const cg = c.createGain();
-    cg.gain.setValueAtTime(0.05, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
-    cs.connect(hp); hp.connect(cg); cg.connect(c.destination);
-    cs.start(t0, Math.random()); cs.stop(t0 + 0.05);
-  }
-}
 
 // ---------- the guests walking away in a trance ----------
 function wedWalker(p, x) {
@@ -27390,16 +27547,17 @@ function drawWedRibbon(r) {
 // sunset and night over the whole scene, then stars, a moon, lantern light, the castle's weeping gate and the fireworks
 function drawWedSky(W) {
   const k = W.sky;
-  if (k <= 0) { drawWedFireworks(W); return; }
+  if (k <= 0) { fwDraw(); return; }
   const a = Math.min(1, k), n = Math.max(0, k - 1);
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   const g = ctx.createLinearGradient(0, 0, 0, height);
   g.addColorStop(0, '#5a4a9a'); g.addColorStop(0.45, '#e08a78'); g.addColorStop(1, '#ffb47a');
-  ctx.globalAlpha = a * 0.9;
+  const lift = W.follow ? 0.6 : 1;   // following the guests: a lighter, moonlit night so they and the castle show
+  ctx.globalAlpha = a * 0.9 * (W.follow ? 0.7 : 1);
   ctx.fillStyle = g; ctx.fillRect(-20, -20, width + 40, height + 40);
   if (n > 0) {
-    ctx.globalAlpha = n * 0.88;
+    ctx.globalAlpha = n * 0.88 * lift;
     ctx.fillStyle = '#1e2858'; ctx.fillRect(-20, -20, width + 40, height + 40);
   }
   ctx.restore();
@@ -27443,45 +27601,25 @@ function drawWedSky(W) {
   if (pro.wall && W.follow) {
     const gx = pro.wall.x + 26, gy = height - groundHeight - WED_ROAD_H - 26;
     const p = 0.6 + Math.sin(W.clock * 0.05) * 0.25;
-    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 90);
+    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 150);
     gg.addColorStop(0, 'rgba(170,210,255,' + 0.5 * p + ')'); gg.addColorStop(1, 'rgba(120,170,255,0)');
-    ctx.fillStyle = gg; ctx.fillRect(gx - 90, gy - 90, 180, 180);
+    ctx.fillStyle = gg; ctx.fillRect(gx - 150, gy - 150, 300, 300);
+    // moonlight on the wall's face
+    const wl = ctx.createLinearGradient(pro.wall.x, 0, pro.wall.x + 160, 0);
+    wl.addColorStop(0, 'rgba(150,175,220,0.16)'); wl.addColorStop(1, 'rgba(150,175,220,0)');
+    { const wt = height - groundHeight - proWallHeight(); ctx.fillStyle = wl; ctx.fillRect(pro.wall.x, wt, 160, height - wt); }
+    // a pale glow round each entranced guest
+    W.walkers.forEach(w => {
+      const fy = proGroundY(w.x) - 12;
+      const hg = ctx.createRadialGradient(w.x, fy, 1, w.x, fy, 22);
+      hg.addColorStop(0, 'rgba(180,210,255,' + 0.28 * w.alpha + ')'); hg.addColorStop(1, 'rgba(180,210,255,0)');
+      ctx.fillStyle = hg; ctx.fillRect(w.x - 22, fy - 22, 44, 44);
+    });
   }
   ctx.restore();
-  drawWedFireworks(W);
+  fwDraw();
 }
 
-function drawWedFireworks(W) {
-  const F = W.fw;
-  if (!F || (!F.sparks.length && !F.rockets.length)) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  F.sparks.forEach(p => {
-    const l = p.life / p.max;
-    if (p.flash) {
-      const r = p.size * (1 + (1 - l) * 2);
-      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r * 3);
-      g.addColorStop(0, 'rgba(255,255,255,' + l * 0.8 + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(p.x - r * 3, p.y - r * 3, r * 6, r * 6);
-      return;
-    }
-    ctx.globalAlpha = Math.min(1, l * 1.4);
-    ctx.fillStyle = p.col;
-    const s = p.size * (0.6 + l * 0.6);
-    ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
-    if (p.trail || p.size >= 2) {
-      ctx.strokeStyle = p.col; ctx.lineWidth = s * 0.6;
-      ctx.globalAlpha = l * 0.5;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 4, p.y - p.vy * 4); ctx.stroke();
-    }
-  });
-  ctx.globalAlpha = 1;
-  F.rockets.forEach(k => {
-    ctx.fillStyle = '#fff3c0';
-    ctx.fillRect(k.x - 1.5, k.y - 1.5, 3, 3);
-  });
-  ctx.restore();
-}
 
 // the moat, the lowered drawbridge and the open gate at the slavers' castle (from drawProCastle)
 function drawWedCastleFront(x, gY, wallTop) {
@@ -27535,15 +27673,17 @@ function drawWedOverlay() {
     }
   }
   if (s && s.say) drawCathDialogue(s, W);
+  fwDrawCharge();          // the ember while FIREWORK is held (fireworks.js)
   if (s && s.act === 'fireworks' && W.fw.t < WED_FW_FRAMES) {
     const left = Math.ceil((WED_FW_FRAMES - W.fw.t) / 60);
+    const ty = Math.max(138, hudBubbleBottom ? hudBubbleBottom + 22 : 0);   // below the score, and below Sarai's speech bubble
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold 15px "Proxima Nova", sans-serif';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.strokeText('FIREWORKS  ' + left, width / 2, 138);
+    ctx.strokeText('FIREWORKS  ' + left, width / 2, ty);
     ctx.fillStyle = '#ffe9b0';
-    ctx.fillText('FIREWORKS  ' + left, width / 2, 138);
+    ctx.fillText('FIREWORKS  ' + left, width / 2, ty);
     ctx.restore();
   }
 }
@@ -27564,6 +27704,9 @@ function drawWedOverlay() {
         showKhaleesiBanner('DO NOT FAIL ME, CYNDRAXX! TRY AGAIN!', 300);
       }
     }
+
+    const CELEBRATE_FRAMES = 540;      // the level-clear celebration, 9 s (time for the player's fireworks)
+    const CELEBRATE_FADE_AT = 480;
 
     function updateLevelCelebration() {
       celebrationTimer++;
@@ -27602,37 +27745,14 @@ function drawWedOverlay() {
       const nextX = centerX + Math.cos(celebrationAngle + 0.035) * loopRadiusX;
       const nextY = centerY + Math.sin(celebrationAngle + 0.035) * loopRadiusY;
 
-      if (celebrationTimer % 20 === 0) {
-        sound.fireworks();
-        sound.fireRoar();
-        const fireColors = ['#f1c40f', '#e74c3c', '#2ecc71', '#3498db', '#9b59b6', '#ffffff'];
-        const burstX = dragon.x + (Math.random() - 0.5) * 50;
-        const burstY = dragon.y + (Math.random() - 0.5) * 50;
+      // the player sets off the fireworks: the FIRE button is a FIREWORK button (fireworks.js)
+      fwUpdate();
 
-        for (let f = 0; f < 20; f++) {
-          const color = fireColors[Math.floor(Math.random() * fireColors.length)];
-          const angle = Math.random() * Math.PI * 2;
-          const spd = 3.5 + Math.random() * 8.5;
-          flames.push({
-            x: burstX,
-            y: burstY,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd,
-            dragX: 0.965,
-            gravity: 0.07,
-            size: 11 + Math.random() * 11,
-            life: 90,
-            maxLife: 90,
-            color: color
-          });
-        }
+      if (celebrationTimer > CELEBRATE_FADE_AT) {
+        celebrationFadeAlpha = Math.min(1.0, (celebrationTimer - CELEBRATE_FADE_AT) / 60.0);
       }
 
-      if (celebrationTimer > 270) {
-        celebrationFadeAlpha = Math.min(1.0, (celebrationTimer - 270) / 50.0);
-      }
-
-      if (celebrationTimer >= 330) {
+      if (celebrationTimer >= CELEBRATE_FRAMES) {
         // Stop the looping fireworks sound effect
         if (sfxFireworks) {
           sfxFireworks.pause();
@@ -28238,8 +28358,10 @@ function drawWedOverlay() {
       } else if (state === 'CAPTURE') {
         drawCaptureOverlay();
       } else if (state === 'LEVEL_CELEBRATE') {
+        fwDraw();                 // the player's fireworks, behind him (fireworks.js)
         drawDragon(dragon.x, dragon.y);
         drawDragonCarried();
+        fwDrawCharge();
 
         ctx.fillStyle = '#f1c40f';
         ctx.font = 'bold 28px "Proxima Nova", sans-serif';

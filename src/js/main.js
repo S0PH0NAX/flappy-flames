@@ -14,6 +14,9 @@
       }
     }
 
+    const CELEBRATE_FRAMES = 540;      // the level-clear celebration, 9 s (time for the player's fireworks)
+    const CELEBRATE_FADE_AT = 480;
+
     function updateLevelCelebration() {
       celebrationTimer++;
       const worldSpeedMult = 1.2;
@@ -51,37 +54,14 @@
       const nextX = centerX + Math.cos(celebrationAngle + 0.035) * loopRadiusX;
       const nextY = centerY + Math.sin(celebrationAngle + 0.035) * loopRadiusY;
 
-      if (celebrationTimer % 20 === 0) {
-        sound.fireworks();
-        sound.fireRoar();
-        const fireColors = ['#f1c40f', '#e74c3c', '#2ecc71', '#3498db', '#9b59b6', '#ffffff'];
-        const burstX = dragon.x + (Math.random() - 0.5) * 50;
-        const burstY = dragon.y + (Math.random() - 0.5) * 50;
+      // the player sets off the fireworks: the FIRE button is a FIREWORK button (fireworks.js)
+      fwUpdate();
 
-        for (let f = 0; f < 20; f++) {
-          const color = fireColors[Math.floor(Math.random() * fireColors.length)];
-          const angle = Math.random() * Math.PI * 2;
-          const spd = 3.5 + Math.random() * 8.5;
-          flames.push({
-            x: burstX,
-            y: burstY,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd,
-            dragX: 0.965,
-            gravity: 0.07,
-            size: 11 + Math.random() * 11,
-            life: 90,
-            maxLife: 90,
-            color: color
-          });
-        }
+      if (celebrationTimer > CELEBRATE_FADE_AT) {
+        celebrationFadeAlpha = Math.min(1.0, (celebrationTimer - CELEBRATE_FADE_AT) / 60.0);
       }
 
-      if (celebrationTimer > 270) {
-        celebrationFadeAlpha = Math.min(1.0, (celebrationTimer - 270) / 50.0);
-      }
-
-      if (celebrationTimer >= 330) {
+      if (celebrationTimer >= CELEBRATE_FRAMES) {
         // Stop the looping fireworks sound effect
         if (sfxFireworks) {
           sfxFireworks.pause();
@@ -687,8 +667,10 @@
       } else if (state === 'CAPTURE') {
         drawCaptureOverlay();
       } else if (state === 'LEVEL_CELEBRATE') {
+        fwDraw();                 // the player's fireworks, behind him (fireworks.js)
         drawDragon(dragon.x, dragon.y);
         drawDragonCarried();
+        fwDrawCharge();
 
         ctx.fillStyle = '#f1c40f';
         ctx.font = 'bold 28px "Proxima Nova", sans-serif';

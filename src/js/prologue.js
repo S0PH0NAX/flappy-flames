@@ -798,7 +798,7 @@ function festCanSing() {
 
 let singBtnMode = null;
 function updateSingButton() {
-  const mode = festCanSing() ? 'sing' : (wedCanFire() ? 'fw' : null);   // FIREWORK: the wedding (wedding.js)
+  const mode = festCanSing() ? 'sing' : (fwCanLaunch() ? 'fw' : null);   // FIREWORK: the wedding and level celebrations (fireworks.js)
   if (mode === singBtnMode) return;
   singBtnMode = mode;
   const on = !!mode;

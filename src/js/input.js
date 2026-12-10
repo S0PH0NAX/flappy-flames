@@ -399,7 +399,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) {
     e.preventDefault();
     sound.init();
-    if (wedCanFire()) { wedFire(); return; }
+    if (fwCanLaunch()) { fwPress(); return; }   // FIREWORK: launched when F is let go (fireworks.js)
     if (festCanSing()) { festSing(); return; }
     if (dungeonPlaying()) { dunAssassinate(); return; }
     if (naveIntroBusy()) return;
@@ -446,9 +446,14 @@ window.addEventListener('keydown', (e) => {
       toggleModeSwitch();
     });
 
+    // holding FIREWORK charges a bigger shell: note when the press began (fireworks.js)
+    manualFireBtn.addEventListener('touchstart', () => { if (fwCanLaunch()) fwPress(); }, { passive: true });
+    manualFireBtn.addEventListener('mousedown', () => { if (fwCanLaunch()) fwPress(); });
+    window.addEventListener('keyup', (e) => { if (e.code === 'KeyF' && fireworks.holdStart) { if (fwCanLaunch()) fwRelease(); else fireworks.holdStart = 0; } });
+
     isolateBtnTouch(manualFireBtn, () => {
       sound.init();
-      if (wedCanFire()) { wedFire(); return; }             // at the wedding it launches fireworks (wedding.js)
+      if (fwCanLaunch()) { fwRelease(); return; }          // the wedding and level celebrations: a firework, bigger the longer it was held (fireworks.js)
       if (festCanSing()) { festSing(); return; }   // on the festival roof the button sings
       if (dungeonPlaying()) { dunAssassinate(); return; }   // in the dungeon it is ASSASSINATE
       if (state === 'PLAYING' || state === 'BOSS') {

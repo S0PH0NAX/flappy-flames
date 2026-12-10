@@ -12,17 +12,8 @@
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
 const WED_FW_FRAMES = 1500;                 // the playable fireworks, 25 s
-const WED_FW_COOL = 30;                     // frames between launches
 const WED_TURN_FRAMES = 480;                // pleading with the guests at the drawbridge, before the net
 const WED_ROAD_H = 34;                      // the road at the castle is raised above the button strip, so the drawbridge shows
-const WED_FW_TYPES = [                      // name, points, weight
-  { id: 'peony', name: 'PEONY', pts: 30, w: 3 },
-  { id: 'ring', name: 'RING', pts: 40, w: 2 },
-  { id: 'willow', name: 'GOLDEN WILLOW', pts: 50, w: 2 },
-  { id: 'crossette', name: 'CROSSETTE', pts: 60, w: 1.5 },
-  { id: 'heart', name: 'HEART', pts: 80, w: 1 }
-];
-const WED_FW_COLORS = ['#ff4d6d', '#ffd23f', '#5ec8ff', '#b07cff', '#7dff9b', '#ff9f43', '#ffffff', '#ff7fd0'];
 const WED_POLE_DX = FEST_HALL_W + FEST_GAP + FEST_POLE_DX;   // the maypole, from the festival's left edge
 
 const WED_LINES = {
@@ -99,7 +90,7 @@ function startWedding(perchX, perchY, at) {
     e: e, perch: { x: perchX, y: perchY },
     gren: { p: gren, dx: WED_POLE_DX - 30 }, gemma: { p: gemma, dx: WED_POLE_DX - 6 },
     sky: 0, evening: false, cordK: 0, ribbon: null, released: false,
-    fw: { t: 0, cool: 0, rockets: [], sparks: [], lastBurst: -999, combo: 0 },
+    fw: { t: 0, vy: 0 },
     walkers: [], follow: false, eerie: false, black: 0
   };
   wedBegin();
@@ -132,7 +123,8 @@ function wedBegin() {
     if (W.savedDancers) { W.e.pole.dancers = W.savedDancers; W.savedDancers = null; }
   }
   if (s.act === 'fireworks') {
-    W.fw = { t: 0, cool: 0, rockets: [], sparks: [], lastBurst: -999, combo: 0, vy: 0 };
+    W.fw = { t: 0, vy: 0 };
+    fwReset();   // the shared fireworks (fireworks.js)
     dragon.velocity = dragon.jump * 1.2; W.fw.vy = dragon.velocity;
     dragon.wingState = 1; sound.flap();
     W.e.crowd.people.forEach(p => { if (p.act !== 'lute') p.act = 'wave'; });
@@ -216,7 +208,7 @@ function updateWedding(perchX, perchY) {
   }
 
   if (s.act === 'fireworks') wedFireworks();
-  else wedUpdateSparks();
+  else fwUpdate();
 
   if (s.act === 'return') {
     const k = Math.min(1, W.t / s.dur), q = k * k * (3 - 2 * k);
@@ -256,7 +248,6 @@ function wedHands() {
 function wedFireworks() {
   const W = pro.wed, F = W.fw;
   F.t++;
-  if (F.cool > 0) F.cool--;
   W.sky = 1 + 0.75 * Math.min(1, F.t / WED_FW_FRAMES);
   // flight: up and down over the square; the ground only bounces him, the top of the screen stops him
   F.vy += dragon.gravity;
@@ -268,121 +259,10 @@ function wedFireworks() {
   if (dragon.y + dragon.size / 2 > gy) { dragon.y = gy - dragon.size / 2; F.vy = dragon.jump * 0.8; dragon.wingState = 1; sound.flap(); }
   if (F.t === 600) showKhaleesiBanner('Look at Gemma, Cyndraxx! She is laughing like a little girl!', 220);
   if (F.t === 1080) showKhaleesiBanner('One more, my love! Make it the brightest of all!', 200);
-  wedUpdateSparks();
-  if (F.t >= WED_FW_FRAMES && !F.rockets.length && (F.sparks.length === 0 || F.t >= WED_FW_FRAMES + 120)) wedNext();
+  fwUpdate();
+  if (F.t >= WED_FW_FRAMES && !fireworks.rockets.length && (fireworks.sparks.length === 0 || F.t >= WED_FW_FRAMES + 120)) wedNext();
 }
 
-function wedFire() {
-  const W = pro.wed, F = W.fw;
-  if (F.cool > 0 || F.t >= WED_FW_FRAMES) return;
-  F.cool = WED_FW_COOL;
-  let r = Math.random() * WED_FW_TYPES.reduce((a, b) => a + b.w, 0), type = WED_FW_TYPES[0];
-  for (const ty of WED_FW_TYPES) { r -= ty.w; if (r <= 0) { type = ty; break; } }
-  const col = WED_FW_COLORS[Math.floor(Math.random() * WED_FW_COLORS.length)];
-  let col2 = WED_FW_COLORS[Math.floor(Math.random() * WED_FW_COLORS.length)];
-  if (type.id === 'heart') col2 = '#ff4d8d';
-  F.rockets.push({ x: dragon.x + 26, y: dragon.y - 14, vx: 0.6 + Math.random() * 1.4, vy: -6.4 - Math.random() * 1.8,
-                   type: type, col: type.id === 'willow' ? '#ffd76a' : col, col2: col2 });
-  dragon.wingState = 1;
-  wedWhistle();
-}
-
-function wedUpdateSparks() {
-  const W = pro.wed, F = W.fw;
-  F.rockets.forEach(k => {
-    k.x += k.vx; k.y += k.vy; k.vy += 0.1;
-    F.sparks.push({ x: k.x, y: k.y, vx: (Math.random() - 0.5) * 0.4, vy: 0.6, life: 16, max: 16, col: '#ffe9b0', g: 0.02, size: 1.4 });
-    if (k.vy > -1.3 || k.y < 46) { k.done = true; wedBurst(k); }
-  });
-  F.rockets = F.rockets.filter(k => !k.done);
-  F.sparks.forEach(p => {
-    p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag || 0.985; p.vy *= p.drag || 0.985;
-    p.life--;
-    if (p.split && p.life === p.split) {
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + Math.PI / 4;
-        F.sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6, life: 36, max: 36, col: p.col2 || p.col, g: 0.03, size: 1.6 });
-      }
-      p.life = 0;
-    }
-  });
-  F.sparks = F.sparks.filter(p => p.life > 0);
-}
-
-function wedBurst(k) {
-  const W = pro.wed, F = W.fw, ty = k.type.id;
-  const add = (vx, vy, o) => F.sparks.push(Object.assign({ x: k.x, y: k.y, vx: vx, vy: vy, life: 60, max: 60, col: k.col, g: 0.035, size: 2 }, o || {}));
-  if (ty === 'peony') {
-    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, sp = 2.2 + Math.random() * 0.6; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: i % 3 ? k.col : k.col2 }); }
-  } else if (ty === 'ring') {
-    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; add(Math.cos(a) * 3, Math.sin(a) * 3 * 0.6, { col: i % 2 ? k.col : k.col2, life: 54, max: 54 }); }
-  } else if (ty === 'willow') {
-    for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, sp = 1.4 + Math.random() * 0.8; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: '#ffd76a', life: 110, max: 110, g: 0.045, drag: 0.97, trail: true, size: 1.6 }); }
-  } else if (ty === 'crossette') {
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(Math.cos(a) * 2.6, Math.sin(a) * 2.6, { life: 52, max: 52, split: 26, col2: k.col2, size: 2.6 }); }
-  } else if (ty === 'heart') {
-    for (let i = 0; i < 50; i++) {
-      const t = i / 50 * Math.PI * 2;
-      const hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-      add(hx * 0.16, hy * 0.16, { col: i % 4 ? '#ff4d8d' : '#ffd1e8', g: 0.012, drag: 0.975, life: 74, max: 74 });
-    }
-  }
-  F.sparks.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 10, max: 10, col: '#ffffff', g: 0, size: 18, flash: true });
-  wedBang(ty === 'crossette' || ty === 'heart');
-  // points: the kind, a bonus for bursting high, more for bursts in quick succession
-  let pts = k.type.pts, label = k.type.name;
-  if (k.y < height * 0.28) { pts += 20; label = 'HIGH ' + label; }
-  F.combo = F.t - F.lastBurst < 45 ? Math.min(3, F.combo + 1) : 0;
-  F.lastBurst = F.t;
-  if (F.combo >= 1) { pts += 25 * F.combo; label += F.combo === 1 ? ' DOUBLE!' : ' x' + (F.combo + 1) + '!'; }
-  proScore(pts, label, k.x - 30, k.y + 36, k.type.id === 'heart' ? '#ffb3cf' : '#fff3a0');
-  W.e.crowd.cheer = 40;
-}
-
-// a rising whistle, made in Web Audio
-function wedWhistle() {
-  if (sound.muted || sound.hidden) return;
-  sound.init();
-  const c = sound.ctx; if (!c) return;
-  const now = c.currentTime;
-  const o = c.createOscillator(), g = c.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(700, now);
-  o.frequency.exponentialRampToValueAtTime(2100, now + 0.55);
-  g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.035, now + 0.05);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
-  o.connect(g); g.connect(c.destination);
-  o.start(now); o.stop(now + 0.62);
-}
-
-// a burst: a deep thump, a fizzing bang and a trail of crackles
-function wedBang(big) {
-  if (sound.muted || sound.hidden) return;
-  sound.init();
-  const c = sound.ctx; if (!c) return;
-  const now = c.currentTime;
-  const o = c.createOscillator(), og = c.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(110, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.35);
-  og.gain.setValueAtTime(big ? 0.32 : 0.24, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
-  o.connect(og); og.connect(c.destination); o.start(now); o.stop(now + 0.42);
-  const n = c.createBufferSource(); n.buffer = sound.noiseBuffer();
-  const f = c.createBiquadFilter(); f.type = 'lowpass';
-  f.frequency.setValueAtTime(2600, now); f.frequency.exponentialRampToValueAtTime(260, now + 0.7);
-  const ng = c.createGain();
-  ng.gain.setValueAtTime(0.22, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
-  n.connect(f); f.connect(ng); ng.connect(c.destination); n.start(now); n.stop(now + 0.82);
-  for (let i = 0; i < (big ? 9 : 6); i++) {
-    const t0 = now + 0.25 + Math.random() * 0.75;
-    const cs = c.createBufferSource(); cs.buffer = sound.noiseBuffer();
-    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-    const cg = c.createGain();
-    cg.gain.setValueAtTime(0.05, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
-    cs.connect(hp); hp.connect(cg); cg.connect(c.destination);
-    cs.start(t0, Math.random()); cs.stop(t0 + 0.05);
-  }
-}
 
 // ---------- the guests walking away in a trance ----------
 function wedWalker(p, x) {

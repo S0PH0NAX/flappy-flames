@@ -194,16 +194,17 @@ function drawWedRibbon(r) {
 // sunset and night over the whole scene, then stars, a moon, lantern light, the castle's weeping gate and the fireworks
 function drawWedSky(W) {
   const k = W.sky;
-  if (k <= 0) { drawWedFireworks(W); return; }
+  if (k <= 0) { fwDraw(); return; }
   const a = Math.min(1, k), n = Math.max(0, k - 1);
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   const g = ctx.createLinearGradient(0, 0, 0, height);
   g.addColorStop(0, '#5a4a9a'); g.addColorStop(0.45, '#e08a78'); g.addColorStop(1, '#ffb47a');
-  ctx.globalAlpha = a * 0.9;
+  const lift = W.follow ? 0.6 : 1;   // following the guests: a lighter, moonlit night so they and the castle show
+  ctx.globalAlpha = a * 0.9 * (W.follow ? 0.7 : 1);
   ctx.fillStyle = g; ctx.fillRect(-20, -20, width + 40, height + 40);
   if (n > 0) {
-    ctx.globalAlpha = n * 0.88;
+    ctx.globalAlpha = n * 0.88 * lift;
     ctx.fillStyle = '#1e2858'; ctx.fillRect(-20, -20, width + 40, height + 40);
   }
   ctx.restore();
@@ -247,45 +248,25 @@ function drawWedSky(W) {
   if (pro.wall && W.follow) {
     const gx = pro.wall.x + 26, gy = height - groundHeight - WED_ROAD_H - 26;
     const p = 0.6 + Math.sin(W.clock * 0.05) * 0.25;
-    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 90);
+    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 150);
     gg.addColorStop(0, 'rgba(170,210,255,' + 0.5 * p + ')'); gg.addColorStop(1, 'rgba(120,170,255,0)');
-    ctx.fillStyle = gg; ctx.fillRect(gx - 90, gy - 90, 180, 180);
+    ctx.fillStyle = gg; ctx.fillRect(gx - 150, gy - 150, 300, 300);
+    // moonlight on the wall's face
+    const wl = ctx.createLinearGradient(pro.wall.x, 0, pro.wall.x + 160, 0);
+    wl.addColorStop(0, 'rgba(150,175,220,0.16)'); wl.addColorStop(1, 'rgba(150,175,220,0)');
+    { const wt = height - groundHeight - proWallHeight(); ctx.fillStyle = wl; ctx.fillRect(pro.wall.x, wt, 160, height - wt); }
+    // a pale glow round each entranced guest
+    W.walkers.forEach(w => {
+      const fy = proGroundY(w.x) - 12;
+      const hg = ctx.createRadialGradient(w.x, fy, 1, w.x, fy, 22);
+      hg.addColorStop(0, 'rgba(180,210,255,' + 0.28 * w.alpha + ')'); hg.addColorStop(1, 'rgba(180,210,255,0)');
+      ctx.fillStyle = hg; ctx.fillRect(w.x - 22, fy - 22, 44, 44);
+    });
   }
   ctx.restore();
-  drawWedFireworks(W);
+  fwDraw();
 }
 
-function drawWedFireworks(W) {
-  const F = W.fw;
-  if (!F || (!F.sparks.length && !F.rockets.length)) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  F.sparks.forEach(p => {
-    const l = p.life / p.max;
-    if (p.flash) {
-      const r = p.size * (1 + (1 - l) * 2);
-      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r * 3);
-      g.addColorStop(0, 'rgba(255,255,255,' + l * 0.8 + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ctx.fillRect(p.x - r * 3, p.y - r * 3, r * 6, r * 6);
-      return;
-    }
-    ctx.globalAlpha = Math.min(1, l * 1.4);
-    ctx.fillStyle = p.col;
-    const s = p.size * (0.6 + l * 0.6);
-    ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
-    if (p.trail || p.size >= 2) {
-      ctx.strokeStyle = p.col; ctx.lineWidth = s * 0.6;
-      ctx.globalAlpha = l * 0.5;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 4, p.y - p.vy * 4); ctx.stroke();
-    }
-  });
-  ctx.globalAlpha = 1;
-  F.rockets.forEach(k => {
-    ctx.fillStyle = '#fff3c0';
-    ctx.fillRect(k.x - 1.5, k.y - 1.5, 3, 3);
-  });
-  ctx.restore();
-}
 
 // the moat, the lowered drawbridge and the open gate at the slavers' castle (from drawProCastle)
 function drawWedCastleFront(x, gY, wallTop) {
@@ -339,15 +320,17 @@ function drawWedOverlay() {
     }
   }
   if (s && s.say) drawCathDialogue(s, W);
+  fwDrawCharge();          // the ember while FIREWORK is held (fireworks.js)
   if (s && s.act === 'fireworks' && W.fw.t < WED_FW_FRAMES) {
     const left = Math.ceil((WED_FW_FRAMES - W.fw.t) / 60);
+    const ty = Math.max(138, hudBubbleBottom ? hudBubbleBottom + 22 : 0);   // below the score, and below Sarai's speech bubble
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold 15px "Proxima Nova", sans-serif';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.strokeText('FIREWORKS  ' + left, width / 2, 138);
+    ctx.strokeText('FIREWORKS  ' + left, width / 2, ty);
     ctx.fillStyle = '#ffe9b0';
-    ctx.fillText('FIREWORKS  ' + left, width / 2, 138);
+    ctx.fillText('FIREWORKS  ' + left, width / 2, ty);
     ctx.restore();
   }
 }
