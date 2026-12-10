@@ -448,7 +448,7 @@
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 15px "Proxima Nova", sans-serif';
-      ctx.fillText('RESTART GAME', width / 2, restartBtnY + 27);
+      ctx.fillText(restartIsCheckpoint() ? 'RESTART CHECKPOINT' : 'RESTART GAME', width / 2, restartBtnY + 27);
 
       ctx.fillStyle = '#2980b9';
       ctx.fillRect(btnX, loadBtnY, btnW, btnH);

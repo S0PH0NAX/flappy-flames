@@ -2737,6 +2737,12 @@ function shootFire() {
       return false;
     }
 
+    // the game-over RESTART resumes this scene or battle (its checkpoint) rather than the whole game: the same
+    // cases as the restart branch above, so its button reads RESTART CHECKPOINT (screens.js)
+    function restartIsCheckpoint() {
+      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow;
+    }
+
     function handleActionPress(clientX, clientY) {
       if (khaleesiSplash) return;   // ignore taps while the Khaleesi splash is up
       sound.init();
@@ -6626,7 +6632,7 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 15px "Proxima Nova", sans-serif';
-      ctx.fillText('RESTART GAME', width / 2, restartBtnY + 27);
+      ctx.fillText(restartIsCheckpoint() ? 'RESTART CHECKPOINT' : 'RESTART GAME', width / 2, restartBtnY + 27);
 
       ctx.fillStyle = '#2980b9';
       ctx.fillRect(btnX, loadBtnY, btnW, btnH);

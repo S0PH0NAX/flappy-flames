@@ -171,6 +171,12 @@
       return false;
     }
 
+    // the game-over RESTART resumes this scene or battle (its checkpoint) rather than the whole game: the same
+    // cases as the restart branch above, so its button reads RESTART CHECKPOINT (screens.js)
+    function restartIsCheckpoint() {
+      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow;
+    }
+
     function handleActionPress(clientX, clientY) {
       if (khaleesiSplash) return;   // ignore taps while the Khaleesi splash is up
       sound.init();
