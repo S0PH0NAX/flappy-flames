@@ -373,6 +373,9 @@ function updateReunionScene() {
     if (S.t % 30 === 0) sound.collapseBoom();
     if (S.t > 120 && Math.random() < 0.5) S.rubble.push({ x: Math.random() * width, y: -10, vy: 2 + Math.random() * 3, s: 4 + Math.random() * 8, r: Math.random() * 6 });
   }
+  // the light flares as he reaches full size, then fades so the giant he has become can be seen
+  if (s.act === 'grow') S.white = S.grow > 0.85 ? (S.grow - 0.85) / 0.15 : 0;
+  else if (S.white > 0) S.white = Math.max(0, S.white - 1 / 45);
   S.rubble.forEach(b => { b.y += b.vy; b.vy += 0.2; b.r += 0.1; });
   S.rubble = S.rubble.filter(b => b.y < height + 20);
   if (s.act === 'burst') {

@@ -440,14 +440,29 @@ function drawThroneRoom(S, s) {
     drawThroneKnight(thX + jit, fy + 4, kSc, { kneel: kneel && !mad, heat: mad ? 0.25 + 0.2 * Math.sin(t * 0.4) : 0 });
     if (mad) reuKnightGlow(thX + jit + 2.5 * kSc, fy + 4 - 38 * kSc, 0.6 + 0.4 * Math.sin(t * 0.3));
   } else {
-    const u = S.grow, e = u * u;
-    const sc = kSc + e * (H * 0.95 / 50 - kSc);
-    const pulse = 1 + Math.sin(t * 0.7) * 0.04 * (1 - u);
+    // he becomes the colossus: drawn with the colossus art (render-colossus.js), growing from a knight's
+    // height until his plume is just under the dialogue, turned toward the throne, arms flung about as he grows
+    const u = Math.min(1, S.grow), e = 1 - (1 - u) * (1 - u);
+    const u0 = 50 * kSc / 94, u1 = Math.max(u0, (fy + 4 - Math.max(118, H * 0.16)) / 94);
+    const pulse = 1 + Math.sin(t * 0.7) * 0.05 * (1 - u);
+    const cu = (u0 + (u1 - u0) * e) * pulse;
+    const gx = thX + (W * 0.36 - thX) * e + (Math.random() - 0.5) * 4 * (1 - u);
+    const thrash = (1 - u) * 0.9 + 0.1, w1 = Math.sin(t * 0.21), w2 = Math.sin(t * 0.17 + 1.3);
+    const P = { hand: { x: -18 - 4 * w1 * thrash, y: -60 - 18 * w1 * thrash }, swordA: -Math.PI * 0.62 - 0.6 * w1 * thrash,
+      sword: true, shield: { x: -6 + 3 * w2 * thrash, y: -60 - 12 * w2 * thrash }, shieldR: 13, lean: 0, glint: u >= 1 ? 1 : 0 };
+    if (u >= 1) { P.hand = { x: -18, y: -62 + Math.sin(t * 0.05) }; P.swordA = -Math.PI * 0.5 - 0.2; P.shield = { x: -4, y: -58 }; }
+    const fadeIn = Math.min(1, u / 0.15);
+    if (fadeIn < 1) {                                   // the knight he was, fading as the giant swells out of him
+      ctx.save(); ctx.globalAlpha = 1 - fadeIn;
+      drawThroneKnight(thX, fy + 4, kSc, { heat: 0.4, shield: false });
+      ctx.restore();
+    }
     ctx.save();
-    const gx = thX + (W * 0.42 - thX) * u + (Math.random() - 0.5) * 3 * (1 - u);
-    drawThroneKnight(gx, fy + 4, sc * pulse, { heat: 0.2 + 0.3 * Math.sin(t * 0.3), shield: false });
+    ctx.globalAlpha = fadeIn;
+    ctx.translate(gx, 0); ctx.scale(-1, 1);             // facing the throne
+    drawColossusFigure(0, fy + 4, cu, P, { heat: 0.15 + 0.15 * Math.sin(t * 0.3) * (1 - u), t: t, step: 0 });
     ctx.restore();
-    reuKnightGlow(gx + 2.5 * sc * pulse, fy + 4 - 38 * sc * pulse, 0.6 + u * 1.5);
+    reuKnightGlow(gx + 1 * cu, fy + 4 - 84 * cu, 0.6 + u * 1.5);
     // cracks spreading through the vault and the walls
     ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 2;
     const n = Math.floor(u * 9);
@@ -462,7 +477,7 @@ function drawThroneRoom(S, s) {
   ctx.restore();
 
   if (s.say) drawCathDialogue(s, S);
-  if (S.grow > 0.85) { ctx.fillStyle = 'rgba(200,255,225,' + (S.grow - 0.85) / 0.15 + ')'; ctx.fillRect(0, 0, W, H); }
+  if (S.white > 0) { ctx.fillStyle = 'rgba(200,255,225,' + S.white + ')'; ctx.fillRect(0, 0, W, H); }   // the flash as he reaches full size (reunion.js)
   if (S.cut > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.cut + ')'; ctx.fillRect(0, 0, W, H); }
 }
 // Phaeton's green witchfire pouring out of the knight's visor
