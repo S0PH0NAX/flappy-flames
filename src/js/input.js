@@ -365,8 +365,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth
   if (e.code === 'KeyX' && !e.repeat && !dungeon && state !== 'DROW') { currentLevel = 5; startBanquet(true); }   // debug: the banquet hall before level 5 (X is also NOT MY CONCERN at the drow queen's choice)
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
-  if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
-  if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
+  if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; seluMirror = e.shiftKey; }   // debug: level 5 just before the spire (Shift+N: carrying Seluna's mirror)
+  if (e.code === 'KeyG' && !e.repeat) { seluMirror = e.shiftKey; startNaveLevel(false, true); }           // debug: the angels' nave (Shift+G: with Seluna's mirror)
   if (e.code === 'KeyV' && !e.repeat) { resetGame(); startReunion(true); reunion.time = REU_LAND_AT - 4; }   // debug: the castle heights after level 5, just before the landing tower
   if (e.code === 'KeyS' && !e.repeat) reuDebugThrone();                   // debug: the throne room, Phaeton and Threnody
   if ((e.code === 'Digit0' || e.code === 'Numpad0') && !e.repeat) startColossus(true);   // debug: Threnody the colossus
