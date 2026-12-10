@@ -239,6 +239,13 @@
     #game-container.dungeon-mode .hearts-display {
       visibility: hidden;
     }
+    /* the banquet hall: the noble heads count, the hearts don't */
+    #game-container.dungeon-mode.banquet-mode:not(.cinematic) .hearts-display {
+      visibility: visible;
+    }
+    #game-container.dungeon-mode.banquet-mode #heartsText {
+      visibility: hidden;
+    }
     /* no fire in the prologue */
     .fire-btn.disabled {
       opacity: 0.35;
@@ -328,18 +335,18 @@
 <body>
 
 <!-- Level & Cutscene Audio Tracks -->
-  <audio id="bgMusic" src="assets/audio/battleground_remastered.mp3" loop preload="auto"></audio>
-  <audio id="uiMusic" src="assets/audio/EpicOrchestralFantasy.mp3" loop preload="auto"></audio>
-  <audio id="cutsceneMusic" src="assets/audio/Dark Descent.mp3" loop preload="auto"></audio>
+  <audio id="bgMusic" src="assets/audio/battleground_remastered.m4a" loop preload="none" data-later></audio>
+  <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="auto"></audio>
+  <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
 
   <!-- Sound Effects Preload (Only existing files) -->
   <audio id="sfxBoost" src="assets/audio/wings_flap_large.flac" preload="auto"></audio>
-  <audio id="sfxRockBreak" src="assets/audio/rock_breaking.flac" preload="auto"></audio>
+  <audio id="sfxRockBreak" src="assets/audio/rock_breaking.m4a" preload="auto"></audio>
   <audio id="sfxArrow" src="assets/audio/swish_3.wav" preload="auto"></audio>
   <audio id="sfxBoulder" src="assets/audio/cannon_01.ogg" preload="auto"></audio>
 
   <!-- Celebration Audio Elements -->
-  <audio id="sfxFireworks" src="assets/audio/fw_loop.ogg" preload="auto"></audio>
+  <audio id="sfxFireworks" src="assets/audio/fw_loop.m4a" preload="auto"></audio>
 
   <!-- Royal Entrance Audio Elements -->
   <audio id="sfxQueenEntrance" src="assets/audio/lets_go_i_cant_stand_another_minute_here.ogg" preload="auto"></audio>
@@ -577,7 +584,7 @@
         return;
       }
       if (typeof dungeon !== 'undefined' && dungeon) {   // the dungeon escape (dungeon.js): how far along she is
-        levelBadge.innerText = 'DUNGEON';
+        levelBadge.innerText = dungeon.bq ? 'BANQUET HALL' : 'DUNGEON';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
@@ -1710,7 +1717,7 @@ knightHit() {
         }
 
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
+        const dm = drowMusic() || reunionMusic() || bqMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // the prologue keeps the opening-screen music until the net drags them over the wall
         const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
@@ -1784,6 +1791,24 @@ knightHit() {
     document.addEventListener('visibilitychange', () => { document.hidden ? onAppHidden() : onAppShown(); });
     window.addEventListener('pagehide', onAppHidden);
     window.addEventListener('pageshow', () => { if (!document.hidden) onAppShown(); });
+
+// Music not needed on the opening screen (<audio data-later>, preload="none") starts downloading a few
+// seconds after the player's first tap or key, or 15 s after the page loads, so the first load stays small.
+// Playing one before then simply loads it on the spot. Add data-later to any new track for later in the game.
+(function () {
+  let done = false;
+  function fetchLater() {
+    if (done) return;
+    done = true;
+    document.querySelectorAll('audio[data-later]').forEach(a => {
+      if (a.readyState === 0 && a.paused) { a.preload = 'auto'; a.load(); }
+    });
+  }
+  const soon = () => setTimeout(fetchLater, 4000);
+  window.addEventListener('pointerdown', soon, { once: true });
+  window.addEventListener('keydown', soon, { once: true });
+  window.addEventListener('load', () => setTimeout(fetchLater, 15000));
+})();
 </script>
 <script>
 // ui.js — HUD, pause, level progression, score/hearts, save codes, share graphic, reset
@@ -2548,6 +2573,8 @@ function shootFire() {
           state = 'PLAYING';
         } else if (levelDialogueType === 'LEVEL2_CLEAR') {
           startDungeon(true);                          // Sarai's escape from the dungeon comes before level 3 (dungeon.js)
+        } else if (levelDialogueType === 'LEVEL4_CLEAR') {
+          startBanquet(true);                          // Sarai's flight through the banquet hall comes before level 5 (banquet.js)
         } else {
           state = 'PLAYING';
           dragon.velocity = dragon.jump;
@@ -2883,6 +2910,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
   if (e.code === 'KeyD' && !e.repeat) { currentLevel = 3; startDungeon(true); }   // debug: the dungeon escape, from the cell
   if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth
+  if (e.code === 'KeyX' && !e.repeat && !dungeon && state !== 'DROW') { currentLevel = 5; startBanquet(true); }   // debug: the banquet hall before level 5 (X is also NOT MY CONCERN at the drow queen's choice)
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
   if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave
@@ -6134,7 +6162,11 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       DUNGEON_CLEAR: { px: 14, lineH: 21, lines: [
         'I am free, my love! Find me on',
         'the battlements, and we will burn',
-        'their towers together.'] }
+        'their towers together.'] },
+      BANQUET_CLEAR: { px: 14, lineH: 21, lines: [
+        'Their feast is ended, Cyndraxx.',
+        'I wait for you on the high parapet.',
+        'Burn your way to me, beloved.'] }
     };
     function levelSpeechHeight(type) {
       const sp = LEVEL_SPEECH[type];
@@ -6180,6 +6212,9 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
         buttonText = "START LEVEL 4";
       } else if (levelDialogueType === 'LEVEL4_CLEAR') {
         title = "LEVEL 4 CONQUERED!";
+        buttonText = "CONTINUE";
+      } else if (levelDialogueType === 'BANQUET_CLEAR') {
+        title = "SARAI ESCAPED THE FEAST!";
         buttonText = "START LEVEL 5";
       } else if (levelDialogueType === 'CAVE_CLEAR') {
         title = "OUT OF THE DEPTHS!";
@@ -9827,6 +9862,7 @@ function updateFireButtonLock() {
   updateDungeonButtons();                              // the dungeon: ASSASSINATE and JUMP (dungeon.js)
   const dun = !!dungeon;
   if (dun !== dungeonModeShown) { dungeonModeShown = dun; container.classList.toggle('dungeon-mode', dun); }
+  container.classList.toggle('banquet-mode', dun && dungeon.bq);   // the banquet hall shows the noble heads (banquet.js)
   const off = fireDisabled() && !singBtnShown;
   if (off !== fireBtnDisabledShown) {
     fireBtnDisabledShown = off;
@@ -21770,7 +21806,7 @@ const DUN_HOP = 2.6;           // forward speed through the air
 const DUN_COVER_RANGE = 360;   // how far she will run for cover
 const DUN_KILL_RANGE = 56;
 const DUN_PTS_KILL = 250, DUN_PTS_ESCAPE = 1000;
-const DUN_LEN = 7300, DUN_EXIT = 7120;
+let DUN_LEN = 7300, DUN_EXIT = 7120;
 const DUN_TITLE = ['THE DUNGEON', 'Beneath the slavers’ keep'];
 const DUN_LINES = {
   d0: 'Far below the slavers’ keep, Dragon Queen Sarai waits in a cell. Her two guards have been drinking since sundown.',
@@ -21789,15 +21825,15 @@ const DUN_LINES = {
 
 // ---- the level: floor columns (x, width, height above the floor), ledges (x, width, height), cover and guards ----
 // heights are px above the floor line dunFloorY()
-const DUN_COLS = [
+let DUN_COLS = [
   [-200, 980, 0], [780, 240, 66], [1020, 600, 0], [1620, 260, 70], [1880, 190, 140],
   [2070, 690, 0], [2760, 240, 62], [3000, 760, 0], [3760, 220, 68], [3980, 120, 136],
   [4100, 640, 0], [4740, 280, 64], [5020, 700, 0], [5720, 200, 70], [5920, 200, 138],
   [6120, 260, 70], [6380, 1100, 0]
 ];
-const DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
+let DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
 // cover: x, kind, on (-1 the floor, a small number a ledge index, or the height of the raised column it stands on)
-const DUN_COVER = [
+let DUN_COVER = [
   [450, 'crate', -1], [600, 'rack', -1], [905, 'barrels', 66], [1090, 'crate', -1], [1200, 'armor', 0],
   [1500, 'rack', -1], [1720, 'crate', 70], [1925, 'barrels', 140], [2170, 'crate', -1], [2400, 'armor', 1],
   [2640, 'rack', -1], [2850, 'barrels', 62], [3110, 'crate', -1], [3330, 'rack', -1], [3540, 'armor', -1],
@@ -21807,22 +21843,30 @@ const DUN_COVER = [
   [6820, 'barrels', -1], [6980, 'armor', -1]
 ];
 // guards: x, on (as cover), how long they look away and how long they search (frames), start offset, jug
-const DUN_GUARDS = [
+let DUN_GUARDS = [
   [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1580, -1, 330, 200, 260], [2010, 140, 280, 230, 60],
   [2540, -1, 220, 200, 180], [2500, 1, 300, 240, 0], [2960, 62, 260, 220, 90], [3470, -1, 320, 260, 200],
   [3700, -1, 260, 220, 40], [3940, 68, 280, 240, 140], [4500, 2, 300, 230, 80], [4700, -1, 240, 200, 210],
   [4990, 64, 300, 250, 0], [5520, 3, 270, 230, 120], [5650, -1, 250, 210, 60], [6090, 138, 300, 260, 170],
   [6330, 70, 260, 220, 30], [6780, 4, 280, 240, 100], [7060, -1, 320, 260, 200, true]   // the last: back with his jug
 ];
+// stairs: x0, x1 and the height above the floor at each end (the banquet hall's stairs to its galleries, banquet.js)
+let DUN_STAIRS = [];
+// the maps: the dungeon's, and the banquet hall's (BQ_MAP in banquet.js); dunUseMap() swaps the level data above
+const DUN_MAP_CELL = { len: DUN_LEN, exit: DUN_EXIT, cols: DUN_COLS, ledges: DUN_LEDGES, cover: DUN_COVER, guards: DUN_GUARDS, stairs: [] };
+function dunUseMap(m) {
+  DUN_LEN = m.len; DUN_EXIT = m.exit; DUN_COLS = m.cols; DUN_LEDGES = m.ledges;
+  DUN_COVER = m.cover; DUN_GUARDS = m.guards; DUN_STAIRS = m.stairs || [];
+}
 
 let dungeon = null;
 function dungeonView() { return !!dungeon && (state === 'PLAYING' || state === 'PAUSED' || state === 'DUNGEON'); }
 function dungeonPlaying() { return !!dungeon && state === 'PLAYING' && dungeon.phase === 'play'; }
 function dungeonCinematic() { return !!dungeon && state === 'DUNGEON'; }
-function dungeonMusicOn() { return !!dungeon && (state === 'PLAYING' || state === 'DUNGEON'); }
+function dungeonMusicOn() { return !!dungeon && !dungeon.bq && (state === 'PLAYING' || state === 'DUNGEON'); }
 function resetDungeon() { dungeon = null; }
 // the world is drawn a little larger on tall screens, anchored at the floor line
-function dunZoom() { return Math.max(1, Math.min(1.3, height / 620)); }
+function dunZoom() { return Math.max(1, Math.min(1.3, height / 620)) * (dungeon && dungeon.zoomK || 1); }   // (zoomK: the banquet hall pulls back for the chandelier)
 function dunViewW() { return width / dunZoom(); }
 function dunFloorY() { return Math.round(height - groundHeight - Math.max(26, height * 0.035)); }
 
@@ -21833,25 +21877,54 @@ function dunColTop(x) {
   return fY;
 }
 function dunLedge(i) { const l = DUN_LEDGES[i]; return { x: l[0], w: l[1], y: dunFloorY() - l[2] }; }
+// stairs (the banquet hall's): the surface at x, walking along one, and stepping onto one from a gallery's end
+function dunStairY(k, x) {
+  const st = DUN_STAIRS[k], u = Math.max(0, Math.min(1, (x - st[0]) / (st[1] - st[0])));
+  return dunFloorY() - (st[2] + (st[3] - st[2]) * u);
+}
+function dunStairStep(s) {
+  const st = DUN_STAIRS[s.stair];
+  if (s.x >= st[0] && s.x <= st[1]) { s.y = dunStairY(s.stair, s.x); return; }
+  const h = s.x > st[1] ? st[3] : st[2], fY = dunFloorY();
+  s.stair = -1;
+  if (h > 0) {                                         // off the top onto the gallery
+    s.ledge = DUN_LEDGES.findIndex(l => Math.abs(l[2] - h) < 2 && s.x >= l[0] - 8 && s.x <= l[0] + l[1] + 8);
+    s.y = fY - h;
+    if (s.ledge < 0) { s.ground = false; s.vy = 0; s.airVx = 0; }
+  } else { s.ledge = -1; s.y = dunColTop(s.x); }
+  if (s.mode === 'climb') { if (dungeon.hold) s.mode = 'walk'; else dunSeekCover(); }
+}
+function dunOntoStair(s) {
+  const L = DUN_LEDGES[s.ledge], end = s.x > L[0] + L[1] ? L[0] + L[1] : L[0];
+  const k = DUN_STAIRS.findIndex(st => (Math.abs(st[0] - end) < 8 && Math.abs(st[2] - L[2]) < 2) || (Math.abs(st[1] - end) < 8 && Math.abs(st[3] - L[2]) < 2));
+  if (k < 0) return false;
+  s.ledge = -1; s.stair = k; s.y = dunStairY(k, s.x);
+  return true;
+}
 function dunSurfY(on) { return on === -1 ? dunFloorY() : (on >= 0 && on < DUN_LEDGES.length ? dunLedge(on).y : dunFloorY() - on); }
 
 function dunBuildCover() {
-  return DUN_COVER.map(c => {
-    const w = { crate: 46, barrels: 54, rack: 62, armor: 36 }[c[1]];
+  return DUN_COVER.map((c, i) => {
+    // widths (the banquet hall's furniture too: render-banquet.js); a table's width is its fifth value
+    const w = c[4] || DUN_COVER_W[c[1]] || 50;
     const ledge = c[2] >= 0 && c[2] < 10 ? c[2] : -1;      // a small number is a ledge; a big one sits on a raised column
-    return { x: c[0], kind: c[1], w: w, y: ledge >= 0 ? dunLedge(ledge).y : dunColTop(c[0]), ledge: ledge };
+    return { i: i, x: c[0], kind: c[1], w: w, y: ledge >= 0 ? dunLedge(ledge).y : dunColTop(c[0]), ledge: ledge, group: c[3] || null, fall: 0 };
   });
 }
+const DUN_COVER_W = { crate: 46, barrels: 54, rack: 62, armor: 36, bookcase: 70, tapestry: 64, urn: 44, bear: 62, elk: 96, sideboard: 84, table: 200 };
 function dunBuildGuards() {
   return DUN_GUARDS.map((g, i) => {
     const ledge = g[1] >= 0 && g[1] < 10 ? g[1] : -1;
+    const o = g[5] && g[5] !== true ? g[5] : {};        // banquet servants: { servant, x1, butler }
     return { i: i, x: g[0], y: ledge >= 0 ? dunLedge(ledge).y : dunColTop(g[0]), ledge: ledge,
-      away: g[2], search: g[3], off: g[4], jug: !!g[5], alive: true, dying: 0, st: 'away', t: g[4], face: 1, sweep: 0, alarm: 0 };
+      away: g[2], search: g[3], off: g[4], jug: g[5] === true, alive: true, dying: 0, st: 'away', t: g[4], face: 1, sweep: 0, alarm: 0,
+      servant: !!o.servant, butler: !!o.butler, x0: g[0], x1: o.x1 || g[0], pause: g[4], walkA: 0 };
   });
 }
 
 // ---- start ----
-function startDungeon(withIntro) {
+function startDungeon(withIntro, bq) {
+  dunUseMap(bq ? BQ_MAP : DUN_MAP_CELL);
   clearLevelExtras();
   flames = []; particles = []; floatingTexts = [];
   isHoldingAction = false; holdTimer = 0;
@@ -21861,13 +21934,15 @@ function startDungeon(withIntro) {
   dungeon = {
     phase: withIntro ? 'intro' : 'play', t: 0, clock: 0, fade: 50, title: 0,
     cam: 0, hold: false, cover: dunBuildCover(), guards: dunBuildGuards(),
-    s: { x: 190, y: fY, vy: 0, ground: true, ledge: -1, mode: 'idle', target: null, hideT: 0, hidden: false,
+    s: { x: 190, y: fY, vy: 0, ground: true, ledge: -1, stair: -1, mode: 'idle', target: null, hideT: 0, hidden: false,
          face: 1, anim: 0, airVx: 0, killT: 0, victim: null, dagger: !withIntro, inCell: !!withIntro },
     cp: { x: 250, killed: [] }, caught: null, said: {}, thought: null, pops: [],
     // the cutscene
     steps: withIntro ? dunIntroSteps() : null, i: 0, st: 0, typed: 0, buttons: null,
     door: withIntro ? 0 : 1, drunk: { leave: 0, slump: withIntro ? 0 : 1, dead: withIntro ? 0 : 1 }, reach: 0, slash: 0, keys: withIntro ? 0 : 1
   };
+  dungeon.bq = !!bq;
+  if (bq) bqInit(dungeon, withIntro);                  // the banquet hall (banquet.js)
   if (withIntro) { state = 'DUNGEON'; dungeon.title = 230; }
   else { dungeon.s.x = 250; dungeon.s.inCell = false; dunBeginPlay(true); }
   updateLevelBadgeUI();
@@ -21926,20 +22001,21 @@ function dunBeginPlay(fresh) {
 function dunCheckpoint() {
   const D = dungeon, s = D.s;
   const killed = D.guards.filter(g => !g.alive).map(g => g.i);
-  const seen = D.guards.some(g => {
+  const seen = s.stair >= 0 || D.guards.some(g => {
     if (!g.alive) return false;
-    const cn = dunGuardCone({ x: g.x, y: g.y, face: 1, st: 'away' });
+    const cn = dunGuardCone({ x: g.servant ? g.x0 : g.x, y: g.y, face: 1, st: 'away', servant: g.servant });
     return dunInCone(cn, s.x, s.y - 46) || dunInCone(cn, s.x, s.y - 23) || dunInCone(cn, s.x, s.y - 26);
   });
   if (seen && D.cp) D.cp.killed = killed;
-  else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed };
+  else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed, disguise: !!D.disguise };
 }
 function dunRestart() {
   const D = dungeon, cp = D.cp;
   D.guards = dunBuildGuards();
-  D.guards.forEach(g => { if (cp.killed.indexOf(g.i) >= 0) { g.alive = false; g.dying = 60; } });
+  D.guards.forEach(g => { if (cp.killed.indexOf(g.i) >= 0 || (D.bqDead && D.bqDead.indexOf(g.i) >= 0)) { g.alive = false; g.dying = 60; } });
   const s = D.s;
-  s.x = cp.x; s.y = cp.y !== undefined ? cp.y : dunFloorY(); s.ledge = cp.ledge || -1; s.vy = 0; s.ground = true;
+  if (D.bq) { D.disguise = !!cp.disguise; s.stair = -1; }
+  s.x = cp.x; s.y = cp.y !== undefined ? cp.y : dunFloorY(); s.ledge = cp.ledge !== undefined ? cp.ledge : -1; s.vy = 0; s.ground = true;
   s.mode = 'idle'; s.target = null; s.hidden = false; s.hideT = 0; s.killT = 0; s.victim = null;
   D.caught = null; D.hold = false; D.fade = 40; D.thought = null;
   D.grace = 100;                                       // a moment to reach cover before anyone can see her
@@ -21955,6 +22031,7 @@ function updateDungeonScene() {
   if (D.title > 0) D.title--;
   if (s.say) D.typed = Math.min(s.text.length, D.typed + 0.9);
   dunUpdateGuardsIdle(D);
+  if (D.bq) { bqTick(D); bqSceneAct(D, s); if (dungeon !== D) return; }   // the banquet hall's cutscenes (banquet.js)
   D.pops.forEach(p => { p.y -= 0.6; p.life--; });
   D.pops = D.pops.filter(p => p.life > 0);
   if (s.act === 'leave') {
@@ -21998,11 +22075,13 @@ function dungeonTap() {
     if (s.act === 'pick') { D.keys = 1; D.reach = 0; }
     if (s.act === 'unlock') { D.door = 1; D.s.inCell = false; D.s.x = 250; D.s.mode = 'idle'; }
     if (s.act === 'open') D.title = Math.min(D.title, 60);
+    if (D.bq) bqSkipAct(D, s);
     dunNext();
   }
 }
 
 function dunFinish() {
+  if (dungeon && dungeon.bq) { bqFinish(); return; }   // the banquet hall leads to level 5 (banquet.js)
   dungeon = null;
   // level 3 starts fresh from the dialogue
   obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
@@ -22027,6 +22106,7 @@ function dunThink(key, text, dur) {
 function dunFindCover() {
   const D = dungeon, s = D.s;
   let best = null, bd = DUN_COVER_RANGE;
+  if (s.stair >= 0) return null;                       // nothing to hide behind on a stair
   D.cover.forEach(c => {
     if (Math.abs(c.y - s.y) > 3) return;
     if (s.ledge >= 0 || c.ledge >= 0) {
@@ -22035,17 +22115,20 @@ function dunFindCover() {
       const a = Math.min(s.x, c.x), b = Math.max(s.x, c.x);
       for (let x = a; x <= b; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return;
     }
-    const d = Math.abs(c.x - s.x);
+    const d = Math.max(0, Math.abs(c.x - s.x) - (c.kind === 'table' ? c.w / 2 - 18 : 0));   // anywhere under a long table
     if (d < bd) { bd = d; best = c; }
   });
   return best;
 }
+// where she hides at a piece of cover: behind it, or under a table at the nearest spot
+function dunCoverSpot(c, x) { return c.kind === 'table' ? Math.max(c.x - c.w / 2 + 18, Math.min(c.x + c.w / 2 - 18, x)) : c.x; }
 function dunSeekCover() {
   const D = dungeon, s = D.s;
   if (!s.ground) return;
+  if (D.bq && D.disguise && s.stair < 0 && s.x < BQ_DISGUISE_END) { s.mode = 'stand'; s.target = null; s.hidden = false; s.hideT = 0; return; }   // in livery she has no need to hide: she stands like any servant
   const c = dunFindCover();
   s.hidden = false; s.hideT = 0;
-  if (c) { s.target = c; s.mode = 'seek'; }
+  if (c) { s.target = c; s.tx = dunCoverSpot(c, s.x); s.mode = 'seek'; }
   else { s.target = null; s.mode = 'exposed'; }
 }
 
@@ -22061,10 +22144,22 @@ function dunRelease() {
   D.hold = false;
   if (D.phase === 'play' && !D.caught && D.s.mode !== 'kill') dunSeekCover();
 }
+// in the banquet hall, up on a gallery or a stair: the JUMP button is JUMP DOWN
+function dunUpstairs(D) {
+  const s = D && D.s;
+  return !!(s && D.bq && s.ground && (s.stair >= 0 || (s.ledge >= 0 && DUN_LEDGES[s.ledge][2] >= 100)));
+}
 function dunJump() {
   const D = dungeon, s = D && D.s;
-  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill') return;
-  s.vy = DUN_JUMP; s.ground = false; s.ledge = -1;
+  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return;
+  if (dunUpstairs(D)) {                               // the banquet hall: JUMP DOWN off the gallery or stair
+    s.vy = -2; s.ground = false; s.ledge = -1; s.stair = -1; s.dropT = 16;
+    s.airVx = 0.8; s.face = 1;
+    s.hidden = false; s.hideT = 0; s.mode = 'jump';
+    sound.flap();
+    return;
+  }
+  s.vy = DUN_JUMP; s.ground = false; s.ledge = -1; s.stair = -1;
   s.airVx = DUN_HOP; s.face = 1;
   s.hidden = false; s.hideT = 0; s.mode = 'jump';
   sound.flap();
@@ -22073,7 +22168,7 @@ function dunJump() {
 // the guard she can kill now, if any: close, on her level, and not looking at her (or she is hidden beside him)
 function dunKillTarget() {
   const D = dungeon, s = D && D.s;
-  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill') return null;
+  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return null;
   let best = null, bd = DUN_KILL_RANGE;
   D.guards.forEach(g => {
     if (!g.alive || Math.abs(g.y - s.y) > 12) return;
@@ -22085,27 +22180,41 @@ function dunKillTarget() {
   });
   return best;
 }
+// the banquet hall's scripted moves (swinging, toppling, pouring, climbing) keep her busy
+function dunBusy(s) { return s.mode === 'act' || s.mode === 'swing' || s.mode === 'climb'; }
+// what the red button does now: ASSASSINATE, or in the banquet hall TOPPLE, POISON, CUT ROPE, SWING or CLIMB
+function dunAction() {
+  const D = dungeon;
+  if (!D || D.caught || D.phase !== 'play') return null;
+  const g = dunKillTarget();
+  if (g) return { id: 'kill', label: 'ASSASSINATE', sym: '🗡️', g: g };
+  return D.bq ? bqAction(D) : null;
+}
 function dunAssassinate() {
-  const D = dungeon, g = dunKillTarget();
-  if (!g) return;
-  const s = D.s;
+  const D = dungeon, a = dunAction();
+  if (!a) return;
+  if (a.id !== 'kill') { bqDoAction(D, a); return; }
+  const g = a.g, s = D.s;
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
   s.face = g.x >= s.x ? 1 : -1;
   g.alive = false; g.dying = 1; g.killFace = g.face;
   sound.swordSwing ? sound.swordSwing() : sound.whoosh();
+  if (D.bq) bqOnKill(D, g);
 }
 
 // a guard's cone: origin, direction, half-width and length
 // (from his eyes: the sight of a man, not a lantern)
 function dunGuardCone(g) {
+  if (g.servant) return { x: g.x + g.face * 5, y: g.y - 46, a: g.face > 0 ? 0.12 : Math.PI - 0.12, hw: 0.28, len: 150, search: false };
   const ox = g.x + g.face * 6, oy = g.y - 50;
   if (g.st === 'search') return { x: ox, y: oy, a: Math.PI - (0.19 + Math.sin(g.sweep) * 0.31), hw: 0.17, len: 320, search: true };
   if (g.st === 'away') return { x: ox, y: oy, a: 0.18, hw: 0.34, len: 200, search: false };
   return null;
 }
 // what blocks sight: the cover (crates, barrels, racks, armor) and the raised stone columns
-const DUN_COVER_H = { crate: 42, barrels: 52, rack: 62, armor: 72 };
-function dunCoverRect(c) { return { x: c.x - c.w / 2, y: c.y - DUN_COVER_H[c.kind], w: c.w, h: DUN_COVER_H[c.kind] }; }
+const DUN_COVER_H = { crate: 42, barrels: 52, rack: 62, armor: 72, bookcase: 112, tapestry: 118, urn: 62, bear: 120, elk: 112, sideboard: 58, table: 38 };
+function dunCoverH(c) { return c.kind === 'elk' && c.fall > 0.5 ? 40 : DUN_COVER_H[c.kind]; }   // a toppled elk lies low
+function dunCoverRect(c) { const h = dunCoverH(c); return { x: c.x - c.w / 2, y: c.y - h, w: c.w, h: h }; }
 function dunBlockers() {
   const D = dungeon;
   if (D.blockers && D.blockersH === height) return D.blockers;
@@ -22126,7 +22235,10 @@ function dunInCone(cn, px, py) {
   for (let k = 1; k < 24; k++) {                       // stone and cover between them block his sight
     const qx = cn.x + dx * k / 24, qy = cn.y + dy * k / 24;
     if (qy > dunColTop(qx) + 2) return false;
-    for (let j = 0; j < rs.length; j++) { const r = rs[j]; if (qx > r.x && qx < r.x + r.w && qy > r.y) return false; }
+    for (let j = 0; j < rs.length; j++) {               // (a blocker up on a gallery hides nothing below it)
+      const r = rs[j];
+      if (qx > r.x && qx < r.x + r.w && qy > r.y && qy < r.y + r.h + 1) return false;
+    }
   }
   return true;
 }
@@ -22138,6 +22250,14 @@ function dunUpdateGuards(D) {
   D.guards.forEach(g => {
     if (!g.alive) { if (g.dying > 0 && g.dying < 60) g.dying++; return; }
     if (g.alarm > 0) { g.alarm++; return; }
+    if (g.servant) {                                   // banquet servants walk to and fro with their trays, pausing to serve
+      if (g.pause > 0) { if (--g.pause === 0) g.face = g.x1 === g.x0 ? -g.face : (g.x >= g.x1 ? -1 : (g.x <= g.x0 ? 1 : g.face)); return; }
+      if (g.x1 === g.x0) { g.pause = g.away; return; }
+      g.x += g.face * 0.8; g.walkA += 0.15;
+      if (g.face > 0 && g.x >= g.x1) { g.x = g.x1; g.pause = g.search; }
+      else if (g.face < 0 && g.x <= g.x0) { g.x = g.x0; g.pause = g.search; }
+      return;
+    }
     g.t++;
     if (g.st === 'away' && g.t >= g.away) { g.st = 'turn'; g.t = 0; }
     else if (g.st === 'turn') { if (g.t === 12) g.face = -1; if (g.t >= 24) { g.st = 'search'; g.t = 0; g.sweep = -Math.PI / 2; } }
@@ -22157,6 +22277,7 @@ function updateDungeon() {
   particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life--; });
   particles = particles.filter(p => p.life > 0);
   updateLevelBadgeUI();
+  if (D.bq) bqTick(D);                                // the banquet: revelers, the chandelier, poison (banquet.js)
 
   if (D.caught) {
     D.caught.t++;
@@ -22166,10 +22287,22 @@ function updateDungeon() {
     return;
   }
   dunUpdateGuards(D);
+  if (D.bq) { bqUpdate(D); if (D.phase !== 'play') return; }
 
   // moving
   const prevY = s.y, x0 = s.x;
-  if (s.mode === 'kill') {
+  if (s.mode === 'act' || s.mode === 'swing') {        // a scripted move in the banquet hall: no one sees her mid-move
+    bqActStep(D);
+    D.cam += (bqCamTarget(D, Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3))) - D.cam) * 0.12;
+    return;
+  }
+  const tb = D.bq && s.ground && s.target && s.target.kind === 'table' && (s.mode === 'hide' || s.mode === 'crawl') ? s.target : null;
+  if (s.mode === 'climb') {                            // up the stair to a gallery, step by step
+    s.x += DUN_WALK; s.anim += 0.16; s.face = 1; s.hidden = false;
+  } else if (tb && D.hold && s.x < tb.x + tb.w / 2 - 16) {   // crawling along under a banquet table, still hidden
+    s.mode = 'crawl'; s.hidden = true; s.face = 1;
+    s.x += BQ_CRAWL; s.anim += 0.12;
+  } else if (s.mode === 'kill') {
     s.killT++;
     if (s.killT === 8) {
       sound.pierceHit();
@@ -22185,9 +22318,9 @@ function updateDungeon() {
     s.mode = 'walk'; s.hidden = false; s.hideT = 0; s.face = 1;
     s.x += DUN_WALK; s.anim += 0.16;
   } else if (s.mode === 'seek' && s.target) {
-    const dx = s.target.x - s.x;
+    const tx = s.tx !== undefined ? s.tx : s.target.x, dx = tx - s.x;
     s.face = dx >= 0 ? 1 : -1;
-    if (Math.abs(dx) <= DUN_RUN) { s.x = s.target.x; s.mode = 'hide'; s.hideT = 0; }
+    if (Math.abs(dx) <= DUN_RUN) { s.x = tx; s.mode = 'hide'; s.hideT = 0; }
     else { s.x += Math.sign(dx) * DUN_RUN; s.anim += 0.3; }
   } else if (s.mode === 'hide') {
     s.hideT++;
@@ -22201,33 +22334,39 @@ function updateDungeon() {
     if (s.ground && D.hold) dunThink('jump', DUN_LINES.jump, 200);   // (in the air she keeps pushing forward until she clears the edge)
   }
   s.x = Math.max(60, Math.min(DUN_LEN - 40, s.x));
+  if (D.bq) bqClamp(D);
   // gravity and landing (ledges only from above)
   if (!s.ground) {
     s.vy += DUN_GRAV; s.y += s.vy;
     let land = dunColTop(s.x), lg = -1;
-    DUN_LEDGES.forEach((l, i) => { const L = dunLedge(i); if (s.x >= L.x && s.x <= L.x + L.w && prevY <= L.y + 0.5 && s.y >= L.y && L.y < land) { land = L.y; lg = i; } });
+    if (s.dropT > 0) s.dropT--;
+    if (!(s.dropT > 0)) DUN_LEDGES.forEach((l, i) => { const L = dunLedge(i); if (s.x >= L.x && s.x <= L.x + L.w && prevY <= L.y + 0.5 && s.y >= L.y && L.y < land) { land = L.y; lg = i; } });
+    let sg = -1;                                       // stairs, also only from above
+    if (!(s.dropT > 0)) DUN_STAIRS.forEach((st, k) => { if (s.x >= st[0] && s.x <= st[1]) { const y = dunStairY(k, s.x); if (prevY <= y + 4 && s.y >= y && y < land) { land = y; lg = -1; sg = k; } } });
     if (s.y >= land) {
-      s.y = land; s.vy = 0; s.ground = true; s.ledge = lg; s.airVx = 0;
+      s.y = land; s.vy = 0; s.ground = true; s.ledge = lg; s.stair = sg; s.airVx = 0;
       if (D.hold) s.mode = 'walk'; else dunSeekCover();
     }
   } else {
     // walking off an edge
     const col = dunColTop(s.x);
-    if (s.ledge >= 0) { const L = dunLedge(s.ledge); if (s.x < L.x || s.x > L.x + L.w) { s.ground = false; s.ledge = -1; s.vy = 0; s.airVx = 0; } }
+    if (s.stair >= 0) dunStairStep(s);
+    else if (s.ledge >= 0) { const L = dunLedge(s.ledge); if (s.x < L.x || s.x > L.x + L.w) { if (!dunOntoStair(s)) { s.ground = false; s.ledge = -1; s.vy = 0; s.airVx = 0; } } }
     else if (col > s.y + 1) { s.ground = false; s.vy = 0; s.airVx = 0; }
     else s.y = col;
   }
   // the camera keeps her a third of the way in
-  const camT = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
+  let camT = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
+  if (D.bq) camT = bqCamTarget(D, camT);              // the banquet hall: the view pulls back for the chandelier's fall
   D.cam += (camT - D.cam) * 0.12;
 
   // being seen
   const crouch = s.mode === 'hide' || s.mode === 'exposed';
-  const head = crouch ? 26 : 46;
+  const head = s.mode === 'crawl' || (crouch && s.target && s.target.kind === 'table') ? 14 : (crouch ? 26 : 46);
   if (D.grace > 0) D.grace--;
   for (let i = 0; i < D.guards.length; i++) {
     const g = D.guards[i];
-    if (!g.alive || s.hidden || D.grace > 0) continue;
+    if (!g.alive || s.hidden || D.grace > 0 || D.disguise) continue;   // (in a servant's livery no one looks twice at her: banquet.js)
     const cn = dunGuardCone(g);
     if (!cn) continue;
     if (dunInCone(cn, s.x, s.y - head) || dunInCone(cn, s.x, s.y - head * 0.5)) {
@@ -22244,17 +22383,17 @@ function updateDungeon() {
   }
   if (dunKillTarget()) dunThink('kill', DUN_LINES.kill, 160);
   // out
-  if (s.x >= DUN_EXIT && s.ground) {
+  if (s.x >= DUN_EXIT && s.ground && s.ledge < 0 && s.stair < 0) {
     const r = addScore(DUN_PTS_ESCAPE);
     D.pops.push({ x: s.x, y: s.y - 80, text: 'ESCAPED +' + r.totalPts, life: 120 });
     sound.powerup();
-    D.phase = 'end'; D.steps = dunEndSteps(); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
+    D.phase = 'end'; D.steps = D.bq ? bqEndSteps() : dunEndSteps(); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
     state = 'DUNGEON';
   }
 }
 
 // ---- the buttons: FIRE is ASSASSINATE, MODE is JUMP ----
-let dunBtnShown = false, dunModeHTML = null, dunKillReady = null;
+let dunBtnShown = false, dunModeHTML = null, dunKillReady = null, dunBtnLabel = null, dunJumpLabel = null;
 function updateDungeonButtons() {
   const on = dungeonPlaying() || (!!dungeon && state === 'PAUSED');
   if (on !== dunBtnShown) {
@@ -22272,11 +22411,16 @@ function updateDungeonButtons() {
     }
     manualFireBtn.classList.toggle('assassin-btn', on);
     toggleFireModeBtn.classList.toggle('jump-btn', on);
-    dunKillReady = null;
+    dunKillReady = null; dunBtnLabel = null; dunJumpLabel = null;
   }
   if (on) {
-    const ready = !!dunKillTarget();
+    const a = dungeon.phase === 'play' && state === 'PLAYING' ? dunAction() : null, ready = !!a;
     if (ready !== dunKillReady) { dunKillReady = ready; manualFireBtn.classList.toggle('dun-ready', ready); }
+    // in the banquet hall the button names what she can do here
+    const lab = a ? a.label + ' <span class="btn-symbol">' + a.sym + '</span>' : 'ASSASSINATE <span class="btn-symbol">🗡️</span>';
+    if (lab !== dunBtnLabel) { dunBtnLabel = lab; manualFireBtn.innerHTML = lab; }
+    const jl = dunUpstairs(dungeon) ? 'JUMP DOWN <span class="btn-symbol-large">⤵</span>' : 'JUMP <span class="btn-symbol-large">⤴</span>';
+    if (jl !== dunJumpLabel) { dunJumpLabel = jl; toggleFireModeBtn.innerHTML = jl; }
   }
 }
 
@@ -22330,6 +22474,7 @@ function dunWall() {
 
 // ---- the scene ----
 function drawDungeonScene() {
+  if (dungeon.bq) { drawBanquetScene(); return; }     // the banquet hall (render-banquet.js)
   const D = dungeon, H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
   const W = width / Z;            // the visible width of the world
   const s = D.s;
@@ -22713,53 +22858,84 @@ function dunDrawGuard(g, t) {
 }
 
 // ---- Dragon Queen Sarai, side view, facing right at face 1 ----
-// pose: stand, walk, run, jump, hide, kill, reach. ghost: just an outline (when hidden behind cover)
+// pose: stand, walk, run, jump, hide, kill, reach; in the banquet hall also crawl (under a table), hang (from the
+// chandelier), push (toppling an elk) and pour (the poison). ghost: just an outline (when hidden behind cover).
+// dunSaraiDress: null for her green dress, or { c, d, belt, cap } for a servant's livery (banquet.js)
+let dunSaraiDress = null;
 function drawDunSarai(x, y, face, pose, anim, dagger, killT, reach, ghost) {
   const p = DUN_P;
+  const DR = dunSaraiDress, G1 = DR ? DR.c : DUN_GREEN, G2 = DR ? DR.d : DUN_GREEN_D, BELT = DR ? DR.belt : DUN_GOLD;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(face * p, p);
   if (pose === 'run') ctx.rotate(0.12);
+  if (pose === 'push') ctx.rotate(0.22);
   const R = (a, b, w, h, c) => { ctx.fillStyle = ghost ? '#f6e6c8' : c; ctx.fillRect(a, b, w, h); };
+  const blade = '#d6dde6', hilt = '#6b4a1a';
+  if (pose === 'crawl') {                              // on hands and knees, low under the cloth
+    const sw = Math.sin(anim || 0) * 0.9;
+    R(-8, -3, 2, 1.4, '#3a2a20'); R(-7 + sw, -1.2, 2, 1.2, '#2e2018');      // feet and knees
+    R(-7, -5, 6, 3, G2); R(-2, -5.6, 4, 3, G1); R(-2, -3, 1, 0.6, BELT);
+    R(1.6 + sw, -2.6, 1.1, 2.6, G1); R(1.6 + sw, -0.6, 1.4, 0.8, DUN_SKIN);   // the reaching arm
+    R(-0.5 - sw, -2.6, 1.1, 2.4, G2);
+    R(2, -8, 3.6, 3.6, DUN_SKIN);                      // the head, low and forward
+    R(1, -8.8, 4.2, 1.6, DR && DR.cap ? DR.cap : DUN_HAIR); R(-1.5, -7.6, 3.4, 1.6, DUN_HAIR); R(-3, -6.6, 2.4, 1.2, DUN_HAIR_D);
+    R(4.6, -6.8, 0.7, 0.7, '#1d5c33');
+    if (dagger) { R(3.1 + sw, -0.4, 2.6, 0.5, blade); }
+    ctx.restore();
+    return;
+  }
   const crouch = pose === 'hide';
   const dy = crouch ? 7 : 0;                           // how far she sinks when crouching
   // legs and feet
   if (crouch) { R(-2.5, -1, 2, 1, '#3a2a20'); R(1, -1, 2, 1, '#3a2a20'); }
-  else if (pose === 'jump') { R(-2, -3, 1.8, 1, '#3a2a20'); R(0.6, -2, 1.8, 1, '#3a2a20'); }
+  else if (pose === 'jump' || pose === 'hang') { R(-2, -3, 1.8, 1, '#3a2a20'); R(0.6, -2, 1.8, 1, '#3a2a20'); }
   else {
-    const sw = pose === 'walk' ? Math.sin(anim) * 1.4 : (pose === 'run' ? Math.sin(anim) * 2.2 : 0);
+    const sw = pose === 'walk' ? Math.sin(anim) * 1.4 : (pose === 'run' ? Math.sin(anim) * 2.2 : (pose === 'push' ? -1.2 : 0));
     R(-1.6 + sw, -1, 1.8, 1, '#3a2a20'); R(0 - sw, -1, 1.8, 1, '#2e2018');
   }
-  // the skirt of her dress, flaring when she jumps or crouches
-  const fl = pose === 'jump' ? 1.2 : (crouch ? 1.5 : 0);
-  R(-2, -8 + dy, 4, 2, DUN_GREEN);
-  R(-2.5 - fl * 0.5, -6 + dy, 5 + fl, 2, DUN_GREEN);
-  R(-3 - fl, -4 + (crouch ? dy - 3 : 0), 6 + fl * 2, crouch ? 3 : 3, DUN_GREEN_D);
+  // the skirt of her dress (or the livery's coat skirts), flaring when she jumps or crouches
+  const fl = pose === 'jump' || pose === 'hang' ? 1.2 : (crouch ? 1.5 : 0);
+  R(-2, -8 + dy, 4, 2, G1);
+  R(-2.5 - fl * 0.5, -6 + dy, 5 + fl, 2, G1);
+  R(-3 - fl, -4 + (crouch ? dy - 3 : 0), 6 + fl * 2, crouch ? 3 : 3, G2);
+  if (DR) { R(-0.4, -13 + dy, 0.8, 9, DR.trim); R(-2, -4.2 + (crouch ? dy - 3 : 0), 4, 0.5, DR.trim); }   // livery: a gold-braided front
   // hair down her back, torso, belt
-  R(-3, -18 + dy, 2.6, 9, DUN_HAIR); R(-3, -11 + dy, 1.6, 3, DUN_HAIR_D);
-  R(-2, -13 + dy, 4, 5, DUN_GREEN);
-  R(-2, -9 + dy, 4, 1, DUN_GOLD);
+  R(-3, -18 + dy, 2.6, DR ? 5 : 9, DUN_HAIR); R(-3, -11 + dy, 1.6, DR ? 0 : 3, DUN_HAIR_D);
+  R(-2, -13 + dy, 4, 5, G1);
+  if (DR) R(-0.4, -13 + dy, 0.8, 5, DR.trim);
+  R(-2, -9 + dy, 4, 1, BELT);
   // head
   R(-1, -18 + dy, 4, 4, DUN_SKIN);
-  R(-2, -19.2 + dy, 5, 1.8, DUN_HAIR); R(2.4, -18 + dy, 0.8, 1.2, DUN_HAIR);
-  R(-1, -17.6 + dy, 4, 0.6, DUN_GOLD); R(0.9, -18 + dy, 0.8, 0.8, '#d41f3a');
+  if (DR && DR.cap) { R(-2, -19.6 + dy, 5.2, 2.2, DR.cap); R(-2.2, -18 + dy, 1.6, 1.4, DUN_HAIR); }   // a servant's cap over her hair
+  else { R(-2, -19.2 + dy, 5, 1.8, DUN_HAIR); R(2.4, -18 + dy, 0.8, 1.2, DUN_HAIR); R(-1, -17.6 + dy, 4, 0.6, DUN_GOLD); R(0.9, -18 + dy, 0.8, 0.8, '#d41f3a'); }
   R(2, -16.3 + dy, 0.8, 0.8, '#1d5c33');
   R(0, -14 + dy, 1, 1, DUN_SKIN);
   // the arm and the dagger
-  const blade = '#d6dde6', hilt = '#6b4a1a';
   if (pose === 'kill') {
     const k = Math.min(1, (killT || 0) / 8), ext = Math.sin(Math.min(1, k) * Math.PI / 2) * 2.5;
-    R(0.5, -12.6 + dy, 2 + ext, 1.2, DUN_GREEN); R(2.5 + ext, -12.8 + dy, 1.2, 1.4, DUN_SKIN);
+    R(0.5, -12.6 + dy, 2 + ext, 1.2, G1); R(2.5 + ext, -12.8 + dy, 1.2, 1.4, DUN_SKIN);
     R(3.6 + ext, -12.4 + dy, 3.4, 0.6, blade); R(3.4 + ext, -13 + dy, 0.5, 1.8, hilt);
   } else if (pose === 'reach') {
     const ext = (reach || 0) * 9;
-    R(0.5, -11.6, 2 + ext, 1.1, DUN_GREEN); R(2.5 + ext, -11.8, 1.2, 1.3, DUN_SKIN);
+    R(0.5, -11.6, 2 + ext, 1.1, G1); R(2.5 + ext, -11.8, 1.2, 1.3, DUN_SKIN);
+  } else if (pose === 'hang') {                        // both arms up, gripping the chandelier's ring
+    R(-1.4, -24, 1.2, 7, G1); R(1.2, -24, 1.2, 7, G1);
+    R(-1.6, -25.4, 1.6, 1.6, DUN_SKIN); R(1, -25.4, 1.6, 1.6, DUN_SKIN);
+  } else if (pose === 'push') {                        // both arms straight out against the beast
+    R(0.5, -13 + dy, 4.4, 1.2, G1); R(0.5, -11.2 + dy, 4.2, 1.2, G2);
+    R(4.8, -13.2 + dy, 1.3, 1.5, DUN_SKIN); R(4.6, -11.4 + dy, 1.3, 1.5, DUN_SKIN);
+  } else if (pose === 'pour') {                        // her arm raised, a vial tipped over a goblet (render-banquet.js draws the goblet)
+    R(0.5, -13.6 + dy, 1.4, 1.2, G1); R(1.6, -15.4 + dy, 1.4, 1.2, G1); R(2.6, -17.2 + dy, 1.4, 1.2, G1);
+    R(3.6, -19 + dy, 1.4, 1.5, DUN_SKIN);
+    R(4.6, -20.4 + dy, 2.6, 1.2, '#bfe8c8'); R(5.8, -20.2 + dy, 1.2, 0.8, '#3ed46a');
+    if (killT > 14 && killT < 70) R(6.7, -19.2 + dy, 0.5, 2.4 + Math.sin(killT * 0.5) * 0.4, '#3ed46a');
   } else if (crouch) {
-    R(0.4, -12 + dy, 1.2, 3, DUN_GREEN); R(0.8, -9.2 + dy, 1.4, 1.2, DUN_SKIN);
+    R(0.4, -12 + dy, 1.2, 3, G1); R(0.8, -9.2 + dy, 1.4, 1.2, DUN_SKIN);
     if (dagger) { R(2, -9 + dy, 2.6, 0.5, blade); R(1.8, -9.5 + dy, 0.4, 1.4, hilt); }
   } else {
     const sw = pose === 'walk' ? Math.sin(anim) * 0.8 : (pose === 'run' ? Math.sin(anim) * 1.4 : 0);
-    R(0.4 + sw * 0.3, -13 + dy, 1.2, 4, DUN_GREEN); R(0.6 + sw, -9.2 + dy, 1.2, 1.2, DUN_SKIN);
+    R(0.4 + sw * 0.3, -13 + dy, 1.2, 4, G1); R(0.6 + sw, -9.2 + dy, 1.2, 1.2, DUN_SKIN);
     if (dagger) { R(1.6 + sw, -9.6 + dy, 0.4, 1.6, hilt); R(1.9 + sw, -9 + dy, 2.6, 0.5, blade); }
   }
   ctx.restore();
@@ -22829,8 +23005,9 @@ function dunDrawCaught(D) {
   ctx.shadowColor = 'rgba(255,0,0,0.7)'; ctx.shadowBlur = 16;
   ctx.fillText('SARAI WAS CAUGHT', W / 2, H * 0.38);
   ctx.shadowBlur = 0;
-  fitFont(DUN_LINES.caught, 15, W - 30); ctx.fillStyle = '#f0b0b0';
-  ctx.fillText(DUN_LINES.caught, W / 2, H * 0.38 + 32);
+  const cl = (D.bq ? BQ_LINES : DUN_LINES).caught;
+  fitFont(cl, 15, W - 30); ctx.fillStyle = '#f0b0b0';
+  ctx.fillText(cl, W / 2, H * 0.38 + 32);
   if (D.caught.t > 70) {
     const bw = 200, bh = 46, bx = (W - bw) / 2, by = H * 0.38 + 64;
     ctx.fillStyle = '#8e2a2a'; ctx.fillRect(bx, by, bw, bh);
@@ -22859,6 +23036,1429 @@ function dunGuardPortrait() {
   dunGuardPortraitCanvas = c;
   return c;
 }
+</script>
+<script>
+// banquet.js — the banquet hall, Sarai's second stealth level, between level 4 and level 5 (render-banquet.js draws it)
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+//
+// It runs on the dungeon's engine (dungeon.js: startDungeon(withIntro, true) loads BQ_MAP, and dungeon.bq is set),
+// so holding, hiding, jumping, the guards' cones of sight, ASSASSINATE, CAUGHT and TRY AGAIN all work the same.
+// What the hall adds (the red button names the move it can make, dunAction() / bqAction()):
+//   tables:     let go beside one and she hides under it; hold and she crawls along under it, still hidden
+//   TOPPLE:     hidden behind a stuffed elk with revelers in front of it, she pushes it over onto its antlers
+//   livery:     assassinating a servant puts her in his livery (dungeon.disguise): no one looks twice at her
+//               until she hides somewhere past BQ_DISGUISE_END
+//   POISON:     in livery at a feast table, she poisons the cups; the nobles there choke and die
+//   CLIMB:      at the foot of a stair, up to the gallery on top of the bookcases; its carved balustrade
+//               is drawn only: guards see through it, and no floor guard looks that high
+//   SWING:      from the end of the west gallery, across on the great chandelier to the east gallery
+//   CUT ROPE:   at the cleat on the east gallery: the chandelier crashes onto the great table
+// Every noble killed is a noble head (a continue), as in the main game (bqKillNoble()).
+// Checkpoints: after every kill and move, as in the dungeon, and at BQ_CHECKPOINTS.
+// At the far end she breaks out through the window onto a parapet (bqEndSteps()), then BANQUET_CLEAR and level 5.
+
+const BQ_CRAWL = 1.15;            // px per frame crawling under a table
+const BQ_RAIL_H = 44;             // the galleries' balustrade
+const BQ_PTS_NOBLE = 300;
+const BQ_CHOKE = 150;             // frames a poisoned noble chokes before he dies
+const BQ_DISGUISE_END = 3790;
+const BQ_CHECKPOINTS = [1900, 2700, 3800, 5700];
+const BQ_GAL_A = 1, BQ_GAL_B = 2; // the galleries either side of the great chandelier (DUN_LEDGES indexes)
+const BQ_CRASH_PAN = 260, BQ_CRASH_ZOOM = 0.6;   // frames the view stays pulled back after the crash, and how far back
+const BQ_CH_X = 4820, BQ_CH_Y = 230, BQ_CH_ANCHOR = 520, BQ_CLEAT = 5080;   // the chandelier: x, ring height, ceiling hook, rope cleat
+const BQ_HANG = 66;               // from her hands on the ring to her feet
+const BQ_PAN_FROM = 2300;         // the opening pan starts this far along the hall
+const BQ_TITLE = ['THE FEAST', 'The slavers’ banquet hall'];
+const BQ_LIVERY = { c: '#24305e', d: '#151d3d', belt: '#c9a64a', trim: '#e8c55a', cap: '#151d3d' };
+const BQ_LINES = {
+  lord: 'More wine! Let the dragon break his teeth on our walls. Tonight we feast!',
+  s1: 'These fools. How they feast and make merry while they send their soldiers to die on the battlements.',
+  s2: 'If I can just sneak through this banquet hall I can reach my Cyndraxx.',
+  s3: 'Hold to move, let go to hide. When I can strike, the red button will tell me how.',
+  elkSee: 'Those great beasts are only stuffed. If I hide behind one, I could push it over onto them.',
+  topple: 'One good push, and those antlers will find them.',
+  livery: 'A servant. If I take his livery, no one will look twice at me.',
+  dressed: 'It fits well enough. Now, a little something for their wine.',
+  poison: 'Their cups are full. A few drops of this, and they will feast no more.',
+  drink: 'Drink deep, my lords.',
+  wine: 'More wine, milady?',
+  stranger: 'The nobility pay no attention to a stranger, and don\'t notice my knife.',
+  unmask: 'Too many eyes ahead who know every servant by name. I must hide and lose the livery.',
+  climb: 'A stair to the gallery. No one ever looks up.',
+  swing: 'The great chandelier. If I can reach it, I can swing across.',
+  cut: 'The rope that holds it up is tied off here. One cut...',
+  caught: 'AN INTRUDER! SEIZE HER!',
+  e1: 'Where did she go? She was right here!',
+  e2: 'The cellars! The kitchens! Search everywhere! She cannot have gone far!',
+  e3: 'I know you are near, beloved. At last we will be reunited.'
+};
+
+// ---- the hall: floor (x, width, height), galleries on the bookcases, stairs, furniture, guards and servants ----
+const BQ_MAP = {
+  len: 7450, exit: 7240,
+  cols: [[-200, 1000, 0], [800, 220, 44], [1020, 1680, 0], [2700, 200, 44], [2900, 2800, 0], [5700, 240, 44], [5940, 1700, 0]],
+  ledges: [[1320, 380, 150], [3980, 620, 150], [5040, 460, 150]],
+  stairs: [[1180, 1320, 0, 150], [1700, 1840, 150, 0], [3820, 3980, 0, 150], [5500, 5660, 150, 0]],
+  // x, kind, on (-1 the floor, a small number a gallery, or the height of a dais), group (the nobles it can kill), width
+  cover: [
+    [250, 'tapestry', -1], [520, 'bookcase', -1], [845, 'sideboard', 44], [1110, 'bear', -1],
+    [1400, 'tapestry', -1], [1560, 'table', -1, null, 170], [1500, 'urn', 0], [1880, 'bookcase', -1],
+    [1980, 'elk', -1, 'elk0'], [2190, 'tapestry', -1], [2320, 'bear', -1], [2440, 'elk', -1, 'elk1'], [2630, 'urn', -1],
+    [2742, 'sideboard', 44], [2990, 'bookcase', -1], [3110, 'tapestry', -1], [3350, 'table', -1, 'feast', 260],
+    [3530, 'bookcase', -1],
+    [3900, 'tapestry', -1], [4120, 'urn', 1], [4240, 'bookcase', -1], [4470, 'urn', 1],
+    [4820, 'table', -1, 'great', 360], [5160, 'urn', 2], [5400, 'bookcase', -1], [5580, 'urn', -1],
+    [5745, 'sideboard', 44], [6000, 'tapestry', -1], [6420, 'elk', -1, 'elk2'], [6680, 'bookcase', -1],
+    [6850, 'table', -1, null, 180], [7200, 'urn', -1]
+  ],
+  // x, on, frames looking away, frames searching, start offset; servants: { servant, x1 (walks x..x1), butler }
+  // (for a servant the third value is how long a still one stands, the fourth how long he pauses to serve)
+  // every guard stands in the open, well clear of the furniture, the nobles and the elk
+  guards: [
+    [680, -1, 300, 220, 0], [985, 44, 280, 230, 120], [1640, 0, 280, 230, 60],
+    [2880, 44, 280, 220, 140], [2930, -1, 0, 80, 0, { servant: true, x1: 3200 }], [3480, -1, 0, 70, 100, { servant: true, x1: 3560, butler: true }],
+    [3680, -1, 300, 240, 100],
+    [4300, 1, 300, 240, 60], [4000, -1, 0, 90, 40, { servant: true, x1: 4140 }], [4420, -1, 280, 220, 0],
+    [5200, -1, 300, 240, 150], [5440, 2, 300, 240, 40],
+    [5900, 44, 280, 230, 60], [6160, -1, 300, 240, 120], [7080, -1, 320, 260, 90]
+  ]
+};
+// the revelers: x, pose (drink, dance, sit), a lady, the group that can kill them (null: no one)
+const BQ_NOBLES = [
+  [360, 'drink', false, null], [395, 'drink', true, null], [1250, 'drink', false, null], [1530, 'sit', true, null], [1590, 'sit', false, null],
+  [2040, 'dance', true, 'elk0'], [2075, 'dance', false, 'elk0'], [2110, 'dance', true, 'elk0'],
+  [2500, 'drink', false, 'elk1'], [2535, 'drink', true, 'elk1'],
+  [3250, 'sit', false, 'feast'], [3300, 'sit', true, 'feast'], [3350, 'sit', false, 'feast'], [3400, 'sit', true, 'feast'], [3450, 'sit', false, 'feast'],
+  [4690, 'sit', false, 'great'], [4755, 'sit', true, 'great'], [4820, 'sit', false, 'great', true], [4885, 'sit', true, 'great'], [4950, 'sit', false, 'great'],
+  [6480, 'dance', true, 'elk2'], [6515, 'dance', false, 'elk2'], [6550, 'drink', false, 'elk2'],
+  [6820, 'sit', true, null], [6880, 'sit', false, null]
+];
+
+function startBanquet(withIntro) { startDungeon(withIntro, true); }
+function bqMusic() {           // the feast's merry music in the hall, the beheading music on the parapet (audio.js)
+  if (!dungeon || !dungeon.bq || !(state === 'PLAYING' || state === 'DUNGEON')) return null;
+  return dungeon.outside ? 'sad' : 'ui';
+}
+
+function bqInit(D, withIntro) {
+  D.steps = withIntro ? bqIntroSteps() : null;
+  D.s.inCell = false; D.s.dagger = true; D.door = 1; D.keys = 1;
+  D.drunk = { leave: 1, slump: 1, dead: 1 };
+  D.nobles = BQ_NOBLES.map((n, i) => ({ i: i, x: n[0], y: dunColTop(n[0]), pose: n[1], female: n[2], group: n[3], crown: !!n[4],
+    alive: true, dying: 0, how: null, choke: 0, poisoned: false, ph: hash2(i, 17) * 6.28, col: i % 6 }));
+  D.chand = { x: BQ_CH_X, st: 'hang', ang: 0, av: 0, dy: 0, vy: 0, fx: BQ_CH_X, cutT: 0 };
+  D.disguise = false; D.bqDead = []; D.cpNext = 0; D.shake = 0; D.fires = []; D.chaos = false;
+  D.outside = false; D.ot = 0; D.winBroken = false;
+  if (withIntro) D.cam = BQ_PAN_FROM;
+}
+
+function bqIntroSteps() {
+  return [
+    { act: 'open', frames: 260 },                     // the view glides back along the hall to her, past the feast
+    { say: 'LORD', text: BQ_LINES.lord },
+    { say: 'SARAI', text: BQ_LINES.s1 },
+    { say: 'SARAI', text: BQ_LINES.s2 },
+    { say: 'SARAI', text: BQ_LINES.s3 },
+    { act: 'go' }
+  ];
+}
+function bqEndSteps() {
+  return [
+    { act: 'window', frames: 80, noSkip: true },      // through the glass
+    { say: 'GUARD', text: BQ_LINES.e1 },
+    { say: 'GUARD', text: BQ_LINES.e2 },
+    { act: 'parapet', frames: 170 },                  // outside: she waits on the parapet in the wind
+    { say: 'SARAI', text: BQ_LINES.e3 },
+    { act: 'gaze', frames: 110 },
+    { act: 'fin', frames: 60, noSkip: true }
+  ];
+}
+
+// the cutscene parts (called every frame from updateDungeonScene())
+function bqSceneAct(D, s) {
+  const S = D.s;
+  if (D.phase === 'end' && !D.outside) {               // the view settles on the window she breaks
+    const vw = dunViewW();
+    D.cam += (Math.max(0, Math.min(DUN_LEN - vw, DUN_EXIT + 50 - vw * 0.6)) - D.cam) * 0.15;
+  }
+  if (s.act === 'open') {
+    const k = Math.min(1, D.st / 230), e = k * k * (3 - 2 * k);
+    D.cam = BQ_PAN_FROM * (1 - e);
+  } else if (D.phase === 'intro') {
+    D.cam = 0;
+  } else if (s.act === 'window') {
+    S.face = 1; S.anim += 0.3; S.hidden = false;       // a run at the window, then a dive into it
+    if (D.st < 14) { S.mode = 'run'; S.x += (DUN_EXIT + 50 - S.x) * 0.22; }
+    else S.leap = Math.min(1, (D.st - 14) / 10);
+    if (D.st === 22) bqShatter(D);
+    if (D.st > 24) S.gone = true;
+    D.chaos = true;
+  } else if (s.act === 'parapet' || s.act === 'gaze' || (D.outside && s.say)) {
+    if (!D.outside) { D.outside = true; D.fade = 40; D.ot = 0; }
+  }
+}
+function bqSkipAct(D, s) {
+  if (s.act === 'open') D.cam = 0;
+}
+function bqShatter(D) {
+  const fY = dunFloorY(), wx = DUN_EXIT + 70;
+  D.winBroken = true;
+  sound.glassShatter ? sound.glassShatter() : sound.hit();
+  for (let i = 0; i < 40; i++) particles.push({ x: wx + (Math.random() - 0.3) * 20, y: fY - 30 - Math.random() * 170, vx: 1 + Math.random() * 4, vy: -2 - Math.random() * 3,
+    size: 2 + Math.random() * 3, life: 40 + Math.random() * 30, color: Math.random() < 0.5 ? '#cfe2ff' : '#9fb8e8' });
+}
+
+function bqFinish() {
+  dungeon = null;
+  obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
+  flames = []; particles = []; floatingTexts = [];
+  currentLevel = 5; levelTimerSeconds = 0;
+  dragon.x = dragon.baseX || 80; dragon.y = height * 0.4; dragon.velocity = 0;
+  lives = maxLives; updateHeartsDisplay();
+  levelDialogueType = 'BANQUET_CLEAR';
+  state = 'LEVEL_DIALOGUE';
+  updateLevelBadgeUI();
+}
+
+// ---- every frame (the level and the cutscenes): revelers, poison, the chandelier, the hall in uproar ----
+function bqTick(D) {
+  if (D.shake > 0.3) D.shake *= 0.88; else D.shake = 0;
+  if (D.outside) D.ot++;
+  D.nobles.forEach(n => {
+    if (n.alive && n.poisoned) {
+      n.choke++;
+      if (n.choke === 1) sound.hit();
+      if (n.choke >= BQ_CHOKE) { bqKillNoble(D, n, 'poison'); bqDone(D); }
+    }
+    if (!n.alive && n.dying > 0 && n.dying < 60) n.dying++;
+  });
+  const C = D.chand;
+  if (C.st === 'sway' || C.st === 'hang') { C.av -= Math.sin(C.ang) * 0.0024; C.av *= 0.993; C.ang += C.av; }
+  else if (C.st === 'fall') {
+    C.vy += 0.75; C.dy += C.vy; C.cutT++;
+    if (C.dy >= BQ_CH_Y - 38 - 30) { C.dy = BQ_CH_Y - 38 - 30; bqCrash(D); }
+  }
+  if (C.st === 'down') C.downT++;
+  // the view pulls back to take in the whole table as the chandelier comes down, then eases in again
+  const zk = bqCrashPan(D) ? BQ_CRASH_ZOOM : 1;
+  D.zoomK = (D.zoomK || 1) + (zk - (D.zoomK || 1)) * (zk < 1 ? 0.06 : 0.04);
+  if (Math.abs(D.zoomK - 1) < 0.002) D.zoomK = 1;
+  if (C.st === 'down' && D.t % 4 === 0) {           // the wreck burns on the table
+    const fY = dunFloorY();
+    particles.push({ x: C.fx + (Math.random() - 0.5) * 220, y: fY - 44 - Math.random() * 20, vx: (Math.random() - 0.5) * 0.6, vy: -1.2 - Math.random() * 1.4,
+      size: 2 + Math.random() * 2, life: 26 + Math.random() * 20, color: Math.random() < 0.5 ? '#ffb347' : '#ff6a2a' });
+  }
+  if (D.chaos) {                                       // after she is gone: the guards look every way but the right one
+    D.guards.forEach(g => {
+      if (!g.alive) return;
+      g.alarm = 0;
+      if (!g.servant) { if (g.st !== 'search') { g.st = 'search'; g.sweep = 0; } g.sweep += 0.07; }
+      if ((D.t + g.i * 17) % 50 === 0) g.face = -g.face;
+    });
+  }
+}
+
+// ---- the level (state PLAYING): the livery wearing off, checkpoints, her thoughts ----
+function bqUpdate(D) {
+  const s = D.s;
+  // past BQ_DISGUISE_END she means to lose the livery, but only sheds it once she is hidden behind something
+  if (D.disguise && s.x >= BQ_DISGUISE_END) dunThink('unmask', BQ_LINES.unmask, 220);
+  if (D.disguise && s.x >= BQ_DISGUISE_END && s.hidden) {
+    D.disguise = false;
+    D.pops.push({ x: s.x, y: s.y - 80, text: 'LIVERY DROPPED', life: 100 });
+    dunCheckpoint();
+  }
+  // walking past a reveler for the first time
+  if (!D.said.stranger && s.ledge < 0 && s.stair < 0 && D.nobles.some(n => n.alive && Math.abs(n.x - s.x) < 30)) dunThink('stranger', BQ_LINES.stranger, 260);
+  const free = s.ground && s.stair < 0 && !dunBusy(s) && s.mode !== 'kill';
+  if (D.cpPending && free) { D.cpPending = false; dunCheckpoint(); }
+  if (D.cpNext < BQ_CHECKPOINTS.length && s.x >= BQ_CHECKPOINTS[D.cpNext] && free) {
+    D.cpNext++;
+    dunCheckpoint();
+    D.pops.push({ x: s.x, y: s.y - 84, text: 'CHECKPOINT', life: 100 });
+    sound.magicShimmer ? sound.magicShimmer(0.3, 0.08) : null;
+  }
+  // her thoughts: what the hall offers here
+  const a = dunAction();
+  if (a && a.id !== 'kill') dunThink(a.id, BQ_LINES[a.id], 220);
+  if (a && a.id === 'kill' && a.g.servant && !D.disguise && s.x < BQ_DISGUISE_END) dunThink('livery', BQ_LINES.livery, 220);
+  if (!D.said.elkSee) D.cover.forEach(c => {
+    if (c.kind === 'elk' && !c.fall && Math.abs(c.x - s.x) < 170 && bqGroupAlive(D, c.group)) dunThink('elkSee', BQ_LINES.elkSee, 240);
+  });
+}
+// while the chandelier hangs, the west gallery's carved end post stops her: the way on is the swing
+function bqClamp(D) {
+  const s = D.s, C = D.chand;
+  // walking onto the foot of a stair takes her up it on her own, all the way to the gallery
+  if (s.ground && s.mode === 'walk' && s.ledge < 0 && s.stair < 0) {
+    const k = DUN_STAIRS.findIndex(st => st[2] === 0 && st[3] > 0 && s.x >= st[0] && s.x <= st[0] + 14);
+    if (k >= 0) {
+      s.stair = k; s.y = dunStairY(k, s.x); s.mode = 'climb'; s.hidden = false; s.target = null;
+      dunThink('climb', BQ_LINES.climb, 200);
+      return;
+    }
+  }
+  if (s.ledge !== BQ_GAL_A || !s.ground || !(C.st === 'hang' || C.st === 'sway')) return;
+  const A = dunLedge(BQ_GAL_A), xm = A.x + A.w - 8;
+  if (s.x > xm) { s.x = xm; if (D.hold) dunThink('swing', BQ_LINES.swing, 220); }
+}
+function bqGroupAlive(D, group) { return !!group && D.nobles.some(n => n.alive && !n.poisoned && n.group === group); }
+
+// what the red button can do here besides ASSASSINATE (dunAction() asks for a kill first)
+function bqAction(D) {
+  const s = D.s;
+  if (!s.ground || dunBusy(s) || s.mode === 'kill') return null;
+  const C = D.chand;
+  if (s.mode === 'hide' && s.target && s.target.kind === 'elk' && !s.target.fall && bqGroupAlive(D, s.target.group))
+    return { id: 'topple', label: 'TOPPLE', sym: '🦌', c: s.target };
+  if (D.disguise && s.ledge < 0 && s.stair < 0) {
+    const tb = D.cover.find(c => c.kind === 'table' && c.group && !c.poisoned && !c.broken && Math.abs(s.x - c.x) < c.w / 2 + 12 && bqGroupAlive(D, c.group));
+    if (tb) return { id: 'poison', label: 'POISON', sym: '🧪', c: tb };
+  }
+  if (s.ledge === BQ_GAL_B && (C.st === 'hang' || C.st === 'sway')) return { id: 'cut', label: 'CUT ROPE', sym: '🔪' };
+  if (s.ledge === BQ_GAL_A && (C.st === 'hang' || C.st === 'sway')) {
+    const A = dunLedge(BQ_GAL_A);
+    if (s.x > A.x + A.w - 150) return { id: 'swing', label: 'SWING', sym: '🕯️' };
+  }
+  if (s.ledge < 0 && s.stair < 0) {
+    const k = DUN_STAIRS.findIndex(st => st[2] === 0 && st[3] > 0 && Math.abs(s.x - st[0]) < 38);
+    if (k >= 0) return { id: 'climb', label: 'CLIMB', sym: '⬆' , k: k };
+  }
+  return null;
+}
+function bqDoAction(D, a) {
+  const s = D.s;
+  s.target = a.c && a.id === 'topple' ? s.target : s.target;
+  if (a.id === 'climb') {
+    s.stair = a.k; s.x = Math.max(s.x, DUN_STAIRS[a.k][0] + 1); s.y = dunStairY(a.k, s.x);
+    s.mode = 'climb'; s.hidden = false; s.hideT = 0; s.target = null;
+    sound.flap();
+    return;
+  }
+  s.actT = 0; s.face = 1;
+  if (a.id === 'swing') {
+    s.mode = 'swing'; s.sx0 = s.x; s.sy0 = s.y; s.hidden = false; s.ledge = -1; s.target = null;
+    D.chand.st = 'swing';
+    sound.whoosh();
+    return;
+  }
+  s.mode = 'act'; s.act = a.id; s.actC = a.c || null;
+  if (a.id !== 'topple') { s.hidden = false; s.target = null; }
+}
+
+// the moves, frame by frame (updateDungeon() calls this instead of moving her)
+function bqActStep(D) {
+  const s = D.s, C = D.chand, fY = dunFloorY();
+  s.actT++;
+  if (s.mode === 'swing') { bqSwingStep(D); return; }
+  if (s.act === 'topple') {
+    const c = s.actC;
+    if (s.actT === 6) sound.stoneGrind ? sound.stoneGrind(0.6) : sound.whoosh();
+    c.fall = Math.min(1, Math.pow(Math.max(0, (s.actT - 6) / 30), 2));
+    if (c.fall >= 0.8 && !c.impaled) { c.impaled = true; D.blockers = null; bqImpale(D, c); }
+    if (s.actT >= 44) { c.fall = 1; s.mode = 'hide'; s.hideT = 5; s.hidden = true; s.target = c; dunCheckpoint(); }
+  } else if (s.act === 'poison') {
+    // in the livery no one looks twice: she offers a lady more wine and tips the vial into her goblet
+    if (s.actT === 1) { D.said.wine = false; dunThink('wine', BQ_LINES.wine, 90); }
+    if (s.actT === 40) sound.magicShimmer ? sound.magicShimmer(0.4, 0.1) : null;
+    if (s.actT >= 82) {
+      const tb = s.actC;
+      tb.poisoned = true;                             // (she keeps the livery: no need to hide)
+      let i = 0;
+      D.nobles.forEach(n => { if (n.alive && n.group === tb.group) { n.poisoned = true; n.choke = -i * 24; i++; } });
+      dunThink('drink', BQ_LINES.drink, 200);
+      D.pops.push({ x: tb.x, y: tb.y - 90, text: 'THE WINE IS POISONED', life: 120 });
+      s.mode = D.hold ? 'walk' : 'stand'; s.hidden = false;
+      dunCheckpoint();
+    }
+  } else if (s.act === 'cut') {
+    if (Math.abs(s.x - BQ_CLEAT) > 6 && s.actT <= 2) {  // first she goes to the cleat where the rope is tied off
+      s.face = Math.sign(BQ_CLEAT - s.x); s.x += s.face * Math.min(DUN_RUN, Math.abs(BQ_CLEAT - s.x)); s.actT = 1; s.anim = (s.anim || 0) + 0.25;
+      return;
+    }
+    if (s.actT === 10) {
+      C.fx = C.x + Math.sin(C.ang) * (BQ_CH_ANCHOR - BQ_CH_Y);
+      C.st = 'fall'; C.vy = 0; C.dy = 0; C.cutT = 0;
+      sound.swordSwing ? sound.swordSwing() : sound.whoosh();
+    }
+    if (s.actT >= 26) { s.mode = 'idle'; if (D.hold) s.mode = 'walk'; else dunSeekCover(); }
+  }
+}
+// across on the chandelier: a leap to its ring, a swing, a leap down onto the east gallery
+function bqSwingStep(D) {
+  const s = D.s, C = D.chand, fY = dunFloorY();
+  const B = dunLedge(BQ_GAL_B), ax = C.x, ay = fY - BQ_CH_ANCHOR, L = BQ_CH_ANCHOR - BQ_CH_Y, t = s.actT;
+  const ring = th => ({ x: ax + Math.sin(th) * L, y: ay + Math.cos(th) * L });
+  s.face = 1;
+  if (t <= 26) {
+    const k = t / 26, r = ring(0);
+    s.x = s.sx0 + (r.x - s.sx0) * k;
+    s.y = s.sy0 + (r.y + BQ_HANG - s.sy0) * k - Math.sin(k * Math.PI) * 50;
+    s.rot = 0; C.ang = 0; C.av = 0; s.swingPose = k < 0.75 ? 'jump' : 'hang';
+  } else if (t <= 76) {
+    const u = (t - 26) / 50, th = -0.3 * Math.sin(u * Math.PI * 2) * (1 - u) + 0.68 * u * u;
+    if (t === 27) sound.knightHit();
+    C.ang = th;
+    const r = ring(th);
+    s.x = r.x + Math.sin(th) * BQ_HANG; s.y = r.y + Math.cos(th) * BQ_HANG;
+    s.rot = th; s.swingPose = 'hang';
+  } else if (t <= 100) {
+    if (t === 77) { C.st = 'sway'; C.av = 0.004; s.rx = s.x; s.ry = s.y; sound.whoosh(); }
+    const k = (t - 76) / 24, tx = B.x + 34, ty = B.y;
+    s.x = s.rx + (tx - s.rx) * k; s.y = s.ry + (ty - s.ry) * k - Math.sin(k * Math.PI) * 28;
+    s.rot = 0; s.swingPose = 'jump';
+  } else {
+    s.x = B.x + 34; s.y = B.y; s.ledge = BQ_GAL_B; s.stair = -1; s.ground = true; s.rot = 0; s.swingPose = null;
+    s.mode = 'idle';
+    if (D.hold) s.mode = 'walk'; else dunSeekCover();
+    dunCheckpoint();
+  }
+}
+
+// the elk comes down: every reveler in front of it on the antlers
+function bqImpale(D, c) {
+  let n0 = 0;
+  D.nobles.forEach(n => {
+    if (!n.alive || n.group !== c.group) return;
+    bqKillNoble(D, n, 'elk'); n0++;
+    for (let i = 0; i < 14; i++) particles.push({ x: n.x, y: n.y - 20 - Math.random() * 20, vx: (Math.random() - 0.3) * 2.4, vy: -1 - Math.random() * 2.4, size: 2 + Math.random() * 2, life: 30 + Math.random() * 20, color: '#7a0f16', world: true });
+  });
+  sound.pierceHit(); sound.collapseBoom ? sound.collapseBoom() : null;
+  D.shake = 7;
+  bqDone(D, n0);
+}
+// the chandelier on the great table: the nobles, and the guards who stood beside it
+function bqCrash(D) {
+  const C = D.chand, fY = dunFloorY();
+  C.st = 'down'; C.downT = 0;
+  let n0 = 0;
+  D.nobles.forEach(n => { if (n.alive && n.group === 'great') { bqKillNoble(D, n, 'crush'); n0++; } });
+  D.guards.forEach(g => {
+    if (!g.alive || g.ledge >= 0 || Math.abs(g.x - C.x) > 232) return;    // everyone at the great table, ends included
+    g.alive = false; g.dying = 1; g.killFace = g.x < C.fx ? -1 : 1;
+    D.bqDead.push(g.i);
+  });
+  const tb = D.cover.find(c => c.group === 'great');
+  if (tb) tb.broken = true;
+  sound.collapseBoom ? sound.collapseBoom() : null;
+  sound.glassShatter ? sound.glassShatter() : null;
+  D.shake = 14;
+  for (let i = 0; i < 60; i++) {
+    const crystal = i % 2 === 0;
+    particles.push({ x: C.fx + (Math.random() - 0.5) * 120, y: fY - 50 - Math.random() * 20, vx: (Math.random() - 0.5) * 7, vy: -2 - Math.random() * 5,
+      size: crystal ? 2 + Math.random() * 2 : 3 + Math.random() * 3, life: 40 + Math.random() * 30, color: crystal ? '#e8f4ff' : (Math.random() < 0.5 ? '#ffb347' : '#ff6a2a'), world: true });
+  }
+  D.pops.push({ x: C.fx, y: fY - 140, text: 'THE CHANDELIER FALLS!', life: 130 });
+  bqDone(D, n0);
+  D.cpPending = true;
+}
+// while the chandelier falls and for a moment after, the view frames both her and the great table
+function bqCrashPan(D) { const C = D.chand; return C.st === 'fall' || (C.st === 'down' && C.downT < BQ_CRASH_PAN); }
+function bqCamTarget(D, camT) {
+  const C = D.chand;
+  if (!bqCrashPan(D)) return camT;
+  const vw = dunViewW(), mid = C.x * 0.75 + D.s.x * 0.25;     // the whole table, and her on the gallery
+  return Math.max(0, Math.min(DUN_LEN - vw, mid - vw / 2));
+}
+// a burst of heads: the sound of it
+function bqDone(D, n) { if (n === undefined || n > 0) sound.powerup(); }
+
+// a noble killed: a head for the wall, a continue, as in the main game
+function bqKillNoble(D, n, how) {
+  n.alive = false; n.dying = 1; n.how = how; n.poisoned = false;
+  const type = n.female ? 'QUEEN' : 'KING';
+  royalHeads++;
+  royalHeadTypes.push(type);
+  royalHeadNobles.push(randomNoble(type));
+  if (type === 'KING') gameStats.kingsBeheaded++; else gameStats.queensBeheaded++;
+  const r = addScore(BQ_PTS_NOBLE);
+  const stack = D.pops.filter(p => p.head && p.life > 80).length;
+  D.pops.push({ x: n.x, y: n.y - 78 - stack * 16, text: 'NOBLE HEAD +' + r.totalPts, life: 120, head: true });
+  updateHeartsDisplay();
+}
+
+// a servant's death gives her his livery
+function bqOnKill(D, g) {
+  if (!g.servant || D.disguise || D.s.x >= BQ_DISGUISE_END) return;
+  D.disguise = true;
+  D.pops.push({ x: g.x, y: g.y - 90, text: 'DISGUISED', life: 110 });
+  D.thought = null;
+  dunThink('dressed', BQ_LINES.dressed, 220);
+}
+</script>
+<script>
+// render-banquet.js — drawing for the banquet hall (banquet.js): the cached back wall (crimson damask, oak wainscot,
+// coffered ceiling, tall leaded windows with velvet drapes, and great millefleur tapestries of a lady, a lion and
+// a unicorn), marble pilasters, sconces and banners at their own parallax, chandeliers, the checkered marble floor
+// and daises, the galleries on top of the bookcases with their balustrades, the stairs, the furniture she hides
+// behind (bookcases, tapestries on frames, urns, a rearing bear, stuffed elk that topple, sideboards, laden tables),
+// the nobles (drinking, dancing, feasting, choking, impaled), servants with trays, the great chandelier and its
+// rope, Sarai (in her dress or a servant's livery), the window she breaks and the parapet where she waits.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+const BQ_NOBLE_COLS = ['#7a1f3d', '#2d4a8a', '#5a2d82', '#1f6b4f', '#a8641c', '#8a1c1c'];
+
+// ---- a millefleur tapestry after the lady and the unicorn: red ground strewn with flowers, a blue island,
+// a lady in the middle, a lion on the left and a unicorn on the right holding banners, two trees, small beasts ----
+function bqTapestry(g, x, y, w, h, seed, small) {
+  const u = w / 170;
+  g.fillStyle = '#1e2a55'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#c9a64a'; g.fillRect(x + 2, y + 2, w - 4, 2); g.fillRect(x + 2, y + h - 4, w - 4, 2);
+  const ix = x + 5 * u + 2, iy = y + 5 * u + 2, iw = w - 10 * u - 4, ih = h - 10 * u - 4;
+  g.fillStyle = '#a3222c'; g.fillRect(ix, iy, iw, ih);
+  const fl = ['#f2e6c8', '#e8c55a', '#7a9ad8', '#e88a9a', '#3f7a4a', '#3f7a4a'];
+  const nF = Math.floor(iw * ih / (small ? 30 : 34));
+  for (let k = 0; k < nF; k++) {
+    const px = ix + hash2(k, seed * 7 + 1) * iw, py = iy + hash2(k, seed * 7 + 2) * ih;
+    g.fillStyle = fl[Math.floor(hash2(k, seed * 7 + 3) * fl.length)];
+    const sz = small ? 1 : 1.4;
+    g.fillRect(px, py, sz, sz);
+    if (!small && hash2(k, seed * 7 + 4) < 0.25) { g.fillRect(px - sz, py, sz, sz); g.fillRect(px + sz, py, sz, sz); g.fillRect(px, py - sz, sz, sz); }
+  }
+  // the island
+  const cx = ix + iw / 2, cy = iy + ih * 0.6;
+  g.fillStyle = '#26356e'; g.beginPath(); g.ellipse(cx, cy, iw * 0.44, ih * 0.34, 0, 0, Math.PI * 2); g.fill();
+  for (let k = 0; k < nF * 0.25; k++) {
+    const a = hash2(k, seed + 31) * 6.283, r = Math.sqrt(hash2(k, seed + 32));
+    g.fillStyle = fl[Math.floor(hash2(k, seed + 33) * 4)];
+    g.fillRect(cx + Math.cos(a) * r * iw * 0.42, cy + Math.sin(a) * r * ih * 0.32, 1.2, 1.2);
+  }
+  // two trees rising behind the island
+  [-1, 1].forEach(sd => {
+    const tx = cx + sd * iw * 0.3, ty = cy - ih * 0.3;
+    g.fillStyle = '#4a2e18'; g.fillRect(tx - 2 * u, ty, 4 * u, ih * 0.28);
+    g.fillStyle = '#2f5a35'; g.beginPath(); g.arc(tx, ty, 16 * u, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#244a2a'; g.beginPath(); g.arc(tx + 4 * u, ty + 4 * u, 10 * u, 0, Math.PI * 2); g.fill();
+    g.fillStyle = sd < 0 ? '#e8902a' : '#f2e6c8';
+    for (let k = 0; k < 9; k++) g.fillRect(tx + (hash2(k, seed + sd + 50) - 0.5) * 26 * u, ty + (hash2(k, seed + sd + 51) - 0.5) * 24 * u, 2 * u, 2 * u);
+  });
+  // a pavilion behind the lady, on some of them
+  if (seed % 2 === 0 && !small) {
+    g.fillStyle = '#2a3f8a';
+    g.beginPath(); g.moveTo(cx - 22 * u, cy + 4 * u); g.lineTo(cx - 18 * u, cy - 40 * u); g.lineTo(cx, cy - 56 * u); g.lineTo(cx + 18 * u, cy - 40 * u); g.lineTo(cx + 22 * u, cy + 4 * u); g.closePath(); g.fill();
+    g.fillStyle = '#e8c55a'; for (let k = 0; k < 14; k++) g.fillRect(cx + (hash2(k, seed + 60) - 0.5) * 34 * u, cy - hash2(k, seed + 61) * 48 * u, 1.5 * u, 2 * u);
+    g.fillStyle = '#7a1f2a'; g.fillRect(cx - 6 * u, cy - 36 * u, 12 * u, 40 * u);
+  }
+  // the lady: a gown of blue and gold, a veil
+  const lg = seed % 3 === 1 ? '#8a1c2a' : '#3a4f9a';
+  g.fillStyle = lg;
+  g.beginPath(); g.moveTo(cx - 5 * u, cy - 22 * u); g.lineTo(cx + 5 * u, cy - 22 * u); g.lineTo(cx + 11 * u, cy + 10 * u); g.lineTo(cx - 11 * u, cy + 10 * u); g.closePath(); g.fill();
+  g.fillStyle = '#e8c55a'; g.fillRect(cx - 11 * u, cy + 8 * u, 22 * u, 2 * u); g.fillRect(cx - 5 * u, cy - 14 * u, 10 * u, 1.5 * u);
+  g.fillStyle = '#f0d0b0'; g.fillRect(cx - 3 * u, cy - 30 * u, 6 * u, 7 * u);
+  g.fillStyle = '#c9a64a'; g.fillRect(cx - 4 * u, cy - 33 * u, 8 * u, 3 * u);
+  g.fillStyle = 'rgba(240,235,220,0.8)'; g.fillRect(cx - 5 * u, cy - 31 * u, 2 * u, 14 * u);
+  g.fillStyle = '#f0d0b0'; g.fillRect(cx + 5 * u, cy - 14 * u, 5 * u, 2 * u);                  // a hand holding out a jewel
+  g.fillStyle = '#e8c55a'; g.fillRect(cx + 9 * u, cy - 15 * u, 2 * u, 2 * u);
+  // the banners: red, a blue bend with three white crescents
+  const banner = (bx, by, flip) => {
+    g.fillStyle = '#6a4a2a'; g.fillRect(bx, by, 1.5 * u, 46 * u);
+    g.fillStyle = '#b02030'; g.fillRect(bx + (flip ? -20 * u : 1.5 * u), by, 20 * u, 14 * u);
+    g.fillStyle = '#2a3f8a'; g.save(); g.beginPath(); g.rect(bx + (flip ? -20 * u : 1.5 * u), by, 20 * u, 14 * u); g.clip();
+    g.beginPath(); g.moveTo(bx + (flip ? -20 * u : 1.5 * u), by); g.lineTo(bx + (flip ? -20 * u : 1.5 * u) + 6 * u, by); g.lineTo(bx + (flip ? 0 : 21.5 * u), by + 14 * u); g.lineTo(bx + (flip ? -6 * u : 15.5 * u), by + 14 * u); g.closePath(); g.fill();
+    g.restore();
+    g.fillStyle = '#f2efe6'; for (let k = 0; k < 3; k++) g.fillRect(bx + (flip ? -16 * u : 5 * u) + k * 5 * u, by + 3 * u + k * 3.4 * u, 2 * u, 2 * u);
+  };
+  // the lion, golden, on the left
+  const lx = cx - iw * 0.3, ly = cy + 2 * u;
+  g.fillStyle = '#d9a43a'; g.beginPath(); g.ellipse(lx, ly - 8 * u, 12 * u, 6 * u, 0, 0, Math.PI * 2); g.fill();
+  g.fillRect(lx - 10 * u, ly - 6 * u, 3 * u, 9 * u); g.fillRect(lx + 7 * u, ly - 6 * u, 3 * u, 9 * u);
+  g.fillStyle = '#a8701c'; g.beginPath(); g.arc(lx + 11 * u, ly - 15 * u, 6.5 * u, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#e8b84a'; g.beginPath(); g.arc(lx + 12 * u, ly - 15 * u, 3.5 * u, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#a8701c'; g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(lx - 12 * u, ly - 9 * u); g.quadraticCurveTo(lx - 20 * u, ly - 22 * u, lx - 14 * u, ly - 24 * u); g.stroke();
+  banner(lx + 13 * u, ly - 50 * u, false);
+  // the unicorn, white, on the right: a long spiral horn
+  const ux = cx + iw * 0.3, uy = cy + 2 * u;
+  g.fillStyle = '#f2efe6'; g.beginPath(); g.ellipse(ux, uy - 9 * u, 13 * u, 6 * u, 0, 0, Math.PI * 2); g.fill();
+  g.fillRect(ux - 11 * u, uy - 6 * u, 2.4 * u, 10 * u); g.fillRect(ux + 8 * u, uy - 6 * u, 2.4 * u, 10 * u); g.fillRect(ux - 6 * u, uy - 6 * u, 2.4 * u, 9 * u);
+  g.beginPath(); g.moveTo(ux - 8 * u, uy - 12 * u); g.lineTo(ux - 14 * u, uy - 26 * u); g.lineTo(ux - 9 * u, uy - 28 * u); g.lineTo(ux - 3 * u, uy - 13 * u); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(ux - 14 * u, uy - 28 * u, 5 * u, 3 * u, -0.4, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#e8dcb8'; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(ux - 16 * u, uy - 31 * u); g.lineTo(ux - 22 * u, uy - 44 * u); g.stroke();
+  g.strokeStyle = '#f2efe6'; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(ux + 12 * u, uy - 10 * u); g.quadraticCurveTo(ux + 20 * u, uy - 8 * u, ux + 18 * u, uy); g.stroke();
+  banner(ux - 15 * u, uy - 50 * u, true);
+  // small beasts in the flowers: rabbits, a fox, a little dog
+  for (let k = 0; k < (small ? 2 : 6); k++) {
+    const bx = ix + 8 + hash2(k, seed + 70) * (iw - 16), by = hash2(k, seed + 71) < 0.5 ? iy + 6 + hash2(k, seed + 72) * ih * 0.18 : iy + ih * 0.88 + hash2(k, seed + 73) * ih * 0.08;
+    g.fillStyle = k % 3 === 2 ? '#c46a2a' : '#f2efe6';
+    g.fillRect(bx, by, 5 * u, 3 * u); g.fillRect(bx + 4 * u, by - 2 * u, 2 * u, 2 * u); if (k % 3 !== 2) g.fillRect(bx + 4.5 * u, by - 4.5 * u, 1 * u, 2.5 * u);
+  }
+  // fringe
+  g.fillStyle = '#c9a64a'; for (let fx = x + 2; fx < x + w - 2; fx += 3) g.fillRect(fx, y + h, 1.4, 4 + (fx % 2));
+}
+
+// ---- the back wall, cached once per size (0.6 parallax) ----
+let bqWallCache = null;
+function bqWall() {
+  const H = height, fY = dunFloorY();
+  if (bqWallCache && bqWallCache.H === H && bqWallCache.fY === fY) return bqWallCache;
+  const BW = 1100, c = document.createElement('canvas'); c.width = BW; c.height = H;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#4a0f18'); gr.addColorStop(1, '#2e0a10');
+  g.fillStyle = gr; g.fillRect(0, 0, BW, H);
+  // damask: rows of faint gold lozenges and fleurs
+  g.fillStyle = 'rgba(232,186,96,0.09)';
+  for (let r = 0; r * 30 < H; r++) for (let x = (r % 2) * 18; x < BW; x += 36) {
+    const y = r * 30;
+    g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 5, y); g.lineTo(x, y + 7); g.lineTo(x - 5, y); g.closePath(); g.fill();
+    g.fillRect(x - 1, y - 11, 2, 3); g.fillRect(x - 1, y + 8, 2, 3);
+  }
+  // the coffered ceiling and the gilded cornice
+  const ch = Math.round(Math.max(40, H * 0.12));
+  g.fillStyle = '#1e120a'; g.fillRect(0, 0, BW, ch);
+  for (let x = 0; x < BW; x += 55) {
+    g.fillStyle = '#2e1c10'; g.fillRect(x + 5, 4, 45, ch - 12);
+    g.fillStyle = '#3a2414'; g.fillRect(x + 9, 8, 37, ch - 20);
+    g.fillStyle = '#c9a64a'; g.beginPath(); g.arc(x + 27, ch / 2 - 2, 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e8c55a'; g.fillRect(x + 26, ch / 2 - 3, 2, 2);
+  }
+  g.fillStyle = '#c9a64a'; g.fillRect(0, ch - 6, BW, 4);
+  g.fillStyle = '#8a6a2a'; g.fillRect(0, ch - 2, BW, 3);
+  g.fillStyle = '#e8c55a'; for (let x = 0; x < BW; x += 9) g.fillRect(x, ch + 1, 5, 4);         // dentils
+  // the oak wainscot
+  const wt = fY - 74;
+  g.fillStyle = '#2e1a0e'; g.fillRect(0, wt, BW, H - wt);
+  for (let x = 0; x < BW; x += 60) {
+    g.fillStyle = '#3e2414'; g.fillRect(x + 6, wt + 10, 48, fY - wt - 18);
+    g.fillStyle = '#4a2e1a'; g.fillRect(x + 10, wt + 14, 40, fY - wt - 26);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + 10, wt + 14, 40, 2);
+  }
+  g.fillStyle = '#c9a64a'; g.fillRect(0, wt - 3, BW, 4); g.fillStyle = '#5a3a1e'; g.fillRect(0, wt + 1, BW, 4);
+  // tall leaded windows with velvet drapes
+  const winTop = ch + 34, winBot = wt - 30;
+  [90, 640].forEach((wx, wi) => {
+    const ww = 116, wcx = wx + ww / 2;
+    g.fillStyle = '#cbb89a';
+    g.beginPath(); g.moveTo(wx - 10, winBot + 10); g.lineTo(wx - 10, winTop + 58); g.arc(wcx, winTop + 58, ww / 2 + 10, Math.PI, 0); g.lineTo(wx + ww + 10, winBot + 10); g.closePath(); g.fill();
+    const sky = g.createLinearGradient(0, winTop, 0, winBot);
+    sky.addColorStop(0, '#0b1634'); sky.addColorStop(1, '#22386a');
+    g.fillStyle = sky;
+    g.beginPath(); g.moveTo(wx, winBot); g.lineTo(wx, winTop + 58); g.arc(wcx, winTop + 58, ww / 2, Math.PI, 0); g.lineTo(wx + ww, winBot); g.closePath(); g.fill();
+    g.save(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; for (let k = 0; k < 14; k++) g.fillRect(wx + hash2(k, wi + 90) * ww, winTop + hash2(k, wi + 91) * (winBot - winTop) * 0.6, 1.2, 1.2);
+    g.fillStyle = 'rgba(220,230,255,0.85)'; g.beginPath(); g.arc(wx + ww * 0.7, winTop + 50, 9, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(20,18,26,0.75)'; g.lineWidth = 1.4;                                // diamond leading
+    for (let d = -400; d < 400; d += 16) { g.beginPath(); g.moveTo(wx + d, winTop); g.lineTo(wx + d + 400, winTop + 400); g.stroke(); g.beginPath(); g.moveTo(wx + d + 400, winTop); g.lineTo(wx + d, winTop + 400); g.stroke(); }
+    ['#b02030', '#2a5fb0', '#e8b83a', '#2f8a4a'].forEach((col, k) => {                        // stained roundels in the arch
+      g.fillStyle = col; g.globalAlpha = 0.75; g.beginPath(); g.arc(wcx + (k - 1.5) * 22, winTop + 40 + Math.abs(k - 1.5) * 8, 7, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+    });
+    g.restore();
+    g.fillStyle = '#9a8a6a'; g.fillRect(wcx - 2, winTop + 20, 4, winBot - winTop - 20); g.fillRect(wx, (winTop + winBot) / 2, ww, 3);
+    // the drapes
+    [-1, 1].forEach(sd => {
+      const dx = sd < 0 ? wx - 30 : wx + ww + 4;
+      g.fillStyle = '#6a0e1a'; g.fillRect(dx, winTop - 14, 26, winBot - winTop + 30);
+      for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#4a0812' : '#82162a'; g.fillRect(dx + k * 6.5, winTop - 14, 3, winBot - winTop + 30); }
+      g.fillStyle = '#e8c55a'; g.fillRect(dx - 2, winTop + (winBot - winTop) * 0.55, 30, 4); g.fillRect(dx + 11, winTop + (winBot - winTop) * 0.55 + 4, 4, 10);
+    });
+    g.fillStyle = '#c9a64a'; g.fillRect(wx - 36, winTop - 18, ww + 72, 5);
+  });
+  // the great tapestries
+  bqTapestry(g, 300, ch + 26, 200, Math.min(270, wt - ch - 56), 2);
+  bqTapestry(g, 850, ch + 26, 180, Math.min(250, wt - ch - 60), 5);
+  [300, 850].forEach((tx, k) => { const tw = k ? 180 : 200; g.fillStyle = '#c9a64a'; g.fillRect(tx - 8, ch + 20, tw + 16, 5); g.beginPath(); g.arc(tx - 8, ch + 22, 5, 0, 7); g.arc(tx + tw + 8, ch + 22, 5, 0, 7); g.fill(); });
+  bqWallCache = { H: H, fY: fY, img: c, BW: BW };
+  return bqWallCache;
+}
+
+// ---- marble pilasters, sconces, garlands and banners (0.8 parallax, before the zoom) ----
+function bqDrawMid(cam, fY, t) {
+  const k = 0.8, gap = 520, W = width;
+  const ch = Math.max(40, height * 0.12);
+  const first = Math.floor((cam * k - 200) / gap);
+  for (let i = first; i < first + W / gap + 3; i++) {
+    const x = i * gap - cam * k;
+    // a garland swagged to the next pilaster
+    ctx.strokeStyle = '#2f5a2a'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(x + 20, ch + 30); ctx.quadraticCurveTo(x + gap / 2, ch + 90, x + gap - 20, ch + 30); ctx.stroke();
+    ctx.strokeStyle = '#c9303a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 20, ch + 30); ctx.quadraticCurveTo(x + gap / 2, ch + 94, x + gap - 20, ch + 30); ctx.stroke();
+    // a banner on some bays: crimson with a gold lion, swallow-tailed
+    if (hash2(i, 41) < 0.5) {
+      const bx = x + gap * 0.5, by = ch + 6, bh = Math.min(170, fY * 0.4);
+      ctx.fillStyle = '#7a1424'; ctx.beginPath(); ctx.moveTo(bx - 26, by); ctx.lineTo(bx + 26, by); ctx.lineTo(bx + 26, by + bh); ctx.lineTo(bx, by + bh - 20); ctx.lineTo(bx - 26, by + bh); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e8c55a'; ctx.fillRect(bx - 26, by, 52, 4); ctx.fillRect(bx - 24, by + 6, 2, bh - 12); ctx.fillRect(bx + 22, by + 6, 2, bh - 12);
+      ctx.fillStyle = '#d9a43a';                                                                    // a rampant lion
+      ctx.beginPath(); ctx.ellipse(bx, by + bh * 0.45, 7, 14, 0.3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + 5, by + bh * 0.45 - 16, 6, 0, 7); ctx.fill();
+      ctx.fillRect(bx - 10, by + bh * 0.45 - 10, 12, 3); ctx.fillRect(bx + 4, by + bh * 0.45 - 6, 10, 3); ctx.fillRect(bx - 6, by + bh * 0.45 + 10, 3, 12); ctx.fillRect(bx + 4, by + bh * 0.45 + 8, 3, 13);
+    }
+    // the pilaster: cream marble with grey veins, a gilded capital and base
+    const pw = 40;
+    ctx.fillStyle = '#d9cfbd'; ctx.fillRect(x - pw / 2, ch, pw, fY - ch);
+    ctx.fillStyle = '#bfb39c'; ctx.fillRect(x - pw / 2, ch, 6, fY - ch); ctx.fillRect(x + pw / 2 - 4, ch, 4, fY - ch);
+    ctx.strokeStyle = 'rgba(120,110,100,0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - 8, ch + 20); ctx.lineTo(x + 4, ch + 90); ctx.lineTo(x - 4, ch + 170); ctx.lineTo(x + 8, fY - 40); ctx.stroke();
+    for (let f = -12; f <= 12; f += 8) { ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(x + f - 1, ch + 30, 3, fY - ch - 70); }
+    ctx.fillStyle = '#c9a64a'; ctx.fillRect(x - pw / 2 - 6, ch, pw + 12, 14); ctx.fillRect(x - pw / 2 - 4, fY - 22, pw + 8, 22);
+    ctx.fillStyle = '#e8c55a'; ctx.fillRect(x - pw / 2 - 6, ch + 3, pw + 12, 2);
+    ctx.beginPath(); ctx.arc(x - pw / 2, ch + 14, 5, 0, 7); ctx.arc(x + pw / 2, ch + 14, 5, 0, 7); ctx.fill();
+    // a sconce of three candles
+    const sy = fY - 150;
+    ctx.fillStyle = '#c9a64a'; ctx.fillRect(x - 14, sy, 28, 3); ctx.fillRect(x - 2, sy, 4, 16);
+    ctx.fillStyle = '#efe6cf'; [-12, 0, 12].forEach(o => ctx.fillRect(x + o - 1.5, sy - 10, 3, 10));
+    const fk = 1 + Math.sin(t * 0.3 + i * 2) * 0.12;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(x, sy - 14, 2, x, sy - 14, 120 * fk);
+    gl.addColorStop(0, 'rgba(255,190,100,0.36)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(x - 130, sy - 140, 260, 260);
+    ctx.fillStyle = '#ffd27a'; [-12, 0, 12].forEach(o => { ctx.beginPath(); ctx.ellipse(x + o, sy - 14, 2, 4 * fk, 0, 0, 7); ctx.fill(); });
+    ctx.restore();
+  }
+}
+
+// small chandeliers along the hall (world positions)
+function bqDrawHangingLights(cam, fY, t) {
+  for (let i = 0; i * 760 < DUN_LEN + 760; i++) {
+    const x = 480 + i * 760;
+    if (Math.abs(x - BQ_CH_X) < 420 || x - cam < -200 || x - cam > dunViewW() + 200) continue;
+    const y = fY - 330;
+    ctx.strokeStyle = '#5a4a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 400); ctx.lineTo(x, y); ctx.stroke();
+    ctx.strokeStyle = '#c9a64a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(x, y + 12, 34, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 34, y + 12); ctx.moveTo(x, y); ctx.lineTo(x + 34, y + 12); ctx.stroke();
+    const fk = 1 + Math.sin(t * 0.27 + i) * 0.1;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gl = ctx.createRadialGradient(x, y + 4, 4, x, y + 4, 150 * fk);
+    gl.addColorStop(0, 'rgba(255,200,120,0.3)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(x - 160, y - 150, 320, 320);
+    for (let k = -2; k <= 2; k++) { ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.ellipse(x + k * 15, y + 2 - Math.abs(k), 2, 4 * fk, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+}
+
+// ---- the floor: checkered marble, a crimson runner, the daises ----
+function bqDrawFloor(cam, fY) {
+  const H = height;
+  DUN_COLS.forEach(c => {
+    const x0 = Math.max(c[0], cam - 20), x1 = Math.min(c[0] + c[1], cam + dunViewW() + 20);
+    if (x1 <= x0) return;
+    const top = fY - c[2];
+    ctx.fillStyle = '#1e1814'; ctx.fillRect(x0, top, x1 - x0, H - top);
+    const ts = 22;
+    for (let r = 0; top + r * ts < H; r++) {
+      const y = top + r * ts;
+      for (let x = Math.floor(x0 / ts) * ts; x < x1; x += ts) {
+        if (((x / ts) + r) % 2) continue;
+        ctx.fillStyle = r === 0 ? '#e8dfcf' : 'rgba(232,223,207,' + Math.max(0.15, 0.85 - r * 0.18) + ')';
+        ctx.fillRect(Math.max(x0, x), y, Math.min(x + ts, x1) - Math.max(x0, x), ts);
+      }
+    }
+    if (c[2] > 0) {                                    // a dais: gilded edge and a step face
+      ctx.fillStyle = '#c9a64a'; ctx.fillRect(c[0], top, c[1], 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(c[0], top, 4, H - top); ctx.fillRect(c[0] + c[1] - 4, top, 4, H - top);
+      ctx.fillStyle = '#7a1424'; ctx.fillRect(x0, top - 3, x1 - x0, 3);
+    } else {                                           // the crimson runner along the floor
+      ctx.fillStyle = '#7a1424'; ctx.fillRect(x0, top - 2, x1 - x0, 6);
+      ctx.fillStyle = '#c9a64a'; ctx.fillRect(x0, top - 2, x1 - x0, 1); ctx.fillRect(x0, top + 3, x1 - x0, 1);
+    }
+  });
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(cam - 20, fY + 26, dunViewW() + 40, height);
+}
+
+// ---- the galleries: a wall of books beneath each (cached), the walkway, and the balustrade in front of her ----
+let bqGalCache = {};
+function bqGalleryImg(i) {
+  const L = dunLedge(i), fY = dunFloorY(), key = i + '|' + height;
+  if (bqGalCache[key]) return bqGalCache[key];
+  const w = L.w, h = fY - L.y, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2a170c'; g.fillRect(0, 0, w, h);
+  const cols = ['#7a1f2a', '#1f3f6a', '#2f5a35', '#6a4a1a', '#4a2a5a', '#8a6a2a', '#20304a', '#5a1a1a'];
+  for (let sx = 0; sx < w; sx += 70) {
+    g.fillStyle = '#3e2414'; g.fillRect(sx, 0, 5, h);
+    for (let sy = 18; sy < h - 8; sy += 28) {
+      g.fillStyle = '#4a2e1a'; g.fillRect(sx, sy + 22, 70, 4);
+      for (let bx = sx + 6; bx < sx + 66;) {
+        const bw = 3 + Math.floor(hash2(bx, sy + i * 31) * 5), bh = 14 + Math.floor(hash2(bx + 1, sy + i * 31) * 8);
+        if (bx + bw > sx + 66) break;
+        g.fillStyle = cols[Math.floor(hash2(bx + 2, sy + i) * cols.length)];
+        g.fillRect(bx, sy + 22 - bh, bw, bh);
+        g.fillStyle = 'rgba(232,197,90,0.6)'; g.fillRect(bx, sy + 22 - bh + 3, bw, 1); g.fillRect(bx, sy + 18, bw, 1);
+        bx += bw + (hash2(bx, sy + 5) < 0.08 ? 4 : 0.6);
+      }
+    }
+  }
+  g.fillStyle = '#5a3820'; g.fillRect(0, 0, w, 10);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 10, w, 6);
+  // a library ladder
+  const lx = w * 0.62;
+  g.strokeStyle = '#6a4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(lx, 6); g.lineTo(lx + 24, h); g.moveTo(lx + 16, 6); g.lineTo(lx + 40, h); g.stroke();
+  g.lineWidth = 2; for (let k = 1; k < 9; k++) { const yy = k * h / 9; g.beginPath(); g.moveTo(lx + yy * 24 / h, yy); g.lineTo(lx + 16 + yy * 24 / h, yy); g.stroke(); }
+  bqGalCache[key] = c;
+  return c;
+}
+function bqDrawGalleryBack(cam) {
+  DUN_LEDGES.forEach((l, i) => {
+    const L = dunLedge(i);
+    if (L.x + L.w < cam - 40 || L.x > cam + dunViewW() + 40) return;
+    ctx.drawImage(bqGalleryImg(i), L.x, L.y);
+    ctx.fillStyle = '#3e2414'; ctx.fillRect(L.x - 4, L.y, L.w + 8, 12);                           // the walkway
+    ctx.fillStyle = '#c9a64a'; ctx.fillRect(L.x - 4, L.y, L.w + 8, 2); ctx.fillRect(L.x - 4, L.y + 10, L.w + 8, 2);
+  });
+}
+function bqDrawGalleryFront(cam) {
+  DUN_LEDGES.forEach((l, i) => {
+    const L = dunLedge(i), top = L.y - BQ_RAIL_H;
+    if (L.x + L.w < cam - 40 || L.x > cam + dunViewW() + 40) return;
+    ctx.fillStyle = '#4a2e1a';
+    for (let x = L.x + 6; x < L.x + L.w - 4; x += 11) {                                          // turned balusters
+      ctx.fillRect(x - 1.5, top + 6, 3, BQ_RAIL_H - 8);
+      ctx.beginPath(); ctx.ellipse(x, top + BQ_RAIL_H * 0.55, 3.2, 6, 0, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#3a2214'; ctx.fillRect(L.x - 4, top, L.w + 8, 7); ctx.fillRect(L.x - 4, L.y - 4, L.w + 8, 4);
+    ctx.fillStyle = '#c9a64a'; ctx.fillRect(L.x - 4, top, L.w + 8, 2);
+    [L.x - 2, L.x + L.w + 2].forEach(px => {                                                     // newel posts with gilt finials
+      ctx.fillStyle = '#3a2214'; ctx.fillRect(px - 4, top - 6, 8, BQ_RAIL_H + 6);
+      ctx.fillStyle = '#e8c55a'; ctx.beginPath(); ctx.arc(px, top - 9, 4, 0, 7); ctx.fill();
+    });
+  });
+}
+
+// ---- the stairs: oak treads on a stringer behind her, the banister in front ----
+function bqDrawStairs(fY, front) {
+  DUN_STAIRS.forEach((st, k) => {
+    const x0 = st[0], x1 = st[1], y0 = fY - st[2], y1 = fY - st[3];
+    if (!front) {
+      ctx.fillStyle = '#2e1a0e';
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, fY); ctx.lineTo(x0, fY); ctx.closePath(); ctx.fill();
+      const n = Math.round((x1 - x0) / 14);
+      for (let i = 0; i < n; i++) {
+        const xa = x0 + (x1 - x0) * i / n, ya = y0 + (y1 - y0) * i / n, xb = x0 + (x1 - x0) * (i + 1) / n;
+        const yt = Math.min(ya, y0 + (y1 - y0) * (i + 1) / n);
+        ctx.fillStyle = '#5a3820'; ctx.fillRect(xa, yt, xb - xa + 1, 4);
+        ctx.fillStyle = '#7a1424'; ctx.fillRect(xa + 2, yt - 1, xb - xa - 3, 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(x0, y0 + 8); ctx.lineTo(x1, y1 + 8); ctx.lineTo(x1, fY); ctx.lineTo(x0, fY); ctx.closePath(); ctx.fill();
+    } else {
+      const off = 40;
+      ctx.strokeStyle = '#4a2e1a'; ctx.lineWidth = 2;
+      for (let x = x0 + 8; x < x1; x += 14) { const y = y0 + (y1 - y0) * (x - x0) / (x1 - x0); ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(x, y - off); ctx.stroke(); }
+      ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(x0, y0 - off); ctx.lineTo(x1, y1 - off); ctx.stroke();
+      ctx.strokeStyle = '#c9a64a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x0, y0 - off - 2); ctx.lineTo(x1, y1 - off - 2); ctx.stroke();
+      const nx = st[2] === 0 ? x0 : x1, ny = fY;
+      ctx.fillStyle = '#3a2214'; ctx.fillRect(nx - 5, ny - off - 8, 10, off + 8);
+      ctx.fillStyle = '#e8c55a'; ctx.beginPath(); ctx.arc(nx, ny - off - 11, 5, 0, 7); ctx.fill();
+    }
+  });
+}
+
+// ---- the window at the far end and the end wall ----
+function bqDrawWindow(D, fY, t) {
+  const wx = DUN_EXIT + 50, ww = 96, top = fY - 236, sill = fY - 36;
+  ctx.fillStyle = '#cbb89a';
+  ctx.beginPath(); ctx.moveTo(wx - ww / 2 - 12, sill + 8); ctx.lineTo(wx - ww / 2 - 12, top + 48); ctx.arc(wx, top + 48, ww / 2 + 12, Math.PI, 0); ctx.lineTo(wx + ww / 2 + 12, sill + 8); ctx.closePath(); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(wx - ww / 2, sill); ctx.lineTo(wx - ww / 2, top + 48); ctx.arc(wx, top + 48, ww / 2, Math.PI, 0); ctx.lineTo(wx + ww / 2, sill); ctx.closePath(); ctx.clip();
+  const sky = ctx.createLinearGradient(0, top, 0, sill);
+  sky.addColorStop(0, '#0b1634'); sky.addColorStop(1, '#2a3f70');
+  ctx.fillStyle = sky; ctx.fillRect(wx - ww, top, ww * 2, sill - top);
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 10; k++) ctx.fillRect(wx - ww / 2 + hash2(k, 400) * ww, top + hash2(k, 401) * 120, 1.3, 1.3);
+  ctx.fillStyle = '#16141c'; ctx.fillRect(wx - ww / 2, sill - 40, ww, 40);                        // the parapet beyond
+  for (let m = 0; m < 4; m++) ctx.fillRect(wx - ww / 2 + m * 28, sill - 54, 16, 16);
+  if (!D.winBroken) {
+    ctx.fillStyle = 'rgba(160,190,240,0.22)'; ctx.fillRect(wx - ww, top, ww * 2, sill - top);
+    ctx.strokeStyle = 'rgba(30,28,36,0.85)'; ctx.lineWidth = 1.5;
+    for (let d = -300; d < 300; d += 16) { ctx.beginPath(); ctx.moveTo(wx - ww / 2 + d, top); ctx.lineTo(wx - ww / 2 + d + 300, top + 300); ctx.stroke(); ctx.beginPath(); ctx.moveTo(wx - ww / 2 + d + 300, top); ctx.lineTo(wx - ww / 2 + d, top + 300); ctx.stroke(); }
+    ctx.fillStyle = '#9a8a6a'; ctx.fillRect(wx - 2, top + 10, 4, sill - top); ctx.fillRect(wx - ww / 2, top + 110, ww, 3);
+  } else {                                             // jagged glass left in the frame
+    ctx.fillStyle = 'rgba(170,200,245,0.4)';
+    for (let k = 0; k < 9; k++) {
+      const a = k / 9 * Math.PI * 2, ex = wx + Math.cos(a) * ww * 0.55, ey = (top + sill) / 2 + Math.sin(a) * (sill - top) * 0.55;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + (wx - ex) * (0.18 + hash2(k, 402) * 0.25), ey + ((top + sill) / 2 - ey) * (0.18 + hash2(k, 403) * 0.25)); ctx.lineTo(ex + Math.cos(a + 1.6) * 30, ey + Math.sin(a + 1.6) * 30); ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.fillStyle = '#cbb89a'; ctx.fillRect(wx - ww / 2 - 16, sill, ww + 32, 8);
+  // the end wall of the hall
+  const ex = wx + ww / 2 + 30;
+  ctx.fillStyle = '#3a2a22'; ctx.fillRect(ex, fY - 700, 600, 760);
+  ctx.fillStyle = '#4a362a'; for (let y = fY - 700; y < fY; y += 26) ctx.fillRect(ex + ((y / 26) % 2 ? 0 : 20), y, 600, 2);
+  ctx.fillStyle = '#c9a64a'; ctx.fillRect(ex, fY - 700, 5, 700);
+}
+
+// ---- the furniture, painted once each ----
+let bqSprites = {};
+function bqSprite(key, w, h, draw) {
+  if (bqSprites[key]) return bqSprites[key];
+  const pad = 40, c = document.createElement('canvas'); c.width = Math.ceil(w + pad * 2); c.height = Math.ceil(h + pad * 2);
+  const g = c.getContext('2d');
+  g.translate(pad + w / 2, pad + h);                   // origin: the middle of its base
+  draw(g);
+  bqSprites[key] = { c: c, ox: pad + w / 2, oy: pad + h };
+  return bqSprites[key];
+}
+function bqBlit(sp, x, y) { ctx.drawImage(sp.c, Math.round(x - sp.ox), Math.round(y - sp.oy)); }
+
+function bqBookcaseSprite() {
+  return bqSprite('bookcase', 70, 130, g => {
+    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    R(-35, -112, 70, 112, '#2a170c'); R(-35, -112, 6, 112, '#3e2414'); R(29, -112, 6, 112, '#3e2414');
+    R(-39, -122, 78, 10, '#4a2e1a'); R(-39, -122, 78, 2, '#c9a64a'); R(-37, -6, 74, 6, '#3e2414');
+    const cols = ['#7a1f2a', '#1f3f6a', '#2f5a35', '#6a4a1a', '#4a2a5a', '#8a6a2a', '#20304a'];
+    for (let s = 0; s < 4; s++) {
+      const sy = -112 + 8 + s * 26;
+      R(-29, sy + 20, 58, 3, '#4a2e1a');
+      if (s === 1) {                                    // a globe on one shelf
+        g.fillStyle = '#2a5a8a'; g.beginPath(); g.arc(14, sy + 11, 8, 0, 7); g.fill();
+        g.fillStyle = '#4a8a4a'; g.fillRect(10, sy + 7, 6, 4); g.fillRect(15, sy + 13, 4, 3);
+        R(13, sy + 19, 2, 2, '#c9a64a');
+      }
+      for (let bx = -27; bx < (s === 1 ? 2 : 26);) {
+        const bw = 3 + Math.floor(hash2(bx, s + 11) * 4), bh = 12 + Math.floor(hash2(bx + 1, s + 11) * 8);
+        R(bx, sy + 20 - bh, bw, bh, cols[Math.floor(hash2(bx + 2, s + 3) * cols.length)]);
+        R(bx, sy + 23 - bh, bw, 1, 'rgba(232,197,90,0.6)');
+        bx += bw + 0.6;
+      }
+    }
+    g.fillStyle = '#e8dccb'; g.beginPath(); g.arc(-18, -128, 5, 0, 7); g.fill();               // a skull on top
+    R(-21, -127, 2, 2, '#2a170c'); R(-16, -127, 2, 2, '#2a170c');
+    R(16, -134, 3, 12, '#efe6cf'); R(12, -123, 11, 2, '#c9a64a');
+  });
+}
+function bqTapestrySprite() {
+  return bqSprite('tapestry', 64, 124, g => {
+    g.fillStyle = '#3a2214'; g.fillRect(-36, -122, 4, 122); g.fillRect(32, -122, 4, 122);
+    g.fillRect(-42, -2, 16, 3); g.fillRect(26, -2, 16, 3);
+    g.fillStyle = '#c9a64a'; g.fillRect(-38, -120, 76, 4);
+    g.beginPath(); g.arc(-38, -118, 4, 0, 7); g.arc(38, -118, 4, 0, 7); g.fill();
+    bqTapestry(g, -30, -116, 60, 104, 9, true);
+  });
+}
+function bqUrnSprite() {
+  return bqSprite('urn', 44, 100, g => {
+    g.fillStyle = '#3a2214'; g.fillRect(-16, -12, 32, 12); g.fillStyle = '#c9a64a'; g.fillRect(-16, -12, 32, 2);
+    g.fillStyle = '#e8e4da'; g.beginPath(); g.moveTo(-10, -12); g.quadraticCurveTo(-26, -36, -14, -56); g.lineTo(14, -56); g.quadraticCurveTo(26, -36, 10, -12); g.closePath(); g.fill();
+    g.strokeStyle = '#2a4a9a'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-18, -30); g.quadraticCurveTo(0, -40, 18, -30); g.stroke();
+    g.beginPath(); g.arc(-6, -24, 3, 0, 7); g.arc(7, -40, 3, 0, 7); g.stroke();
+    g.fillStyle = '#2a4a9a'; g.fillRect(-15, -58, 30, 4);
+    g.strokeStyle = '#c9a64a'; g.lineWidth = 2; g.beginPath(); g.arc(-20, -44, 4, 0, 7); g.arc(20, -44, 4, 0, 7); g.stroke();
+    g.strokeStyle = '#2f6a35'; g.lineWidth = 3;                                                  // a palm in it
+    for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * 0.38; g.beginPath(); g.moveTo(0, -58); g.quadraticCurveTo(Math.cos(a) * 20, -58 + Math.sin(a) * 30, Math.cos(a) * 32, -58 + Math.sin(a) * 26 + 14); g.stroke(); }
+  });
+}
+function bqBearSprite() {
+  return bqSprite('bear', 62, 132, g => {
+    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    R(-34, -12, 68, 12, '#3a2214'); R(-34, -12, 68, 2, '#c9a64a');
+    g.fillStyle = '#5a3a22';
+    R(-18, -40, 12, 28, '#5a3a22'); R(6, -40, 12, 28, '#4a2e1a');                                // legs
+    R(-22, -14, 16, 4, '#4a2e1a'); R(4, -14, 16, 4, '#4a2e1a');
+    g.beginPath(); g.ellipse(0, -66, 22, 34, 0, 0, 7); g.fill();                                  // body
+    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(4, -62, 12, 24, 0, 0, 7); g.fill();
+    g.strokeStyle = '#5a3a22'; g.lineWidth = 10; g.lineCap = 'round';                             // arms raised
+    g.beginPath(); g.moveTo(-14, -86); g.lineTo(-28, -112); g.moveTo(14, -86); g.lineTo(30, -110); g.stroke();
+    g.lineCap = 'butt';
+    g.fillStyle = '#efe6cf'; [-31, -27, -23].forEach(cx => R(cx, -122, 2, 7)); [27, 31, 35].forEach(cx => R(cx, -120, 2, 7));
+    g.fillStyle = '#5a3a22'; g.beginPath(); g.arc(4, -104, 14, 0, 7); g.fill();                   // head
+    g.beginPath(); g.arc(-6, -116, 5, 0, 7); g.arc(12, -117, 5, 0, 7); g.fill();
+    R(8, -102, 16, 9, '#4a2e1a');                                                                  // snout, open jaws
+    R(10, -94, 14, 4, '#8a1c1c'); R(11, -95, 2, 3, '#f2efe6'); R(20, -95, 2, 3, '#f2efe6');
+    R(22, -103, 3, 3, '#1a0f0a'); R(6, -108, 3, 3, '#f1c40f'); R(7, -108, 1, 1, '#fff');
+  });
+}
+function bqSideboardSprite() {
+  return bqSprite('sideboard', 84, 86, g => {
+    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    R(-42, -58, 84, 50, '#3e2414'); R(-44, -60, 88, 5, '#5a3820'); R(-44, -60, 88, 1.5, '#c9a64a');
+    R(-38, -50, 36, 36, '#4a2e1a'); R(2, -50, 36, 36, '#4a2e1a');
+    R(-34, -46, 28, 28, '#3a2214'); R(6, -46, 28, 28, '#3a2214');
+    R(-6, -34, 3, 6, '#e8c55a'); R(3, -34, 3, 6, '#e8c55a');
+    R(-40, -8, 6, 8, '#2a170c'); R(34, -8, 6, 8, '#2a170c');
+    g.fillStyle = '#c8ccd4'; g.beginPath(); g.ellipse(-22, -62, 16, 3.5, 0, 0, 7); g.fill();        // a silver platter with a pheasant
+    g.fillStyle = '#8a5a2a'; g.beginPath(); g.ellipse(-22, -67, 10, 6, 0, 0, 7); g.fill();
+    R(-14, -76, 3, 10, '#3a5a8a'); R(-13, -80, 2, 5, '#8a1c1c');
+    g.fillStyle = '#e8c55a'; R(10, -78, 6, 16, '#a8701c'); R(9, -80, 8, 3, '#c9a64a');            // a jug and a candlestick
+    R(28, -84, 3, 22, '#efe6cf'); R(24, -63, 11, 2, '#c9a64a');
+  });
+}
+// the elk, without its plinth (it topples off it): a great deer with palmate antlers, facing right
+function bqElkSprite() {
+  return bqSprite('elk', 96, 150, g => {
+    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const by = -14;                                     // it stands on the plinth's top
+    R(-26, by - 36, 6, 36, '#4a2e1a'); R(-14, by - 34, 6, 34, '#3e2414'); R(16, by - 36, 6, 36, '#4a2e1a'); R(26, by - 34, 6, 34, '#3e2414');
+    R(-27, by - 3, 8, 3, '#1a0f0a'); R(15, by - 3, 8, 3, '#1a0f0a');
+    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(0, by - 50, 36, 17, 0, 0, 7); g.fill();
+    g.fillStyle = '#9a7048'; g.beginPath(); g.ellipse(-2, by - 56, 26, 7, 0, 0, 7); g.fill();
+    g.fillStyle = '#6a4428';                            // neck and mane
+    g.beginPath(); g.moveTo(18, by - 60); g.lineTo(34, by - 92); g.lineTo(46, by - 86); g.lineTo(36, by - 46); g.closePath(); g.fill();
+    g.fillStyle = '#4a2e1a'; g.beginPath(); g.moveTo(26, by - 50); g.lineTo(34, by - 40); g.lineTo(40, by - 56); g.closePath(); g.fill();
+    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(46, by - 92, 12, 7, 0.4, 0, 7); g.fill();  // head
+    R(50, by - 90, 12, 6, '#6a4428'); R(60, by - 89, 3, 3, '#1a0f0a');
+    R(44, by - 96, 3, 3, '#1a0f0a'); R(45, by - 96, 1, 1, '#fff');
+    g.fillStyle = '#d8c8a0';                            // the antlers: two broad palms with tines
+    [[-1, 0.9], [1, 1]].forEach(([sd, sc]) => {
+      g.save(); g.translate(42, by - 99); g.scale(sc, sc);
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(sd * 20 - 12, -16, sd * 34 - 18, -22);
+      g.lineTo(sd * 30 - 14, -40); g.lineTo(sd * 22 - 14, -30); g.lineTo(sd * 14 - 10, -44); g.lineTo(sd * 8 - 8, -32);
+      g.lineTo(-2, -42); g.lineTo(2, -18); g.closePath(); g.fill();
+      g.strokeStyle = '#d8c8a0'; g.lineWidth = 3; g.beginPath(); g.moveTo(4, -6); g.lineTo(18, -20); g.lineTo(26, -14); g.stroke();
+      g.restore();
+    });
+    g.fillStyle = 'rgba(120,96,60,0.5)'; g.fillRect(28, by - 132, 30, 2);
+  });
+}
+// a laden table: carved legs, a white cloth with a gold hem, plates, goblets, candelabra, a roast
+function bqTableSprite(c) {
+  const w = c.w, key = 'table' + w + (c.group || '');
+  return bqSprite(key, w, 80, g => {
+    const R = (x, y, ww, h, col) => { g.fillStyle = col; g.fillRect(x, y, ww, h); };
+    const hw = w / 2;
+    for (let lx = -hw + 10; lx <= hw - 10; lx += Math.max(60, (w - 20) / Math.max(1, Math.round((w - 20) / 90)))) R(lx - 3, -24, 6, 24, '#3a2214');
+    R(-hw, -40, w, 6, '#4a2e1a');
+    R(-hw, -38, w, 20, '#efe9de');                                                                 // the cloth
+    for (let x = -hw; x < hw; x += 16) { g.fillStyle = '#efe9de'; g.beginPath(); g.arc(x + 8, -18, 8, 0, Math.PI); g.fill(); }
+    R(-hw, -21, w, 2, '#c9a64a');
+    g.fillStyle = 'rgba(0,0,0,0.06)'; for (let x = -hw + 8; x < hw; x += 16) g.fillRect(x, -38, 2, 20);
+    for (let x = -hw + 18; x < hw - 10; x += 34) {                                                  // plates and goblets
+      g.fillStyle = '#c9a64a'; g.beginPath(); g.ellipse(x, -41, 8, 2, 0, 0, 7); g.fill();
+      R(x + 10, -48, 4, 6, '#e8c55a'); R(x + 11, -42, 2, 2, '#c9a64a'); R(x + 10.5, -47, 3, 2, '#8a1c2a');
+    }
+    if (c.group) {                                                                                  // a roast boar on a platter
+      g.fillStyle = '#c8ccd4'; g.beginPath(); g.ellipse(0, -42, 26, 4, 0, 0, 7); g.fill();
+      g.fillStyle = '#8a4a1e'; g.beginPath(); g.ellipse(0, -50, 20, 10, 0, 0, 7); g.fill();
+      g.fillStyle = '#6a3414'; g.beginPath(); g.ellipse(18, -52, 7, 6, 0, 0, 7); g.fill();
+      R(23, -53, 4, 4, '#c0392b');
+      g.fillStyle = '#e8902a'; g.beginPath(); g.arc(-34, -45, 4, 0, 7); g.arc(-28, -46, 4, 0, 7); g.fill();
+    } else {
+      g.fillStyle = '#a8701c'; g.beginPath(); g.ellipse(0, -44, 12, 4, 0, 0, 7); g.fill();          // a bowl of fruit
+      g.fillStyle = '#c0392b'; g.beginPath(); g.arc(-5, -48, 4, 0, 7); g.fill(); g.fillStyle = '#6a2a7a'; g.beginPath(); g.arc(3, -49, 4, 0, 7); g.fill();
+    }
+    bqCandelabraXs(c).forEach(cx => {
+      R(cx - 1.5, -60, 3, 20, '#c9a64a'); R(cx - 10, -60, 20, 2, '#c9a64a'); R(cx - 5, -42, 10, 2, '#c9a64a');
+      [-9, 0, 9].forEach(o => R(cx + o - 1.5, -70, 3, 10, '#efe6cf'));
+    });
+  });
+}
+function bqCandelabraXs(c) { const hw = c.w / 2, out = []; for (let x = -hw + 40; x < hw - 30; x += 110) out.push(x + (c.group ? 30 : 10)); return out; }
+
+function bqDrawCover(c, t, D) {
+  const x = c.x, y = c.y;
+  if (c.kind === 'bookcase') bqBlit(bqBookcaseSprite(), x, y);
+  else if (c.kind === 'tapestry') bqBlit(bqTapestrySprite(), x, y);
+  else if (c.kind === 'urn') bqBlit(bqUrnSprite(), x, y);
+  else if (c.kind === 'bear') bqBlit(bqBearSprite(), x, y);
+  else if (c.kind === 'sideboard') bqBlit(bqSideboardSprite(), x, y);
+  else if (c.kind === 'elk') {
+    ctx.fillStyle = '#3a2214'; ctx.fillRect(x - 45, y - 14, 90, 14); ctx.fillStyle = '#c9a64a'; ctx.fillRect(x - 45, y - 14, 90, 2); ctx.fillRect(x - 45, y - 4, 90, 1);
+    const sp = bqElkSprite();
+    if (c.fall > 0) {                                  // toppling off the plinth onto its antlers
+      ctx.save();
+      ctx.translate(x + 38, y - 14);
+      ctx.rotate(c.fall * Math.PI / 2 * 0.92);
+      ctx.drawImage(sp.c, Math.round(-38 - sp.ox), Math.round(14 - sp.oy));
+      ctx.restore();
+    } else bqBlit(sp, x, y);
+  } else if (c.kind === 'table') {
+    bqBlit(bqTableSprite(c), x, y);
+    if (c.poisoned) {                                  // spilled cups
+      ctx.fillStyle = 'rgba(70,200,90,0.45)';
+      for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(x - c.w / 2 + 30 + k * c.w / 5, y - 40, 7, 1.6, 0, 0, 7); ctx.fill(); }
+    }
+    if (c.broken) {                                    // split under the chandelier, the cloth scorched
+      ctx.fillStyle = 'rgba(20,10,6,0.55)'; ctx.fillRect(x - c.w / 2, y - 40, c.w, 24);
+      ctx.fillStyle = '#1e1814'; ctx.beginPath(); ctx.moveTo(x - 30, y - 42); ctx.lineTo(x, y - 14); ctx.lineTo(x + 34, y - 42); ctx.closePath(); ctx.fill();
+    } else {                                           // candle flames
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      bqCandelabraXs(c).forEach((cx, i) => {
+        const fk = 1 + Math.sin(t * 0.35 + i * 3 + x) * 0.15;
+        const gl = ctx.createRadialGradient(x + cx, y - 74, 2, x + cx, y - 74, 70 * fk);
+        gl.addColorStop(0, 'rgba(255,200,110,0.35)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gl; ctx.fillRect(x + cx - 75, y - 150, 150, 150);
+        ctx.fillStyle = '#ffd27a'; [-9, 0, 9].forEach(o => { ctx.beginPath(); ctx.ellipse(x + cx + o, y - 73, 1.8, 3.8 * fk, 0, 0, 7); ctx.fill(); });
+      });
+      ctx.restore();
+    }
+  }
+}
+
+// ---- a noble: a lord in a doublet and feathered cap (or a crown), a lady in a gown and hennin ----
+function bqDrawNoble(n, t, D) {
+  const p = DUN_P, col = BQ_NOBLE_COLS[n.col];
+  let x = n.x, y = n.y, face = n.i % 2 ? -1 : 1, rot = 0, bob = 0, arm = 0;
+  if (n.pose === 'dance' && n.alive) {
+    const a = t * 0.035 + n.ph;
+    x += Math.sin(a) * 12; bob = Math.abs(Math.sin(t * 0.12 + n.ph)) * 1.2; face = Math.cos(a) > 0 ? 1 : -1; arm = 2;
+  } else if (n.pose === 'drink' && n.alive) {
+    rot = Math.sin(t * 0.03 + n.ph) * 0.09;              // swaying, deep in their cups
+    arm = Math.sin(t * 0.02 + n.ph) > 0.6 ? 1 : 0;
+  } else if (n.pose === 'sit' && n.alive) {
+    arm = Math.sin(t * 0.025 + n.ph) > 0.5 ? 1 : 0;
+  }
+  const seated = n.pose === 'sit';
+  const choking = n.alive && n.poisoned && n.choke > 0;
+  ctx.save();
+  if (choking) x += (Math.random() - 0.5) * 1.6;
+  ctx.translate(x, y - bob * p);
+  if (seated) {                                        // the chair's tall back, behind them
+    const C = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a * p, b * p, w * p, h * p); };
+    C(-4.6, -24, 1.4, 24, '#3a2214'); C(3.2, -24, 1.4, 24, '#3a2214'); C(-4.6, -25, 9.2, 2, '#4a2e1a');
+    C(-4.8, -26.4, 1.8, 1.6, '#e8c55a'); C(3, -26.4, 1.8, 1.6, '#e8c55a'); C(-3.2, -23, 6.4, 9, '#5a1424');
+  }
+  if (!n.alive && n.dying > 0) {
+    const k = Math.min(1, n.dying / 26);
+    if (seated) { ctx.translate(0, -40); ctx.rotate(face * k * 0.95); ctx.translate(0, 40); }   // slumped across the table
+    else ctx.rotate((n.how === 'elk' ? 1 : face) * k * Math.PI / 2);
+  } else ctx.rotate(rot);
+  if (!n.alive && n.how === 'elk' && n.dying > 20) {    // blood beneath them
+    ctx.fillStyle = 'rgba(110,10,18,0.8)'; ctx.fillRect(-4, -30, 8, 30);
+  }
+  ctx.scale(face * p, p);
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
+  const skin = choking ? '#9ab48a' : (n.pose === 'drink' ? '#e0a084' : '#e8b896');
+  const sy = seated ? -6 : 0;                           // seated high in a carved chair behind the table, which hides the legs
+  if (n.female) {
+    if (!seated) { R(-4.5, -8, 9, 8, col); R(-4.5, -1, 9, 1, '#e8c55a'); }
+    R(-3, -14 + sy, 6, 7, col); R(-3, -9 + sy, 6, 1, '#e8c55a');
+    R(-1.5, -18 + sy, 3.4, 4, skin);
+    R(-2.4, -18.6 + sy, 1.6, 4, '#6a3a1a');
+    if (n.col % 2 === 0) {                              // a hennin and its veil
+      ctx.fillStyle = BQ_NOBLE_COLS[(n.col + 2) % 6];
+      ctx.beginPath(); ctx.moveTo(-2, -18.4 + sy); ctx.lineTo(2.2, -18.4 + sy); ctx.lineTo(-3.5, -27 + sy); ctx.closePath(); ctx.fill();
+      R(-5, -26 + sy, 1.2, 9, 'rgba(240,235,225,0.75)');
+    } else { R(-2, -19 + sy, 4.4, 1, '#e8c55a'); R(0, -19.6 + sy, 1, 1, '#c0392b'); }
+  } else {
+    if (!seated) { R(-2, -2, 2, 2, '#1a1010'); R(0.5, -2, 2, 2, '#1a1010'); R(-1.8, -7, 1.8, 5, col); R(0.4, -7, 1.8, 5, BQ_NOBLE_COLS[(n.col + 3) % 6]); }
+    R(-3, -14 + sy, 6, 7, col); R(-3.6, -14 + sy, 2, 3, BQ_NOBLE_COLS[(n.col + 1) % 6]);
+    R(-3, -8 + sy, 6, 1, '#3a2414'); R(-0.5, -8 + sy, 1, 1, '#e8c55a');
+    if (n.pose === 'drink') R(-3.4, -12 + sy, 6.8, 4, col);                                        // a feasting belly
+    R(-1.5, -18 + sy, 3.5, 4, skin);
+    R(-1, -15 + sy, 3, 1.4, '#6a4a2a');
+    if (n.pose === 'drink') R(1.6, -16.2 + sy, 0.8, 0.8, '#c0392b');
+    if (n.crown) { R(-2, -19.6 + sy, 4.4, 1.6, '#e8c55a'); R(-2, -20.6 + sy, 0.8, 1, '#e8c55a'); R(-0.2, -21 + sy, 0.8, 1.4, '#e8c55a'); R(1.6, -20.6 + sy, 0.8, 1, '#e8c55a'); }
+    else { R(-2.4, -19.6 + sy, 5, 1.8, BQ_NOBLE_COLS[(n.col + 4) % 6]); R(-3, -20.8 + sy, 1, 2.4, '#f2efe6'); }
+  }
+  R(1.3, -16.8 + sy, 0.7, 0.7, n.alive ? '#111' : '#555');
+  // the arms: hands to the throat when choking, a goblet raised, or held out to dance
+  if (choking) { R(0.2, -14 + sy, 1.4, 1.4, skin); R(1, -15 + sy, 1.4, 1.4, skin); }
+  else if (arm === 2) { R(1, -13 + sy, 4, 1.2, col); R(4.6, -13.4 + sy, 1.3, 1.3, skin); }
+  else if (arm === 1) { R(0.8, -14.5 + sy, 1.3, 3, col); R(1, -16 + sy, 1.3, 1.3, skin); R(1.2, -18 + sy, 1.4, 2, '#e8c55a'); }
+  else { R(0.6, -13 + sy, 1.3, 4, col); R(0.8, -9.4 + sy, 1.3, 1.3, skin); if (n.pose !== 'dance') { R(1.4, -11 + sy, 1.4, 2, '#e8c55a'); R(1.6, -10.8 + sy, 1, 0.6, '#8a1c2a'); } }
+  ctx.restore();
+}
+
+// ---- a servant in blue livery with a tray of cups (a butler in black with a bottle) ----
+function bqDrawServant(g, t) {
+  const p = DUN_P;
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  if (!g.alive && g.dying > 0) { const k = Math.min(1, g.dying / 22); ctx.rotate((g.killFace || g.face) * k * Math.PI / 2); }
+  ctx.scale(g.face * p, p);
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
+  const coat = g.butler ? '#1a1a22' : '#24305e', coatD = g.butler ? '#0e0e14' : '#151d3d';
+  const w = g.alive && g.pause <= 0 && g.x1 !== g.x0 ? Math.sin(g.walkA) * 1.4 : 0;
+  R(-2 + w, -2, 2, 2, '#111'); R(0.5 - w, -2, 2, 2, '#111');
+  R(-1.8 + w * 0.6, -7, 1.8, 5, '#efe9de'); R(0.4 - w * 0.6, -7, 1.8, 5, '#e2dccf');
+  R(-3, -14, 6, 7.5, coat); R(-3, -8, 6, 1.5, coatD);
+  R(-0.4, -14, 0.8, 7, '#e8c55a'); R(-1.6, -12, 0.8, 0.8, '#e8c55a'); R(-1.6, -10, 0.8, 0.8, '#e8c55a');
+  R(-1.5, -18, 3.5, 4, '#e2b28e');
+  R(-2.2, -18.8, 4.4, 1.6, g.butler ? '#c8c8c8' : '#3a2414'); R(-2.4, -18, 1.2, 2.6, g.butler ? '#c8c8c8' : '#3a2414');
+  R(1.3, -16.8, 0.7, 0.7, g.alive ? '#111' : '#555');
+  if (g.butler) { R(0.6, -13, 1.3, 4.6, coat); R(0.9, -8.6, 1.3, 1.3, '#e2b28e'); R(1.2, -11, 1.2, 4, '#2a4a2a'); R(1.4, -12, 0.8, 1, '#c9a64a'); }
+  else if (g.alive) {                                  // a tray of cups held up on one hand
+    R(0.8, -15.5, 1.3, 3, coat); R(1, -16.6, 1.3, 1.3, '#e2b28e');
+    R(-1, -17.4, 6, 0.7, '#c8ccd4');
+    R(0, -19, 1, 1.6, '#e8c55a'); R(2.2, -19, 1, 1.6, '#e8c55a'); R(3.6, -19.6, 1.2, 2.2, '#a8701c');
+  }
+  ctx.restore();
+  if (!g.alive && !g.butler && g.dying > 10) {          // the dropped tray
+    ctx.fillStyle = '#c8ccd4'; ctx.fillRect(g.x + g.face * 10 - 9, g.y - 2, 18, 2);
+    ctx.fillStyle = '#e8c55a'; ctx.fillRect(g.x + g.face * 18, g.y - 4, 3, 4);
+  }
+}
+
+// ---- the great chandelier, its ceiling hook, pulleys, and the rope tied off on the east gallery ----
+function bqDrawChandelier(D, fY, t) {
+  const C = D.chand, ax = C.x, ay = fY - BQ_CH_ANCHOR, L = BQ_CH_ANCHOR - BQ_CH_Y;
+  const B = dunLedge(BQ_GAL_B), cleatY = B.y - 22;
+  const fallen = C.st === 'fall' || C.st === 'down';
+  const ang = fallen ? 0 : C.ang;
+  const rx = fallen ? C.fx : ax + Math.sin(ang) * L, ry = fallen ? fY - BQ_CH_Y + C.dy : ay + Math.cos(ang) * L;
+  // pulleys and the rope
+  ctx.fillStyle = '#8a6a2a'; ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.arc(BQ_CLEAT, ay, 7, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3a2a18'; ctx.fillRect(ax - 2, ay - 400, 4, 400); ctx.fillRect(BQ_CLEAT - 2, ay - 400, 4, 400);
+  ctx.strokeStyle = '#b8955a'; ctx.lineWidth = 2.5;
+  if (!fallen) {
+    ctx.beginPath(); ctx.moveTo(rx, ry - 26); ctx.lineTo(ax, ay); ctx.lineTo(BQ_CLEAT, ay); ctx.lineTo(BQ_CLEAT, cleatY); ctx.stroke();
+  } else {                                             // cut: the loose end whipped up over the pulley, a frayed stub at the cleat
+    const whip = Math.min(1, C.cutT / 30);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(BQ_CLEAT, ay);
+    ctx.lineTo(BQ_CLEAT + Math.sin(t * 0.2) * 6 * (1 - whip * 0.5), ay + 40 + (cleatY - ay - 40) * (1 - whip)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + Math.sin(t * 0.17) * 8, ay + 60); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(BQ_CLEAT, cleatY); ctx.lineTo(BQ_CLEAT + 3, cleatY - 8); ctx.stroke();
+  }
+  ctx.fillStyle = '#5a5a62'; ctx.fillRect(BQ_CLEAT - 7, cleatY - 2, 14, 4); ctx.fillRect(BQ_CLEAT - 2, cleatY - 2, 4, 10);   // the cleat
+  // the chandelier
+  ctx.save();
+  ctx.translate(rx, ry);
+  ctx.rotate(C.st === 'down' ? 0.12 : -ang);
+  const sq = C.st === 'down' ? 0.7 : 1;
+  ctx.scale(1, sq);
+  ctx.strokeStyle = '#c9a64a'; ctx.lineWidth = 2;
+  for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(k * 19, 0); ctx.stroke(); }
+  ctx.fillStyle = '#c9a64a'; ctx.beginPath(); ctx.arc(0, -28, 6, 0, 7); ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = '#a8801c';
+  ctx.beginPath(); ctx.ellipse(0, 0, 62, 9, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#e8c55a';
+  ctx.beginPath(); ctx.ellipse(0, -1, 62, 9, 0, Math.PI, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#a8801c';
+  ctx.beginPath(); ctx.ellipse(0, 18, 30, 5, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 30); ctx.stroke();
+  ctx.fillStyle = '#e8f4ff'; ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(-4, 36); ctx.lineTo(0, 46); ctx.lineTo(4, 36); ctx.closePath(); ctx.fill();
+  for (let k = 0; k < 12; k++) {                       // crystal drops
+    const a = k / 12 * Math.PI * 2, px = Math.cos(a) * 60, py = Math.sin(a) * 8;
+    ctx.fillStyle = 'rgba(232,244,255,0.85)'; ctx.fillRect(px - 1, py + 3, 2, 6 + (k % 2) * 3);
+  }
+  const lit = C.st !== 'down';
+  for (let k = 0; k < 9; k++) {                        // candles round the ring
+    const a = Math.PI + k / 8 * Math.PI, px = Math.cos(a) * 58;
+    ctx.fillStyle = '#efe6cf'; ctx.fillRect(px - 2, -12, 4, 10);
+  }
+  ctx.restore();
+  if (lit) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const fk = 1 + Math.sin(t * 0.3) * 0.08;
+    const gl = ctx.createRadialGradient(rx, ry - 6, 6, rx, ry - 6, 200 * fk);
+    gl.addColorStop(0, 'rgba(255,205,120,0.42)'); gl.addColorStop(0.5, 'rgba(255,170,80,0.12)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gl; ctx.fillRect(rx - 210, ry - 210, 420, 420);
+    for (let k = 0; k < 9; k++) {
+      const a = Math.PI + k / 8 * Math.PI, px = Math.cos(a) * 58, cos = Math.cos(-ang), sin = Math.sin(-ang);
+      const fx = rx + px * cos - (-16) * sin, fy = ry + px * sin + (-16) * cos;
+      ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.ellipse(fx, fy, 2, 4.5 * fk, 0, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  } else {                                             // the wreck burning on the table
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 7; k++) {
+      const fx = rx - 90 + k * 30, fh = 16 + Math.sin(t * 0.3 + k * 2) * 6 + hash2(k, 77) * 10;
+      const gl = ctx.createRadialGradient(fx, ry, 2, fx, ry, 40);
+      gl.addColorStop(0, 'rgba(255,150,60,0.4)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gl; ctx.fillRect(fx - 40, ry - 40, 80, 80);
+      ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.moveTo(fx - 6, ry + 4); ctx.quadraticCurveTo(fx - 4, ry - fh * 0.6, fx, ry - fh); ctx.quadraticCurveTo(fx + 4, ry - fh * 0.6, fx + 6, ry + 4); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// her pose in the hall
+function bqPose(s) {
+  if (s.mode === 'kill') return 'kill';
+  if (s.mode === 'act' && s.act === 'cut' && s.actT <= 1) return 'run';    // going to the cleat
+  if (s.mode === 'act') return s.act === 'topple' ? 'push' : (s.act === 'poison' ? 'pour' : 'kill');
+  if (s.mode === 'swing') return s.swingPose || 'jump';
+  if (!s.ground || s.leap > 0) return 'jump';
+  if (s.mode === 'crawl' || (s.mode === 'hide' && s.target && s.target.kind === 'table')) return 'crawl';
+  if (s.mode === 'hide' || s.mode === 'exposed') return 'hide';
+  if (s.mode === 'seek' || s.mode === 'run') return 'run';
+  if (s.mode === 'walk' || s.mode === 'climb') return 'walk';
+  return 'stand';
+}
+// the lady's gold goblet on the table, the wine in it turning green as the poison drips in
+function bqDrawGoblet(gx, by, t) {
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  const k = Math.max(0, Math.min(1, (t - 14) / 50));
+  R(gx - 5, by - 2, 10, 2, '#a8761e');
+  R(gx - 1, by - 8, 2, 6, '#d4a43a');
+  R(gx - 5, by - 16, 10, 8, '#d4a43a'); R(gx - 4, by - 15, 2, 6, '#f2d27a');
+  R(gx - 4, by - 16, 8, 2, k > 0.5 ? '#3a8a3e' : '#6a1020');
+  if (k > 0 && k < 1 && Math.floor(t / 4) % 2) R(gx - 1, by - 18, 2, 2, '#3ed46a');
+  if (k > 0.6) { ctx.globalAlpha *= 0.5; R(gx - 2, by - 21 - (t % 12), 2, 2, '#7cf09a'); ctx.globalAlpha *= 2; }
+}
+function bqDrawSarai(D, t) {
+  const s = D.s;
+  ctx.save();
+  if (D.grace > 0 && Math.floor(t / 5) % 2) ctx.globalAlpha = 0.45;
+  const pose = bqPose(s);
+  if (s.mode === 'swing' && s.swingPose === 'hang') {
+    const th = s.rot || 0, rx = s.x - Math.sin(th) * BQ_HANG, ry = s.y - Math.cos(th) * BQ_HANG;
+    ctx.translate(rx, ry); ctx.rotate(-th);
+    drawDunSarai(0, BQ_HANG, 1, 'hang', 0, true, 0, 0);
+  } else if (s.leap > 0) {                             // diving into the window
+    const k = s.leap, sc = 1 - 0.45 * k;
+    ctx.translate(s.x, s.y - k * 70); ctx.scale(sc, sc);
+    drawDunSarai(0, 0, 1, 'jump', 0, true, 0, 0);
+  } else {
+    drawDunSarai(s.x, s.y, s.face, pose, s.anim, s.dagger, s.mode === 'act' ? s.actT : s.killT, 0);
+    if (pose === 'pour') bqDrawGoblet(s.x + s.face * 20, s.y - 38, s.actT);
+  }
+  ctx.restore();
+}
+
+// ---- the scene ----
+function drawBanquetScene() {
+  const D = dungeon, H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
+  const W = width / Z, s = D.s, step = dunStep() || {};
+  if (D.outside) { bqDrawParapet(D, step); return; }
+  ctx.save();
+  if (D.shake > 0.3) ctx.translate((Math.random() - 0.5) * D.shake, (Math.random() - 0.5) * D.shake);
+  if (D.caught && D.caught.t < 14) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+  const Wl = bqWall();
+  const wo = (cam * 0.6) % Wl.BW;
+  for (let x = -wo; x < width; x += Wl.BW) ctx.drawImage(Wl.img, Math.floor(x), 0);
+  bqDrawMid(cam, fY, t);
+  ctx.fillStyle = 'rgba(18,6,4,0.2)'; ctx.fillRect(0, 0, width, H);
+  ctx.save(); ctx.translate(0, fY); ctx.scale(Z, Z); ctx.translate(-cam, -fY);
+  const vis = (x, m) => x - cam > -m && x - cam < W + m;
+  bqDrawHangingLights(cam, fY, t);
+  bqDrawWindow(D, fY, t);
+  bqDrawFloor(cam, fY);
+  bqDrawGalleryBack(cam);
+  bqDrawStairs(fY, false);
+  dunDrawBeams(D, cam, fY, t);
+  D.nobles.forEach(n => { if (vis(n.x, 140)) bqDrawNoble(n, t, D); });
+  D.guards.forEach(g => { if (vis(g.x, 120)) { if (g.servant) bqDrawServant(g, t); else dunDrawGuard(g, t); } });
+  dunSaraiDress = D.disguise ? BQ_LIVERY : null;
+  const front = s.mode === 'swing' || (s.mode === 'act' && s.act === 'poison');   // on the chandelier, or pouring at the table: in front
+  if (!s.gone && !front) bqDrawSarai(D, t);
+  bqDrawGalleryFront(cam);
+  bqDrawStairs(fY, true);
+  D.cover.forEach(c => { if (vis(c.x, c.w / 2 + 160)) bqDrawCover(c, t, D); });
+  bqDrawChandelier(D, fY, t);
+  if (front) bqDrawSarai(D, t);
+  if (s.hidden && !D.caught && !s.gone) {
+    ctx.save(); ctx.globalAlpha = 0.28 + Math.sin(t * 0.1) * 0.06;
+    drawDunSarai(s.x, s.y, s.face, bqPose(s) === 'crawl' ? 'crawl' : 'hide', 0, true, 0, 0, true);
+    ctx.restore();
+  }
+  dunSaraiDress = null;
+  particles.forEach(p => { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); });
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.font = 'bold 14px "Proxima Nova", sans-serif';
+  D.pops.forEach(p => { ctx.globalAlpha = Math.min(1, p.life / 30); ctx.fillStyle = p.head ? '#ffd84a' : '#f1c40f'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(p.text, p.x, p.y); ctx.fillText(p.text, p.x, p.y); });
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  if (D.caught) {
+    const g = D.caught.by;
+    ctx.save(); ctx.font = 'bold 30px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
+    const by = g.y - 74 - Math.abs(Math.sin(D.caught.t * 0.3)) * 6;
+    ctx.strokeText('!', g.x, by); ctx.fillText('!', g.x, by);
+    ctx.restore();
+  }
+  ctx.restore();   // camera
+  ctx.restore();
+
+  const W2 = width;
+  const vg = ctx.createRadialGradient(W2 / 2, H * 0.55, Math.min(W2, H) * 0.32, W2 / 2, H * 0.55, Math.max(W2, H) * 0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,6,2,0.55)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W2, H);
+  if (D.disguise && state === 'PLAYING') {             // a reminder she is in livery
+    ctx.save(); ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillStyle = '#e8c55a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    ctx.strokeText('IN LIVERY: UNSEEN', W2 - 12, 104); ctx.fillText('IN LIVERY: UNSEEN', W2 - 12, 104);
+    ctx.restore();
+  }
+  if (D.title > 0) {
+    const a = Math.min(1, D.title / 40, (230 - D.title) / 30);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
+    ctx.fillStyle = '#f6e7c4';
+    fitFont(BQ_TITLE[0], 28, W2 - 30);
+    ctx.shadowColor = 'rgba(255,190,90,0.8)'; ctx.shadowBlur = 14;
+    ctx.fillText(BQ_TITLE[0], W2 / 2, H * 0.32);
+    ctx.shadowBlur = 0;
+    fitFont(BQ_TITLE[1], 15, W2 - 30); ctx.fillStyle = '#dccaa6';
+    ctx.fillText(BQ_TITLE[1], W2 / 2, H * 0.32 + 28);
+    ctx.restore();
+  }
+  if (D.thought && state === 'PLAYING') dunDrawThought(D.thought.text, Math.min(1, D.thought.t / 20, (D.thought.dur - D.thought.t) / 20));
+  if (state === 'DUNGEON' && step.say) drawCathDialogue(step, D);
+  if (D.caught && D.caught.t > 20) dunDrawCaught(D);
+  if (D.out > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.out + ')'; ctx.fillRect(0, 0, W2, H); }
+  if (D.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.fade / 50 + ')'; ctx.fillRect(0, 0, W2, H); }
+}
+
+// ---- outside: she waits on the parapet in the wind, the broken window glowing behind her ----
+function bqDrawParapet(D, step) {
+  const W = width, H = height, t = D.ot;
+  drawNightSky(); drawMoon(); drawGiantClouds(); drawParallaxCastleBackground();
+  // far off, a dragon crosses the moon
+  if (t > 120) {
+    const k = (t - 120) / 260, dx = W * (1.1 - k * 1.4), dy = H * 0.2 + Math.sin(k * 6) * 10, fl = Math.sin(t * 0.25) * 5;
+    ctx.fillStyle = 'rgba(12,8,14,0.9)';
+    ctx.beginPath(); ctx.ellipse(dx, dy, 9, 3, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(dx - 2, dy); ctx.lineTo(dx + 6, dy - 10 - fl); ctx.lineTo(dx + 10, dy - 1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(dx - 4, dy); ctx.lineTo(dx - 12, dy - 9 - fl); ctx.lineTo(dx - 8, dy); ctx.closePath(); ctx.fill();
+    ctx.fillRect(dx - 15, dy - 1, 6, 1.5);
+  }
+  const gY = H * 0.8, wallR = W * 0.3;
+  // the keep's wall and the broken window, warm light spilling out
+  ctx.fillStyle = '#2a2420'; ctx.fillRect(0, 0, wallR, gY);
+  ctx.fillStyle = '#3a322a'; for (let y = 0; y < gY; y += 22) for (let x = (y / 22) % 2 ? 0 : -18; x < wallR; x += 36) ctx.fillRect(x + 1, y + 1, 34, 20);
+  const wx = wallR * 0.55, wt = gY - 160, wb = gY - 20;
+  ctx.fillStyle = '#ffb860';
+  ctx.beginPath(); ctx.moveTo(wx - 28, wb); ctx.lineTo(wx - 28, wt + 26); ctx.arc(wx, wt + 26, 28, Math.PI, 0); ctx.lineTo(wx + 28, wb); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(wx, wb - 50, 10, wx, wb - 50, 180);
+  gl.addColorStop(0, 'rgba(255,170,80,0.35)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(wx - 200, wb - 240, 400, 400);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(170,200,245,0.6)';
+  for (let k = 0; k < 7; k++) { ctx.beginPath(); ctx.moveTo(wx - 28 + k * 9, wt + 20 + hash2(k, 500) * 60); ctx.lineTo(wx - 24 + k * 9, wt + 40 + hash2(k, 501) * 70); ctx.lineTo(wx - 30 + k * 9, wt + 44 + hash2(k, 502) * 60); ctx.closePath(); ctx.fill(); }
+  // the walkway
+  ctx.fillStyle = '#3a322a'; ctx.fillRect(0, gY, W, H - gY);
+  ctx.fillStyle = 'rgba(200,220,255,0.7)'; for (let k = 0; k < 9; k++) ctx.fillRect(wallR - 10 + hash2(k, 503) * 90, gY + 2 + hash2(k, 504) * 6, 2, 1.5);
+  // a pennant on a pole, cracking in the wind
+  const px = W * 0.86;
+  ctx.fillStyle = '#2a2018'; ctx.fillRect(px - 2, gY - 150, 4, 150);
+  ctx.fillStyle = '#8e2a2a'; ctx.beginPath(); ctx.moveTo(px + 2, gY - 148);
+  for (let k = 0; k <= 8; k++) ctx.lineTo(px + 2 + k * 7, gY - 148 + Math.sin(t * 0.25 - k * 0.8) * 4 + k * 0.6);
+  for (let k = 8; k >= 0; k--) ctx.lineTo(px + 2 + k * 7, gY - 128 + Math.sin(t * 0.25 - k * 0.8) * 4 - k * 0.9);
+  ctx.closePath(); ctx.fill();
+  // Sarai between the merlons, her hair streaming in the wind
+  const sx = W * 0.58, sc = Math.max(1.6, Math.min(2.4, H / 360));
+  ctx.save(); ctx.translate(sx, gY); ctx.scale(sc, sc);
+  for (let k = 0; k < 4; k++) {
+    ctx.fillStyle = k % 2 ? DUN_HAIR_D : DUN_HAIR;
+    const len = 12 + k * 4 + Math.sin(t * 0.2 + k) * 3;
+    ctx.fillRect(-3 * DUN_P - len, -17.5 * DUN_P + k * 2.4 + Math.sin(t * 0.3 + k * 1.3) * 2, len, 2.4);
+  }
+  drawDunSarai(0, 0, 1, 'stand', 0, true, 0, 0);
+  ctx.restore();
+  // the parapet in front of her, a crenel where she stands
+  const pTop = gY - 26 * sc / 1.4;
+  ctx.fillStyle = '#4a4038'; ctx.fillRect(0, pTop, W, H - pTop);
+  ctx.fillStyle = '#5a4e44'; for (let x = 0; x < W; x += 30) ctx.fillRect(x + 1, pTop + 1, 28, 12);
+  const mw = 34, gap = 26;
+  for (let x = -10; x < W; x += mw + gap) {
+    if (Math.abs(x + mw / 2 - sx) < mw * 0.9) continue;
+    ctx.fillStyle = '#4a4038'; ctx.fillRect(x, pTop - 30, mw, 32);
+    ctx.fillStyle = '#5a4e44'; ctx.fillRect(x, pTop - 30, mw, 3);
+  }
+  for (let y = pTop + 16; y < H; y += 22) {             // the curtain wall's face falling away below
+    for (let x = ((y - pTop) / 22) % 2 ? -20 : 0; x < W; x += 40) {
+      ctx.fillStyle = 'rgb(' + Math.round(58 + hash2(Math.floor(x / 40), Math.floor(y / 22)) * 14) + ',' + Math.round(50 + hash2(Math.floor(x / 40), Math.floor(y / 22) + 3) * 10) + ',44)';
+      ctx.fillRect(x + 1, y + 1, 38, 20);
+    }
+  }
+  const sh = ctx.createLinearGradient(0, pTop, 0, H);
+  sh.addColorStop(0, 'rgba(0,0,0,0.1)'); sh.addColorStop(1, 'rgba(0,0,0,0.7)');
+  ctx.fillStyle = sh; ctx.fillRect(0, pTop + 14, W, H);
+  if (step.say) drawCathDialogue(step, D);
+  if (D.out > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.out + ')'; ctx.fillRect(0, 0, W, H); }
+  if (D.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.fade / 50 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// the drunken lord's portrait for the dialogue
+let bqLordCanvas = null;
+function bqLordPortrait() {
+  if (bqLordCanvas) return bqLordCanvas;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3a0e16'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#7a1f3d'; g.fillRect(8, 48, 48, 16);
+  g.fillStyle = '#e8c55a'; for (let x = 12; x < 52; x += 5) g.fillRect(x, 50 + Math.abs(x - 32) * 0.15, 3, 3);
+  g.fillStyle = '#e0a084'; g.fillRect(18, 18, 28, 28);
+  g.fillStyle = '#c86a5a'; g.fillRect(38, 30, 7, 7); g.fillRect(22, 32, 6, 4);                   // a drinker's nose and cheeks
+  g.fillStyle = '#111'; g.fillRect(34, 26, 4, 3);
+  g.fillStyle = '#6a4a2a'; g.fillRect(18, 38, 28, 12); g.fillStyle = '#8a1c2a'; g.fillRect(32, 41, 8, 3);
+  g.fillStyle = '#2d4a8a'; g.fillRect(12, 10, 40, 10); g.fillStyle = '#f2efe6'; g.fillRect(10, 2, 6, 14);
+  g.fillStyle = '#e8c55a'; g.fillRect(48, 28, 9, 12); g.fillRect(50, 40, 5, 6); g.fillStyle = '#8a1c2a'; g.fillRect(49, 28, 7, 3);
+  bqLordCanvas = c;
+  return c;
+}
+SPEAKERS.LORD = { name: 'A DRUNKEN LORD', border: '#c9a64a', frame: '#e8c55a', label: '#7a1f3d', portrait: bqLordPortrait };
 </script>
 <script>
 // reunion.js — after level 5: Sarai and Cyndraxx reunite, then Phaeton makes the colossus (colossus.js).

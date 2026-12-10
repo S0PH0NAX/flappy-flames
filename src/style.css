@@ -230,6 +230,13 @@
     #game-container.dungeon-mode .hearts-display {
       visibility: hidden;
     }
+    /* the banquet hall: the noble heads count, the hearts don't */
+    #game-container.dungeon-mode.banquet-mode:not(.cinematic) .hearts-display {
+      visibility: visible;
+    }
+    #game-container.dungeon-mode.banquet-mode #heartsText {
+      visibility: hidden;
+    }
     /* no fire in the prologue */
     .fire-btn.disabled {
       opacity: 0.35;

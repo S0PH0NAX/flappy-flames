@@ -28,6 +28,8 @@
           state = 'PLAYING';
         } else if (levelDialogueType === 'LEVEL2_CLEAR') {
           startDungeon(true);                          // Sarai's escape from the dungeon comes before level 3 (dungeon.js)
+        } else if (levelDialogueType === 'LEVEL4_CLEAR') {
+          startBanquet(true);                          // Sarai's flight through the banquet hall comes before level 5 (banquet.js)
         } else {
           state = 'PLAYING';
           dragon.velocity = dragon.jump;
@@ -363,6 +365,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
   if (e.code === 'KeyD' && !e.repeat) { currentLevel = 3; startDungeon(true); }   // debug: the dungeon escape, from the cell
   if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth
+  if (e.code === 'KeyX' && !e.repeat && !dungeon && state !== 'DROW') { currentLevel = 5; startBanquet(true); }   // debug: the banquet hall before level 5 (X is also NOT MY CONCERN at the drow queen's choice)
   if (e.code === 'KeyQ' && !e.repeat) { startDrowCity(false); drow.time = DROW_LAND_AT - 3; }   // debug: just before the queen's terrace
   if (e.code === 'KeyN' && !e.repeat) { debugWarpToLevel(5); levelTimerSeconds = CATH5_AT - 4; }   // debug: level 5 just before the spire
   if (e.code === 'KeyG' && !e.repeat) startNaveLevel(false, true);           // debug: the angels' nave

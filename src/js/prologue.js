@@ -125,6 +125,7 @@ function updateFireButtonLock() {
   updateDungeonButtons();                              // the dungeon: ASSASSINATE and JUMP (dungeon.js)
   const dun = !!dungeon;
   if (dun !== dungeonModeShown) { dungeonModeShown = dun; container.classList.toggle('dungeon-mode', dun); }
+  container.classList.toggle('banquet-mode', dun && dungeon.bq);   // the banquet hall shows the noble heads (banquet.js)
   const off = fireDisabled() && !singBtnShown;
   if (off !== fireBtnDisabledShown) {
     fireBtnDisabledShown = off;

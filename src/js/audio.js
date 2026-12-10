@@ -969,7 +969,7 @@ knightHit() {
         }
 
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
+        const dm = drowMusic() || reunionMusic() || bqMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // the prologue keeps the opening-screen music until the net drags them over the wall
         const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
@@ -1043,3 +1043,21 @@ knightHit() {
     document.addEventListener('visibilitychange', () => { document.hidden ? onAppHidden() : onAppShown(); });
     window.addEventListener('pagehide', onAppHidden);
     window.addEventListener('pageshow', () => { if (!document.hidden) onAppShown(); });
+
+// Music not needed on the opening screen (<audio data-later>, preload="none") starts downloading a few
+// seconds after the player's first tap or key, or 15 s after the page loads, so the first load stays small.
+// Playing one before then simply loads it on the spot. Add data-later to any new track for later in the game.
+(function () {
+  let done = false;
+  function fetchLater() {
+    if (done) return;
+    done = true;
+    document.querySelectorAll('audio[data-later]').forEach(a => {
+      if (a.readyState === 0 && a.paused) { a.preload = 'auto'; a.load(); }
+    });
+  }
+  const soon = () => setTimeout(fetchLater, 4000);
+  window.addEventListener('pointerdown', soon, { once: true });
+  window.addEventListener('keydown', soon, { once: true });
+  window.addEventListener('load', () => setTimeout(fetchLater, 15000));
+})();

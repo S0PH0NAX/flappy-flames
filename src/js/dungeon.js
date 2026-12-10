@@ -21,7 +21,7 @@ const DUN_HOP = 2.6;           // forward speed through the air
 const DUN_COVER_RANGE = 360;   // how far she will run for cover
 const DUN_KILL_RANGE = 56;
 const DUN_PTS_KILL = 250, DUN_PTS_ESCAPE = 1000;
-const DUN_LEN = 7300, DUN_EXIT = 7120;
+let DUN_LEN = 7300, DUN_EXIT = 7120;
 const DUN_TITLE = ['THE DUNGEON', 'Beneath the slavers’ keep'];
 const DUN_LINES = {
   d0: 'Far below the slavers’ keep, Dragon Queen Sarai waits in a cell. Her two guards have been drinking since sundown.',
@@ -40,15 +40,15 @@ const DUN_LINES = {
 
 // ---- the level: floor columns (x, width, height above the floor), ledges (x, width, height), cover and guards ----
 // heights are px above the floor line dunFloorY()
-const DUN_COLS = [
+let DUN_COLS = [
   [-200, 980, 0], [780, 240, 66], [1020, 600, 0], [1620, 260, 70], [1880, 190, 140],
   [2070, 690, 0], [2760, 240, 62], [3000, 760, 0], [3760, 220, 68], [3980, 120, 136],
   [4100, 640, 0], [4740, 280, 64], [5020, 700, 0], [5720, 200, 70], [5920, 200, 138],
   [6120, 260, 70], [6380, 1100, 0]
 ];
-const DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
+let DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
 // cover: x, kind, on (-1 the floor, a small number a ledge index, or the height of the raised column it stands on)
-const DUN_COVER = [
+let DUN_COVER = [
   [450, 'crate', -1], [600, 'rack', -1], [905, 'barrels', 66], [1090, 'crate', -1], [1200, 'armor', 0],
   [1500, 'rack', -1], [1720, 'crate', 70], [1925, 'barrels', 140], [2170, 'crate', -1], [2400, 'armor', 1],
   [2640, 'rack', -1], [2850, 'barrels', 62], [3110, 'crate', -1], [3330, 'rack', -1], [3540, 'armor', -1],
@@ -58,22 +58,30 @@ const DUN_COVER = [
   [6820, 'barrels', -1], [6980, 'armor', -1]
 ];
 // guards: x, on (as cover), how long they look away and how long they search (frames), start offset, jug
-const DUN_GUARDS = [
+let DUN_GUARDS = [
   [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1580, -1, 330, 200, 260], [2010, 140, 280, 230, 60],
   [2540, -1, 220, 200, 180], [2500, 1, 300, 240, 0], [2960, 62, 260, 220, 90], [3470, -1, 320, 260, 200],
   [3700, -1, 260, 220, 40], [3940, 68, 280, 240, 140], [4500, 2, 300, 230, 80], [4700, -1, 240, 200, 210],
   [4990, 64, 300, 250, 0], [5520, 3, 270, 230, 120], [5650, -1, 250, 210, 60], [6090, 138, 300, 260, 170],
   [6330, 70, 260, 220, 30], [6780, 4, 280, 240, 100], [7060, -1, 320, 260, 200, true]   // the last: back with his jug
 ];
+// stairs: x0, x1 and the height above the floor at each end (the banquet hall's stairs to its galleries, banquet.js)
+let DUN_STAIRS = [];
+// the maps: the dungeon's, and the banquet hall's (BQ_MAP in banquet.js); dunUseMap() swaps the level data above
+const DUN_MAP_CELL = { len: DUN_LEN, exit: DUN_EXIT, cols: DUN_COLS, ledges: DUN_LEDGES, cover: DUN_COVER, guards: DUN_GUARDS, stairs: [] };
+function dunUseMap(m) {
+  DUN_LEN = m.len; DUN_EXIT = m.exit; DUN_COLS = m.cols; DUN_LEDGES = m.ledges;
+  DUN_COVER = m.cover; DUN_GUARDS = m.guards; DUN_STAIRS = m.stairs || [];
+}
 
 let dungeon = null;
 function dungeonView() { return !!dungeon && (state === 'PLAYING' || state === 'PAUSED' || state === 'DUNGEON'); }
 function dungeonPlaying() { return !!dungeon && state === 'PLAYING' && dungeon.phase === 'play'; }
 function dungeonCinematic() { return !!dungeon && state === 'DUNGEON'; }
-function dungeonMusicOn() { return !!dungeon && (state === 'PLAYING' || state === 'DUNGEON'); }
+function dungeonMusicOn() { return !!dungeon && !dungeon.bq && (state === 'PLAYING' || state === 'DUNGEON'); }
 function resetDungeon() { dungeon = null; }
 // the world is drawn a little larger on tall screens, anchored at the floor line
-function dunZoom() { return Math.max(1, Math.min(1.3, height / 620)); }
+function dunZoom() { return Math.max(1, Math.min(1.3, height / 620)) * (dungeon && dungeon.zoomK || 1); }   // (zoomK: the banquet hall pulls back for the chandelier)
 function dunViewW() { return width / dunZoom(); }
 function dunFloorY() { return Math.round(height - groundHeight - Math.max(26, height * 0.035)); }
 
@@ -84,25 +92,54 @@ function dunColTop(x) {
   return fY;
 }
 function dunLedge(i) { const l = DUN_LEDGES[i]; return { x: l[0], w: l[1], y: dunFloorY() - l[2] }; }
+// stairs (the banquet hall's): the surface at x, walking along one, and stepping onto one from a gallery's end
+function dunStairY(k, x) {
+  const st = DUN_STAIRS[k], u = Math.max(0, Math.min(1, (x - st[0]) / (st[1] - st[0])));
+  return dunFloorY() - (st[2] + (st[3] - st[2]) * u);
+}
+function dunStairStep(s) {
+  const st = DUN_STAIRS[s.stair];
+  if (s.x >= st[0] && s.x <= st[1]) { s.y = dunStairY(s.stair, s.x); return; }
+  const h = s.x > st[1] ? st[3] : st[2], fY = dunFloorY();
+  s.stair = -1;
+  if (h > 0) {                                         // off the top onto the gallery
+    s.ledge = DUN_LEDGES.findIndex(l => Math.abs(l[2] - h) < 2 && s.x >= l[0] - 8 && s.x <= l[0] + l[1] + 8);
+    s.y = fY - h;
+    if (s.ledge < 0) { s.ground = false; s.vy = 0; s.airVx = 0; }
+  } else { s.ledge = -1; s.y = dunColTop(s.x); }
+  if (s.mode === 'climb') { if (dungeon.hold) s.mode = 'walk'; else dunSeekCover(); }
+}
+function dunOntoStair(s) {
+  const L = DUN_LEDGES[s.ledge], end = s.x > L[0] + L[1] ? L[0] + L[1] : L[0];
+  const k = DUN_STAIRS.findIndex(st => (Math.abs(st[0] - end) < 8 && Math.abs(st[2] - L[2]) < 2) || (Math.abs(st[1] - end) < 8 && Math.abs(st[3] - L[2]) < 2));
+  if (k < 0) return false;
+  s.ledge = -1; s.stair = k; s.y = dunStairY(k, s.x);
+  return true;
+}
 function dunSurfY(on) { return on === -1 ? dunFloorY() : (on >= 0 && on < DUN_LEDGES.length ? dunLedge(on).y : dunFloorY() - on); }
 
 function dunBuildCover() {
-  return DUN_COVER.map(c => {
-    const w = { crate: 46, barrels: 54, rack: 62, armor: 36 }[c[1]];
+  return DUN_COVER.map((c, i) => {
+    // widths (the banquet hall's furniture too: render-banquet.js); a table's width is its fifth value
+    const w = c[4] || DUN_COVER_W[c[1]] || 50;
     const ledge = c[2] >= 0 && c[2] < 10 ? c[2] : -1;      // a small number is a ledge; a big one sits on a raised column
-    return { x: c[0], kind: c[1], w: w, y: ledge >= 0 ? dunLedge(ledge).y : dunColTop(c[0]), ledge: ledge };
+    return { i: i, x: c[0], kind: c[1], w: w, y: ledge >= 0 ? dunLedge(ledge).y : dunColTop(c[0]), ledge: ledge, group: c[3] || null, fall: 0 };
   });
 }
+const DUN_COVER_W = { crate: 46, barrels: 54, rack: 62, armor: 36, bookcase: 70, tapestry: 64, urn: 44, bear: 62, elk: 96, sideboard: 84, table: 200 };
 function dunBuildGuards() {
   return DUN_GUARDS.map((g, i) => {
     const ledge = g[1] >= 0 && g[1] < 10 ? g[1] : -1;
+    const o = g[5] && g[5] !== true ? g[5] : {};        // banquet servants: { servant, x1, butler }
     return { i: i, x: g[0], y: ledge >= 0 ? dunLedge(ledge).y : dunColTop(g[0]), ledge: ledge,
-      away: g[2], search: g[3], off: g[4], jug: !!g[5], alive: true, dying: 0, st: 'away', t: g[4], face: 1, sweep: 0, alarm: 0 };
+      away: g[2], search: g[3], off: g[4], jug: g[5] === true, alive: true, dying: 0, st: 'away', t: g[4], face: 1, sweep: 0, alarm: 0,
+      servant: !!o.servant, butler: !!o.butler, x0: g[0], x1: o.x1 || g[0], pause: g[4], walkA: 0 };
   });
 }
 
 // ---- start ----
-function startDungeon(withIntro) {
+function startDungeon(withIntro, bq) {
+  dunUseMap(bq ? BQ_MAP : DUN_MAP_CELL);
   clearLevelExtras();
   flames = []; particles = []; floatingTexts = [];
   isHoldingAction = false; holdTimer = 0;
@@ -112,13 +149,15 @@ function startDungeon(withIntro) {
   dungeon = {
     phase: withIntro ? 'intro' : 'play', t: 0, clock: 0, fade: 50, title: 0,
     cam: 0, hold: false, cover: dunBuildCover(), guards: dunBuildGuards(),
-    s: { x: 190, y: fY, vy: 0, ground: true, ledge: -1, mode: 'idle', target: null, hideT: 0, hidden: false,
+    s: { x: 190, y: fY, vy: 0, ground: true, ledge: -1, stair: -1, mode: 'idle', target: null, hideT: 0, hidden: false,
          face: 1, anim: 0, airVx: 0, killT: 0, victim: null, dagger: !withIntro, inCell: !!withIntro },
     cp: { x: 250, killed: [] }, caught: null, said: {}, thought: null, pops: [],
     // the cutscene
     steps: withIntro ? dunIntroSteps() : null, i: 0, st: 0, typed: 0, buttons: null,
     door: withIntro ? 0 : 1, drunk: { leave: 0, slump: withIntro ? 0 : 1, dead: withIntro ? 0 : 1 }, reach: 0, slash: 0, keys: withIntro ? 0 : 1
   };
+  dungeon.bq = !!bq;
+  if (bq) bqInit(dungeon, withIntro);                  // the banquet hall (banquet.js)
   if (withIntro) { state = 'DUNGEON'; dungeon.title = 230; }
   else { dungeon.s.x = 250; dungeon.s.inCell = false; dunBeginPlay(true); }
   updateLevelBadgeUI();
@@ -177,20 +216,21 @@ function dunBeginPlay(fresh) {
 function dunCheckpoint() {
   const D = dungeon, s = D.s;
   const killed = D.guards.filter(g => !g.alive).map(g => g.i);
-  const seen = D.guards.some(g => {
+  const seen = s.stair >= 0 || D.guards.some(g => {
     if (!g.alive) return false;
-    const cn = dunGuardCone({ x: g.x, y: g.y, face: 1, st: 'away' });
+    const cn = dunGuardCone({ x: g.servant ? g.x0 : g.x, y: g.y, face: 1, st: 'away', servant: g.servant });
     return dunInCone(cn, s.x, s.y - 46) || dunInCone(cn, s.x, s.y - 23) || dunInCone(cn, s.x, s.y - 26);
   });
   if (seen && D.cp) D.cp.killed = killed;
-  else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed };
+  else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed, disguise: !!D.disguise };
 }
 function dunRestart() {
   const D = dungeon, cp = D.cp;
   D.guards = dunBuildGuards();
-  D.guards.forEach(g => { if (cp.killed.indexOf(g.i) >= 0) { g.alive = false; g.dying = 60; } });
+  D.guards.forEach(g => { if (cp.killed.indexOf(g.i) >= 0 || (D.bqDead && D.bqDead.indexOf(g.i) >= 0)) { g.alive = false; g.dying = 60; } });
   const s = D.s;
-  s.x = cp.x; s.y = cp.y !== undefined ? cp.y : dunFloorY(); s.ledge = cp.ledge || -1; s.vy = 0; s.ground = true;
+  if (D.bq) { D.disguise = !!cp.disguise; s.stair = -1; }
+  s.x = cp.x; s.y = cp.y !== undefined ? cp.y : dunFloorY(); s.ledge = cp.ledge !== undefined ? cp.ledge : -1; s.vy = 0; s.ground = true;
   s.mode = 'idle'; s.target = null; s.hidden = false; s.hideT = 0; s.killT = 0; s.victim = null;
   D.caught = null; D.hold = false; D.fade = 40; D.thought = null;
   D.grace = 100;                                       // a moment to reach cover before anyone can see her
@@ -206,6 +246,7 @@ function updateDungeonScene() {
   if (D.title > 0) D.title--;
   if (s.say) D.typed = Math.min(s.text.length, D.typed + 0.9);
   dunUpdateGuardsIdle(D);
+  if (D.bq) { bqTick(D); bqSceneAct(D, s); if (dungeon !== D) return; }   // the banquet hall's cutscenes (banquet.js)
   D.pops.forEach(p => { p.y -= 0.6; p.life--; });
   D.pops = D.pops.filter(p => p.life > 0);
   if (s.act === 'leave') {
@@ -249,11 +290,13 @@ function dungeonTap() {
     if (s.act === 'pick') { D.keys = 1; D.reach = 0; }
     if (s.act === 'unlock') { D.door = 1; D.s.inCell = false; D.s.x = 250; D.s.mode = 'idle'; }
     if (s.act === 'open') D.title = Math.min(D.title, 60);
+    if (D.bq) bqSkipAct(D, s);
     dunNext();
   }
 }
 
 function dunFinish() {
+  if (dungeon && dungeon.bq) { bqFinish(); return; }   // the banquet hall leads to level 5 (banquet.js)
   dungeon = null;
   // level 3 starts fresh from the dialogue
   obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
@@ -278,6 +321,7 @@ function dunThink(key, text, dur) {
 function dunFindCover() {
   const D = dungeon, s = D.s;
   let best = null, bd = DUN_COVER_RANGE;
+  if (s.stair >= 0) return null;                       // nothing to hide behind on a stair
   D.cover.forEach(c => {
     if (Math.abs(c.y - s.y) > 3) return;
     if (s.ledge >= 0 || c.ledge >= 0) {
@@ -286,17 +330,20 @@ function dunFindCover() {
       const a = Math.min(s.x, c.x), b = Math.max(s.x, c.x);
       for (let x = a; x <= b; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return;
     }
-    const d = Math.abs(c.x - s.x);
+    const d = Math.max(0, Math.abs(c.x - s.x) - (c.kind === 'table' ? c.w / 2 - 18 : 0));   // anywhere under a long table
     if (d < bd) { bd = d; best = c; }
   });
   return best;
 }
+// where she hides at a piece of cover: behind it, or under a table at the nearest spot
+function dunCoverSpot(c, x) { return c.kind === 'table' ? Math.max(c.x - c.w / 2 + 18, Math.min(c.x + c.w / 2 - 18, x)) : c.x; }
 function dunSeekCover() {
   const D = dungeon, s = D.s;
   if (!s.ground) return;
+  if (D.bq && D.disguise && s.stair < 0 && s.x < BQ_DISGUISE_END) { s.mode = 'stand'; s.target = null; s.hidden = false; s.hideT = 0; return; }   // in livery she has no need to hide: she stands like any servant
   const c = dunFindCover();
   s.hidden = false; s.hideT = 0;
-  if (c) { s.target = c; s.mode = 'seek'; }
+  if (c) { s.target = c; s.tx = dunCoverSpot(c, s.x); s.mode = 'seek'; }
   else { s.target = null; s.mode = 'exposed'; }
 }
 
@@ -312,10 +359,22 @@ function dunRelease() {
   D.hold = false;
   if (D.phase === 'play' && !D.caught && D.s.mode !== 'kill') dunSeekCover();
 }
+// in the banquet hall, up on a gallery or a stair: the JUMP button is JUMP DOWN
+function dunUpstairs(D) {
+  const s = D && D.s;
+  return !!(s && D.bq && s.ground && (s.stair >= 0 || (s.ledge >= 0 && DUN_LEDGES[s.ledge][2] >= 100)));
+}
 function dunJump() {
   const D = dungeon, s = D && D.s;
-  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill') return;
-  s.vy = DUN_JUMP; s.ground = false; s.ledge = -1;
+  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return;
+  if (dunUpstairs(D)) {                               // the banquet hall: JUMP DOWN off the gallery or stair
+    s.vy = -2; s.ground = false; s.ledge = -1; s.stair = -1; s.dropT = 16;
+    s.airVx = 0.8; s.face = 1;
+    s.hidden = false; s.hideT = 0; s.mode = 'jump';
+    sound.flap();
+    return;
+  }
+  s.vy = DUN_JUMP; s.ground = false; s.ledge = -1; s.stair = -1;
   s.airVx = DUN_HOP; s.face = 1;
   s.hidden = false; s.hideT = 0; s.mode = 'jump';
   sound.flap();
@@ -324,7 +383,7 @@ function dunJump() {
 // the guard she can kill now, if any: close, on her level, and not looking at her (or she is hidden beside him)
 function dunKillTarget() {
   const D = dungeon, s = D && D.s;
-  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill') return null;
+  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return null;
   let best = null, bd = DUN_KILL_RANGE;
   D.guards.forEach(g => {
     if (!g.alive || Math.abs(g.y - s.y) > 12) return;
@@ -336,27 +395,41 @@ function dunKillTarget() {
   });
   return best;
 }
+// the banquet hall's scripted moves (swinging, toppling, pouring, climbing) keep her busy
+function dunBusy(s) { return s.mode === 'act' || s.mode === 'swing' || s.mode === 'climb'; }
+// what the red button does now: ASSASSINATE, or in the banquet hall TOPPLE, POISON, CUT ROPE, SWING or CLIMB
+function dunAction() {
+  const D = dungeon;
+  if (!D || D.caught || D.phase !== 'play') return null;
+  const g = dunKillTarget();
+  if (g) return { id: 'kill', label: 'ASSASSINATE', sym: '🗡️', g: g };
+  return D.bq ? bqAction(D) : null;
+}
 function dunAssassinate() {
-  const D = dungeon, g = dunKillTarget();
-  if (!g) return;
-  const s = D.s;
+  const D = dungeon, a = dunAction();
+  if (!a) return;
+  if (a.id !== 'kill') { bqDoAction(D, a); return; }
+  const g = a.g, s = D.s;
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
   s.face = g.x >= s.x ? 1 : -1;
   g.alive = false; g.dying = 1; g.killFace = g.face;
   sound.swordSwing ? sound.swordSwing() : sound.whoosh();
+  if (D.bq) bqOnKill(D, g);
 }
 
 // a guard's cone: origin, direction, half-width and length
 // (from his eyes: the sight of a man, not a lantern)
 function dunGuardCone(g) {
+  if (g.servant) return { x: g.x + g.face * 5, y: g.y - 46, a: g.face > 0 ? 0.12 : Math.PI - 0.12, hw: 0.28, len: 150, search: false };
   const ox = g.x + g.face * 6, oy = g.y - 50;
   if (g.st === 'search') return { x: ox, y: oy, a: Math.PI - (0.19 + Math.sin(g.sweep) * 0.31), hw: 0.17, len: 320, search: true };
   if (g.st === 'away') return { x: ox, y: oy, a: 0.18, hw: 0.34, len: 200, search: false };
   return null;
 }
 // what blocks sight: the cover (crates, barrels, racks, armor) and the raised stone columns
-const DUN_COVER_H = { crate: 42, barrels: 52, rack: 62, armor: 72 };
-function dunCoverRect(c) { return { x: c.x - c.w / 2, y: c.y - DUN_COVER_H[c.kind], w: c.w, h: DUN_COVER_H[c.kind] }; }
+const DUN_COVER_H = { crate: 42, barrels: 52, rack: 62, armor: 72, bookcase: 112, tapestry: 118, urn: 62, bear: 120, elk: 112, sideboard: 58, table: 38 };
+function dunCoverH(c) { return c.kind === 'elk' && c.fall > 0.5 ? 40 : DUN_COVER_H[c.kind]; }   // a toppled elk lies low
+function dunCoverRect(c) { const h = dunCoverH(c); return { x: c.x - c.w / 2, y: c.y - h, w: c.w, h: h }; }
 function dunBlockers() {
   const D = dungeon;
   if (D.blockers && D.blockersH === height) return D.blockers;
@@ -377,7 +450,10 @@ function dunInCone(cn, px, py) {
   for (let k = 1; k < 24; k++) {                       // stone and cover between them block his sight
     const qx = cn.x + dx * k / 24, qy = cn.y + dy * k / 24;
     if (qy > dunColTop(qx) + 2) return false;
-    for (let j = 0; j < rs.length; j++) { const r = rs[j]; if (qx > r.x && qx < r.x + r.w && qy > r.y) return false; }
+    for (let j = 0; j < rs.length; j++) {               // (a blocker up on a gallery hides nothing below it)
+      const r = rs[j];
+      if (qx > r.x && qx < r.x + r.w && qy > r.y && qy < r.y + r.h + 1) return false;
+    }
   }
   return true;
 }
@@ -389,6 +465,14 @@ function dunUpdateGuards(D) {
   D.guards.forEach(g => {
     if (!g.alive) { if (g.dying > 0 && g.dying < 60) g.dying++; return; }
     if (g.alarm > 0) { g.alarm++; return; }
+    if (g.servant) {                                   // banquet servants walk to and fro with their trays, pausing to serve
+      if (g.pause > 0) { if (--g.pause === 0) g.face = g.x1 === g.x0 ? -g.face : (g.x >= g.x1 ? -1 : (g.x <= g.x0 ? 1 : g.face)); return; }
+      if (g.x1 === g.x0) { g.pause = g.away; return; }
+      g.x += g.face * 0.8; g.walkA += 0.15;
+      if (g.face > 0 && g.x >= g.x1) { g.x = g.x1; g.pause = g.search; }
+      else if (g.face < 0 && g.x <= g.x0) { g.x = g.x0; g.pause = g.search; }
+      return;
+    }
     g.t++;
     if (g.st === 'away' && g.t >= g.away) { g.st = 'turn'; g.t = 0; }
     else if (g.st === 'turn') { if (g.t === 12) g.face = -1; if (g.t >= 24) { g.st = 'search'; g.t = 0; g.sweep = -Math.PI / 2; } }
@@ -408,6 +492,7 @@ function updateDungeon() {
   particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life--; });
   particles = particles.filter(p => p.life > 0);
   updateLevelBadgeUI();
+  if (D.bq) bqTick(D);                                // the banquet: revelers, the chandelier, poison (banquet.js)
 
   if (D.caught) {
     D.caught.t++;
@@ -417,10 +502,22 @@ function updateDungeon() {
     return;
   }
   dunUpdateGuards(D);
+  if (D.bq) { bqUpdate(D); if (D.phase !== 'play') return; }
 
   // moving
   const prevY = s.y, x0 = s.x;
-  if (s.mode === 'kill') {
+  if (s.mode === 'act' || s.mode === 'swing') {        // a scripted move in the banquet hall: no one sees her mid-move
+    bqActStep(D);
+    D.cam += (bqCamTarget(D, Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3))) - D.cam) * 0.12;
+    return;
+  }
+  const tb = D.bq && s.ground && s.target && s.target.kind === 'table' && (s.mode === 'hide' || s.mode === 'crawl') ? s.target : null;
+  if (s.mode === 'climb') {                            // up the stair to a gallery, step by step
+    s.x += DUN_WALK; s.anim += 0.16; s.face = 1; s.hidden = false;
+  } else if (tb && D.hold && s.x < tb.x + tb.w / 2 - 16) {   // crawling along under a banquet table, still hidden
+    s.mode = 'crawl'; s.hidden = true; s.face = 1;
+    s.x += BQ_CRAWL; s.anim += 0.12;
+  } else if (s.mode === 'kill') {
     s.killT++;
     if (s.killT === 8) {
       sound.pierceHit();
@@ -436,9 +533,9 @@ function updateDungeon() {
     s.mode = 'walk'; s.hidden = false; s.hideT = 0; s.face = 1;
     s.x += DUN_WALK; s.anim += 0.16;
   } else if (s.mode === 'seek' && s.target) {
-    const dx = s.target.x - s.x;
+    const tx = s.tx !== undefined ? s.tx : s.target.x, dx = tx - s.x;
     s.face = dx >= 0 ? 1 : -1;
-    if (Math.abs(dx) <= DUN_RUN) { s.x = s.target.x; s.mode = 'hide'; s.hideT = 0; }
+    if (Math.abs(dx) <= DUN_RUN) { s.x = tx; s.mode = 'hide'; s.hideT = 0; }
     else { s.x += Math.sign(dx) * DUN_RUN; s.anim += 0.3; }
   } else if (s.mode === 'hide') {
     s.hideT++;
@@ -452,33 +549,39 @@ function updateDungeon() {
     if (s.ground && D.hold) dunThink('jump', DUN_LINES.jump, 200);   // (in the air she keeps pushing forward until she clears the edge)
   }
   s.x = Math.max(60, Math.min(DUN_LEN - 40, s.x));
+  if (D.bq) bqClamp(D);
   // gravity and landing (ledges only from above)
   if (!s.ground) {
     s.vy += DUN_GRAV; s.y += s.vy;
     let land = dunColTop(s.x), lg = -1;
-    DUN_LEDGES.forEach((l, i) => { const L = dunLedge(i); if (s.x >= L.x && s.x <= L.x + L.w && prevY <= L.y + 0.5 && s.y >= L.y && L.y < land) { land = L.y; lg = i; } });
+    if (s.dropT > 0) s.dropT--;
+    if (!(s.dropT > 0)) DUN_LEDGES.forEach((l, i) => { const L = dunLedge(i); if (s.x >= L.x && s.x <= L.x + L.w && prevY <= L.y + 0.5 && s.y >= L.y && L.y < land) { land = L.y; lg = i; } });
+    let sg = -1;                                       // stairs, also only from above
+    if (!(s.dropT > 0)) DUN_STAIRS.forEach((st, k) => { if (s.x >= st[0] && s.x <= st[1]) { const y = dunStairY(k, s.x); if (prevY <= y + 4 && s.y >= y && y < land) { land = y; lg = -1; sg = k; } } });
     if (s.y >= land) {
-      s.y = land; s.vy = 0; s.ground = true; s.ledge = lg; s.airVx = 0;
+      s.y = land; s.vy = 0; s.ground = true; s.ledge = lg; s.stair = sg; s.airVx = 0;
       if (D.hold) s.mode = 'walk'; else dunSeekCover();
     }
   } else {
     // walking off an edge
     const col = dunColTop(s.x);
-    if (s.ledge >= 0) { const L = dunLedge(s.ledge); if (s.x < L.x || s.x > L.x + L.w) { s.ground = false; s.ledge = -1; s.vy = 0; s.airVx = 0; } }
+    if (s.stair >= 0) dunStairStep(s);
+    else if (s.ledge >= 0) { const L = dunLedge(s.ledge); if (s.x < L.x || s.x > L.x + L.w) { if (!dunOntoStair(s)) { s.ground = false; s.ledge = -1; s.vy = 0; s.airVx = 0; } } }
     else if (col > s.y + 1) { s.ground = false; s.vy = 0; s.airVx = 0; }
     else s.y = col;
   }
   // the camera keeps her a third of the way in
-  const camT = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
+  let camT = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
+  if (D.bq) camT = bqCamTarget(D, camT);              // the banquet hall: the view pulls back for the chandelier's fall
   D.cam += (camT - D.cam) * 0.12;
 
   // being seen
   const crouch = s.mode === 'hide' || s.mode === 'exposed';
-  const head = crouch ? 26 : 46;
+  const head = s.mode === 'crawl' || (crouch && s.target && s.target.kind === 'table') ? 14 : (crouch ? 26 : 46);
   if (D.grace > 0) D.grace--;
   for (let i = 0; i < D.guards.length; i++) {
     const g = D.guards[i];
-    if (!g.alive || s.hidden || D.grace > 0) continue;
+    if (!g.alive || s.hidden || D.grace > 0 || D.disguise) continue;   // (in a servant's livery no one looks twice at her: banquet.js)
     const cn = dunGuardCone(g);
     if (!cn) continue;
     if (dunInCone(cn, s.x, s.y - head) || dunInCone(cn, s.x, s.y - head * 0.5)) {
@@ -495,17 +598,17 @@ function updateDungeon() {
   }
   if (dunKillTarget()) dunThink('kill', DUN_LINES.kill, 160);
   // out
-  if (s.x >= DUN_EXIT && s.ground) {
+  if (s.x >= DUN_EXIT && s.ground && s.ledge < 0 && s.stair < 0) {
     const r = addScore(DUN_PTS_ESCAPE);
     D.pops.push({ x: s.x, y: s.y - 80, text: 'ESCAPED +' + r.totalPts, life: 120 });
     sound.powerup();
-    D.phase = 'end'; D.steps = dunEndSteps(); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
+    D.phase = 'end'; D.steps = D.bq ? bqEndSteps() : dunEndSteps(); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
     state = 'DUNGEON';
   }
 }
 
 // ---- the buttons: FIRE is ASSASSINATE, MODE is JUMP ----
-let dunBtnShown = false, dunModeHTML = null, dunKillReady = null;
+let dunBtnShown = false, dunModeHTML = null, dunKillReady = null, dunBtnLabel = null, dunJumpLabel = null;
 function updateDungeonButtons() {
   const on = dungeonPlaying() || (!!dungeon && state === 'PAUSED');
   if (on !== dunBtnShown) {
@@ -523,11 +626,16 @@ function updateDungeonButtons() {
     }
     manualFireBtn.classList.toggle('assassin-btn', on);
     toggleFireModeBtn.classList.toggle('jump-btn', on);
-    dunKillReady = null;
+    dunKillReady = null; dunBtnLabel = null; dunJumpLabel = null;
   }
   if (on) {
-    const ready = !!dunKillTarget();
+    const a = dungeon.phase === 'play' && state === 'PLAYING' ? dunAction() : null, ready = !!a;
     if (ready !== dunKillReady) { dunKillReady = ready; manualFireBtn.classList.toggle('dun-ready', ready); }
+    // in the banquet hall the button names what she can do here
+    const lab = a ? a.label + ' <span class="btn-symbol">' + a.sym + '</span>' : 'ASSASSINATE <span class="btn-symbol">🗡️</span>';
+    if (lab !== dunBtnLabel) { dunBtnLabel = lab; manualFireBtn.innerHTML = lab; }
+    const jl = dunUpstairs(dungeon) ? 'JUMP DOWN <span class="btn-symbol-large">⤵</span>' : 'JUMP <span class="btn-symbol-large">⤴</span>';
+    if (jl !== dunJumpLabel) { dunJumpLabel = jl; toggleFireModeBtn.innerHTML = jl; }
   }
 }
 

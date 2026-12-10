@@ -169,7 +169,7 @@
         return;
       }
       if (typeof dungeon !== 'undefined' && dungeon) {   // the dungeon escape (dungeon.js): how far along she is
-        levelBadge.innerText = 'DUNGEON';
+        levelBadge.innerText = dungeon.bq ? 'BANQUET HALL' : 'DUNGEON';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }

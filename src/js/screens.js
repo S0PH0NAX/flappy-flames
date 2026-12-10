@@ -17,7 +17,11 @@
       DUNGEON_CLEAR: { px: 14, lineH: 21, lines: [
         'I am free, my love! Find me on',
         'the battlements, and we will burn',
-        'their towers together.'] }
+        'their towers together.'] },
+      BANQUET_CLEAR: { px: 14, lineH: 21, lines: [
+        'Their feast is ended, Cyndraxx.',
+        'I wait for you on the high parapet.',
+        'Burn your way to me, beloved.'] }
     };
     function levelSpeechHeight(type) {
       const sp = LEVEL_SPEECH[type];
@@ -63,6 +67,9 @@
         buttonText = "START LEVEL 4";
       } else if (levelDialogueType === 'LEVEL4_CLEAR') {
         title = "LEVEL 4 CONQUERED!";
+        buttonText = "CONTINUE";
+      } else if (levelDialogueType === 'BANQUET_CLEAR') {
+        title = "SARAI ESCAPED THE FEAST!";
         buttonText = "START LEVEL 5";
       } else if (levelDialogueType === 'CAVE_CLEAR') {
         title = "OUT OF THE DEPTHS!";

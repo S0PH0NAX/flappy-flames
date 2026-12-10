@@ -11,18 +11,18 @@
 <body>
 
 <!-- Level & Cutscene Audio Tracks -->
-  <audio id="bgMusic" src="assets/audio/battleground_remastered.mp3" loop preload="auto"></audio>
-  <audio id="uiMusic" src="assets/audio/EpicOrchestralFantasy.mp3" loop preload="auto"></audio>
-  <audio id="cutsceneMusic" src="assets/audio/Dark Descent.mp3" loop preload="auto"></audio>
+  <audio id="bgMusic" src="assets/audio/battleground_remastered.m4a" loop preload="none" data-later></audio>
+  <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="auto"></audio>
+  <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
 
   <!-- Sound Effects Preload (Only existing files) -->
   <audio id="sfxBoost" src="assets/audio/wings_flap_large.flac" preload="auto"></audio>
-  <audio id="sfxRockBreak" src="assets/audio/rock_breaking.flac" preload="auto"></audio>
+  <audio id="sfxRockBreak" src="assets/audio/rock_breaking.m4a" preload="auto"></audio>
   <audio id="sfxArrow" src="assets/audio/swish_3.wav" preload="auto"></audio>
   <audio id="sfxBoulder" src="assets/audio/cannon_01.ogg" preload="auto"></audio>
 
   <!-- Celebration Audio Elements -->
-  <audio id="sfxFireworks" src="assets/audio/fw_loop.ogg" preload="auto"></audio>
+  <audio id="sfxFireworks" src="assets/audio/fw_loop.m4a" preload="auto"></audio>
 
   <!-- Royal Entrance Audio Elements -->
   <audio id="sfxQueenEntrance" src="assets/audio/lets_go_i_cant_stand_another_minute_here.ogg" preload="auto"></audio>
@@ -123,6 +123,8 @@
   <script src="src/js/render-pool.js"></script>
   <script src="src/js/dungeon.js"></script>
   <script src="src/js/render-dungeon.js"></script>
+  <script src="src/js/banquet.js"></script>
+  <script src="src/js/render-banquet.js"></script>
   <script src="src/js/reunion.js"></script>
   <script src="src/js/render-reunion.js"></script>
   <script src="src/js/colossus.js"></script>
