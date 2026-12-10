@@ -179,6 +179,11 @@
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
+      if (typeof forest !== 'undefined' && forest) {   // the forest after the colossus (forest.js): the bar is the way through, or the dryad's blight burned away
+        levelBadge.innerText = forBadge();
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, forProgress() * 100) + '%';
+        return;
+      }
       if (typeof colossus !== 'undefined' && colossus) {   // Threnody the colossus (colossus.js): the bar is his life burned away
         levelBadge.innerText = 'BOSS';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - colossus.hp / COL_HP) * 100) + '%';

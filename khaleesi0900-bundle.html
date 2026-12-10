@@ -633,6 +633,11 @@
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
+      if (typeof forest !== 'undefined' && forest) {   // the forest after the colossus (forest.js): the bar is the way through, or the dryad's blight burned away
+        levelBadge.innerText = forBadge();
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, forProgress() * 100) + '%';
+        return;
+      }
       if (typeof colossus !== 'undefined' && colossus) {   // Threnody the colossus (colossus.js): the bar is his life burned away
         levelBadge.innerText = 'BOSS';
         if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - colossus.hp / COL_HP) * 100) + '%';
@@ -1421,6 +1426,78 @@
         n.start(now); n.stop(now + 0.45);
       }
 
+      // a blight creature spits a thorn: a short dry whip and a tick
+      thornShot() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 4;
+        bp.frequency.setValueAtTime(1800, now);
+        bp.frequency.exponentialRampToValueAtTime(5200, now + 0.12);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        n.connect(bp).connect(g).connect(c.destination);
+        n.start(now); n.stop(now + 0.2);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'square'; o.frequency.setValueAtTime(900, now); o.frequency.exponentialRampToValueAtTime(300, now + 0.05);
+        og.gain.setValueAtTime(0.06, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        o.connect(og).connect(c.destination); o.start(now); o.stop(now + 0.08);
+      }
+
+      // a blighted vine bitten through: a fibrous snap
+      vineSnap() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 1.5; bp.frequency.value = 1400;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.45, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.05, now + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+        n.connect(bp).connect(g).connect(c.destination);
+        n.start(now); n.stop(now + 0.3);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(70, now + 0.15);
+        og.gain.setValueAtTime(0.25, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        o.connect(og).connect(c.destination); o.start(now); o.stop(now + 0.2);
+      }
+
+      // the owlbear's roar: a growl under a screeching hoot
+      owlbearRoar(vol) {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const v = vol === undefined ? 0.5 : vol, now = c.currentTime;
+        const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(70, now); o.frequency.linearRampToValueAtTime(110, now + 0.3); o.frequency.exponentialRampToValueAtTime(55, now + 1.1);
+        const lfo = c.createOscillator(), lg = c.createGain();
+        lfo.frequency.value = 23; lg.gain.value = 18; lfo.connect(lg).connect(o.frequency);
+        lp.type = 'lowpass'; lp.frequency.value = 700;
+        g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.5 * v, now + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+        o.connect(lp).connect(g).connect(c.destination);
+        o.start(now); o.stop(now + 1.25); lfo.start(now); lfo.stop(now + 1.25);
+        const h = c.createOscillator(), hg = c.createGain();
+        h.type = 'triangle';
+        h.frequency.setValueAtTime(600, now + 0.05); h.frequency.linearRampToValueAtTime(900, now + 0.25); h.frequency.exponentialRampToValueAtTime(450, now + 0.8);
+        hg.gain.setValueAtTime(0.0001, now); hg.gain.exponentialRampToValueAtTime(0.16 * v, now + 0.1); hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        h.connect(hg).connect(c.destination); h.start(now); h.stop(now + 0.9);
+      }
+
       // a spider burning up: a wet crackle and a squeal
       spiderSquish() {
         if (this.muted || this.hidden) return;
@@ -1761,6 +1838,8 @@ knightHit() {
         if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
+        const fm = forestMusic();          // the forest after the colossus (forest.js)
+        if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
         const dm = drowMusic() || reunionMusic() || bqMusic();
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
@@ -1983,6 +2062,8 @@ knightHit() {
     // The 3 villager characters also carry the extra heart containers (0-2): value = extra * SAVE_HEART_STEP + villagers,
     // so codes made before this (villagers far below 15,552) still load with no extra hearts.
     const SAVE_HEART_STEP = 15552;   // 36^3 / 3
+    // ...and whether he carries Queen Seluna's mirror (seluMirror): value += SAVE_MIRROR_STEP, villagers capped below it
+    const SAVE_MIRROR_STEP = 7776;
     //   score (5) · kings (1) · queens (1) · villagers (3) · level (1, "B" = boss) · check (1)
     // Old 6- and 7-character codes still load.
     function codeEncode(n, len) {
@@ -2010,13 +2091,14 @@ knightHit() {
       const k = Math.min(gameStats.kingsBeheaded, 35);
       const q = Math.min(gameStats.queensBeheaded, 35);
       const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
-      const v = Math.min(gameStats.villagersKilled, SAVE_HEART_STEP - 1) + extraHearts * SAVE_HEART_STEP;
+      const v = Math.min(gameStats.villagersKilled, SAVE_MIRROR_STEP - 1) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
       if (inPrologue() || state === 'CAPTURE') lvl = currentLevel === PRO_MEADOW ? PRO_CODE_MEADOW : PRO_CODE_VILLAGE;
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
       if (typeof drow !== 'undefined' && drow) lvl = DROW_CODE;
       if (typeof pool !== 'undefined' && pool) lvl = POOL_CODE;
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
+      if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -2025,7 +2107,7 @@ knightHit() {
     function loadSaveCode(codeStr) {
       if (!codeStr) return false;
       const clean = codeStr.toUpperCase().replace(/[^0-9A-Z]/g, '');
-      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0;
+      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false;
 
       if (clean.length === 12) {
         const body = clean.slice(0, 11);
@@ -2037,6 +2119,8 @@ knightHit() {
         if (savedVillagers >= 0) {
           savedHearts = Math.min(2, Math.floor(savedVillagers / SAVE_HEART_STEP));
           savedVillagers = savedVillagers % SAVE_HEART_STEP;
+          savedMirror = savedVillagers >= SAVE_MIRROR_STEP;
+          savedVillagers = savedVillagers % SAVE_MIRROR_STEP;
         }
         lvlVal = codeDecode(body[10]);
       } else if (clean.length === 6 || clean.length === 7) {
@@ -2058,6 +2142,9 @@ knightHit() {
       const poolCode = clean.length === 12 && lvlVal === POOL_CODE;
       const colCode = clean.length === 12 && lvlVal === COL_CODE;
       if (colCode) savedLvl = 5;
+      const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES.boss]: 'boss' };
+      const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
+      if (forCode !== null) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
 
@@ -2078,12 +2165,14 @@ knightHit() {
       royalHeadNobles = royalHeadTypes.map(t => randomNoble(t));
       maxLives = 3 + savedHearts;     // heart containers from the cathedral and Brown Jenkins
       lives = maxLives;
+      seluMirror = savedMirror;       // the dark mirror from Ilythra's funeral, for Clement
 
       updateLevelBadgeUI();
       scoreDisplay.innerText = score;
       updateHeartsDisplay();
       saveCodeBoss = isBoss;
       saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
+      saveCodeForest = forCode;
       return true;
     }
 
@@ -2214,6 +2303,7 @@ knightHit() {
 
     function resetGame() {
       bossIntro = null;
+      resetForest();
       pro = null;
       gkTalkSeen = { spot: false, shield: false };
       dragon.x = 80;
@@ -2717,8 +2807,12 @@ function shootFire() {
           const inDrow = !!drow;                                // ...and in Sherazzendar, the city
           const inCol = !!colossus;                             // ...and against the colossus, the fight
           const inReu = !!reunion;                              // ...and over the castle heights
+          const forInfo = forest ? forRestartInfo() : null;     // ...and in the forest, that part of it (forest.js)
+          const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives;   // a checkpoint restart keeps Seluna's mirror and the heart containers
           resetGame();
-          if (proLvl !== null) startPrologueLevel(proLvl);
+          if (cp) { seluMirror = mir; maxLives = ml; lives = ml; }
+          if (forInfo) forRestart(forInfo);
+          else if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
           else if (inCol) startColossus(false, true);           // from the last checkpoint (colossus.js)
           else if (inReu) startReunion(false);
@@ -2740,7 +2834,7 @@ function shootFire() {
     // the game-over RESTART resumes this scene or battle (its checkpoint) rather than the whole game: the same
     // cases as the restart branch above, so its button reads RESTART CHECKPOINT (screens.js)
     function restartIsCheckpoint() {
-      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow;
+      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow || !!forest;
     }
 
     function handleActionPress(clientX, clientY) {
@@ -2763,6 +2857,7 @@ function shootFire() {
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
+      if (state === 'FOREST') { forestTap(); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
       if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
@@ -2898,6 +2993,7 @@ function shootFire() {
     });
 
 window.addEventListener('keydown', (e) => {
+  if (e.shiftKey && /^Digit[0-7]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);
   }
@@ -3144,6 +3240,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
         else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
         else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
         else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
@@ -10680,7 +10777,7 @@ function sunnyScene() {
 }
 
 function fireDisabled() {
-  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire();
+  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire() || forNoFire();
 }
 
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
@@ -10693,7 +10790,7 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || forestCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
@@ -11369,19 +11466,21 @@ const SING_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];   /
 
 function festCanSing() {
   if (poolCanSing()) return true;                      // Ilythra's funeral (pool.js)
+  if (forCanSing() || forCanDrop() || forCanBite()) return true;   // the forest: SING, DROP, BITE (forest.js)
   const F = pro && pro.fest;
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
 }
 
 let singBtnMode = null;
 function updateSingButton() {
-  const mode = festCanSing() ? 'sing' : (fwCanLaunch() ? 'fw' : null);   // FIREWORK: the wedding and level celebrations (fireworks.js)
+  const mode = forCanDrop() ? 'drop' : forCanBite() ? 'bite' : festCanSing() ? 'sing' : (fwCanLaunch() ? 'fw' : null);   // FIREWORK: the wedding and level celebrations (fireworks.js)
   if (mode === singBtnMode) return;
   singBtnMode = mode;
   const on = !!mode;
   singBtnShown = on;
   manualFireBtn.classList.toggle('sing-btn', on);
-  manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
+  manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : mode === 'drop' ? 'DROP <span class="btn-symbol">⬇</span>' :
+    mode === 'bite' ? 'BITE <span class="btn-symbol">🦷</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
 }
 
@@ -11414,6 +11513,9 @@ function playSingChime() {
 // press SING: a happy hop and wing flap, a burst of notes and hearts, the crowd cheers
 function festSing() {
   if (poolCanSing()) { poolSing(); return; }
+  if (forCanDrop()) { forDropSword(); return; }        // the forest (forest.js)
+  if (forCanBite()) { forBite(); return; }
+  if (forCanSing()) { forSing(); return; }
   const F = pro.fest;
   if (F.singCool > 0) return;
   F.singCool = 14;
@@ -27750,6 +27852,7 @@ function colPose() {
   const sF = colShoulder(true), sB = colShoulder(false);
   const P = { hand: { x: -16, y: -46 }, swordA: -Math.PI * 0.62, sword: true, shield: { x: -3, y: -56 }, shieldR: 13, swordHot: false,
     shieldHot: false, lean: 0, glint: 0 };
+  if (C.sword) P.sword = false;     // dropped at his fall (colBeginEnd)
   if (C.kneel > 0) return P;
   if (!A) return P;
   const toLocal = (x, y) => colToLocal(x, y);
@@ -28028,7 +28131,10 @@ function colEndSteps() {
     { say: 'THREN', text: COL_LINES.e1 },
     { say: 'SARAI', text: COL_LINES.e2 },
     { say: 'THINK', text: COL_LINES.e3 },
-    { act: 'end', frames: 60, noSkip: true }
+    { say: 'SARAI', text: FOR_LINES.sword1 },
+    { say: 'SARAI', text: FOR_LINES.sword2 },
+    { act: 'take', frames: 150, noSkip: true },
+    { act: 'leave', frames: 150, noSkip: true }
   ];
 }
 function colBeginEnd() {
@@ -28044,6 +28150,9 @@ function colBeginEnd() {
   const r = addScore(COL_PTS_KILL);
   floatingTexts.push({ x: width * 0.3, y: height * 0.3, text: 'COLOSSUS FELLED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.6 });
   sound.powerup();
+  // the greatsword falls from his hand, turning, and sticks point down in the ground
+  const P = colPose(), h = colToScreen(P.hand.x, P.hand.y);
+  C.sword = { x: h.x, y: h.y, a: P.swordA, vx: -3.2, vy: -6, stuck: false, held: false, sc: colU() };
   C.steps = colEndSteps(); C.i = 0; C.st = 0; C.typed = 0; C.clock = 0;
   C.shake = 10;
   sound.collapseBoom();
@@ -28055,7 +28164,28 @@ function colNext() {
   const s = colStep();
   if (!s) return;
   if (s.act === 'break') { sound.towerDestroy(); sound.glassShatter(); colBreakArmor(); }
-  if (s.act === 'end') { /* fade, then the celebration */ }
+}
+// the sword: falling, turning point down, then stuck with its tip in the ground; as the witchfire leaves the armor it
+// shrinks to the size Cyndraxx can carry (FOR_SWORD_SC); then he takes it in his claws
+function colUpdateSword(s) {
+  const C = colossus, W = C.sword, gY = colFloorY();
+  if (!W) return;
+  if (W.held) return;
+  if (!W.stuck) {
+    W.vy += 0.3; W.x += W.vx; W.y += W.vy;
+    W.a += (Math.PI / 2 - W.a) * 0.07;
+    if (W.x < width * 0.38) { W.x = width * 0.38; W.vx = 0; }
+    const tipY = W.y + Math.sin(W.a) * COL_SWORD_L * W.sc;
+    if (W.vy > 0 && tipY >= gY + 6 * W.sc) {
+      W.stuck = true; W.a = Math.PI / 2 - 0.1;
+      C.shake = 8; sound.collapseBoom();
+      for (let k = 0; k < 14; k++) C.dust.push({ x: W.x + Math.cos(W.a) * COL_SWORD_L * W.sc + (Math.random() - 0.5) * 30, y: gY - Math.random() * 6, vx: (Math.random() - 0.5) * 4, vy: -0.6 - Math.random() * 2.4, life: 50, s: 4 + Math.random() * 7 });
+    }
+    return;
+  }
+  if (C.i >= 1) W.sc += (FOR_SWORD_SC - W.sc) * 0.04;          // from the armor's breaking on
+  if (Math.abs(W.sc - FOR_SWORD_SC) < 0.02) W.sc = FOR_SWORD_SC;
+  W.y = gY + 6 * W.sc - Math.sin(W.a) * COL_SWORD_L * W.sc;    // keep the tip buried
 }
 function colBreakArmor() {
   const C = colossus, u = colU();
@@ -28075,11 +28205,40 @@ function updateColossusEnd() {
   if (C.flash > 0) C.flash--;
   if (s.say) C.typed = Math.min(s.text.length, C.typed + 0.9);
   const gY = colFloorY();
-  // Cyndraxx and Sarai hover, watching
-  dragon.velocity = 0;
-  dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.03;
-  dragon.y += (height * 0.36 + Math.sin(C.clock * 0.05) * 8 - dragon.y) * 0.05;
-  if (C.clock % 22 === 0) { dragon.wingState = 1; }
+  colUpdateSword(s);
+  const W = C.sword;
+  if (s.act === 'take' && W) {
+    // he swoops down to the hilt, takes it in his claws and climbs with it
+    const hx = W.held ? 0 : W.x - 2, hy = W.held ? 0 : W.y - 19;
+    if (C.st < 70) {
+      const k = Math.min(1, C.st / 60);
+      dragon.x += (hx - dragon.x) * (0.04 + 0.14 * k);
+      dragon.y += (hy - dragon.y) * (0.04 + 0.14 * k);
+      dragon.velocity = C.st < 40 ? 3 : 0;
+    } else {
+      if (!W.held) { W.held = true; sound.knightHit(); C.shake = 4; }
+      dragon.velocity = -2.2;
+      dragon.y += (height * 0.3 - dragon.y) * 0.03;
+      dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.02;
+    }
+    if (C.clock % 14 === 0) { dragon.wingState = 1; sound.flap && C.st > 70 && sound.flap(); }
+  } else if (s.act === 'leave') {
+    // away over the wall toward the forest, the sword hanging heavy below them
+    dragon.velocity = -1.5;
+    dragon.x += 2.4 + C.st * 0.03;
+    dragon.y += (height * 0.22 - dragon.y) * 0.02;
+    if (C.clock % 16 === 0) dragon.wingState = 1;
+  } else {
+    // Cyndraxx and Sarai hover, watching
+    dragon.velocity = 0;
+    dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.03;
+    dragon.y += (height * 0.36 + Math.sin(C.clock * 0.05) * 8 - dragon.y) * 0.05;
+    if (C.clock % 22 === 0) { dragon.wingState = 1; }
+  }
+  if (W && W.held) {
+    const c = forCarriedSword(dragon.x, dragon.y, C.t, dragon.velocity);
+    W.x = c.hx; W.y = c.hy; W.a += (c.a - W.a) * 0.12; W.sc = FOR_SWORD_SC;
+  }
   if (s.act === 'kneel') {
     C.kneel = Math.min(1, C.st / 120);
     if (C.st === 60 || C.st === 120) { C.shake = 10; sound.collapseBoom(); }
@@ -28094,7 +28253,7 @@ function updateColossusEnd() {
   C.dust.forEach(d => { d.x += d.vx; d.y += d.vy; d.vy *= 0.95; d.life--; });
   C.dust = C.dust.filter(d => d.life > 0);
   if (s.frames && C.st >= s.frames) {
-    if (s.act === 'end') { colFinish(); return; }
+    if (s.act === 'leave') { colFinish(); return; }
     colNext();
   }
 }
@@ -28109,7 +28268,7 @@ function colossusTap() {
 }
 function colFinish() {
   resetColossus();
-  startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+  startForestCarry();               // the sword is carried into the forest (forest.js)
 }
 </script>
 <script>
@@ -28544,6 +28703,9 @@ function drawColossusScene() {
     ctx.restore();
   }
 
+  // the fallen greatsword: stuck in the ground (buried part clipped), or in his claws
+  const Sw = C.sword;
+  if (Sw) forDrawSword(Sw.x, Sw.y, Sw.a, Sw.sc, C.t, Sw.stuck && !Sw.held ? gY : undefined, 1);
   drawDragon(dragon.x, dragon.y);
   drawParticles();
   ctx.restore();
@@ -28567,7 +28729,7 @@ function drawColossusScene() {
     if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
   } else if (s.say) drawCathDialogue(s, C);
   if (C.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + C.fade / 40 + ')'; ctx.fillRect(0, 0, W, H); }
-  if (ending && s.act === 'end') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, C.st / 50) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (ending && s.act === 'leave' && C.st > 90) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, (C.st - 90) / 55) + ')'; ctx.fillRect(0, 0, W, H); }
 }
 
 // his life on the ground strip, with gold marks at the checkpoints
@@ -28752,6 +28914,2755 @@ function drawColStruct(s, x, gY) {
       }
     }
   }
+}
+</script>
+<script>
+// forest.js — after the colossus (colossus.js): the cursed sword, the dryads' grove and the two forest levels.
+// Sarai rides Cyndraxx from here on (saraiWithHim). `forest` holds it all; drawing is in render-forest.js and
+// the boss at the end, the blighted dryad, in blight-dryad.js / render-blight-dryad.js.
+//   phase 'carry' (state PLAYING): he flies through dense forest with Threnody's greatsword in his claws (heavier:
+//          weaker flaps, a little more gravity), dodging low limbs. After FOR_CARRY_LEN seconds a great stump comes
+//          in (F.stump, forStumpGeom()) and Sarai calls Drop the sword; the FIRE button is a DROP button
+//          (forCanDrop()). Pressed over the stump it starts the grove; anywhere else Sarai says not yet. Missing
+//          the stump brings it round again.
+//   the grove (state 'FOREST', scene kind 'grove', forGroveSteps()): the sword falls into the stump, they perch
+//          on a branch, Sarai says they must sing, and the FIRE button is a SING button (forCanSing()) as at the
+//          festival: each press raises S.summon and the dryads step out of the trees one by one, Goldleaf (a
+//          white aspen crowned with yellow leaves) last. They gather beneath the branch, the talk (FOR_LINES),
+//          Goldleaf grows a giant tree out of the stump around the sword, then the blight and the first level.
+//   phase 'play' (state PLAYING, F.lvl 1 or 2, FOR_LEN seconds): the obstacles are tree limbs (forMakeLimb():
+//          'hang' from the canopy, 'rise' from below; one knock each). Trees do not burn; a limb the blight has
+//          rotted (L.rot, spreading from its tip) catches fire and burns away. Blight creatures (F.creatures,
+//          FOR_KINDS) crawl the limbs rotting them, leap at him and shoot thorns: thornlings in both levels;
+//          in level 2 also brutes (tough, thorn fans) and rotten blooms (spore volleys). Hearts float in the gaps
+//          (F.hearts) and some creatures drop one. Half way through level 2 (FOR_OWL_AT) a branch with LAND HERE
+//          comes in over an owlbear bound in blighted vines (F.owlSite); landing starts the owl scene (kind
+//          'owl'): Sarai says bite through the vines, the FIRE button is a BITE button (forCanBite()), he frees
+//          it and from then on the owlbear (F.owl, forUpdateOwl()) runs the forest floor and leaps up the limbs to
+//          maul blight creatures. Level 1 ends with a short clear (F.clear); level 2 with the boss intro.
+// Save-code level characters: FOR_CODES (H carry, I forest 1, J forest 2, K the boss). RESTART after a game over:
+// forRestart() (forest 2 resumes after the owlbear, forCheckpoint; the boss from bdCheckpoint).
+// Classic script: shares global scope with the other src/js/*.js files.
+
+const FOR_CARRY_LEN = 22;                // seconds of the carry flight before the stump comes in
+const FOR_CARRY_SPEED = 2.2, FOR_SPEED = 2.5, FOR_APPROACH_SPEED = 1.0;
+const FOR_LEN = { 1: 90, 2: 120 };       // seconds of each forest level
+const FOR_OWL_AT = 58;                   // forest 2: the owlbear's branch comes in
+const FOR_GAP = { 0: [440, 160], 1: [300, 120], 2: [270, 100] };   // world px between bough groups (0: the carry flight)
+const FOR_HOLE = { 0: 225, 1: 184, 2: 168 };                       // the open gap between an upper and a lower limb
+const FOR_ROT_BURN = 0.18;               // a limb this rotted (fraction of its length) catches fire
+const FOR_LIMB_BURN = 80;                // frames for a burning limb to burn away
+const FOR_LEAP_RANGE = 170;
+const FOR_HEART_EVERY = { 1: 20, 2: 16 };   // seconds between the hearts floating in the gaps
+const FOR_STUMP_W = 128;
+const FOR_SWORD_SC = 2.6;                // the carried greatsword, px per colossus unit (render-colossus.js drawColSword())
+const FOR_PTS = { drop: 300, limb: 30, spore: 5, owlKill: 15, land: 300, vine: 20, clear: 1000, sing: 25 };
+const FOR_KINDS = {
+  thorn: { r: 12, hp: 2, rot: 0.0011, pts: 25, heart: 0.1 },
+  brute: { r: 20, hp: 8, rot: 0.0026, pts: 80, heart: 0.5 },
+  bloom: { r: 15, hp: 4, rot: 0.0007, pts: 50, heart: 0.2 }
+};
+const FOR_CODES = { carry: 17, 1: 18, 2: 19, boss: 20 };   // save-code level characters "H", "I", "J", "K"
+const FOR_TITLES = {
+  0: ['INTO THE FOREST', 'The cursed sword'],
+  1: ['THE ELDER WOOD', 'Burn the blight, spare the trees'],
+  2: ['THE ROTTING HEART', 'The blight runs deeper']
+};
+const FOR_BADGE = { 0: 'FOREST', 1: 'FOREST 1', 2: 'FOREST 2' };
+const FOR_LINES = {
+  sword1: 'That sword is the spell focus. Some powerful mage made this. If they recover it they will be able to create another colossus.',
+  sword2: 'Take the sword, Cyndraxx.',
+  heavy: 'It is heavy, I know. Hold on to it, Cyndraxx. Not far now.',
+  drop: 'Drop the sword, Cyndraxx!',
+  notYet: 'Not yet! Wait until we are right over the stump.',
+  missed: 'We flew past it! Come round again.',
+  sing: 'We must sing to summon the dryads.',
+  singHint: 'SING TO WAKE THE DRYADS',
+  g1: 'Why have you woken us, oh dragon queen?',
+  s1: 'Good King Goldleaf of the peaceful grove, we have recovered a thing of evil. This cursed sword. It must never again see the light of day.',
+  g2: 'Then we shall enclose it and keep it safe in our peaceful grove.',
+  s2: 'Thank you, King Goldleaf. Your actions are a blessing to all living things.',
+  g3: 'A blight affects us here, Sarai. We need your fire to kill the blight.',
+  start1: 'The trees will not burn, Cyndraxx. Only the blight will. Burn the rotting limbs and the creatures!',
+  bark: 'Healthy wood will not catch. Burn the black, rotting limbs!',
+  thorn: 'Thornlings! They rot the branches and leap at us. Burn them!',
+  start2: 'The blight runs deeper here. Stay sharp, Cyndraxx!',
+  brute: 'That one is huge! Keep your fire on it!',
+  bloom: 'A rotten bloom! It spits spores. Burn them out of the air!',
+  owlSee: 'Look below! Something is bound to that tree. Land on the branch!',
+  owl1: 'Bite through the vines, Cyndraxx. Free that creature.',
+  biteHint: 'BITE THROUGH THE VINES',
+  owl2: 'An owlbear! He hates the blight as much as we do. Hunt with him, Cyndraxx!',
+  owlMissed: 'We passed the branch! Come round again.',
+  clear1: 'The elder wood breathes again. But the blight came from deeper in. Onward!'
+};
+
+let forest = null;
+let forCheckpoint = null;     // forest 2 after the owlbear: RESTART resumes there with him
+let saveCodeForest = null;    // set by loadSaveCode() (ui.js): 'carry', 1, 2 or 'boss'
+
+function forestView() { return !!forest && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'FOREST'); }
+function resetForest() { forest = null; }
+function forFloorY() { return height - groundHeight; }
+function forStep() { const S = forest && forest.scene; return S && S.steps ? S.steps[S.i] : null; }
+// the HUD hides in the cutscenes, except while the FIRE button sings or bites
+function forestCinematic() { return !!forest && state === 'FOREST' && !forCanSing() && !forCanBite(); }
+function forNoFire() { return !!forest && (forest.phase === 'carry' || state === 'FOREST'); }
+function forCanDrop() { return !!forest && forest.phase === 'carry' && state === 'PLAYING' && forest.carrying; }
+function forCanSing() { const s = forStep(); return !!forest && state === 'FOREST' && !!s && s.act === 'sing'; }
+function forCanBite() { const s = forStep(); return !!forest && state === 'FOREST' && !!s && s.act === 'bite' && forest.scene.bitten < forest.scene.vines.length; }
+// music: Sarai's theme for the sword's journey and the grove, level music in the woods, the boss music for the dryad
+function forestMusic() {
+  if (!forest || (state !== 'PLAYING' && state !== 'FOREST')) return null;
+  const F = forest, k = F.scene && F.scene.kind;
+  if (F.phase === 'carry' || k === 'grove') return saraiMusicAudio;
+  if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : cutsceneMusicAudio;
+  if (F.phase === 'boss' || k === 'bossIntro') return cutsceneMusicAudio;
+  if (k === 'owl') return 'keep';
+  return F.lvl === 2 ? bgMusic2Audio : bgMusicAudio;
+}
+function forSaveChar() { const F = forest; return F.phase === 'boss' ? FOR_CODES.boss : F.phase === 'carry' ? FOR_CODES.carry : FOR_CODES[F.lvl]; }
+function forBadge() { const F = forest; return F.phase === 'boss' ? 'BOSS' : FOR_BADGE[F.lvl]; }
+function forProgress() {
+  const F = forest;
+  if (F.phase === 'boss') return F.boss ? (1 - F.boss.hp / (BD_HP_SORE * BD_SORES.length)) : 0;
+  if (F.phase === 'carry') return Math.min(1, F.time / FOR_CARRY_LEN);
+  return Math.min(1, F.time / FOR_LEN[F.lvl]);
+}
+
+// ---- starting ----
+function forClearWorld() {
+  clearLevelExtras();
+  obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
+  trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = []; flames = [];
+  particles = []; floatingTexts = []; blackDebris = [];
+  if (typeof goldKnights !== 'undefined') goldKnights = [];
+  if (bossState) bossState.active = false;
+  resetColossus();
+  resetReunion();
+  resetNave();
+  khaleesiMounted = false;
+  khaleesiBannerTimer = 0;
+  saraiWithHim = true;               // she rides him for the rest of the game, with no invincibility
+  currentLevel = 5;
+  levelTimerSeconds = 0;
+  isHoldingAction = false;
+  holdTimer = 0;
+}
+function forNew(phase, lvl) {
+  return { phase: phase, lvl: lvl, t: 0, time: 0, scroll: 0, title: 230, fadeIn: 45, said: {}, shake: 0, cpFlash: 0,
+    limbs: [], nextLimb: width + 160, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
+    fizzles: 0, distAcc: 0, carrying: phase === 'carry', stump: null, nextStumpAt: FOR_CARRY_LEN, sword: null,
+    owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0 };
+}
+function forPlaceDragon() {
+  dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
+  dragon.y = height * 0.38; dragon.velocity = 0; dragon.wingState = 1;
+  invulnerableTimer = 60;
+}
+function startForestCarry() {
+  forCheckpoint = null;
+  forClearWorld();
+  lives = maxLives;
+  forest = forNew('carry', 0);
+  forPlaceDragon();
+  state = 'PLAYING';
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+  setTimeout(() => { if (forest && forest.phase === 'carry' && state === 'PLAYING' && !forest.stump) showKhaleesiBanner(FOR_LINES.heavy, 260); }, 4500);
+}
+function startForestLevel(lvl, resume) {
+  if (!resume) forCheckpoint = null;
+  forClearWorld();
+  lives = maxLives;                  // every heart refilled for each forest level
+  forest = forNew('play', lvl);
+  const F = forest;
+  if (resume && forCheckpoint && forCheckpoint.lvl === lvl) {
+    F.time = forCheckpoint.time;
+    F.owlFreed = true;
+    F.owl = forNewOwl(width * 0.6, forFloorY());
+    F.title = 0;
+    F.cpFlash = 150;
+    F.said.start = true; F.said.thorn = true; F.said.brute = true; F.said.bloom = true;
+    F.lastHeart = F.time;
+  }
+  forPlaceDragon();
+  state = 'PLAYING';
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+}
+// a save code: carry, a forest level or the boss
+function startForestFromCode(which) {
+  if (which === 'carry') startForestCarry();
+  else if (which === 'boss') startDryadBoss(true, false);
+  else startForestLevel(which, false);
+}
+// RESTART after a game over (input.js): what to start again, read before resetGame()
+function forRestartInfo() { const F = forest; return { phase: F.phase, lvl: F.lvl }; }
+function forRestart(info) {
+  if (info.phase === 'carry') startForestCarry();
+  else if (info.phase === 'boss') startDryadBoss(false, true);
+  else startForestLevel(info.lvl, true);
+}
+
+// ---- the flight ----
+function forSpeed() {
+  const F = forest;
+  let v = F.phase === 'carry' ? FOR_CARRY_SPEED : FOR_SPEED;
+  const site = F.phase === 'carry' ? F.stump : (F.owlFreed ? null : F.owlSite);
+  if (site) {
+    const x = site.wx - F.scroll;
+    const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+    v += (FOR_APPROACH_SPEED - v) * k;
+  }
+  return v;
+}
+function forFly(speed, drift) {
+  const F = forest, heavy = F.carrying;
+  const k = (drift || speed) / FOR_SPEED;
+  dragon.velocity += dragon.gravity + (heavy ? 0.03 : 0);
+  if (heavy && dragon.velocity < dragon.jump * 0.86) dragon.velocity = dragon.jump * 0.86;   // the sword drags him down
+  dragon.y += dragon.velocity;
+  if (isHoldingAction) {
+    holdTimer++;
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.6 : 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+  }
+  dragon.x += dragon.vx;
+  dragon.vx *= 0.90;
+  const thirty = width * 0.30;
+  if (dragon.x > dragon.baseX) {
+    let back = 1.2 * k;
+    if (dragon.x > thirty) back = (3.5 + (dragon.x - thirty) / (width - thirty) * 9.0) * k;
+    dragon.x = Math.max(dragon.baseX, dragon.x - back);
+  }
+  dragon.x = Math.max(dragon.size / 2, dragon.x);
+  // the canopy only stops him; the forest floor costs a heart
+  const gY = forFloorY();
+  if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y + dragon.size / 2 >= gY) {
+    if (invulnerableTimer <= 0) {
+      triggerHit();
+      if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; }
+    } else {
+      dragon.y = Math.min(gY - dragon.size / 2 - 1, dragon.y);
+      if (dragon.velocity > 0) dragon.velocity = 0;
+    }
+  }
+}
+function forHitDragon(fromX) {
+  if (invulnerableTimer > 0) return false;
+  obstacleHit();
+  dragon.vx += (fromX !== undefined && fromX < dragon.x) ? 4 : -5;
+  for (let i = 0; i < 10; i++) particles.push({ x: dragon.x, y: dragon.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 2 + Math.random() * 3, life: 20 + Math.random() * 15, color: i % 2 ? '#7fae4a' : '#c0182c' });
+  return true;
+}
+function forSayOnce(key, text, dur) {
+  const F = forest;
+  if (F.said[key]) return;
+  F.said[key] = true;
+  showKhaleesiBanner(text, dur || 260);
+}
+
+function updateForest() {
+  const F = forest;
+  F.t++;
+  if (F.fadeIn > 0) F.fadeIn--;
+  if (F.title > 0) F.title--;
+  if (F.cpFlash > 0) F.cpFlash--;
+  if (F.shake > 0) F.shake *= 0.88;
+  if (F.notYetCool > 0) F.notYetCool--;
+  if (F.phase === 'boss') { updateDryadBoss(); return; }
+  const speed = forSpeed();
+  F.scroll += speed;
+  backgroundParallaxX += 0.4 * speed / FOR_SPEED;
+  groundFlames = [];
+  if (F.clear > 0) { forUpdateClear(speed); return; }
+  F.time += 1 / 60;
+  levelTimerSeconds = F.time;
+  if (F.t % 20 === 0) updateLevelBadgeUI();
+
+  forFly(speed);
+  if (state !== 'PLAYING') return;
+  forSpawn();
+  forUpdateLimbs();
+  if (state !== 'PLAYING') return;
+  forUpdateCreatures(speed);
+  if (state !== 'PLAYING') return;
+  forUpdateShots();
+  if (state !== 'PLAYING') return;
+  forFlames();
+  forUpdateHearts();
+  forUpdateLeaves(speed);
+  if (F.owl) forUpdateOwl(speed);
+  if (F.phase === 'carry') { forUpdateStump(); return; }
+  forUpdateOwlSite();
+  if (state !== 'PLAYING') return;
+  if (!F.said.start && F.time > 2) { F.said.start = true; showKhaleesiBanner(F.lvl === 1 ? FOR_LINES.start1 : FOR_LINES.start2, 300); }
+  F.distAcc += speed;
+  if (F.distAcc >= 240) { F.distAcc -= 240; addScore(1); }
+  if (F.time >= FOR_LEN[F.lvl]) forLevelDone();
+}
+
+// ---- limbs ----
+function forMakeBoughs(wx) {
+  const F = forest, gY = forFloorY();
+  const seed = Math.floor(wx) * 7 + F.lvl * 131 + 17;
+  const hole = FOR_HOLE[F.lvl];
+  const lo = 70 + hole / 2, hi = gY - 70 - hole / 2;
+  const gc = lo + hash2(seed, 1) * Math.max(0, hi - lo);
+  const r = hash2(seed, 2);
+  const both = r < 0.62, upOnly = r >= 0.62 && r < 0.82;
+  const rotP = F.lvl === 0 ? 0 : F.lvl === 1 ? 0.3 : 0.5;
+  const made = [];
+  if (both || upOnly) made.push(forMakeLimb(wx, 'hang', gc - hole / 2 + (both ? 0 : 30), seed + 3, rotP));
+  if (both || !upOnly) made.push(forMakeLimb(wx + (hash2(seed, 4) - 0.5) * 40, 'rise', gc + hole / 2 - (both ? 0 : 30), seed + 5, rotP));
+  made.forEach(L => {
+    F.limbs.push(L);
+    if (F.phase === 'play' && hash2(L.seed, 60) < (F.lvl === 1 ? 0.42 : 0.55)) {
+      const roll = hash2(L.seed, 61);
+      const kind = F.lvl === 1 ? 'thorn' : (roll < 0.5 ? 'thorn' : roll < 0.75 ? 'brute' : 'bloom');
+      forAddCreature(kind, L);
+    }
+  });
+  // a heart floating in the gap now and then
+  if (F.phase === 'play' && F.time - F.lastHeart >= FOR_HEART_EVERY[F.lvl]) {
+    F.lastHeart = F.time;
+    F.hearts.push({ wx: wx - 20, y: gc, ty: gc, bob: 0 });
+  }
+}
+function forMakeLimb(wx, kind, tipY, seed, rotP) {
+  const gY = forFloorY(), h = k => hash2(seed, k);
+  const tree = ['oak', 'maple', 'redwood'][Math.floor(h(1) * 3)];
+  let root, tip, ctrl;
+  if (kind === 'hang') {
+    root = { x: wx + 80 + h(2) * 60, y: -50 };
+    tip = { x: wx - 30 - h(3) * 40, y: tipY };
+    ctrl = { x: root.x - 10 + h(4) * 30, y: tipY * 0.35 + 10 };
+  } else {
+    root = { x: wx + 90 + h(2) * 60, y: gY + 50 };
+    tip = { x: wx - 30 - h(3) * 40, y: tipY };
+    ctrl = { x: root.x - 20 + h(4) * 30, y: tipY + (gY - tipY) * 0.6 };
+  }
+  const N = 6, pts = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+    pts.push({ x: a * root.x + b * ctrl.x + c * tip.x, y: a * root.y + b * ctrl.y + c * tip.y });
+  }
+  const cum = [0];
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
+  const twigs = [], nt = 2 + Math.floor(h(7) * 3);
+  for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8 });
+  let minX = Infinity, maxX = -Infinity;
+  pts.forEach(p => { minX = Math.min(minX, p.x - 50); maxX = Math.max(maxX, p.x + 50); });
+  const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs,
+    rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
+}
+// a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
+function forLimbAt(L, u) {
+  const s = Math.max(0, Math.min(1, u)) * L.len;
+  let i = 1;
+  while (i < L.pts.length - 1 && L.cum[i] < s) i++;
+  const a = L.pts[i - 1], b = L.pts[i];
+  const seg = (L.cum[i] - L.cum[i - 1]) || 1, k = (s - L.cum[i - 1]) / seg;
+  const tx = (b.x - a.x) / seg, ty = (b.y - a.y) / seg;
+  let nx = -ty, ny = tx;
+  if ((L.kind === 'hang' && ny < 0) || (L.kind === 'rise' && ny > 0)) { nx = -nx; ny = -ny; }
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, tx: tx, ty: ty, nx: nx, ny: ny, r: L.r0 + (L.r1 - L.r0) * u };
+}
+function forLimbHits(L, x, y, rr) {
+  const s = forest.scroll;
+  for (let i = 1; i < L.pts.length; i++) {
+    const a = L.pts[i - 1], b = L.pts[i];
+    const rad = L.r0 + (L.r1 - L.r0) * (L.cum[i - 1] / L.len);
+    if (distToSeg(x, y, a.x - s, a.y, b.x - s, b.y) < rad + rr) return true;
+  }
+  return false;
+}
+function forSpawn() {
+  const F = forest;
+  while (F.nextLimb < F.scroll + width + 200) {
+    const wx = F.nextLimb;
+    const keepOut = (F.stump && wx > F.stump.wx - 560 && wx < F.stump.wx + 900) || (F.owlSite && wx > F.owlSite.wx - 420 && wx < F.owlSite.wx + 330);
+    if (!keepOut) forMakeBoughs(wx);
+    const g = FOR_GAP[F.lvl];
+    F.nextLimb += g[0] + hash2(Math.floor(wx), 9) * g[1];
+  }
+  F.limbs = F.limbs.filter(L => !L.gone && L.maxX - F.scroll > -40);
+}
+// a site coming in (the stump, the owlbear's tree): drop the limbs not yet on screen that would crowd it
+function forClearZone(x0, x1) {
+  const F = forest, edge = F.scroll + width + 10;
+  F.limbs = F.limbs.filter(L => !(L.minX > edge && L.wx > x0 && L.wx < x1));
+  F.creatures = F.creatures.filter(c => !c.limb || F.limbs.includes(c.limb));
+  F.hearts = F.hearts.filter(h => !(h.wx > edge && h.wx > x0 && h.wx < x1));
+}
+function forUpdateLimbs() {
+  const F = forest;
+  const half = dragon.size / 2 - 8;
+  for (const L of F.limbs) {
+    if (L.gone) continue;
+    if (L.lit) {
+      L.burn += 1 / FOR_LIMB_BURN;
+      if (F.t % 3 === 0) {
+        const p = forLimbAt(L, Math.random());
+        particles.push({ x: p.x - F.scroll + (Math.random() - 0.5) * p.r, y: p.y + (Math.random() - 0.5) * p.r, vx: (Math.random() - 0.5) * 1.2, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 22 + Math.random() * 14, color: Math.random() < 0.5 ? '#ff9f43' : '#ffd45e' });
+      }
+      if (L.burn >= 1) { forLimbFall(L); continue; }
+    }
+    if (L.noHit || L.maxX - F.scroll < dragon.x - 60 || L.minX - F.scroll > dragon.x + 60) continue;
+    if (forLimbHits(L, dragon.x, dragon.y, half)) {
+      if (forHitDragon(L.wx - F.scroll + 60)) {
+        L.noHit = true;
+        const p = forLimbAt(L, 0.8);
+        for (let i = 0; i < 10; i++) particles.push({ x: dragon.x, y: dragon.y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5, size: 2 + Math.random() * 3, life: 30, color: i % 2 ? '#5a9a3f' : '#6b4a2e', gravity: 0.15 });
+        dragon.velocity = p.y < dragon.y ? 2 : -3;
+      }
+      if (state !== 'PLAYING') return;
+    }
+  }
+}
+// a burned limb breaks off and falls in burning pieces
+function forLimbFall(L) {
+  const F = forest;
+  L.gone = true;
+  const tip = forLimbAt(L, 0.85);
+  const r = addScore(FOR_PTS.limb);
+  floatingTexts.push({ x: Math.max(10, Math.min(width - 170, tip.x - F.scroll - 40)), y: tip.y, text: 'BLIGHT BURNED +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -1.0 });
+  sound.collapseBoom();
+  for (let k = 0; k < 16; k++) {
+    const p = forLimbAt(L, 0.2 + k / 20);
+    particles.push({ x: p.x - F.scroll, y: p.y, vx: (Math.random() - 0.5) * 3, vy: -1 + Math.random() * 2, size: 4 + Math.random() * 6, life: 50 + Math.random() * 30, color: ['#2a1a12', '#ff7a30', '#4a2a1a', '#ffd45e'][k % 4], gravity: 0.25 });
+  }
+  F.creatures.forEach(c => { if (c.limb === L && !c.dead) forKillCreature(c, true); });
+}
+
+// ---- blight creatures ----
+function forAddCreature(kind, L) {
+  const F = forest, K = FOR_KINDS[kind];
+  const c = { kind: kind, limb: L, u: 0.5 + hash2(L.seed, 62) * 0.38, dir: hash2(L.seed, 63) < 0.5 ? -1 : 1, crawl: 0.35 + hash2(L.seed, 64) * 0.5,
+    state: 'limb', hp: K.hp, r: K.r, cool: 50, shoot: 100 + hash2(L.seed, 65) * 120, open: 0, t: 0, seed: L.seed, flash: 0, x: 0, y: 0, vx: 0, vy: 0, ang: 0, dead: false };
+  forPlaceOnLimb(c);
+  F.creatures.push(c);
+  return c;
+}
+function forPlaceOnLimb(c) {
+  const p = forLimbAt(c.limb, c.u), off = p.r + c.r * 0.55;
+  c.x = p.x - forest.scroll + p.nx * off;
+  c.y = p.y + p.ny * off;
+  c.ang = Math.atan2(p.ny, p.nx) + Math.PI / 2;
+}
+// thornlings dropped by the blighted dryad (blight-dryad.js): they fall and leap at him from the air
+function forAddDropper(x, y, vx, vy) {
+  const K = FOR_KINDS.thorn;
+  const c = { kind: 'thorn', limb: null, u: 0, dir: 1, crawl: 0, state: 'drop', hp: K.hp, r: K.r, cool: 18, shoot: 999, open: 0, t: 0, seed: Math.floor(Math.random() * 1e6),
+    flash: 0, x: x, y: y, vx: vx, vy: vy, ang: 0, dead: false };
+  forest.creatures.push(c);
+  return c;
+}
+function forUpdateCreatures(speed) {
+  const F = forest, gY = forFloorY();
+  for (const c of F.creatures) {
+    if (c.dead) continue;
+    c.t++;
+    if (c.flash > 0) c.flash--;
+    if (c.cool > 0) c.cool--;
+    if (c.shoot > 0) c.shoot--;
+    if (c.state === 'limb') {
+      const L = c.limb;
+      if (!L || L.gone) { c.state = 'fall'; c.vx = 0; c.vy = 0; continue; }
+      if (c.kind !== 'bloom') {
+        c.u += c.dir * c.crawl / L.len;
+        if (c.u > 0.95) { c.u = 0.95; c.dir = -1; }
+        if (c.u < 0.4) { c.u = 0.4; c.dir = 1; }
+      }
+      L.rot = Math.min(1, L.rot + FOR_KINDS[c.kind].rot);   // it rots the limb it walks on
+      forPlaceOnLimb(c);
+      if (c.x > width + 40) continue;
+      if (!F.said[c.kind] && c.x < width - 30 && F.phase === 'play') { F.said[c.kind] = true; showKhaleesiBanner(FOR_LINES[c.kind], 260); }
+      const dx = dragon.x - c.x, dy = dragon.y - c.y, d = Math.hypot(dx, dy);
+      if (c.kind === 'bloom') forUpdateBloom(c, d);
+      else if (c.cool <= 0 && d < FOR_LEAP_RANGE * (c.kind === 'brute' ? 1.2 : 1) && c.x > dragon.x - 10) forLeap(c);
+      else if (c.shoot <= 0 && c.x < width - 10 && c.x > dragon.x + 50 && d < 380) forShoot(c);
+      // touching one on its limb costs a heart too
+      if (d < c.r + dragon.size / 2 - 10) forHitDragon(c.x);
+    } else {
+      c.vy += c.state === 'drop' ? 0.16 : 0.25;
+      if (c.state === 'drop') c.vx *= 0.97;
+      c.x += c.vx; c.y += c.vy;
+      if (c.state === 'limb') continue;
+      const d = Math.hypot(dragon.x - c.x, dragon.y - c.y);
+      if (c.state === 'drop' && c.cool <= 0 && d < 230 && c.y > 40) forLeap(c);
+      if ((c.state === 'air' || c.state === 'drop') && d < c.r + dragon.size / 2 - 8) {
+        forHitDragon(c.x);
+        c.state = 'fall'; c.vx = 2; c.vy = -2;
+      }
+      if (c.y > gY - 4) {
+        c.dead = true;
+        for (let i = 0; i < 6; i++) particles.push({ x: c.x, y: gY - 4, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, size: 2 + Math.random() * 2, life: 20, color: '#3a2440' });
+      }
+    }
+    if (state !== 'PLAYING') return;
+  }
+  F.creatures = F.creatures.filter(c => !c.dead && c.x > -80 && c.y < height + 40);
+}
+function forLeap(c) {
+  const T = c.kind === 'brute' ? 32 : 26, g = 0.25;
+  const tx = dragon.x + dragon.vx * 4, ty = dragon.y + Math.max(-2, Math.min(2, dragon.velocity)) * T * 0.3;
+  c.vx = (tx - c.x) / T;
+  c.vy = (ty - c.y) / T - 0.5 * g * T;
+  c.state = 'air';
+  c.cool = 999;
+  sound.spiderHiss();
+}
+function forShoot(c) {
+  const F = forest;
+  const n = c.kind === 'brute' ? 3 : 1, sp = F.lvl === 2 ? 4.0 : 3.4;
+  const ang = Math.atan2(dragon.y - c.y, dragon.x - c.x);
+  for (let k = 0; k < n; k++) {
+    const a = ang + (k - (n - 1) / 2) * 0.24;
+    F.thorns.push({ x: c.x, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 200 });
+  }
+  c.shoot = (F.lvl === 2 ? 150 : 210) + Math.random() * 110;
+  c.flash = Math.max(c.flash, 3);
+  sound.thornShot();
+}
+// a rotten bloom swells open, then spits a spread of spores that drift after him
+function forUpdateBloom(c, d) {
+  const F = forest;
+  if (c.shoot <= 0 && c.x < width - 10 && c.x > dragon.x + 40 && d < 420) {
+    c.open = Math.min(1, c.open + 1 / 50);
+    if (c.open >= 1) {
+      const ang = Math.atan2(dragon.y - c.y, dragon.x - c.x);
+      for (let k = 0; k < 5; k++) {
+        const a = ang + (k - 2) * 0.26;
+        F.spores.push({ x: c.x, y: c.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, life: 300, r: 7, t: Math.random() * 6 });
+      }
+      c.shoot = 230 + Math.random() * 80;
+      sound.spawnWail(0.18);
+    }
+  } else c.open = Math.max(0, c.open - 1 / 30);
+}
+function forDamageCreature(c, n) {
+  c.hp -= n;
+  c.flash = 6;
+  if (c.hp <= 0) forKillCreature(c, true);
+  else for (let i = 0; i < 3; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, size: 2 + Math.random() * 2, life: 14, color: '#d8ff6a' });
+}
+function forKillCreature(c, burned, byOwl) {
+  const F = forest;
+  if (c.dead) return;
+  c.dead = true;
+  const K = FOR_KINDS[c.kind];
+  const r = addScore(byOwl ? FOR_PTS.owlKill : K.pts);
+  floatingTexts.push({ x: Math.max(6, Math.min(width - 150, c.x - 20)), y: c.y - 16, text: (byOwl ? 'OWLBEAR! +' : '+') + r.totalPts, color: byOwl ? '#e8c27a' : '#d8ff6a', alpha: 1.0, vy: -1.2 });
+  sound.spiderSquish();
+  for (let i = 0; i < 14; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.7) * 5, size: 2 + Math.random() * 4, life: 24 + Math.random() * 18,
+    color: burned ? ['#ff9f43', '#3a2440', '#ffd45e', '#2a1a20'][i % 4] : ['#3a2440', '#7fae4a', '#2a1a20'][i % 3], gravity: 0.12 });
+  if (F.phase === 'play' && Math.random() < K.heart) {
+    const ty = c.limb ? c.y + (c.limb.kind === 'hang' ? 46 : -46) : c.y;
+    F.hearts.push({ wx: c.x + F.scroll, y: c.y, ty: Math.max(70, Math.min(forFloorY() - 70, ty)), bob: 0 });
+  }
+}
+function forUpdateShots() {
+  const F = forest, gY = forFloorY();
+  F.thorns.forEach(th => {
+    th.x += th.vx; th.y += th.vy; th.life--;
+    if (Math.hypot(th.x - dragon.x, th.y - dragon.y) < dragon.size / 2 - 8) { th.life = 0; forHitDragon(th.x); }
+    if (th.y > gY || th.x < -20 || th.x > width + 40 || th.y < -20) th.life = 0;
+  });
+  F.thorns = F.thorns.filter(th => th.life > 0);
+  F.spores.forEach(sp => {
+    sp.t += 0.1;
+    const dx = dragon.x - sp.x, dy = dragon.y - sp.y, d = Math.hypot(dx, dy) || 1;
+    sp.vx += dx / d * 0.03; sp.vy += dy / d * 0.03;
+    const v = Math.hypot(sp.vx, sp.vy);
+    if (v > 2.1) { sp.vx *= 2.1 / v; sp.vy *= 2.1 / v; }
+    sp.x += sp.vx - (F.phase === 'boss' ? 0 : 0.6); sp.y += sp.vy + Math.sin(sp.t) * 0.3;
+    sp.life--;
+    if (d < sp.r + dragon.size / 2 - 10) { sp.life = 0; forHitDragon(sp.x); }
+    if (sp.y > gY) sp.life = 0;
+  });
+  F.spores = F.spores.filter(sp => sp.life > 0);
+}
+// his fire: creatures and spores, then the limbs (only the rotted ones catch)
+function forFlames() {
+  const F = forest, s = F.scroll;
+  flames.forEach(f => {
+    if (f.life <= 0) return;
+    for (const c of F.creatures) {
+      if (c.dead || Math.hypot(f.x - c.x, f.y - c.y) > c.r + 7) continue;
+      f.life = 0;
+      forDamageCreature(c, 1);
+      return;
+    }
+    for (const sp of F.spores) {
+      if (sp.life <= 0 || Math.hypot(f.x - sp.x, f.y - sp.y) > sp.r + 6) continue;
+      f.life = 0; sp.life = 0;
+      addScore(FOR_PTS.spore);
+      for (let i = 0; i < 6; i++) particles.push({ x: sp.x, y: sp.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, size: 2 + Math.random() * 2, life: 16, color: '#e6ff8a' });
+      return;
+    }
+    for (const L of F.limbs) {
+      if (L.gone || f.x < L.minX - s || f.x > L.maxX - s) continue;
+      if (!forLimbHits(L, f.x, f.y, 2)) continue;
+      f.life = 0;
+      if (L.lit) L.burn = Math.min(1, L.burn + 0.01);
+      else if (L.rot >= FOR_ROT_BURN) { L.lit = true; sound.fireRoar(); }
+      else {
+        // healthy wood: the flame dies in a puff of steam and sparks
+        F.fizzles++;
+        if (F.fizzles > 24 && F.phase === 'play') forSayOnce('bark', FOR_LINES.bark, 240);
+        if (Math.random() < 0.5) particles.push({ x: f.x, y: f.y, vx: -0.5 + Math.random(), vy: -0.6 - Math.random(), size: 3 + Math.random() * 3, life: 22, color: 'rgba(220,220,210,0.7)' });
+        if (Math.random() < 0.3) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, size: 1.5, life: 10, color: '#ffd45e' });
+      }
+      return;
+    }
+  });
+}
+function forUpdateHearts() {
+  const F = forest;
+  F.hearts.forEach(h => {
+    h.bob += 0.06;
+    h.y += (h.ty + Math.sin(h.bob) * 6 - h.y) * 0.05;
+    const sx = h.wx - F.scroll;
+    if (!h.taken && Math.hypot(sx - dragon.x, h.y - dragon.y) < dragon.size / 2 + 16) {
+      h.taken = true;
+      sound.heartPickup();
+      if (lives < maxLives) { lives++; updateHeartsDisplay(); }
+      const r = addScore(20);
+      floatingTexts.push({ x: Math.max(6, sx - 20), y: h.y - 20, text: '+1 HEART +' + r.totalPts, color: '#ff6b81', alpha: 1.0, vy: -1.2 });
+      for (let p = 0; p < 12; p++) particles.push({ x: sx, y: h.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3 + Math.random() * 3, life: 25, color: '#ff3838' });
+    }
+  });
+  F.hearts = F.hearts.filter(h => !h.taken && h.wx - F.scroll > -40);
+}
+// leaves (and in the rotting wood, black flakes of blight) drifting down through the light
+function forUpdateLeaves(speed) {
+  const F = forest;
+  if (F.t % 9 === 0 && F.leaves.length < 40) F.leaves.push({ x: Math.random() * (width + 100), y: -10, vx: -0.3 - Math.random() * 0.6, vy: 0.5 + Math.random() * 0.6, ph: Math.random() * 6, rot: Math.random() * 6, k: Math.random() });
+  F.leaves.forEach(l => { l.ph += 0.05; l.x += l.vx + Math.sin(l.ph) * 0.6 - speed * 0.35; l.y += l.vy; l.rot += 0.04; });
+  F.leaves = F.leaves.filter(l => l.y < forFloorY() + 10 && l.x > -20);
+}
+
+// ---- the level ends ----
+function forLevelDone() {
+  const F = forest;
+  if (F.lvl === 2) { startDryadIntro(); return; }
+  F.clear = 1;
+  F.creatures.forEach(c => { if (!c.dead) { c.dead = true; for (let i = 0; i < 8; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, size: 2 + Math.random() * 3, life: 30, color: '#3a2440' }); } });
+  F.creatures = []; F.thorns = []; F.spores = [];
+  const r = addScore(FOR_PTS.clear);
+  floatingTexts.push({ x: width * 0.2, y: height * 0.3, text: 'WOOD CLEANSED +' + r.totalPts, color: '#d8ff6a', alpha: 1.0, vy: -0.6 });
+  sound.powerup();
+  showKhaleesiBanner(FOR_LINES.clear1, 260);
+}
+function forUpdateClear(speed) {
+  const F = forest;
+  F.clear++;
+  forFly(speed);
+  if (dragon.y + dragon.size / 2 >= forFloorY() - 2) { dragon.y = forFloorY() - dragon.size / 2 - 2; dragon.velocity = Math.min(0, dragon.velocity); }
+  forUpdateLeaves(speed);
+  F.limbs.forEach(L => { if (L.lit) { L.burn += 1 / FOR_LIMB_BURN; if (L.burn >= 1) L.gone = true; } });
+  if (F.clear >= 230) startForestLevel(2, false);
+}
+
+// ---- the carry flight: the stump ----
+function forStumpGeom() {
+  const F = forest, gY = forFloorY();
+  const h = Math.max(70, gY * 0.11);
+  return { x: F.stump.wx - F.scroll, y: gY - h, w: FOR_STUMP_W, h: h };   // x: its middle
+}
+function forUpdateStump() {
+  const F = forest;
+  if (!F.stump && F.time >= F.nextStumpAt) {
+    const wx = F.scroll + width + 360;
+    F.stump = { wx: wx, said: false };
+    forClearZone(wx - 560, wx + 900);
+  }
+  if (!F.stump) return;
+  const g = forStumpGeom();
+  if (!F.stump.said && g.x < width - 30) { F.stump.said = true; showKhaleesiBanner(FOR_LINES.drop, 320); sound.magicShimmer(1.0, 0.25); }
+  // he can rest on the stump: it is solid but harmless
+  const half = dragon.size / 2 - 8;
+  if (Math.abs(dragon.x - g.x) < g.w / 2 + half && dragon.y + half > g.y) {
+    dragon.y = g.y - half; if (dragon.velocity > 0) dragon.velocity = 0;
+  }
+  if (g.x + g.w / 2 < dragon.x - 90) {
+    F.stump = null;
+    F.nextStumpAt = F.time + 5;
+    showKhaleesiBanner(FOR_LINES.missed, 240);
+  }
+}
+// the carried sword: hilt in his claws, the blade trailing back and swinging as he flies
+function forCarriedSword(x, y, t, vel) {
+  const a = Math.PI * 0.93 + Math.max(-0.22, Math.min(0.3, (vel || 0) * 0.035)) + Math.sin(t * 0.07) * 0.05;
+  return { hx: x + 2, hy: y + 19, a: a };
+}
+function forDropSword() {
+  const F = forest;
+  if (!forCanDrop()) return;
+  const g = F.stump ? forStumpGeom() : null;
+  if (!g || Math.abs(dragon.x - g.x) > g.w * 0.48 || dragon.y > g.y + 4) {
+    if (F.notYetCool <= 0) { F.notYetCool = 120; showKhaleesiBanner(FOR_LINES.notYet, 180); }
+    return;
+  }
+  startGroveScene();
+}
+
+// ---- the grove (state 'FOREST', kind 'grove') ----
+// Positions in the grove are offsets from the stump, in screens: after the view glides the stump sits at 0.55 W.
+const FOR_GROVE_STUMP_AT = 0.55;
+const FOR_DRYADS = [   // tree: where it steps out of, gather: where it stands below the branch, h: its height (of the floor line)
+  { kind: 'willow', tree: -0.48, gather: -0.42, h: 0.34 },
+  { kind: 'oak', tree: -0.33, gather: -0.07, h: 0.32 },
+  { kind: 'birch', tree: -0.17, gather: -0.30, h: 0.30 },
+  { kind: 'maple', tree: 0.27, gather: 0.20, h: 0.35 },
+  { kind: 'pine', tree: 0.41, gather: 0.34, h: 0.40 },
+  { kind: 'aspen', gold: true, tree: 0.14, gather: -0.20, h: 0.50 }   // Goldleaf, last and largest
+];
+function forGroveSx() { return forest.stump.wx - forest.scroll; }
+function forGroveBranch() {   // the branch they perch on, out of the willow's trunk on the left
+  const sx = forGroveSx(), gY = forFloorY();
+  const y = gY * 0.3;
+  return { x0: sx - 0.5 * width, x1: sx - 0.12 * width, y: y, perchX: sx - 0.27 * width, perchY: y - dragon.size / 2 + 6 };
+}
+function forGroveSteps() {
+  return [
+    { act: 'drop', frames: 120, noSkip: true },
+    { act: 'perch', frames: 110 },
+    { say: 'SARAI', text: FOR_LINES.sing },
+    { act: 'sing' },
+    { act: 'gather', frames: 180 },
+    { say: 'GOLD', text: FOR_LINES.g1 },
+    { say: 'SARAI', text: FOR_LINES.s1 },
+    { say: 'GOLD', text: FOR_LINES.g2 },
+    { act: 'grow', frames: 330, noSkip: true },
+    { say: 'SARAI', text: FOR_LINES.s2 },
+    { say: 'GOLD', text: FOR_LINES.g3 },
+    { act: 'toLevel', frames: 80, noSkip: true }
+  ];
+}
+function forNewScene(kind, steps, extra) {
+  return Object.assign({ kind: kind, steps: steps, i: 0, t: 0, typed: 0, clock: 0, buttons: null, scroll0: forest.scroll, glide: 0, fade: 0, shake: 0, notes: [] }, extra || {});
+}
+function startGroveScene() {
+  const F = forest;
+  state = 'FOREST';
+  F.carrying = false;
+  isHoldingAction = false; holdTimer = 0;
+  flames = [];
+  invulnerableTimer = 0;
+  khaleesiBannerTimer = 0;
+  const c = forCarriedSword(dragon.x, dragon.y, F.t, dragon.velocity);
+  F.sword = { wx: c.hx + F.scroll, y: c.hy, a: c.a, vy: 0, stuck: false };
+  sound.whoosh();
+  const r = addScore(FOR_PTS.drop);
+  floatingTexts.push({ x: Math.max(6, dragon.x - 40), y: dragon.y - 50, text: 'SWORD DROPPED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.8 });
+  F.scene = forNewScene('grove', forGroveSteps(), { summon: 0, singCool: 0, singT: 0, grow: 0, raise: 0, gather: 0, lightK: 0,
+    dryads: FOR_DRYADS.map((d, i) => Object.assign({ e: 0, walk: 0, ph: i * 1.7, seed: i * 31 + 7 }, d)), goldDone: 0 });
+}
+function forNext() {
+  const S = forest.scene;
+  S.i++; S.t = 0; S.typed = 0; S.buttons = null;
+  const s = forStep();
+  if (!s) return;
+  if (S.kind === 'grove') {
+    if (s.act === 'grow') { sound.stoneGrind(); sound.magicShimmer(3.5, 0.35); }
+  } else if (S.kind === 'owl') {
+    if (s.act === 'free') { sound.knightHit(); }
+  } else bdSceneEnter(s);
+}
+function updateForestScene() {
+  const F = forest, S = F && F.scene, s = forStep();
+  if (!S || !s) return;
+  S.t++; S.clock++; F.t++;
+  if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
+  if (S.shake > 0) S.shake *= 0.9;
+  if (F.fadeIn > 0) F.fadeIn--;
+  S.notes.forEach(n => { n.x += n.vx; n.y += n.vy; n.vy -= 0.01; n.life--; });
+  S.notes = S.notes.filter(n => n.life > 0);
+  forUpdateLeaves(0);
+  if (S.kind === 'grove') { if (updateGroveScene(S, s) === 'done') return; }
+  else if (S.kind === 'owl') { if (updateOwlScene(S, s) === 'done') return; }
+  else if (updateDryadScene(S, s) === 'done') return;
+  if (s.frames && S.t >= s.frames && forest === F && F.scene === S) forNext();
+}
+function forestTap() {
+  const S = forest && forest.scene, s = forStep();
+  if (!S || !s) return;
+  if (s.act === 'sing') { forSing(); return; }
+  if (s.act === 'bite') { forBite(); return; }
+  if (s.say) {
+    if (S.typed < s.text.length) { S.typed = s.text.length; return; }
+    forNext();
+    return;
+  }
+  if (s.noSkip || !s.frames) return;
+  if (S.t > 30) forNext();
+}
+function forEase(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
+
+function updateGroveScene(S, s) {
+  const F = forest, gY = forFloorY();
+  // the view glides until the stump sits a little right of the middle
+  S.glide = Math.min(1, S.glide + 1 / 100);
+  F.scroll = S.scroll0 + (F.stump.wx - FOR_GROVE_STUMP_AT * width - S.scroll0) * forEase(S.glide);
+  // the sword falls point first into the stump
+  const W = F.sword, g = forStumpGeom();
+  if (!W.stuck) {
+    W.vy += 0.42; W.y += W.vy;
+    W.wx += (F.stump.wx - W.wx) * 0.08;
+    W.a += (Math.PI / 2 + 0.05 - W.a) * 0.1;
+    const L = COL_SWORD_L * FOR_SWORD_SC;
+    const tipY = W.y + Math.sin(W.a) * L;
+    if (tipY >= g.y + L * 0.32) {
+      W.stuck = true; W.y = g.y + L * 0.32 - Math.sin(W.a) * L;
+      S.shake = 9; sound.collapseBoom(); sound.knightHit();
+      for (let i = 0; i < 18; i++) particles.push({ x: g.x + (Math.random() - 0.5) * 40, y: g.y, vx: (Math.random() - 0.5) * 5, vy: -1 - Math.random() * 3, size: 2 + Math.random() * 3, life: 30, color: i % 2 ? '#b8905a' : '#6b4a2e', gravity: 0.2 });
+    }
+  }
+  // Cyndraxx: hovers while it falls, then settles on the branch
+  const B = forGroveBranch();
+  if (s.act === 'drop') {
+    dragon.velocity = 0;
+    dragon.y += (Math.min(dragon.y, g.y - 90) - dragon.y) * 0.05 + Math.sin(S.clock * 0.08) * 0.4;
+    if (S.clock % 18 === 0) { dragon.wingState = 1; sound.flap(); }
+  } else {
+    dragon.velocity = 0;
+    dragon.x += (B.perchX - dragon.x) * 0.07;
+    dragon.y += (B.perchY - dragon.y) * 0.07;
+    if (Math.hypot(B.perchX - dragon.x, B.perchY - dragon.y) > 6 && S.clock % 16 === 0) { dragon.wingState = 1; sound.flap(); }
+    else if (S.clock % 50 === 0) dragon.wingState = 0.4;
+  }
+  // singing: the dryads wake one by one, Goldleaf last
+  if (S.singCool > 0) S.singCool--;
+  if (S.singT > 0) S.singT--;
+  const n = S.dryads.length;
+  if (s.act === 'sing') {
+    S.summon = Math.min(1, S.summon + 1 / (60 * 30));
+    S.dryads.forEach((d, i) => { if (S.summon >= (i + 1) / n - 0.0001 && d.e < 1) { if (d.e === 0) { sound.stoneGrind(); S.shake = Math.max(S.shake, d.gold ? 7 : 3); } d.e = Math.min(1, d.e + 1 / (d.gold ? 120 : 80)); } });
+    const gold = S.dryads[n - 1];
+    if (gold.e >= 1 && ++S.goldDone > 50) { forNext(); return; }
+  }
+  if (s.act === 'gather') S.gather = forEase(S.t / 160);
+  if (s.act === 'grow') {
+    S.raise = Math.min(1, S.raise + 1 / 40);
+    S.grow = forEase((S.t - 40) / 260);
+    S.lightK = Math.min(1, S.t / 60) * (1 - Math.max(0, (S.t - 280) / 50));
+    if (S.t > 40 && S.t < 300) S.shake = Math.max(S.shake, 2 + 3 * Math.sin(S.grow * Math.PI));
+    if (S.t % 45 === 0 && S.t > 40 && S.t < 300) sound.collapseBoom();
+    if (S.t > 40 && S.t % 3 === 0) particles.push({ x: g.x + (Math.random() - 0.5) * 220, y: gY * (0.2 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 1.5, vy: -0.4 - Math.random(), size: 2 + Math.random() * 3, life: 50, color: Math.random() < 0.5 ? '#ffe36e' : '#b8ff8a' });
+  } else if (S.raise > 0 && s.act !== 'grow') S.raise = Math.max(0, S.raise - 1 / 40);
+  S.dryads.forEach(d => { d.ph += 0.03; });
+  if (s.act === 'toLevel') {
+    S.fade = Math.min(1, S.t / 70);
+    if (S.t >= s.frames) { startForestLevel(1, false); return 'done'; }
+  }
+  return null;
+}
+function forSing() {
+  const S = forest.scene;
+  if (!forCanSing() || S.singCool > 0) return;
+  S.singCool = 14; S.singT = 30;
+  S.summon = Math.min(1, S.summon + 0.075);
+  playSingChime();
+  const r = addScore(FOR_PTS.sing);
+  floatingTexts.push({ x: dragon.x - 10, y: dragon.y - 50, text: '♪ +' + r.totalPts, color: '#bfe6ff', alpha: 1.0, vy: -1.0 });
+  dragon.wingState = 1;
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + (i - 3.5) * 0.3, sp = 1.0 + Math.random() * 1.1;
+    S.notes.push({ x: dragon.x + 14, y: dragon.y - 26, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 90,
+      glyph: i % 4 === 2 ? '♥' : ['♪', '♫', '♩'][i % 3], color: i % 4 === 2 ? '#ff8ab0' : ['#ffffff', '#fff3a0', '#c8ffb0'][i % 3] });
+  }
+}
+
+// ---- the owlbear (forest 2) ----
+function forOwlGeom() {
+  const F = forest, gY = forFloorY(), tx = F.owlSite.wx - F.scroll, tw = 100;
+  const by = gY * 0.34, bx1 = tx - tw / 2 + 6, bx0 = bx1 - 175;
+  return { tx: tx, tw: tw, by: by, bt: 11, bx0: bx0, bx1: bx1, perchX: bx0 + 60, perchY: by - 11 - dragon.size / 2 + 8, owlX: tx - tw / 2 - 58, gY: gY };
+}
+function forUpdateOwlSite() {
+  const F = forest;
+  if (F.lvl !== 2 || F.owlFreed) return;
+  if (!F.owlSite && F.time >= F.nextOwlAt) {
+    const wx = F.scroll + width + 400;
+    F.owlSite = { wx: wx, said: false };
+    forClearZone(wx - 420, wx + 330);
+  }
+  if (!F.owlSite) return;
+  const g = forOwlGeom(), half = dragon.size / 2 - 8;
+  if (!F.owlSite.said && g.tx < width + 40) { F.owlSite.said = true; showKhaleesiBanner(FOR_LINES.owlSee, 300); sound.magicShimmer(1.0, 0.25); }
+  const onBranch = dragon.x + half > g.bx0 && dragon.x - half < g.bx1 && dragon.y + half > g.by - g.bt - 6 && dragon.y - half < g.by + g.bt;
+  const onTrunk = dragon.x + half > g.tx - g.tw / 2 && dragon.x - half < g.tx + g.tw / 2;
+  if (onBranch || onTrunk) { startOwlScene(); return; }
+  if (g.tx + g.tw / 2 < dragon.x - 60) {
+    F.owlSite = null;
+    F.nextOwlAt = F.time + 5;
+    showKhaleesiBanner(FOR_LINES.owlMissed, 240);
+  }
+}
+function startOwlScene() {
+  const F = forest, g = forOwlGeom();
+  state = 'FOREST';
+  isHoldingAction = false; holdTimer = 0;
+  flames = []; F.thorns = []; F.spores = [];
+  invulnerableTimer = 0;
+  khaleesiBannerTimer = 0;
+  sound.score();
+  const r = addScore(FOR_PTS.land);
+  floatingTexts.push({ x: Math.max(6, g.bx0), y: g.by - 60, text: 'LANDED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.8 });
+  // five blighted vines hold it to the trunk: where each meets the owlbear (offsets from its feet) and the trunk
+  const vines = [[-34, -50, 0.30], [-6, -66, 0.42], [20, -44, 0.55], [-20, -18, 0.75], [14, -10, 0.88]].map(v => ({ ox: v[0], oy: v[1], ty: v[2], cut: false, slack: 0 }));
+  F.scene = forNewScene('owl', [
+    { act: 'land', frames: 80 },
+    { say: 'SARAI', text: FOR_LINES.owl1 },
+    { act: 'bite' },
+    { act: 'free', frames: 180, noSkip: true },
+    { say: 'SARAI', text: FOR_LINES.owl2 },
+    { act: 'resume', frames: 50, noSkip: true }
+  ], { vines: vines, bitten: 0, biteT: 0, allCut: 0, rise: 0, roar: 0 });
+}
+function forOwlVineMid(g, v) {   // the middle of a vine (screen), where he bites it
+  const ax = g.owlX + v.ox, ay = g.gY + v.oy;
+  const bx = g.tx - g.tw / 2 + 4, by = g.gY - g.gY * 0.42 * v.ty * 0.6 - 10;
+  return { x: (ax + bx) / 2, y: (ay + by) / 2, ax: ax, ay: ay, bx: bx, by: by };
+}
+function updateOwlScene(S, s) {
+  const F = forest, gY = forFloorY();
+  S.glide = Math.min(1, S.glide + 1 / 70);
+  F.scroll = S.scroll0 + (F.owlSite.wx - 0.74 * width - S.scroll0) * forEase(S.glide);
+  const g = forOwlGeom();
+  dragon.velocity = 0;
+  if (S.biteT > 0) S.biteT--;
+  S.vines.forEach(v => { if (v.cut) v.slack = Math.min(1, v.slack + 0.04); });
+  if (s.act === 'land' || s.say && s.text === FOR_LINES.owl1) {
+    dragon.x += (g.perchX - dragon.x) * 0.1; dragon.y += (g.perchY - dragon.y) * 0.1;
+    if (S.clock % 40 === 0) dragon.wingState = 0.5;
+  } else if (s.act === 'bite') {
+    // he hovers by the next vine; each bite lunges at it
+    const v = S.vines[Math.min(S.bitten, S.vines.length - 1)], m = forOwlVineMid(g, v);
+    const lunge = S.biteT > 0 ? Math.sin((16 - S.biteT) / 16 * Math.PI) : 0;
+    const hx = m.x - 38 + lunge * 24, hy = Math.min(gY - dragon.size / 2 - 4, m.y - 8);
+    dragon.x += (hx - dragon.x) * 0.14; dragon.y += (hy - dragon.y) * 0.14;
+    if (S.clock % 14 === 0) { dragon.wingState = 1; sound.flap(); }
+    if (S.biteT === 8 && S.bitten < S.vines.length) {
+      const cv = S.vines[S.bitten];
+      cv.cut = true; S.bitten++;
+      sound.vineSnap();
+      const r = addScore(FOR_PTS.vine);
+      floatingTexts.push({ x: Math.max(6, m.x - 30), y: m.y - 30, text: 'SNAP! +' + r.totalPts, color: '#c8ff8a', alpha: 1.0, vy: -1.0 });
+      for (let i = 0; i < 12; i++) particles.push({ x: m.x, y: m.y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.6) * 4, size: 2 + Math.random() * 3, life: 26, color: i % 2 ? '#3a2440' : '#7fae4a', gravity: 0.2 });
+      S.owlTwitch = 20;
+    }
+    if (S.owlTwitch > 0) S.owlTwitch--;
+    if (S.bitten >= S.vines.length && S.biteT === 0 && ++S.allCut > 30) forNext();
+  } else if (s.act === 'free') {
+    S.rise = Math.min(1, S.t / 60);
+    if (S.t === 70) { sound.owlbearRoar(); S.shake = 12; S.roar = 60; }
+    if (S.roar > 0) S.roar--;
+    dragon.x += (g.perchX - 20 - dragon.x) * 0.05; dragon.y += (gY * 0.3 - dragon.y) * 0.05;
+    if (S.clock % 16 === 0) { dragon.wingState = 1; sound.flap(); }
+  } else {
+    dragon.x += (dragon.baseX + 30 - dragon.x) * 0.05; dragon.y += (height * 0.36 - dragon.y) * 0.05;
+    if (S.clock % 16 === 0) { dragon.wingState = 1; sound.flap(); }
+    if (s.act === 'resume' && S.t >= s.frames) {
+      F.owlFreed = true;
+      F.owl = forNewOwl(g.owlX, gY);
+      F.owl.state = 'run';
+      F.scene = null;
+      state = 'PLAYING';
+      invulnerableTimer = 60;
+      forCheckpoint = { lvl: 2, time: F.time };
+      F.cpFlash = 150;
+      sound.magicShimmer(0.6, 0.2);
+      return 'done';
+    }
+  }
+  return null;
+}
+function forBite() {
+  const S = forest.scene;
+  if (!forCanBite() || S.biteT > 0) return;
+  S.biteT = 16;
+  sound.whoosh();
+  dragon.wingState = 1;
+}
+function forNewOwl(x, y) { return { x: x, y: y, vx: 0, vy: 0, state: 'run', face: 1, t: 0, target: null, limb: null, lu: 0, ride: 0, cool: 30, roar: 0, run: 0 }; }
+// the owlbear hunts on his own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
+function forUpdateOwl(speed) {
+  const O = forest.owl, F = forest, gY = forFloorY(), g = 0.32;
+  O.t++;
+  if (O.cool > 0) O.cool--;
+  if (O.roar > 0) O.roar--;
+  if (O.state === 'run') {
+    O.y = gY;
+    if (O.cool <= 0 && O.t % 6 === 0) {
+      let best = null, bd = 1e9;
+      F.creatures.forEach(c => {
+        if (c.dead || c.state !== 'limb' || c.x < 30 || c.x > width - 30 || c.y < 60) return;
+        const d = Math.abs(c.x - O.x) + Math.max(0, gY - c.y) * 0.3;
+        if (d < bd) { bd = d; best = c; }
+      });
+      if (best && bd < width * 0.9) {
+        const T = Math.max(30, Math.min(56, Math.hypot(best.x - O.x, best.y - O.y) / 9));
+        const tx = best.x - speed * T, ty = best.y + 30;
+        O.vx = (tx - O.x) / T;
+        O.vy = (ty - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.target = best; O.face = O.vx >= 0 ? 1 : -1;
+        return;
+      }
+    }
+    const home = width * (0.48 + 0.22 * Math.sin(O.t * 0.008));
+    O.vx = Math.max(-3, Math.min(3, (home - O.x) * 0.04));
+    O.x += O.vx;
+    O.run += 0.18 + Math.abs(O.vx) * 0.05;
+    O.face = O.vx < -0.4 ? -1 : 1;
+  } else if (O.state === 'leap') {
+    O.x += O.vx; O.y += O.vy; O.vy += g;
+    const T = O.target;
+    if (T && !T.dead && Math.hypot(T.x - O.x, T.y - (O.y - 30)) < 46) {
+      forKillCreature(T, false, true);
+      O.roar = 24; O.cool = 50;
+      if (Math.random() < 0.4) sound.owlbearRoar(0.5);
+      if (T.limb && !T.limb.gone) { O.state = 'ride'; O.limb = T.limb; O.lu = T.u; O.ride = 45; }
+      else { O.state = 'fall'; O.vy = 0; }
+      O.target = null;
+    } else if (O.vy > 0 && O.y >= gY) { O.y = gY; O.state = 'run'; O.target = null; O.cool = 20; }
+  } else if (O.state === 'ride') {
+    const L = O.limb;
+    if (!L || L.gone || --O.ride <= 0) { O.state = 'fall'; O.vy = -2; O.vx = 1; }
+    else { const p = forLimbAt(L, O.lu); O.x = p.x - F.scroll + p.nx * p.r * 0.4; O.y = p.y + p.ny * p.r * 0.4 + (L.kind === 'hang' ? 60 : 0); if (O.x < 20) { O.state = 'fall'; O.vy = 0; O.vx = 2; } }
+  } else if (O.state === 'fall') {
+    O.x += O.vx; O.vx *= 0.97; O.y += O.vy; O.vy += g;
+    if (O.y >= gY) { O.y = gY; O.state = 'run'; O.cool = 24; }
+  }
+  O.x = Math.max(-20, Math.min(width + 30, O.x));
+}
+
+// ---- debug (Shift+digits, input.js) ----
+function forDebugKey(code) {
+  if (code === 'Digit0') { startColossus(false); colossus.hp = 0; colBeginEnd(); return; }   // the colossus falls, the sword
+  if (code === 'Digit1') { startForestCarry(); return; }                                       // the carry flight
+  if (code === 'Digit2') { startForestCarry(); forest.time = FOR_CARRY_LEN - 3; return; }       // just before the stump
+  if (code === 'Digit3') { startForestLevel(1, false); return; }
+  if (code === 'Digit4') { startForestLevel(2, false); return; }
+  if (code === 'Digit5') { startForestLevel(2, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // just before the owlbear
+  if (code === 'Digit6') { startDryadBoss(true, false); return; }                              // the blighted dryad
+  if (code === 'Digit7') { startForestLevel(2, false); forest.time = FOR_LEN[2] - 3; forest.said.start = true; return; }   // the end of forest 2
+}
+</script>
+<script>
+// render-forest.js — drawing for forest.js: the forest in cached parallax layers (forLayers(): misty far trunks,
+// great redwood, oak and maple trunks, the canopy, the forest floor; palettes FOR_PAL by level), shafts of light,
+// the limbs (forDrawLimb(): bark, twigs and leaves, the blight's black rot with thorns and glowing pustules, fire
+// and char), the blight creatures (thornling, brute, rotten bloom), thorns and spores, hearts, the owlbear
+// (drawOwlbear(): bound, rising, roaring, running, leaping, clinging), the grove (the trees the dryads step out
+// of, the branch, the stump, the sword, the tree Goldleaf grows), the dryads (drawDryad(), Goldleaf a white aspen
+// crowned with yellow leaves) and the painted portraits for the new speakers GOLD, BDRY and DRYAD.
+// Classic script: shares global scope with the other src/js/*.js files.
+
+SPEAKERS.GOLD = { name: 'KING GOLDLEAF', border: '#c9a227', frame: '#ffe36e', label: '#7a6510', portrait: () => forPortrait('GOLD') };
+SPEAKERS.BDRY = { name: 'THE BLIGHTED DRYAD', border: '#6a3a7a', frame: '#c8ff6a', label: '#4a1a5a', portrait: () => forPortrait('BDRY') };
+SPEAKERS.DRYAD = { name: 'DRYAD OF THE GROVE', border: '#4a9a5a', frame: '#b8ffb0', label: '#2a6a3a', portrait: () => forPortrait('DRYAD') };
+
+const FOR_PAL = {
+  L0: { sky: ['#f6dca0', '#a9c98c', '#3d5d3a'], far: '#86a383', mid: ['#6a4630', '#544438', '#7a4a32'], canopy: ['#2f5a2a', '#3f7a35', '#5a9a3f', '#1c3a1c'],
+    floor: '#2a331a', moss: '#5a8a34', shaft: '255,236,170', mist: '236,240,200', blight: 0 },
+  L1: { sky: ['#d8ecc4', '#88b78a', '#2f4f36'], far: '#7aa088', mid: ['#5e4434', '#4e4238', '#74442e'], canopy: ['#2a552a', '#3a7034', '#58963e', '#1a361c'],
+    floor: '#26301a', moss: '#4f8030', shaft: '255,250,210', mist: '220,240,220', blight: 0.15 },
+  L2: { sky: ['#a9b8a0', '#5d726c', '#2a2a3a'], far: '#5f716c', mid: ['#4a3a34', '#3e3634', '#5a3a2e'], canopy: ['#24402a', '#2f5530', '#4a6a34', '#16281a'],
+    floor: '#1f2418', moss: '#3e5a28', shaft: '220,255,190', mist: '190,200,210', blight: 0.6 },
+  boss: { sky: ['#78708a', '#3f3a52', '#1c1826'], far: '#4c465c', mid: ['#3a2e34', '#30282e', '#44302a'], canopy: ['#20302a', '#2a3a2c', '#3a4a2e', '#120e16'],
+    floor: '#18161a', moss: '#2e3a22', shaft: '200,255,150', mist: '170,160,190', blight: 1 }
+};
+const FOR_TREE = {
+  oak: { bark: '#5e4632', dark: '#3a2a1e', light: '#80664a', leaves: ['#3f7a35', '#5a9a3f', '#2f5f2a'] },
+  maple: { bark: '#6e6258', dark: '#463c34', light: '#958a7e', leaves: ['#c8451f', '#e07a2a', '#a8301a'] },
+  redwood: { bark: '#7a3e26', dark: '#4a2416', light: '#9e5c3c', leaves: ['#2a5a32', '#3a7040', '#1f4428'], needle: true }
+};
+
+function forRand(seed, k) { return hash2(seed, k); }
+
+// ---- the cached layers ----
+let forLayerCache = null;
+function forLayers(key) {
+  const gY = forFloorY(), W = width, H = height;
+  const TW = Math.ceil(Math.max(W, 360) * 1.6);
+  const id = key + ':' + W + 'x' + H;
+  if (forLayerCache && forLayerCache.id === id) return forLayerCache;
+  const P = FOR_PAL[key];
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const wrap = (fn, x, w) => { fn(x); if (x + w > TW) fn(x - TW); if (x < 0) fn(x + TW); };
+  const seedBase = key.length * 97 + key.charCodeAt(key.length - 1);
+
+  // far: misty trunks fading into the haze, and a dim canopy
+  const far = mk(TW, gY);
+  let g = far.getContext('2d');
+  for (let i = 0; i < 11; i++) {
+    const w = 22 + forRand(seedBase + i, 1) * 40, x = forRand(seedBase + i, 2) * TW;
+    const a = 0.35 + forRand(seedBase + i, 3) * 0.35;
+    wrap(xx => {
+      g.globalAlpha = a;
+      g.fillStyle = P.far;
+      g.fillRect(xx, 0, w, gY);
+      g.beginPath(); g.moveTo(xx - w * 0.5, gY); g.quadraticCurveTo(xx, gY - w * 0.6, xx + w * 0.1, gY - w * 1.4); g.lineTo(xx + w * 0.9, gY - w * 1.4); g.quadraticCurveTo(xx + w, gY - w * 0.6, xx + w * 1.5, gY); g.fill();
+      g.globalAlpha = a * 0.35; g.fillStyle = '#ffffff';
+      g.fillRect(xx + w * 0.15, 0, w * 0.12, gY);
+      g.globalAlpha = 1;
+    }, x - w, w * 2.5);
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = forRand(seedBase + i, 5) * TW, y = forRand(seedBase + i, 6) * 70 - 10, r = 30 + forRand(seedBase + i, 7) * 40;
+    wrap(xx => { g.globalAlpha = 0.35; g.fillStyle = P.far; g.beginPath(); g.arc(xx, y, r, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }, x - r, r * 2);
+  }
+
+  // mid: the great trunks, taller than the screen
+  const mid = mk(TW, gY + 30);
+  g = mid.getContext('2d');
+  const nT = Math.max(3, Math.round(TW / 260));
+  for (let i = 0; i < nT; i++) {
+    const sd = seedBase * 13 + i * 7;
+    const w = 70 + forRand(sd, 1) * 70, x = (i + 0.2 + forRand(sd, 2) * 0.6) * TW / nT - w / 2;
+    const col = P.mid[i % P.mid.length];
+    wrap(xx => forPaintTrunk(g, xx, w, gY, col, sd, P), x - w, w * 3);
+  }
+
+  // canopy: a band of leaves along the top with moss and vines hanging from it
+  const ch = Math.max(84, H * 0.12);
+  const can = mk(TW, Math.ceil(ch + 90));
+  g = can.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = forRand(seedBase + i, 31) * TW, len = 30 + forRand(seedBase + i, 32) * 80;
+    wrap(xx => {
+      g.strokeStyle = P.blight > 0.5 && i % 3 === 0 ? '#3a2440' : P.moss; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(xx, ch * 0.5); g.quadraticCurveTo(xx + 6, ch * 0.5 + len * 0.5, xx - 2, ch * 0.5 + len); g.stroke();
+      g.fillStyle = P.canopy[1]; g.beginPath(); g.arc(xx - 2, ch * 0.5 + len, 3, 0, Math.PI * 2); g.fill();
+    }, x - 10, 20);
+  }
+  for (let layer = 0; layer < 3; layer++) {
+    for (let i = 0; i < 70; i++) {
+      const sd = seedBase * 3 + layer * 101 + i;
+      const x = forRand(sd, 11) * TW, y = ch * (0.15 + layer * 0.28) + (forRand(sd, 12) - 0.5) * ch * 0.4, r = 18 + forRand(sd, 13) * 26 - layer * 3;
+      const dead = P.blight > 0 && forRand(sd, 14) < P.blight * 0.25;
+      wrap(xx => {
+        g.fillStyle = dead ? (layer === 2 ? '#3a2a22' : '#2a2026') : P.canopy[layer === 2 ? 3 : layer];
+        g.beginPath(); g.arc(xx, y, r, 0, Math.PI * 2); g.fill();
+        if (layer < 2) { g.fillStyle = dead ? '#4a3a2a' : P.canopy[2]; g.beginPath(); g.arc(xx - r * 0.25, y - r * 0.3, r * 0.45, 0, Math.PI * 2); g.fill(); }
+      }, x - r, r * 2);
+    }
+  }
+  g.fillStyle = P.canopy[3]; g.fillRect(0, 0, TW, ch * 0.18);
+
+  // the forest floor: moss, roots, ferns, mushrooms and fallen leaves (it starts a little above the floor line)
+  const fl = mk(TW, groundHeight + 60);
+  g = fl.getContext('2d');
+  const top = 40;
+  g.fillStyle = P.floor; g.fillRect(0, top, TW, groundHeight + 20);
+  g.fillStyle = P.moss;
+  g.beginPath(); g.moveTo(0, top + 6);
+  for (let x = 0; x <= TW; x += 12) g.lineTo(x, top + 2 + Math.sin(x * 0.07) * 3 + forRand(seedBase, x) * 4);
+  g.lineTo(TW, top + 16); g.lineTo(0, top + 16); g.closePath(); g.fill();
+  for (let i = 0; i < 60; i++) {
+    const x = forRand(seedBase + i, 41) * TW, y = top + 14 + forRand(seedBase + i, 42) * 30;
+    g.fillStyle = ['#6a4a2a', '#8a5a2a', '#a8742e', '#4a5a28'][i % 4]; g.globalAlpha = 0.7;
+    g.beginPath(); g.ellipse(x, y, 3, 1.6, forRand(seedBase + i, 43) * 3, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+  }
+  for (let i = 0; i < Math.round(TW / 70); i++) {
+    const x = forRand(seedBase + i, 51) * TW, k = forRand(seedBase + i, 52);
+    wrap(xx => {
+      if (k < 0.55) {   // a fern
+        const h = 18 + k * 30;
+        g.strokeStyle = P.blight > 0.5 && i % 4 === 0 ? '#4a3a2a' : P.moss; g.lineWidth = 1.6;
+        for (let f = -3; f <= 3; f++) { g.beginPath(); g.moveTo(xx, top + 10); g.quadraticCurveTo(xx + f * 5, top + 2 - h * 0.6, xx + f * 9, top + 6 - h * (1 - Math.abs(f) * 0.12)); g.stroke(); }
+      } else if (k < 0.75) {   // mushrooms
+        for (let m = 0; m < 3; m++) {
+          const mx = xx + m * 7, mh = 6 + m * 3;
+          g.fillStyle = '#e8dcc0'; g.fillRect(mx - 1, top + 10 - mh, 2.5, mh);
+          g.fillStyle = P.blight > 0.5 ? '#9a6aa8' : (m === 1 ? '#c0392b' : '#b8864a'); g.beginPath(); g.ellipse(mx, top + 10 - mh, 5, 3, 0, Math.PI, 0); g.fill();
+        }
+      } else {   // a root arching out of the soil
+        g.strokeStyle = '#3a2a1e'; g.lineWidth = 6;
+        g.beginPath(); g.moveTo(xx - 30, top + 20); g.quadraticCurveTo(xx, top - 2, xx + 34, top + 18); g.stroke();
+        g.strokeStyle = '#5e4632'; g.lineWidth = 2; g.beginPath(); g.moveTo(xx - 26, top + 16); g.quadraticCurveTo(xx, top, xx + 28, top + 14); g.stroke();
+      }
+      if (P.blight > 0.4 && i % 3 === 1) {   // blight seeping through the soil
+        g.fillStyle = 'rgba(42,18,48,0.85)'; g.beginPath(); g.ellipse(xx + 20, top + 14, 22, 5, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(200,255,106,0.6)'; g.beginPath(); g.arc(xx + 14, top + 12, 1.6, 0, Math.PI * 2); g.arc(xx + 28, top + 15, 1.2, 0, Math.PI * 2); g.fill();
+      }
+    }, x - 40, 80);
+  }
+  forLayerCache = { id: id, TW: TW, far: far, mid: mid, can: can, canH: ch, floor: fl, floorTop: top };
+  return forLayerCache;
+}
+function forPaintTrunk(g, x, w, gY, col, sd, P) {
+  const gr = g.createLinearGradient(x, 0, x + w, 0);
+  gr.addColorStop(0, lerpColor(col, '#ffffff', 0.12)); gr.addColorStop(0.35, col); gr.addColorStop(1, lerpColor(col, '#000000', 0.45));
+  g.fillStyle = gr;
+  g.fillRect(x, 0, w, gY);
+  // buttress roots flaring into the floor
+  g.beginPath(); g.moveTo(x - w * 0.45, gY + 30); g.quadraticCurveTo(x, gY - 10, x + w * 0.05, gY - w * 0.9); g.lineTo(x + w * 0.95, gY - w * 0.9);
+  g.quadraticCurveTo(x + w, gY - 10, x + w * 1.45, gY + 30); g.closePath(); g.fill();
+  // bark grooves
+  g.strokeStyle = lerpColor(col, '#000000', 0.4); g.lineWidth = 1.4;
+  for (let k = 0; k < 7; k++) {
+    const gx = x + w * (0.1 + k * 0.13);
+    g.beginPath(); g.moveTo(gx, 0);
+    for (let y = 0; y < gY; y += 40) g.lineTo(gx + Math.sin((y + sd * 13) * 0.03 + k) * 3, y);
+    g.stroke();
+  }
+  // moss low on the trunk, a knot or two, a broken branch stub
+  g.fillStyle = P.moss; g.globalAlpha = 0.7;
+  for (let k = 0; k < 9; k++) { g.beginPath(); g.arc(x + forRand(sd, 70 + k) * w * 0.6, gY - forRand(sd, 80 + k) * gY * 0.35, 6 + forRand(sd, 90 + k) * 10, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
+  const ky = gY * (0.3 + forRand(sd, 3) * 0.3);
+  g.fillStyle = lerpColor(col, '#000000', 0.5); g.beginPath(); g.ellipse(x + w * 0.5, ky, w * 0.09, w * 0.13, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = lerpColor(col, '#ffffff', 0.15); g.lineWidth = 2; g.beginPath(); g.ellipse(x + w * 0.5, ky, w * 0.13, w * 0.18, 0, 0, Math.PI * 2); g.stroke();
+  if (P.blight > 0.5 && forRand(sd, 4) < 0.7) {   // black veins of blight climbing the trunk
+    g.strokeStyle = 'rgba(40,16,48,0.85)'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x + w * 0.3, gY);
+    for (let y = gY; y > gY * 0.45; y -= 24) g.lineTo(x + w * (0.3 + Math.sin(y * 0.05 + sd) * 0.15), y);
+    g.stroke();
+    g.fillStyle = 'rgba(200,255,106,0.7)';
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + w * (0.25 + forRand(sd, 100 + k) * 0.3), gY - forRand(sd, 110 + k) * gY * 0.5, 2, 0, Math.PI * 2); g.fill(); }
+  }
+}
+function forTile(img, off, y) {
+  const TW = img.width, x = -(((off % TW) + TW) % TW);
+  ctx.drawImage(img, x, y);
+  if (x + TW < width) ctx.drawImage(img, x + TW, y);
+}
+function forDrawBackdrop(F, key) {
+  const P = FOR_PAL[key], L = forLayers(key), gY = forFloorY(), W = width;
+  const sky = ctx.createLinearGradient(0, 0, 0, gY);
+  sky.addColorStop(0, P.sky[0]); sky.addColorStop(0.55, P.sky[1]); sky.addColorStop(1, P.sky[2]);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY + 4);
+  forTile(L.far, F.scroll * 0.22, 0);
+  const haze = ctx.createLinearGradient(0, gY * 0.4, 0, gY);
+  haze.addColorStop(0, 'rgba(' + P.mist + ',0)'); haze.addColorStop(1, 'rgba(' + P.mist + ',0.35)');
+  ctx.fillStyle = haze; ctx.fillRect(0, gY * 0.4, W, gY * 0.6);
+  forTile(L.mid, F.scroll * 0.5, 0);
+  // shafts of light slanting down through the canopy
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    const x = ((i * 0.37 + 0.15) * (W + 300) - F.scroll * 0.3 + i * 911) % (W + 300) - 150;
+    const x0 = (x + W + 300) % (W + 300) - 150;
+    const a = 0.06 + 0.03 * Math.sin(F.t * 0.01 + i * 2);
+    const gr = ctx.createLinearGradient(x0, 0, x0 + 120, gY);
+    gr.addColorStop(0, 'rgba(' + P.shaft + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + P.shaft + ',0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + 60, 0); ctx.lineTo(x0 + 240, gY); ctx.lineTo(x0 + 120, gY); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function forDrawCanopy(F, key) { const L = forLayers(key); forTile(L.can, F.scroll * 0.85, -L.canH * 0.1); }
+function forDrawFloor(F, key) {
+  const L = forLayers(key), gY = forFloorY();
+  forTile(L.floor, F.scroll, gY - L.floorTop);
+  const P = FOR_PAL[key];
+  const mist = ctx.createLinearGradient(0, gY - 50, 0, gY);
+  mist.addColorStop(0, 'rgba(' + P.mist + ',0)'); mist.addColorStop(1, 'rgba(' + P.mist + ',0.18)');
+  ctx.fillStyle = mist; ctx.fillRect(0, gY - 50, width, 50);
+}
+
+// ---- limbs ----
+function forLeafClump(x, y, size, cols, seed, dead, needle) {
+  if (needle && !dead) {
+    ctx.strokeStyle = cols[2]; ctx.lineWidth = 2;
+    for (let k = 0; k < 12; k++) {
+      const a = forRand(seed, k) * Math.PI * 2, l = size * (0.6 + forRand(seed, k + 20) * 0.5);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke();
+    }
+    ctx.strokeStyle = cols[1]; ctx.lineWidth = 1.4;
+    for (let k = 0; k < 10; k++) {
+      const a = forRand(seed, k + 40) * Math.PI * 2, l = size * (0.4 + forRand(seed, k + 60) * 0.5);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke();
+    }
+    return;
+  }
+  const n = dead ? 3 : 7;
+  for (let k = 0; k < n; k++) {
+    const ox = (forRand(seed, k) - 0.5) * size * 1.2, oy = (forRand(seed, k + 10) - 0.5) * size;
+    const r = size * (0.32 + forRand(seed, k + 20) * 0.25);
+    ctx.fillStyle = dead ? ['#4a3426', '#2a1e22', '#5a3a1e'][k % 3] : cols[k % 3];
+    ctx.beginPath(); ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2); ctx.fill();
+  }
+  if (!dead) { ctx.fillStyle = 'rgba(255,255,220,0.18)'; ctx.beginPath(); ctx.arc(x - size * 0.2, y - size * 0.25, size * 0.25, 0, Math.PI * 2); ctx.fill(); }
+}
+function forDrawLimb(L, F) {
+  if (L.gone) return;
+  const s = F.scroll;
+  if (L.maxX - s < -20 || L.minX - s > width + 20) return;
+  const T = FOR_TREE[L.tree], n = L.pts.length;
+  const left = [], right = [];
+  for (let i = 0; i < n; i++) {
+    const a = L.pts[Math.max(0, i - 1)], b = L.pts[Math.min(n - 1, i + 1)];
+    let tx = b.x - a.x, ty = b.y - a.y; const d = Math.hypot(tx, ty) || 1; tx /= d; ty /= d;
+    const r = L.r0 + (L.r1 - L.r0) * (L.cum[i] / L.len), p = L.pts[i];
+    left.push({ x: p.x - s - ty * r, y: p.y + tx * r }); right.push({ x: p.x - s + ty * r, y: p.y - tx * r });
+  }
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < n; i++) ctx.lineTo(left[i].x, left[i].y);
+    const tp = L.pts[n - 1];
+    ctx.quadraticCurveTo(tp.x - s + (tp.x - L.pts[n - 2].x) * 0.3, tp.y + (tp.y - L.pts[n - 2].y) * 0.3, right[n - 1].x, right[n - 1].y);
+    for (let i = n - 2; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+    ctx.closePath();
+  };
+  const charK = L.lit ? Math.min(1, L.burn * 1.4) : 0;
+  // twigs first, so the limb covers their bases
+  const rotFrom = 1 - L.rot;
+  L.twigs.forEach((tw, k) => {
+    const p = forLimbAt(L, tw.u), ang = Math.atan2(p.ty, p.tx) + tw.side * (0.9 + tw.bend);
+    const ex = p.x - s + Math.cos(ang) * tw.len, ey = p.y + Math.sin(ang) * tw.len;
+    ctx.strokeStyle = charK > 0.5 ? '#1a1210' : T.dark; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(p.x - s, p.y); ctx.quadraticCurveTo((p.x - s + ex) / 2 + tw.bend * 8, (p.y + ey) / 2 - 4, ex, ey); ctx.stroke();
+    if (charK < 0.6) forLeafClump(ex, ey, 16, T.leaves, L.seed + k * 7, tw.u >= rotFrom, T.needle);
+  });
+  // the limb
+  path();
+  const mid = L.pts[Math.floor(n / 2)];
+  const gr = ctx.createLinearGradient(mid.x - s - 20, mid.y - 20, mid.x - s + 20, mid.y + 20);
+  gr.addColorStop(0, T.light); gr.addColorStop(0.5, T.bark); gr.addColorStop(1, T.dark);
+  ctx.fillStyle = gr; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = T.dark; ctx.stroke();
+  // grain running along it
+  ctx.save(); path(); ctx.clip();
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1.2;
+  [-0.45, 0, 0.4].forEach(o => {
+    ctx.beginPath();
+    for (let u = 0; u <= 1.001; u += 0.1) { const p = forLimbAt(L, u); const x = p.x - s + p.nx * p.r * o, y = p.y + p.ny * p.r * o; if (u === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke();
+  });
+  // the blight: black rot from the tip back, with thorns and glowing pustules
+  if (L.rot > 0.01) {
+    ctx.fillStyle = 'rgba(36,18,42,0.94)';
+    ctx.beginPath();
+    const u0 = Math.max(0, rotFrom);
+    for (let u = u0; u <= 1.001; u += 0.04) { const p = forLimbAt(L, u), j = 1.15 + forRand(L.seed, Math.floor(u * 50)) * 0.2; ctx.lineTo(p.x - s + p.nx * p.r * j, p.y + p.ny * p.r * j); }
+    for (let u = 1; u >= u0 - 0.001; u -= 0.04) { const p = forLimbAt(L, u), j = 1.15 + forRand(L.seed, Math.floor(u * 50) + 9) * 0.2; ctx.lineTo(p.x - s - p.nx * p.r * j, p.y - p.ny * p.r * j); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,60,140,0.7)'; ctx.lineWidth = 1.2;
+    for (let u = u0 + 0.03; u < 1; u += 0.09) { const p = forLimbAt(L, u); ctx.beginPath(); ctx.moveTo(p.x - s - p.nx * p.r * 0.6, p.y - p.ny * p.r * 0.6); ctx.lineTo(p.x - s + p.tx * 8 + p.nx * p.r * 0.5, p.y + p.ty * 8 + p.ny * p.r * 0.5); ctx.stroke(); }
+  }
+  if (charK > 0) { ctx.fillStyle = 'rgba(18,10,8,' + charK * 0.85 + ')'; ctx.fillRect(L.minX - s - 40, -60, L.maxX - L.minX + 80, height + 120); }
+  ctx.restore();
+  if (L.rot > 0.01) {
+    const u0 = Math.max(0, rotFrom);
+    ctx.fillStyle = '#1a0f1c';
+    for (let u = u0 + 0.02; u < 0.98; u += 0.05) {
+      const p = forLimbAt(L, u), side = Math.floor(u * 100) % 2 ? 1 : -1;
+      const bx = p.x - s + p.nx * p.r * side, by = p.y + p.ny * p.r * side;
+      ctx.beginPath(); ctx.moveTo(bx - p.tx * 3, by - p.ty * 3); ctx.lineTo(bx + p.nx * side * 8 + p.tx * 2, by + p.ny * side * 8 + p.ty * 2); ctx.lineTo(bx + p.tx * 3, by + p.ty * 3); ctx.fill();
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const pulse = 0.6 + 0.4 * Math.sin(F.t * 0.1 + L.seed);
+    for (let u = u0 + 0.05; u < 0.97; u += 0.13) {
+      const p = forLimbAt(L, u), o = (forRand(L.seed, Math.floor(u * 40)) - 0.5) * p.r;
+      const x = p.x - s + p.nx * o, y = p.y + p.ny * o;
+      const gg = ctx.createRadialGradient(x, y, 0, x, y, 7);
+      gg.addColorStop(0, 'rgba(216,255,106,' + 0.9 * pulse + ')'); gg.addColorStop(1, 'rgba(216,255,106,0)');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // the tip's leaves
+  if (charK < 0.6) {
+    const tp = forLimbAt(L, 1);
+    forLeafClump(tp.x - s + tp.tx * 6, tp.y + tp.ty * 6, 20, T.leaves, L.seed + 99, L.rot > 0.05, T.needle);
+  }
+  // fire along a burning limb
+  if (L.lit) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const k = 0.6 + 0.8 * Math.min(1, L.burn * 2);
+    for (let i = 0; i <= 8; i++) {
+      const p = forLimbAt(L, i / 8), fl = 0.75 + 0.35 * Math.sin(F.t * 0.4 + i * 1.7);
+      const r = p.r * 1.6 * k * fl + 6, x = p.x - s, y = p.y - r * 0.25;
+      const fg = ctx.createRadialGradient(x, y, 0, x, y, r);
+      fg.addColorStop(0, 'rgba(255,240,170,0.85)'); fg.addColorStop(0.4, 'rgba(255,140,40,0.6)'); fg.addColorStop(1, 'rgba(200,40,10,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// ---- blight creatures ----
+function forDrawCreature(c, F) {
+  if (c.dead || c.x < -40 || c.x > width + 40) return;
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  const ang = c.state === 'limb' ? c.ang : Math.max(-0.6, Math.min(0.6, c.vy * 0.06));
+  ctx.rotate(ang);
+  const front = c.state === 'limb' ? (Math.cos(c.ang) >= 0 ? -1 : 1) : (c.vx > 0.3 ? 1 : -1);
+  if (c.kind === 'bloom') forDrawBloom(c, F.t);
+  else forDrawThornBeast(c, F.t, front, c.kind === 'brute');
+  if (c.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,220,0.5)'; ctx.beginPath(); ctx.arc(0, -c.r * 0.4, c.r * 1.1, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+// a thornling, or a brute (bigger, horned, glowing cracks): local up is -y, front is the side it faces
+function forDrawThornBeast(c, t, front, brute) {
+  const r = c.r, air = c.state !== 'limb';
+  // legs
+  ctx.strokeStyle = '#1a0f1c'; ctx.lineWidth = brute ? 3.4 : 2;
+  for (let i = 0; i < 3; i++) {
+    [-1, 1].forEach(sd => {
+      const ph = Math.sin(c.t * 0.3 + i * 2 + (sd > 0 ? 1 : 0)) * (air ? 0 : 3);
+      const bx = sd * r * (0.2 + i * 0.25), kx = sd * r * (0.6 + i * 0.3), fx = sd * r * (0.8 + i * 0.35) + ph;
+      ctx.beginPath(); ctx.moveTo(bx, -r * 0.2); ctx.lineTo(kx, air ? -r * 0.1 : -r * 0.5); ctx.lineTo(fx, air ? r * 0.6 : r * 0.2); ctx.stroke();
+    });
+  }
+  // thorns bristling off its back
+  const sp = air ? 0.8 : 0.55;
+  ctx.fillStyle = '#140a16';
+  for (let i = 0; i < (brute ? 13 : 9); i++) {
+    const a = Math.PI + (i + 0.5) / (brute ? 13 : 9) * Math.PI;
+    const bx = Math.cos(a) * r * 0.9, by = -r * 0.35 + Math.sin(a) * r * 0.65;
+    const tx = Math.cos(a) * r * (0.9 + sp), ty = -r * 0.35 + Math.sin(a) * r * (0.65 + sp);
+    const px = -Math.sin(a) * r * 0.16, py = Math.cos(a) * r * 0.16;
+    ctx.beginPath(); ctx.moveTo(bx - px, by - py); ctx.lineTo(tx, ty); ctx.lineTo(bx + px, by + py); ctx.fill();
+  }
+  // body
+  ctx.fillStyle = brute ? '#2e1a26' : '#2b1a2e';
+  ctx.beginPath(); ctx.ellipse(0, -r * 0.35, r * (brute ? 1.1 : 0.95), r * (brute ? 0.82 : 0.7), 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#6a2a6a'; ctx.lineWidth = 1.5; ctx.stroke();
+  // glowing cracks
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(200,255,106,' + (0.35 + 0.25 * Math.sin(t * 0.15 + c.seed)) + ')'; ctx.lineWidth = brute ? 1.8 : 1;
+  ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.6); ctx.lineTo(-r * 0.1, -r * 0.3); ctx.lineTo(r * 0.3, -r * 0.55); ctx.moveTo(-r * 0.1, -r * 0.3); ctx.lineTo(0, -r * 0.05); ctx.stroke();
+  ctx.restore();
+  if (brute) {   // two curved thorn horns
+    ctx.fillStyle = '#1a0f1c';
+    [0, 1].forEach(k => {
+      const hx = front * r * (0.55 + k * 0.25);
+      ctx.beginPath(); ctx.moveTo(hx - 4, -r * 0.8); ctx.quadraticCurveTo(hx + front * 6, -r * 1.5, hx + front * 14, -r * 1.55); ctx.quadraticCurveTo(hx + front * 4, -r * 1.2, hx + 4, -r * 0.75); ctx.fill();
+    });
+  }
+  // eyes and a jagged mouth on its front
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = '#d8ff6a'; ctx.shadowColor = '#d8ff6a'; ctx.shadowBlur = 6;
+  const ex = front * r * 0.62;
+  ctx.beginPath(); ctx.arc(ex, -r * 0.48, r * 0.12, 0, Math.PI * 2); ctx.arc(ex - front * r * 0.3, -r * 0.58, r * 0.1, 0, Math.PI * 2); ctx.fill();
+  if (brute) { ctx.beginPath(); ctx.arc(ex - front * r * 0.15, -r * 0.78, r * 0.08, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  ctx.strokeStyle = '#d8ff6a'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(front * r * 0.85, -r * 0.2);
+  for (let k = 1; k <= 4; k++) ctx.lineTo(front * r * (0.85 - k * 0.1), -r * (k % 2 ? 0.12 : 0.24));
+  ctx.stroke();
+}
+function forDrawBloom(c, t) {
+  const r = c.r, o = c.open;
+  ctx.strokeStyle = '#2a3a1a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(4, -r * 0.5, 0, -r * 0.9); ctx.stroke();
+  ctx.translate(0, -r * 1.3);
+  if (o > 0.05) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, r * (0.6 + o * 0.9));
+    gg.addColorStop(0, 'rgba(230,255,120,' + 0.8 * o + ')'); gg.addColorStop(1, 'rgba(200,255,90,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i - 2) * (0.25 + o * 0.38);
+    ctx.save(); ctx.rotate(a + Math.PI / 2);
+    ctx.fillStyle = i % 2 ? '#3a1838' : '#2c1230';
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.55, r * 0.36, r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,190,80,0.7)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, -r * 0.05); ctx.lineTo(0, -r * 1.1); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = o > 0.3 ? '#e6ff8a' : '#5a3a50';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
+  // a drip of slime
+  const d = (c.t * 0.4) % 14;
+  ctx.fillStyle = 'rgba(200,255,106,0.7)'; ctx.beginPath(); ctx.arc(r * 0.2, r * 0.3 + d, 1.6, 0, Math.PI * 2); ctx.fill();
+}
+function forDrawShots(F) {
+  F.thorns.forEach(th => {
+    ctx.save(); ctx.translate(th.x, th.y); ctx.rotate(Math.atan2(th.vy, th.vx));
+    ctx.fillStyle = '#1e1218'; ctx.beginPath(); ctx.moveTo(-9, -2.4); ctx.lineTo(9, 0); ctx.lineTo(-9, 2.4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b8d86a'; ctx.beginPath(); ctx.moveTo(3, -0.8); ctx.lineTo(9, 0); ctx.lineTo(3, 0.8); ctx.fill();
+    ctx.restore();
+  });
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  F.spores.forEach(sp => {
+    const r = sp.r * (1 + 0.15 * Math.sin(sp.t * 3));
+    const gg = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, r * 2.4);
+    gg.addColorStop(0, 'rgba(240,255,150,0.9)'); gg.addColorStop(0.4, 'rgba(190,230,80,0.45)'); gg.addColorStop(1, 'rgba(150,200,60,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(sp.x, sp.y, r * 2.4, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+}
+function forDrawHearts(F) {
+  F.hearts.forEach(h => {
+    const x = h.wx - F.scroll, y = h.y, pulse = 1 + Math.sin(h.bob * 2) * 0.08;
+    if (x < -30 || x > width + 30) return;
+    const g = ctx.createRadialGradient(x, y, 3, x, y, 32);
+    g.addColorStop(0, 'rgba(255,90,110,0.6)'); g.addColorStop(1, 'rgba(255,90,110,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 32, y - 32, 64, 64);
+    heartPath(x, y + 4, 34 * pulse); ctx.fillStyle = '#ff2052'; ctx.fill();
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#a40021'; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 10, y - 7, 4, 5);
+  });
+}
+function forDrawLeaves(F, key) {
+  const P = FOR_PAL[key];
+  F.leaves.forEach(l => {
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
+    ctx.fillStyle = P.blight > 0.5 && l.k < 0.5 ? '#2a1e26' : ['#d9a030', '#c8451f', '#7aa83a', '#a8742e'][Math.floor(l.k * 4)];
+    ctx.beginPath(); ctx.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+// ---- the sword ----
+// Threnody's greatsword (drawColSword(), render-colossus.js) at screen (hx, hy) by its hilt, along angle a, sc px per unit.
+// clipY: nothing below this line is drawn (the part sunk in the ground or the stump).
+function forDrawSword(hx, hy, a, sc, t, clipY, glow) {
+  ctx.save();
+  if (clipY !== undefined) { ctx.beginPath(); ctx.rect(-100, -200, width + 200, clipY + 200); ctx.clip(); }
+  ctx.translate(hx, hy); ctx.scale(sc, sc);
+  if (glow) {   // the spell focus: the runes still burn green
+    ctx.save(); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowColor = 'rgba(' + COL_GREEN + ',0.9)'; ctx.shadowBlur = 10;
+    ctx.fillStyle = 'rgba(' + COL_GREEN + ',' + 0.18 * glow + ')'; ctx.fillRect(4, -2.5, COL_SWORD_L - 4, 5);
+    ctx.restore();
+  }
+  drawColSword({ x: 0, y: 0 }, a, t, '#f4c430', '#a87a10', '#fff1a8', '#2a1c05', false);
+  ctx.restore();
+}
+// the sword in his claws (forest.js forCarriedSword()): drawn before him so his claws close over the grip
+function drawCarriedSword(x, y, t, vel, sc) {
+  const c = forCarriedSword(x, y, t, vel);
+  forDrawSword(c.hx, c.hy, c.a, sc || FOR_SWORD_SC, t, undefined, 1);
+}
+
+// ---- the grove ----
+const FOR_DRYAD_PAL = {
+  oak: { bark: '#5e4632', dark: '#3a2a1e', light: '#86684a', leaves: ['#3f7a35', '#5a9a3f', '#2f5f2a'], eye: '#c8ff8a' },
+  maple: { bark: '#6e6258', dark: '#463c34', light: '#9a8e82', leaves: ['#c8451f', '#e07a2a', '#f0a03a'], eye: '#ffd08a' },
+  birch: { bark: '#e8e4da', dark: '#2a2622', light: '#ffffff', leaves: ['#8fcf5a', '#b0e070', '#6faf40'], eye: '#c8ff8a', marks: true },
+  pine: { bark: '#7a4a2e', dark: '#4a2a1a', light: '#a06a44', leaves: ['#1f4a2a', '#2f6a38', '#153a20'], eye: '#a8ffd0', needle: true },
+  willow: { bark: '#6a6a54', dark: '#3e3e30', light: '#8e8e72', leaves: ['#8fb85a', '#a8cf6a', '#6f9a44'], eye: '#d0ffb0', drape: true },
+  aspen: { bark: '#f2efe6', dark: '#1e1c1a', light: '#ffffff', leaves: ['#f4c430', '#ffdf5e', '#e8a820'], eye: '#fff09a', marks: true, crown: true }
+};
+// the great trees of the grove that the dryads step out of (and the willow's branch they perch on)
+function forDrawGroveTrees(F, S) {
+  const gY = forFloorY(), sx = forGroveSx();
+  FOR_DRYADS.forEach((d, i) => {
+    const P = FOR_DRYAD_PAL[d.kind], x = sx + d.tree * width, w = d.gold ? 92 : 64 + (i % 3) * 10;
+    if (x < -w * 2 || x > width + w * 2) return;
+    ctx.save();
+    const gr = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    gr.addColorStop(0, P.light); gr.addColorStop(0.4, P.bark); gr.addColorStop(1, P.dark);
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(x - w / 2, -10); ctx.lineTo(x + w / 2, -10); ctx.lineTo(x + w / 2, gY - w * 0.6);
+    ctx.quadraticCurveTo(x + w * 0.55, gY - 6, x + w * 1.1, gY + 10); ctx.lineTo(x - w * 1.1, gY + 10); ctx.quadraticCurveTo(x - w * 0.55, gY - 6, x - w / 2, gY - w * 0.6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = P.marks ? P.dark : 'rgba(0,0,0,0.3)'; ctx.lineWidth = P.marks ? 2.4 : 1.4;
+    for (let k = 0; k < (P.marks ? 16 : 6); k++) {
+      if (P.marks) { const yy = forRand(i * 17, k) * (gY - 40), xx = x - w * 0.35 + forRand(i * 17, k + 30) * w * 0.6; ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx + 8 + forRand(i, k) * 10, yy + 1); ctx.stroke(); }
+      else { const gx = x - w * 0.4 + k * w * 0.15; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx + Math.sin(k) * 4, gY); ctx.stroke(); }
+    }
+    // the seam the dryad steps out of glows while it wakes
+    const dr = S && S.kind === 'grove' ? S.dryads[i] : null;
+    const wake = dr ? Math.sin(Math.min(1, dr.e) * Math.PI) : 0;
+    if (wake > 0.01) {
+      ctx.globalCompositeOperation = 'lighter';
+      const h = gY * d.h;
+      ctx.strokeStyle = 'rgba(' + (d.gold ? '255,230,120' : '170,255,150') + ',' + wake * 0.9 + ')'; ctx.lineWidth = 3;
+      ctx.shadowColor = d.gold ? '#ffe36e' : '#b8ff8a'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.moveTo(x, gY);
+      for (let y = gY; y > gY - h; y -= 16) ctx.lineTo(x + Math.sin(y * 0.11 + i) * 6, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+  // the willow's branch
+  const B = forGroveBranch();
+  if (B.x1 > -40 && B.x0 < width + 40) {
+    const P = FOR_DRYAD_PAL.willow;
+    ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(B.x0, B.y - 16); ctx.quadraticCurveTo((B.x0 + B.x1) / 2, B.y - 18, B.x1, B.y - 5); ctx.lineTo(B.x1 + 6, B.y + 2);
+    ctx.lineTo(B.x1, B.y + 7); ctx.quadraticCurveTo((B.x0 + B.x1) / 2, B.y + 12, B.x0, B.y + 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(B.x0, B.y); ctx.quadraticCurveTo((B.x0 + B.x1) / 2, B.y - 2, B.x1, B.y); ctx.stroke();
+    // willow fronds hanging off it
+    for (let k = 0; k < 9; k++) {
+      const fx = B.x0 + 20 + k * (B.x1 - B.x0 - 30) / 8, fl = 30 + forRand(5, k) * 50, sw = Math.sin(F.t * 0.02 + k) * 4;
+      ctx.strokeStyle = P.leaves[k % 3]; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(fx, B.y + 6); ctx.quadraticCurveTo(fx + sw, B.y + fl * 0.5, fx + sw * 1.6, B.y + fl); ctx.stroke();
+    }
+  }
+}
+function forDrawStump(F) {
+  const g = forStumpGeom(), x = g.x, w = g.w, gY = forFloorY();
+  if (x < -w * 1.5 || x > width + w * 1.5) return;
+  ctx.save();
+  const gr = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  gr.addColorStop(0, '#7a5a3e'); gr.addColorStop(0.45, '#5a3e2a'); gr.addColorStop(1, '#2e2016');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(x - w * 0.46, g.y); ctx.lineTo(x + w * 0.46, g.y);
+  ctx.quadraticCurveTo(x + w * 0.5, gY - 10, x + w * 0.85, gY + 8); ctx.lineTo(x - w * 0.85, gY + 8); ctx.quadraticCurveTo(x - w * 0.5, gY - 10, x - w * 0.46, g.y); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+  for (let k = 0; k < 7; k++) { const gx = x - w * 0.4 + k * w * 0.13; ctx.beginPath(); ctx.moveTo(gx, g.y + 6); ctx.lineTo(gx + Math.sin(k * 2) * 3, gY); ctx.stroke(); }
+  ctx.fillStyle = '#4f7a30'; ctx.globalAlpha = 0.8;
+  for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(x - w * 0.42 + forRand(3, k) * w * 0.3, g.y + 10 + forRand(4, k) * g.h * 0.7, 5 + forRand(5, k) * 6, 0, Math.PI * 2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // the cut face with its rings
+  ctx.fillStyle = '#c8a070'; ctx.beginPath(); ctx.ellipse(x, g.y, w * 0.46, 11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#8a6440'; ctx.lineWidth = 1;
+  for (let k = 1; k <= 4; k++) { ctx.beginPath(); ctx.ellipse(x + 3, g.y + 0.5, w * 0.1 * k, 2.4 * k, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.strokeStyle = '#5a3e2a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - w * 0.3, g.y - 3); ctx.lineTo(x - w * 0.12, g.y + 2); ctx.stroke();
+  ctx.restore();
+}
+// the giant tree Goldleaf grows out of the stump, closing round the sword; k 0..1
+function forDrawGrowTree(F, S) {
+  const k = S ? S.grow : (F.treeGrown ? 1 : 0);
+  if (k <= 0) return;
+  const g = forStumpGeom(), gY = forFloorY(), x = g.x, w0 = g.w * 1.08;
+  const topY = g.y - k * (g.y + 80);
+  ctx.save();
+  // roots spreading over the floor
+  ctx.strokeStyle = '#4a3424'; ctx.lineCap = 'round';
+  [-1, 1].forEach(sd => [0, 1].forEach(j => {
+    const L = Math.min(1, k * 1.6) * (80 + j * 50);
+    ctx.lineWidth = 14 - j * 5;
+    ctx.beginPath(); ctx.moveTo(x + sd * w0 * 0.35, gY - 6); ctx.quadraticCurveTo(x + sd * (w0 * 0.5 + L * 0.5), gY - 18 + j * 6, x + sd * (w0 * 0.45 + L), gY + 6); ctx.stroke();
+  }));
+  // the trunk
+  const wTop = w0 * (1 - 0.3 * k);
+  const gr = ctx.createLinearGradient(x - w0 / 2, 0, x + w0 / 2, 0);
+  gr.addColorStop(0, '#8a6a4a'); gr.addColorStop(0.4, '#5e4632'); gr.addColorStop(1, '#2e2016');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(x - w0 * 0.62, gY + 8); ctx.quadraticCurveTo(x - w0 * 0.5, g.y, x - wTop / 2, topY); ctx.lineTo(x + wTop / 2, topY);
+  ctx.quadraticCurveTo(x + w0 * 0.5, g.y, x + w0 * 0.62, gY + 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2;
+  for (let j = 0; j < 6; j++) { const gx = x - w0 * 0.36 + j * w0 * 0.15; ctx.beginPath(); ctx.moveTo(gx, gY); ctx.bezierCurveTo(gx + 8, g.y, gx - 8, (g.y + topY) / 2, gx + Math.sin(j) * 6, topY); ctx.stroke(); }
+  // golden veins of Goldleaf's magic running up it while it grows
+  const lk = S ? S.lightK : 0;
+  if (lk > 0.01) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,226,110,' + 0.8 * lk + ')'; ctx.lineWidth = 2; ctx.shadowColor = '#ffe36e'; ctx.shadowBlur = 12;
+    for (let j = 0; j < 4; j++) {
+      ctx.beginPath(); ctx.moveTo(x - w0 * 0.25 + j * w0 * 0.17, gY);
+      for (let y = gY; y > topY; y -= 20) ctx.lineTo(x - w0 * 0.25 + j * w0 * 0.17 + Math.sin(y * 0.05 + j + F.t * 0.1) * 6, y);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0; ctx.globalCompositeOperation = 'source-over';
+  }
+  // branches and leaves once it towers over them
+  if (k > 0.45) {
+    const bk = Math.min(1, (k - 0.45) / 0.4);
+    [[-1, 0.26, 0.9], [1, 0.18, 0.8], [-1, 0.06, 0.6], [1, 0.36, 0.5]].forEach(([sd, yf, lf], j) => {
+      const by = gY * yf, ex = x + sd * width * 0.42 * lf * bk, ey = by - 40 * bk;
+      ctx.strokeStyle = '#4a3424'; ctx.lineWidth = 16 - j * 2;
+      ctx.beginPath(); ctx.moveTo(x + sd * wTop * 0.3, by + 30); ctx.quadraticCurveTo(x + sd * width * 0.2 * bk, by, ex, ey); ctx.stroke();
+      if (bk > 0.4) forLeafClump(ex, ey, 30 * bk, ['#3f8a35', '#5aa83f', '#ffe36e'], 400 + j, false, false);
+    });
+  }
+  if (k > 0.75) {
+    ctx.globalAlpha = (k - 0.75) / 0.25;
+    for (let j = 0; j < 14; j++) forLeafClump(x - width * 0.5 + j * width / 13, 10 + forRand(77, j) * 40, 34, ['#2f7a30', '#4a9a3a', '#e8c840'], 500 + j, false, false);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+// a dryad, drawn facing us with its feet at (x, footY), H px tall. o: { e: 0..1 stepping out of its tree,
+// walk: stride phase, raise: 0..1 arms raised, t, glow, slim: width of the body and legs (default FOR_DRYAD_SLIM;
+// the blighted dryad keeps 1, the width of her hit box) }. Arms are branches with twigs, and leaves grow all over.
+const FOR_DRYAD_SLIM = 0.6;
+function drawDryad(x, footY, H, kind, o) {
+  const P = FOR_DRYAD_PAL[kind], t = o.t || 0, e = o.e === undefined ? 1 : o.e;
+  if (e <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, e * 1.2);
+  ctx.translate(x, footY);
+  const s = H / 100;
+  ctx.scale(s, s);
+  const sway = Math.sin(t * 0.03 + (o.ph || 0)) * 1.2, walk = o.walk || 0, lift = Math.max(0, Math.sin(walk)) * 3;
+  const raise = o.raise || 0, slim = o.slim || FOR_DRYAD_SLIM;
+  if (e < 1) { ctx.shadowColor = kind === 'aspen' ? '#ffe36e' : '#b8ff8a'; ctx.shadowBlur = 20 * (1 - e); }
+  // willow hair hanging behind
+  if (P.drape) {
+    for (let k = 0; k < 14; k++) {
+      const hx = -11 + k * 1.7, len = 34 + (k % 4) * 6;
+      ctx.strokeStyle = P.leaves[k % 3]; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(hx, -92); ctx.quadraticCurveTo(hx * 1.6 + sway, -70, hx * 1.9 + sway * 2, -92 + len); ctx.stroke();
+    }
+  }
+  // legs rooted in the soil (and the body, narrowed to slim)
+  ctx.save(); ctx.scale(slim, 1);
+  ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 1.2;
+  [-1, 1].forEach(sd => {
+    const l = sd > 0 ? lift : Math.max(0, -Math.sin(walk)) * 3, step = Math.sin(walk) * sd * 3;
+    ctx.beginPath(); ctx.moveTo(sd * 3, -40); ctx.lineTo(sd * 10, -40); ctx.lineTo(sd * 9 + step, -6 - l); ctx.lineTo(sd * 4 + step, -6 - l); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // root toes
+    ctx.lineWidth = 2.6; ctx.strokeStyle = P.dark;
+    for (let r = -1; r <= 1; r++) { ctx.beginPath(); ctx.moveTo(sd * 6.5 + step, -6 - l); ctx.quadraticCurveTo(sd * (8 + r * 3) + step, -2 - l, sd * (8 + r * 6) + step + r * 2, 0 - l * 0.3); ctx.stroke(); }
+    ctx.lineWidth = 1.2;
+  });
+  // the trunk of its body
+  const body = () => { ctx.beginPath(); ctx.moveTo(-10, -38); ctx.quadraticCurveTo(-6, -50, -12, -64); ctx.lineTo(-14, -72); ctx.quadraticCurveTo(-6, -76, -3, -77); ctx.lineTo(3, -77);
+    ctx.quadraticCurveTo(6, -76, 14, -72); ctx.lineTo(12, -64); ctx.quadraticCurveTo(6, -50, 10, -38); ctx.closePath(); };
+  const gr = ctx.createLinearGradient(-14, 0, 14, 0);
+  gr.addColorStop(0, P.light); gr.addColorStop(0.45, P.bark); gr.addColorStop(1, P.dark);
+  body(); ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = P.dark; ctx.stroke();
+  ctx.save(); body(); ctx.clip();
+  if (P.marks) {   // birch and aspen: dark lenticels and the eye-shaped scars where branches fell
+    ctx.fillStyle = P.dark;
+    for (let k = 0; k < 9; k++) ctx.fillRect(-11 + forRand(kind.length, k) * 18, -74 + forRand(kind.length, k + 9) * 34, 3 + forRand(kind.length, k + 4) * 3, 0.9);
+    ctx.beginPath(); ctx.ellipse(-5, -58, 2.6, 1.1, 0.2, 0, Math.PI * 2); ctx.ellipse(6, -47, 2.2, 1, -0.2, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.8;
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 4, -77); ctx.quadraticCurveTo(k * 3 + 1, -56, k * 4.5, -38); ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.restore();
+  // leaves growing all over the body and legs
+  const seed0 = kind.length * 41 + (o.ph || 0) * 7;
+  for (let k = 0; k < 16; k++) {
+    const ry = forRand(seed0, k), rx = forRand(seed0, k + 50) - 0.5;
+    let lx, ly;
+    if (k < 11) { ly = -40 - ry * 34; lx = rx * 22 * slim; }
+    else { const sd = k % 2 ? 1 : -1; ly = -10 - ry * 28; lx = sd * 6.5 * slim + rx * 4; }
+    forLeafClump(lx, ly, 3.2 + forRand(seed0, k + 90) * 1.6, P.leaves, seed0 + k * 13, false, P.needle);
+  }
+  // a glowing heart of sap in its chest
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const hg = ctx.createRadialGradient(0, -62, 0, 0, -62, 6);
+  hg.addColorStop(0, kind === 'aspen' ? 'rgba(255,230,120,0.6)' : 'rgba(170,255,140,0.45)'); hg.addColorStop(1, 'rgba(170,255,140,0)');
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, -62, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // arms: branches tapering from the shoulder, with twigs off them, splayed twig fingers and leaves along them
+  [-1, 1].forEach(sd => {
+    const sh = { x: sd * 13 * slim, y: -71 };
+    const el = { x: sd * (13 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (13 * slim + 6 + raise * 9), y: -38 - raise * 62 };
+    const sw2 = Math.sin(t * 0.04 + sd + (o.ph || 0)) * 1.2;
+    const seg = (a, b, w0, w1) => {   // a tapering piece of branch
+      const nx = -(b.y - a.y), ny = b.x - a.x, d = Math.hypot(nx, ny) || 1;
+      ctx.beginPath();
+      ctx.moveTo(a.x + nx / d * w0, a.y + ny / d * w0); ctx.lineTo(b.x + nx / d * w1, b.y + ny / d * w1);
+      ctx.lineTo(b.x - nx / d * w1, b.y - ny / d * w1); ctx.lineTo(a.x - nx / d * w0, a.y - ny / d * w0); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x, b.y, w1, 0, Math.PI * 2); ctx.fill();
+    };
+    ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 0.8; ctx.lineCap = 'round';
+    seg(sh, el, 2.6, 1.9);
+    seg(el, hd, 1.9, 1.2);
+    // twigs off the arm
+    const twigs = [
+      { a: sh, b: el, u: 0.5, ang: -1.0, len: 9 },
+      { a: el, b: hd, u: 0.1, ang: -0.9, len: 8 },
+      { a: el, b: hd, u: 0.55, ang: 0.9, len: 6 }
+    ];
+    const tips = [];
+    twigs.forEach(tw => {
+      const bx = tw.a.x + (tw.b.x - tw.a.x) * tw.u, by = tw.a.y + (tw.b.y - tw.a.y) * tw.u;
+      const base = Math.atan2(tw.b.y - tw.a.y, tw.b.x - tw.a.x) + tw.ang * sd;
+      const ex = bx + Math.cos(base) * tw.len + sw2, ey = by + Math.sin(base) * tw.len;
+      ctx.strokeStyle = P.dark; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo((bx + ex) / 2 + sd, (by + ey) / 2 - 1.5, ex, ey); ctx.stroke();
+      tips.push({ x: ex, y: ey });
+    });
+    // splayed twig fingers
+    const ha = Math.atan2(hd.y - el.y, hd.x - el.x);
+    for (let f = -2; f <= 2; f++) {
+      const a = ha + f * 0.38, l = 6 + (2 - Math.abs(f)) * 1.5;
+      const fx = hd.x + Math.cos(a) * l + sw2 * 0.6, fy = hd.y + Math.sin(a) * l;
+      ctx.strokeStyle = P.dark; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(hd.x, hd.y); ctx.lineTo(fx, fy); ctx.stroke();
+      if (f % 2 === 0) tips.push({ x: fx, y: fy });
+    }
+    // leaves: on the twig tips and along the arm
+    tips.forEach((p, k) => forLeafClump(p.x, p.y, 4.2, P.leaves, kind.length * 17 + k * 5 + (sd > 0 ? 100 : 0), false, P.needle));
+    [[sh, el, 0.3], [sh, el, 0.8], [el, hd, 0.4], [el, hd, 0.8]].forEach(([a, b, u], k) => {
+      forLeafClump(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - 1, 3.2, P.leaves, kind.length * 29 + k * 3 + (sd > 0 ? 50 : 0), false, P.needle);
+    });
+  });
+  // the head
+  ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(0, -85, 8.5, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (P.marks) { ctx.fillStyle = P.dark; ctx.fillRect(-6, -92, 3, 0.8); ctx.fillRect(3, -79, 3, 0.8); }
+  ctx.strokeStyle = P.dark; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(-6, -88.5); ctx.quadraticCurveTo(-3, -90, -0.8, -88); ctx.moveTo(6, -88.5); ctx.quadraticCurveTo(3, -90, 0.8, -88); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -87); ctx.lineTo(-0.8, -82); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-3, -79); ctx.quadraticCurveTo(0, -77.6, 3, -79); ctx.stroke();
+  // beard of moss or lichen
+  if (kind === 'oak' || kind === 'aspen' || kind === 'willow') {
+    ctx.strokeStyle = kind === 'aspen' ? '#d8dcb0' : '#7a9a4a'; ctx.lineWidth = 1;
+    for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(k * 1.4, -77.5); ctx.quadraticCurveTo(k * 1.8 + sway * 0.3, -73, k * 1.2, -68 - Math.abs(k)); ctx.stroke(); }
+  }
+  // glowing eyes
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowBlur = 0;
+  ctx.fillStyle = P.eye;
+  [-3.4, 3.4].forEach(ex => {
+    const eg = ctx.createRadialGradient(ex, -86, 0, ex, -86, 3.4);
+    eg.addColorStop(0, P.eye); eg.addColorStop(1, 'rgba(255,255,200,0)');
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, -86, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.eye; ctx.beginPath(); ctx.ellipse(ex, -86, 1.6, 1.1, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+  // crown of leaves
+  if (P.needle) {
+    for (let k = 0; k < 9; k++) forLeafClump(-10 + k * 2.5, -94 - Math.sin(k / 8 * Math.PI) * 8, 7, P.leaves, 50 + k, false, true);
+  } else if (P.crown) {
+    // Goldleaf: a crown of yellow aspen leaves rising in points, and round leaves trembling around his head
+    for (let k = 0; k < 5; k++) {
+      const cx = -9 + k * 4.5, cy = -96 - (k === 2 ? 9 : k % 2 ? 5 : 7);
+      ctx.fillStyle = P.leaves[k % 3];
+      ctx.beginPath(); ctx.moveTo(cx - 2.6, -93); ctx.quadraticCurveTo(cx - 2.4, cy + 3, cx, cy - 2); ctx.quadraticCurveTo(cx + 2.4, cy + 3, cx + 2.6, -93); ctx.closePath(); ctx.fill();
+    }
+    for (let k = 0; k < 16; k++) {
+      const a = Math.PI * (1.02 + k / 15 * 0.96), rr = 10.5 + (k % 3) * 1.5;
+      const lx = Math.cos(a) * rr, ly = -87 + Math.sin(a) * rr * 0.95, tw = Math.sin(t * 0.2 + k) * 0.4;
+      ctx.save(); ctx.translate(lx, ly); ctx.rotate(a + Math.PI / 2 + tw);
+      ctx.fillStyle = P.leaves[k % 3]; ctx.beginPath(); ctx.ellipse(0, 0, 2, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const cg = ctx.createRadialGradient(0, -98, 0, 0, -98, 16);
+    cg.addColorStop(0, 'rgba(255,226,110,0.35)'); cg.addColorStop(1, 'rgba(255,226,110,0)');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, -98, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (!P.drape) {
+    for (let k = 0; k < 7; k++) {
+      const a = Math.PI * (1.05 + k / 6 * 0.9);
+      forLeafClump(Math.cos(a) * 10, -88 + Math.sin(a) * 10, 7, P.leaves, 70 + k + kind.length, false, false);
+    }
+  } else {
+    for (let k = 0; k < 6; k++) forLeafClump(-8 + k * 3.2, -95 - Math.sin(k / 5 * Math.PI) * 3, 5, P.leaves, 90 + k, false, false);
+  }
+  ctx.restore();
+}
+function forDrawGroveDryads(S) {
+  const gY = forFloorY(), sx = forGroveSx();
+  // drawn back to front: the tallest at the back, Goldleaf in front
+  const order = S.dryads.map((d, i) => i).sort((a, b) => (S.dryads[a].gold ? 1 : 0) - (S.dryads[b].gold ? 1 : 0) || S.dryads[b].h - S.dryads[a].h);
+  order.forEach(i => {
+    const d = S.dryads[i];
+    if (d.e <= 0) return;
+    const x0 = sx + d.tree * width, x1 = sx + d.gather * width;
+    const k = S.gather, x = x0 + (x1 - x0) * k;
+    const walking = k > 0.02 && k < 0.98;
+    drawDryad(x, gY + 2, gY * d.h, d.kind, { e: d.e, walk: walking ? S.clock * 0.12 + i : 0, raise: d.gold ? S.raise : 0, t: S.clock, ph: d.ph });
+  });
+}
+
+// ---- the owlbear ----
+// feet at (x, footY), facing right (face -1 flips), sc ~1 for a beast about 110 px long.
+// o: { pose: 'run' | 'leap' | 'ride' | 'fall' | 'bound' | 'rise' | 'roar', run, t, roar 0..1, rise 0..1, twitch }
+function drawOwlbear(x, footY, sc, o) {
+  const t = o.t || 0, pose = o.pose || 'run';
+  ctx.save();
+  ctx.translate(x, footY);
+  ctx.scale(sc * (o.face < 0 ? -1 : 1), sc);
+  const fur = '#6b4a2e', furD = '#4a3020', furL = '#8a6440', feath = '#d8c39a', claw = '#efe3c0';
+  let tilt = 0, legA = 0, rise = 0;
+  if (pose === 'run') legA = Math.sin(o.run || 0);
+  if (pose === 'leap' || pose === 'fall') tilt = pose === 'leap' ? -0.25 : 0.2;
+  if (pose === 'ride') tilt = -0.15;
+  if (pose === 'rise' || pose === 'roar') rise = o.rise === undefined ? 1 : o.rise;
+  if (pose === 'bound') { tilt = 0.08; ctx.translate(Math.sin(t * 0.8) * (o.twitch ? 2 : 0.4), 0); }
+  // standing up on his hind legs: the whole body pivots on the back feet
+  ctx.translate(-30, 0); ctx.rotate(tilt - rise * 0.95); ctx.translate(30, 0);
+  const paw = (px, py) => { ctx.fillStyle = furD; ctx.beginPath(); ctx.ellipse(px, py - 3, 9, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = claw; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(px + 4 + k * 2.4, py - 5); ctx.lineTo(px + 10 + k * 2.4, py - 1); ctx.lineTo(px + 4 + k * 2.4, py - 1); ctx.fill(); } };
+  const leg = (bx, by, fx, fy, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(fx, fy); ctx.stroke(); paw(fx, fy); };
+  // far legs
+  const stretch = pose === 'leap' ? 1 : 0;
+  leg(-24, -30, -30 - legA * 10 - stretch * 18, -2 + stretch * 6, 16, furD);
+  leg(26, -32, 28 + legA * 10 + stretch * 20, -2 - stretch * 10 - rise * 30, 14, furD);
+  // body
+  ctx.fillStyle = fur;
+  ctx.beginPath(); ctx.ellipse(0, -42, 48, 30, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = furL; ctx.beginPath(); ctx.ellipse(4, -28, 36, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = furD; ctx.lineWidth = 1.5;
+  for (let k = 0; k < 14; k++) { const fx = -40 + k * 6, fy = -60 + Math.sin(k * 1.7) * 6; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.quadraticCurveTo(fx + 3, fy + 4, fx + 1, fy + 9); ctx.stroke(); }
+  // feathered shoulders and chest
+  for (let k = 0; k < 9; k++) {
+    const fx = 22 + (k % 3) * 7, fy = -62 + Math.floor(k / 3) * 9;
+    ctx.fillStyle = k % 2 ? feath : '#c4ab80';
+    ctx.beginPath(); ctx.ellipse(fx, fy, 6, 4.5, 0.4, 0, Math.PI); ctx.fill();
+  }
+  ctx.fillStyle = '#7a5434';
+  for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(8 + k * 5, -68 + (k % 2) * 3, 6, 3.5, -0.3, 0, Math.PI * 2); ctx.fill(); }
+  // near legs
+  leg(-18, -28, -20 + legA * 10 - stretch * 22, 0 + stretch * 4, 18, fur);
+  leg(30, -30, 34 - legA * 10 + stretch * 24, 0 - stretch * 14 - rise * 34, 16, fur);
+  // the owl's head
+  ctx.save();
+  ctx.translate(46, -66);
+  ctx.rotate(-(o.roar || 0) * 0.35 + (pose === 'bound' ? 0.35 : 0));
+  ctx.fillStyle = '#7a5434'; ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.fill();
+  // ear tufts
+  ctx.fillStyle = '#4a3020';
+  [[-8, -18], [8, -20]].forEach(([ex, ey], k) => { ctx.beginPath(); ctx.moveTo(ex - 5, ey + 4); ctx.lineTo(ex + (k ? 6 : -2), ey - 14); ctx.lineTo(ex + 5, ey + 3); ctx.fill(); });
+  // the pale facial disk, two lobes round the eyes
+  ctx.fillStyle = '#e6d6b4';
+  ctx.beginPath(); ctx.arc(-1, 0, 11, 0, Math.PI * 2); ctx.arc(14, 0, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#a07a4a'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(-1, 0, 11, Math.PI * 0.6, Math.PI * 1.5); ctx.arc(14, 0, 11, Math.PI * 1.5, Math.PI * 0.4); ctx.stroke();
+  const shut = pose === 'bound' ? 0.6 : 0;
+  [[-1, -1], [14, -1]].forEach(([ex, ey]) => {
+    ctx.fillStyle = '#f0a020'; ctx.beginPath(); ctx.arc(ex, ey, 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + 1, ey, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(ex - 1, ey - 3, 1.8, 1.8);
+    if (shut) { ctx.fillStyle = '#7a5434'; ctx.fillRect(ex - 7, ey - 7, 14, 7 * shut + 1); }
+  });
+  // brow feathers
+  ctx.strokeStyle = '#4a3020'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(-9, -9); ctx.lineTo(4, -6); ctx.moveTo(22, -9); ctx.lineTo(10, -6); ctx.stroke();
+  // hooked beak, open when he roars
+  const open = (o.roar || 0) * 8;
+  ctx.fillStyle = '#3a2a1a';
+  ctx.beginPath(); ctx.moveTo(4, 3); ctx.quadraticCurveTo(16, 4, 13, 16); ctx.quadraticCurveTo(10, 10, 6, 9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#c8a040'; ctx.beginPath(); ctx.moveTo(6, 4); ctx.quadraticCurveTo(12, 5, 12, 9); ctx.lineTo(7, 7); ctx.fill();
+  if (open > 0.5) { ctx.fillStyle = '#5a1a1a'; ctx.beginPath(); ctx.moveTo(6, 9); ctx.lineTo(12, 12 + open); ctx.lineTo(5, 10 + open); ctx.fill(); ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.moveTo(5, 10 + open); ctx.lineTo(11, 12 + open); ctx.lineTo(7, 14 + open); ctx.fill(); }
+  ctx.restore();
+  ctx.restore();
+}
+// the owlbear's tree: a great trunk, the branch with LAND HERE, and the owlbear bound in blighted vines at its foot
+function forDrawOwlSite(F) {
+  const g = forOwlGeom(), S = F.scene && F.scene.kind === 'owl' ? F.scene : null;
+  if (g.tx < -300 || g.tx > width + 300) return;
+  const P = FOR_TREE.oak;
+  const gr = ctx.createLinearGradient(g.tx - g.tw / 2, 0, g.tx + g.tw / 2, 0);
+  gr.addColorStop(0, P.light); gr.addColorStop(0.4, P.bark); gr.addColorStop(1, P.dark);
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(g.tx - g.tw / 2, -10); ctx.lineTo(g.tx + g.tw / 2, -10); ctx.lineTo(g.tx + g.tw / 2, g.gY - 50);
+  ctx.quadraticCurveTo(g.tx + g.tw * 0.6, g.gY - 4, g.tx + g.tw * 1.1, g.gY + 10); ctx.lineTo(g.tx - g.tw * 1.1, g.gY + 10); ctx.quadraticCurveTo(g.tx - g.tw * 0.6, g.gY - 4, g.tx - g.tw / 2, g.gY - 50); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.5;
+  for (let k = 0; k < 6; k++) { const gx = g.tx - g.tw * 0.4 + k * g.tw * 0.16; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx + Math.sin(k) * 4, g.gY); ctx.stroke(); }
+  // the branch
+  ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(g.bx1 + 8, g.by - g.bt - 6); ctx.quadraticCurveTo((g.bx0 + g.bx1) / 2, g.by - g.bt, g.bx0, g.by - g.bt * 0.5); ctx.lineTo(g.bx0 - 6, g.by);
+  ctx.lineTo(g.bx0, g.by + g.bt * 0.5); ctx.quadraticCurveTo((g.bx0 + g.bx1) / 2, g.by + g.bt, g.bx1 + 8, g.by + g.bt + 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  forLeafClump(g.bx0 + 4, g.by - 10, 20, P.leaves, 321, false, false);
+  // the owlbear bound at the foot of the tree, and the vines
+  const freed = !!F.owlFreed;
+  if (!freed) {
+    const pose = S && (forStep() || {}).act === 'free' ? (S.roar > 0 ? 'roar' : 'rise') : 'bound';
+    const rise = S && pose !== 'bound' ? S.rise : 0;
+    drawOwlbear(g.owlX, g.gY, 0.95, { pose: pose, rise: rise, roar: S && S.roar > 0 ? Math.min(1, S.roar / 20) : 0, t: F.t, face: 1, twitch: S && S.owlTwitch > 0 });
+    const vines = S ? S.vines : [0, 1, 2, 3, 4].map(k => ({ ox: [-34, -6, 20, -20, 14][k], oy: [-50, -66, -44, -18, -10][k], ty: [0.30, 0.42, 0.55, 0.75, 0.88][k], cut: false, slack: 0 }));
+    vines.forEach((v, k) => {
+      const m = forOwlVineMid(g, v);
+      ctx.strokeStyle = '#2a1630'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      if (!v.cut) {
+        ctx.beginPath(); ctx.moveTo(m.ax, m.ay); ctx.quadraticCurveTo(m.x, m.y + 10, m.bx, m.by); ctx.stroke();
+        ctx.strokeStyle = 'rgba(200,255,106,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#140a16';
+        for (let j = 1; j < 5; j++) { const q = j / 5, px = m.ax + (m.bx - m.ax) * q, py = m.ay + (m.by - m.ay) * q + Math.sin(q * Math.PI) * 5; ctx.beginPath(); ctx.moveTo(px - 2, py); ctx.lineTo(px, py - 6); ctx.lineTo(px + 2, py); ctx.fill(); }
+      } else {
+        // two cut ends hanging slack
+        const sl = v.slack * 26;
+        ctx.beginPath(); ctx.moveTo(m.ax, m.ay); ctx.quadraticCurveTo(m.ax - 6, m.ay + sl * 0.5, m.ax - 4, m.ay + sl); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(m.bx, m.by); ctx.quadraticCurveTo(m.bx - 8, m.by + sl * 0.6, m.bx - 10, m.by + sl * 1.2); ctx.stroke();
+      }
+    });
+  }
+}
+
+// ---- HUD bits ----
+function forDrawMarker(x, y, text, t) {
+  const bob = Math.sin(t * 0.12) * 5;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 15px "Proxima Nova", sans-serif';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.strokeText(text, x, y - 30 + bob);
+  ctx.fillStyle = '#ffe08a'; ctx.fillText(text, x, y - 30 + bob);
+  ctx.fillStyle = '#ffe08a'; ctx.strokeStyle = '#3a2a10'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x - 12, y - 22 + bob); ctx.lineTo(x + 12, y - 22 + bob); ctx.lineTo(x, y - 6 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function forDrawTitle(title, k) {
+  ctx.save(); ctx.globalAlpha = k; ctx.textAlign = 'center';
+  ctx.fillStyle = '#e8ffd0';
+  fitFont(title[0], 26, width - 30);
+  ctx.shadowColor = 'rgba(160,255,120,0.8)'; ctx.shadowBlur = 14;
+  ctx.fillText(title[0], width / 2, height * 0.24);
+  ctx.shadowBlur = 0;
+  ctx.font = 'bold 15px "Proxima Nova", sans-serif'; ctx.fillStyle = '#d8f5c4';
+  ctx.fillText(title[1], width / 2, height * 0.24 + 26);
+  ctx.restore();
+}
+function forDrawHint(text, t) {
+  ctx.save(); ctx.textAlign = 'center';
+  ctx.font = 'bold 15px "Proxima Nova", sans-serif';
+  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 0.1);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(text, width / 2, forFloorY() - 16);
+  ctx.fillStyle = '#e8ffd0'; ctx.fillText(text, width / 2, forFloorY() - 16);
+  ctx.restore();
+}
+
+function drawForestScene() {
+  const F = forest, W = width, H = height, gY = forFloorY();
+  if (F.phase === 'boss') { drawDryadBossScene(); return; }
+  const S = F.scene, s = forStep() || {};
+  const key = 'L' + F.lvl;
+  const shake = (F.shake || 0) + (S ? S.shake : 0);
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  forDrawBackdrop(F, key);
+  if (F.stump) forDrawGroveTrees(F, S);
+  if (F.owlSite) forDrawOwlSite(F);
+  F.limbs.forEach(L => forDrawLimb(L, F));
+  forDrawCanopy(F, key);
+  F.creatures.forEach(c => forDrawCreature(c, F));
+  if (F.owl) {
+    const O = F.owl;
+    drawOwlbear(O.x, O.y, 0.85, { pose: O.state, run: O.run, t: F.t, face: O.face, roar: O.roar > 0 ? Math.min(1, O.roar / 12) : 0 });
+  }
+  forDrawFloor(F, key);
+  if (F.stump) {
+    forDrawStump(F);
+    const Sw = F.sword;
+    if (Sw) forDrawSword(Sw.wx - F.scroll, Sw.y, Sw.a, FOR_SWORD_SC, F.t, Sw.stuck ? forStumpGeom().y + 3 : undefined, 1 - (S && S.kind === 'grove' ? S.grow : 0));
+    forDrawGrowTree(F, S && S.kind === 'grove' ? S : null);
+    if (S && S.kind === 'grove') forDrawGroveDryads(S);
+    if (F.phase === 'carry' && state === 'PLAYING') { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
+  }
+  if (F.owlSite && !F.owlFreed && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
+  forDrawHearts(F);
+  forDrawShots(F);
+  forDrawLeaves(F, key);
+  if (F.carrying) drawCarriedSword(dragon.x, dragon.y, F.t, dragon.velocity);
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  if (S) S.notes.forEach(n => { ctx.globalAlpha = Math.min(1, n.life / 30); ctx.fillStyle = n.color; ctx.font = 'bold 18px "Proxima Nova", sans-serif'; ctx.fillText(n.glyph, n.x, n.y); ctx.globalAlpha = 1; });
+  ctx.restore();
+
+  // HUD
+  if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
+  if (forCanSing()) forDrawHint(FOR_LINES.singHint, S.clock);
+  if (forCanBite()) forDrawHint(FOR_LINES.biteHint, S.clock);
+  if (state === 'PLAYING' || state === 'GAMEOVER') {
+    if (F.title > 0) forDrawTitle(FOR_TITLES[F.lvl], Math.min(1, F.title / 40, (230 - F.title) / 30));
+    renderMountedKhaleesiHUD();
+  }
+  if (F.cpFlash > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, F.cpFlash / 30); ctx.textAlign = 'center'; ctx.font = 'bold 16px "Proxima Nova", sans-serif'; ctx.fillStyle = '#ffe08a';
+    ctx.fillText('CHECKPOINT', W / 2, H * 0.2); ctx.restore();
+  }
+  if (F.clear > 0) {
+    const a = Math.min(1, F.clear / 40);
+    ctx.save(); ctx.globalAlpha = a * (F.clear < 170 ? 1 : Math.max(0, 1 - (F.clear - 170) / 30)); ctx.textAlign = 'center';
+    ctx.fillStyle = '#e8ffd0'; fitFont('THE ELDER WOOD IS CLEANSED', 22, W - 30);
+    ctx.shadowColor = 'rgba(160,255,120,0.8)'; ctx.shadowBlur = 12;
+    ctx.fillText('THE ELDER WOOD IS CLEANSED', W / 2, H * 0.3); ctx.restore();
+    if (F.clear > 170) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, (F.clear - 170) / 55) + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+  if (S && S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
+  if (F.fadeIn > 0) { ctx.fillStyle = 'rgba(0,0,0,' + F.fadeIn / 45 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- painted portraits (128 px), made once ----
+const forPortraitCache = {};
+function forPortrait(key) {
+  if (forPortraitCache[key]) return forPortraitCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gold = key === 'GOLD', blight = key === 'BDRY';
+  const bg = g.createRadialGradient(64, 60, 10, 64, 64, 90);
+  bg.addColorStop(0, gold ? '#6a8a3a' : blight ? '#3a2a44' : '#4a7a4a'); bg.addColorStop(1, gold ? '#1f3a1a' : blight ? '#120a16' : '#16301a');
+  g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+  const bark = gold ? '#f2efe6' : blight ? '#3e2e30' : '#b8c8a8', dark = gold ? '#1e1c1a' : blight ? '#1a0e14' : '#4a5a3a';
+  // hair or crown behind
+  if (!gold) {
+    for (let k = 0; k < 18; k++) {
+      g.strokeStyle = blight ? (k % 3 ? '#3a2a22' : '#22102a') : ['#4a8a3a', '#6aa84a', '#3a7030'][k % 3]; g.lineWidth = 4;
+      const hx = 30 + k * 4;
+      g.beginPath(); g.moveTo(hx, 20); g.quadraticCurveTo(hx - 18 + k * 2, 70, hx - 10 + k * 1.5, 126); g.stroke();
+    }
+  }
+  // the face
+  const fg = g.createLinearGradient(36, 0, 92, 0);
+  fg.addColorStop(0, lerpColor(bark, '#ffffff', 0.2)); fg.addColorStop(0.5, bark); fg.addColorStop(1, lerpColor(bark, '#000000', 0.35));
+  g.fillStyle = fg;
+  g.beginPath(); g.ellipse(64, 70, 30, 40, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = dark; g.lineWidth = 2; g.stroke();
+  if (gold) {   // aspen: black lenticels and an eye-shaped scar on his brow
+    g.fillStyle = dark;
+    [[44, 48, 10], [72, 44, 8], [50, 92, 12], [78, 96, 9], [40, 76, 6], [86, 70, 6]].forEach(([x, y, w]) => g.fillRect(x, y, w, 2));
+    g.beginPath(); g.ellipse(64, 40, 6, 2.4, 0, 0, Math.PI * 2); g.fill();
+  } else {
+    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 1.4;
+    for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(46 + k * 9, 34); g.quadraticCurveTo(48 + k * 8, 70, 44 + k * 10, 106); g.stroke(); }
+  }
+  if (blight) {   // rot veins, thorns and a glowing pustule
+    g.strokeStyle = '#6a2a7a'; g.lineWidth = 2.2;
+    g.beginPath(); g.moveTo(40, 100); g.lineTo(52, 80); g.lineTo(46, 62); g.moveTo(52, 80); g.lineTo(62, 86); g.moveTo(88, 50); g.lineTo(78, 62); g.lineTo(84, 78); g.stroke();
+    g.fillStyle = '#140a16';
+    [[36, 60], [92, 84], [40, 40], [88, 34]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x + (x < 64 ? -10 : 10), y - 6); g.lineTo(x + 3, y + 2); g.fill(); });
+    const pg = g.createRadialGradient(80, 88, 0, 80, 88, 9); pg.addColorStop(0, '#f0ff9a'); pg.addColorStop(1, 'rgba(200,255,106,0)');
+    g.fillStyle = pg; g.beginPath(); g.arc(80, 88, 9, 0, Math.PI * 2); g.fill();
+  }
+  // brow, nose, mouth
+  g.strokeStyle = dark; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(42, 58); g.quadraticCurveTo(52, 52, 60, 58); g.moveTo(86, 58); g.quadraticCurveTo(76, 52, 68, 58); g.stroke();
+  g.lineWidth = 2; g.beginPath(); g.moveTo(64, 62); g.lineTo(61, 80); g.lineTo(66, 82); g.stroke();
+  g.beginPath(); g.moveTo(54, 94); g.quadraticCurveTo(64, blight ? 90 : 98, 74, 94); g.stroke();
+  // eyes
+  const eye = gold ? '#fff09a' : blight ? '#d8ff6a' : '#b8ffb0';
+  [52, 76].forEach(ex => {
+    const eg = g.createRadialGradient(ex, 64, 0, ex, 64, 11);
+    eg.addColorStop(0, eye); eg.addColorStop(0.35, eye); eg.addColorStop(1, 'rgba(255,255,200,0)');
+    g.fillStyle = eg; g.beginPath(); g.arc(ex, 64, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = blight ? '#2a3a0a' : '#ffffff'; g.beginPath(); g.ellipse(ex, 64, 4, 2.6, 0, 0, Math.PI * 2); g.fill();
+  });
+  // beard of lichen (Goldleaf) or moss
+  if (gold || !blight) {
+    g.strokeStyle = gold ? '#d8dcb0' : '#7a9a4a'; g.lineWidth = 2;
+    for (let k = -4; k <= 4; k++) { g.beginPath(); g.moveTo(64 + k * 4, 102); g.quadraticCurveTo(64 + k * 5, 112, 64 + k * 4, 124); g.stroke(); }
+  }
+  // crown
+  if (gold) {
+    const lv = ['#f4c430', '#ffdf5e', '#e8a820'];
+    for (let k = 0; k < 7; k++) {
+      const cx = 34 + k * 10, tip = 6 + (k === 3 ? 0 : k % 2 ? 8 : 4);
+      g.fillStyle = lv[k % 3];
+      g.beginPath(); g.moveTo(cx - 7, 34); g.quadraticCurveTo(cx - 6, tip + 10, cx, tip); g.quadraticCurveTo(cx + 6, tip + 10, cx + 7, 34); g.closePath(); g.fill();
+      g.strokeStyle = '#a87a10'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, 32); g.lineTo(cx, tip + 4); g.stroke();
+    }
+    for (let k = 0; k < 18; k++) {
+      const a = Math.PI * (1.0 + k / 17), x = 64 + Math.cos(a) * 36, y = 52 + Math.sin(a) * 30;
+      g.fillStyle = lv[k % 3]; g.beginPath(); g.ellipse(x, y, 5, 6.5, a, 0, Math.PI * 2); g.fill();
+    }
+    const cg = g.createRadialGradient(64, 20, 0, 64, 20, 40); cg.addColorStop(0, 'rgba(255,240,150,0.35)'); cg.addColorStop(1, 'rgba(255,240,150,0)');
+    g.fillStyle = cg; g.fillRect(0, 0, 128, 70);
+  } else {
+    for (let k = 0; k < 14; k++) {
+      const a = Math.PI * (1.0 + k / 13), x = 64 + Math.cos(a) * 34, y = 46 + Math.sin(a) * 26;
+      g.fillStyle = blight ? ['#4a3426', '#2a1e22', '#5a3a1e'][k % 3] : ['#4a9a3a', '#6abf4a', '#3a8030'][k % 3];
+      g.beginPath(); g.ellipse(x, y, 6, 7.5, a, 0, Math.PI * 2); g.fill();
+      if (!blight && k % 4 === 1) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill(); }
+    }
+  }
+  forPortraitCache[key] = c;
+  return c;
+}
+</script>
+<script>
+// blight-dryad.js — the boss at the end of the second forest level (forest.js): a dryad of the grove taken by the
+// blight. forest.phase 'boss', forest.boss = B. She stands on the right, a giant of rotten bark, thorns and purple
+// rot (drawn by render-blight-dryad.js), with BD_SORES glowing sores of blight on her. Healthy bark does not burn;
+// fire on a sore burns the blight out of it (BD_SORE_DMG per flame, BD_HP_SORE each), and when every sore is
+// burned out she is healed (the ending), not killed. Attacks (bdPickAttack(), a cycle per third of her life, quicker
+// as she weakens: bdPace()):
+//   thorns: she draws back an arm and throws a fan of thorns at him (into forest.thorns)
+//   lash:   a dashed line of light tracks his height and locks, then her arm, a long branch, sweeps across the screen
+//           along it (dodge up or down)
+//   roots:  the ground cracks and glows under him, then roots of thorns burst up there (BD_ROOT_H of the floor line)
+//   spawn:  she shakes her crown and thornlings drop out of it and leap at him (forAddDropper())
+//   spores: rotten blooms open on her shoulders and drift spores after him (into forest.spores)
+// Touching her, her lash or a root costs a heart; the floor costs a heart, the canopy only stops him. Hearts float in
+// now and then (BD_HEART_EVERY). Checkpoint at BD_CHECKPOINTS (bdCheckpoint): RESTART resumes there.
+// The intro (scene kind 'bossIntro', bdIntroSteps()) and the ending (kind 'bossEnd', bdEndSteps()) run in state
+// 'FOREST' through forest.js's scene runner (forNext() → bdSceneEnter(), updateForestScene() → updateDryadScene()).
+// At the end Goldleaf comes to thank them and the VICTORY celebration plays.
+// Classic script: shares global scope with the other src/js/*.js files.
+
+const BD_HP_SORE = 25;
+const BD_SORES = [            // local units (feet at 0, about 100 tall, x to the right): the sores of blight on her
+  { x: -11, y: -70, r: 4.5, name: 'shoulder' },
+  { x: 3, y: -59, r: 5, name: 'heart' },
+  { x: -5, y: -45, r: 4.5, name: 'hip' },
+  { x: 4, y: -88, r: 4, name: 'brow' }
+];
+const BD_SORE_DMG = 0.16;     // per flame on a sore
+const BD_CHECKPOINTS = [50];
+const BD_HEART_EVERY = 22;    // seconds
+const BD_ROOT_H = 0.42;
+const BD_PTS = { sore: 300, heal: 3000 };
+const BD_TITLE = ['THE BLIGHTED DRYAD', 'A daughter of the grove, rotting'];
+const BD_LINES = {
+  b1: 'Fire... I smell fire. Come closer, little dragon. Let the blight take root in you.',
+  s1: 'She is a dryad of the grove, Cyndraxx, sick with the blight. Burn the glowing sores, not her bark. We can save her!',
+  thorns: 'Thorns! Keep moving!',
+  lash: 'Her arm! Get off that line!',
+  roots: 'The ground is glowing! Get up high!',
+  spawn: 'Thornlings in her crown! Burn them as they fall!',
+  spores: 'Spores! Burn them out of the air!',
+  bark: 'Not the bark, Cyndraxx! The glowing sores!',
+  sore: 'Yes! It is burning out of her! Find the next one!',
+  half: 'She is fighting it, Cyndraxx. Keep going!',
+  d1: 'The fire... it burned the rot out of me. I can hear the grove singing again.',
+  s2: 'Welcome back, daughter of the grove. You are safe now.',
+  d2: 'Forgive me, dragon. The blight spoke with my voice. It was never mine.',
+  g1: 'You have healed our sister and cleansed the wood. The grove will remember Dragon Queen Sarai and her dragon.',
+  s3: 'And we will remember you, King Goldleaf. Keep the sword well.',
+  g2: 'Its roots will hold it until the end of days. Go in peace, friends of the forest.'
+};
+
+let bdCheckpoint = null;      // { hp }: RESTART after a game over resumes the fight there
+
+function bdU() { const gY = forFloorY(); return Math.max(3, Math.min((gY - 30) * 0.8 / 100, width / 72)); }
+function bdX() { const B = forest.boss; return width - 17 * bdU() + (B ? B.off * bdU() + Math.sin(B.t * 0.02) * 2 * bdU() : 0); }
+function bdToScreen(lx, ly) { const u = bdU(); return { x: bdX() + lx * u, y: forFloorY() + ly * u }; }
+function bdToLocal(x, y) { const u = bdU(); return { x: (x - bdX()) / u, y: (y - forFloorY()) / u }; }
+function bdPace() { const B = forest.boss; return 1 - 0.4 * (1 - B.hp / (BD_HP_SORE * BD_SORES.length)); }
+
+function bdNewBoss(hp) {
+  const tot = BD_HP_SORE * BD_SORES.length;
+  hp = hp === undefined ? tot : hp;
+  // sores burn out in order: the sores beyond hp are already healed
+  const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0 }));
+  sores.forEach(s => { if (s.hp <= 0) s.heal = 1; });
+  return { hp: hp, t: 0, e: 1, off: 0, offT: 0, atk: null, cycle: 0, cool: 120, sores: sores, roots: [], heat: 0, flash: 0,
+    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50 };
+}
+// sores in burn order (the sore with the most hp left last)
+function bdSoreHpSum(B) { return B.sores.reduce((a, s) => a + Math.max(0, s.hp), 0); }
+
+// from the end of forest 2: she tears out of a tree on the right (state FOREST, scene 'bossIntro')
+function startDryadIntro() {
+  const F = forest;
+  F.phase = 'boss';
+  F.creatures.forEach(c => { c.dead = true; });
+  F.creatures = []; F.thorns = []; F.spores = []; F.hearts = [];
+  F.owl = null;
+  F.boss = bdNewBoss();
+  F.boss.e = 0;
+  bdCheckpoint = null;
+  state = 'FOREST';
+  isHoldingAction = false; holdTimer = 0;
+  flames = [];
+  khaleesiBannerTimer = 0;
+  F.scene = forNewScene('bossIntro', bdIntroSteps());
+  updateLevelBadgeUI();
+}
+// a save code, a debug key or RESTART: straight to her (intro: she rises first; resume: from bdCheckpoint)
+function startDryadBoss(intro, resume) {
+  if (!resume) bdCheckpoint = null;
+  forClearWorld();
+  lives = maxLives;
+  forest = forNew('boss', 2);
+  const F = forest;
+  F.owlFreed = true;
+  F.title = 0;
+  forPlaceDragon();
+  F.boss = bdNewBoss(resume && bdCheckpoint ? bdCheckpoint.hp : undefined);
+  if (intro) {
+    F.boss.e = 0;
+    state = 'FOREST';
+    F.scene = forNewScene('bossIntro', bdIntroSteps());
+  } else {
+    state = 'PLAYING';
+    F.boss.title = resume ? 0 : 200;
+    if (resume) F.cpFlash = 150;
+    F.boss.cool = 90;
+  }
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+}
+function bdIntroSteps() {
+  return [
+    { act: 'rise', frames: 170, noSkip: true },
+    { say: 'BDRY', text: BD_LINES.b1 },
+    { say: 'SARAI', text: BD_LINES.s1 },
+    { act: 'fight', frames: 1, noSkip: true }
+  ];
+}
+function bdEndSteps() {
+  return [
+    { act: 'cleanse', frames: 220, noSkip: true },
+    { say: 'DRYAD', text: BD_LINES.d1 },
+    { say: 'SARAI', text: BD_LINES.s2 },
+    { say: 'DRYAD', text: BD_LINES.d2 },
+    { act: 'gold', frames: 150 },
+    { say: 'GOLD', text: BD_LINES.g1 },
+    { say: 'SARAI', text: BD_LINES.s3 },
+    { say: 'GOLD', text: BD_LINES.g2 },
+    { act: 'end', frames: 80, noSkip: true }
+  ];
+}
+// a step begins (forest.js forNext())
+function bdSceneEnter(s) {
+  const F = forest, B = F.boss;
+  if (s.act === 'fight') {
+    F.scene = null;
+    state = 'PLAYING';
+    B.e = 1; B.title = 200; B.cool = 90;
+    invulnerableTimer = 60;
+    return;
+  }
+  if (s.act === 'cleanse') { sound.magicShimmer(4, 0.4); }
+  if (s.act === 'gold') { B.gold = { x: -60, walk: 0 }; sound.stoneGrind(); }
+  if (s.say === 'DRYAD' || s.act === 'gold') F.scene.calm = true;
+}
+// a scene frame (forest.js updateForestScene())
+function updateDryadScene(S, s) {
+  const F = forest, B = F.boss, gY = forFloorY();
+  B.t++;
+  if (B.flash > 0) B.flash--;
+  // Cyndraxx and Sarai hover, facing her
+  dragon.velocity = 0;
+  const end = S.kind === 'bossEnd';     // at the end they rise out of the way of the two great dryads
+  dragon.x += (Math.max(dragon.baseX, width * (end ? 0.14 : 0.28)) - dragon.x) * 0.04;
+  dragon.y += (height * (end ? 0.27 : 0.36) + Math.sin(S.clock * 0.05) * 8 - dragon.y) * 0.05;
+  if (S.clock % 22 === 0) dragon.wingState = 1;
+  if (s.act === 'rise') {
+    B.e = Math.min(1, S.t / 130);
+    if (S.t % 4 === 0) S.shake = Math.max(S.shake, 3 + B.e * 4);
+    if (S.t === 20 || S.t === 90) sound.collapseBoom();
+    if (S.t === 120) sound.spawnWail(0.5);
+    if (S.t % 3 === 0) { const p = bdToScreen((Math.random() - 0.5) * 30, 0); particles.push({ x: p.x, y: gY - 2, vx: (Math.random() - 0.5) * 4, vy: -1 - Math.random() * 3, size: 3 + Math.random() * 4, life: 40, color: Math.random() < 0.5 ? '#3a2a1e' : '#2a1a30', gravity: 0.1 }); }
+  }
+  if (S.kind === 'bossEnd') {
+    if (s.act === 'cleanse') {
+      B.heal = Math.min(1, S.t / 180);
+      if (S.t % 2 === 0) {
+        const p = bdToScreen((Math.random() - 0.5) * 26, -Math.random() * 95);
+        particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 40, color: Math.random() < 0.5 ? '#2a1a30' : '#ffe36e' });
+      }
+      if (S.t === 120) { sound.powerup(); playSingChime(); }
+    }
+    if (B.gold) {
+      // Goldleaf strides in from the left to stand beside her
+      const tx = width * 0.52;
+      if (B.gold.x < tx) { B.gold.x = Math.min(tx, B.gold.x + 2.2); B.gold.walk += 0.12; } else B.gold.walk = 0;
+    }
+    if (s.act === 'end' && S.t >= s.frames) {
+      resetForest();
+      startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+      return 'done';
+    }
+  }
+}
+
+// ---- the fight ----
+function updateDryadBoss() {
+  const F = forest, B = F.boss;
+  B.t++;
+  if (B.title > 0) B.title--;
+  if (B.flash > 0) B.flash--;
+  if (B.heat > 0) B.heat *= 0.94;
+  B.sores.forEach(s => { if (s.flash > 0) s.flash--; if (s.hp <= 0) s.heal = Math.min(1, s.heal + 0.02); });
+  F.scroll += 0.5;
+  backgroundParallaxX += 0.08;
+  F.time += 1 / 60;
+  B.off += (B.offT - B.off) * 0.02;
+
+  forFly(FOR_SPEED, FOR_SPEED * 0.8);
+  if (state !== 'PLAYING') return;
+  // her body
+  const L = bdToLocal(dragon.x, dragon.y), rr = dragon.size / 2 / bdU() * 0.7;
+  if (L.x > -15 - rr && L.x < 15 + rr && L.y > -100 - rr && L.y < 0) {
+    if (forHitDragon(bdX() + 40)) dragon.vx -= 5;
+    dragon.x = Math.min(dragon.x, bdX() - 16 * bdU() - dragon.size / 2);
+  }
+  if (state !== 'PLAYING') return;
+  bdUpdateAttack();
+  if (state !== 'PLAYING') return;
+  bdUpdateRoots();
+  if (state !== 'PLAYING') return;
+  forUpdateCreatures(0);
+  if (state !== 'PLAYING') return;
+  forUpdateShots();
+  if (state !== 'PLAYING') return;
+  forFlames();
+  bdFlames();
+  if (!F.boss) return;
+  forUpdateHearts();
+  forUpdateLeaves(0.5);
+  // hearts drift in now and then
+  if (F.time - B.lastHeart > BD_HEART_EVERY) {
+    B.lastHeart = F.time;
+    const y = forFloorY() * (0.3 + Math.random() * 0.4);
+    F.hearts.push({ wx: width * (0.25 + Math.random() * 0.25) + F.scroll, y: -20, ty: y, bob: 0 });
+  }
+  if (F.t % 20 === 0) updateLevelBadgeUI();
+}
+function bdSayOnce(key, text, dur) {
+  const B = forest.boss;
+  if (B.said[key]) return;
+  B.said[key] = true;
+  showKhaleesiBanner(text, dur || 220);
+}
+function bdPickAttack() {
+  const B = forest.boss, tot = BD_HP_SORE * BD_SORES.length, third = B.hp > tot * 0.66 ? 0 : B.hp > tot * 0.33 ? 1 : 2;
+  const cycles = [
+    ['thorns', 'lash', 'roots', 'thorns', 'spawn'],
+    ['lash', 'thorns', 'roots', 'spores', 'lash', 'spawn'],
+    ['roots', 'lash', 'spores', 'thorns', 'spawn', 'lash', 'roots']
+  ][third];
+  const kind = cycles[B.cycle % cycles.length];
+  B.cycle++;
+  const pace = bdPace();
+  const A = { kind: kind, t: 0, w: Math.round((kind === 'lash' ? 80 : kind === 'roots' ? 60 : 50) * pace), ty: dragon.y, locked: false, done: false };
+  B.atk = A;
+  B.offT = kind === 'lash' || kind === 'thorns' ? -4 - Math.random() * 6 : Math.random() * 3;
+  bdSayOnce(kind, BD_LINES[kind]);
+  if (kind === 'lash') sound.stoneGrind();
+  if (kind === 'spawn' || kind === 'spores') sound.spawnWail(0.3);
+}
+function bdUpdateAttack() {
+  const F = forest, B = F.boss, gY = forFloorY(), u = bdU();
+  if (!B.atk) {
+    if (--B.cool <= 0) bdPickAttack();
+    B.raise *= 0.92;
+    return;
+  }
+  const A = B.atk, pace = bdPace();
+  A.t++;
+  if (A.kind === 'thorns') {
+    B.raise = Math.min(1, A.t / A.w);
+    if (A.t === A.w || (B.hp < 50 && A.t === A.w + 30)) {
+      const h = bdToScreen(-20, -96), ang = Math.atan2(dragon.y - h.y, dragon.x - h.x), n = B.hp < 50 ? 7 : 5;
+      for (let k = 0; k < n; k++) {
+        const a = ang + (k - (n - 1) / 2) * 0.16;
+        F.thorns.push({ x: h.x, y: h.y, vx: Math.cos(a) * 4.4, vy: Math.sin(a) * 4.4, life: 260 });
+      }
+      sound.thornShot();
+    }
+    if (A.t > A.w + 50) A.done = true;
+  } else if (A.kind === 'lash') {
+    // the line tracks his height, locks, then the branch sweeps along it
+    const lock = Math.round(26 * pace);
+    if (A.t < A.w - lock) A.ty += (dragon.y - A.ty) * 0.12;
+    else if (!A.locked) { A.locked = true; sound.knightHit(); }
+    A.ty = Math.max(40, Math.min(gY - 40, A.ty));
+    B.raise = Math.min(1, A.t / A.w) * 0.6;
+    if (A.t >= A.w) {
+      const k = A.t - A.w, go = 22, hold = 14, back = 30;
+      let ext;
+      if (k < go) ext = k / go; else if (k < go + hold) ext = 1; else ext = Math.max(0, 1 - (k - go - hold) / back);
+      A.ext = ext;
+      const sh = bdToScreen(-13, -70);
+      A.front = sh.x - ext * (sh.x + 40);
+      if (k === 1) sound.swordSwing ? sound.swordSwing() : sound.whoosh();
+      // the sweeping branch: from her shoulder down to the line, then flat along it to its front
+      if (ext > 0.05 && k < go + hold && dragon.x > A.front - dragon.size / 2 && Math.abs(dragon.y - A.ty) < 16 + dragon.size / 2 - 8) forHitDragon(sh.x);
+      if (k > go + hold + back) A.done = true;
+    }
+  } else if (A.kind === 'roots') {
+    if (A.t === 1) {
+      // three roots: under him, ahead of him and behind him
+      const xs = [dragon.x, dragon.x + 90 + Math.random() * 40, dragon.x - 80 - Math.random() * 30];
+      if (B.hp < 50) xs.push(dragon.x + 200);
+      xs.forEach((x, i) => B.roots.push({ x: Math.max(30, Math.min(bdX() - 18 * u, x)), warn: A.w + i * 6, warn0: A.w + i * 6, h: 0, life: 0 }));
+    }
+    if (A.t > A.w + 70) A.done = true;
+  } else if (A.kind === 'spawn') {
+    B.raise = 0.3 + 0.2 * Math.sin(A.t * 0.6);
+    if (A.t % 18 === 0) B.flash = 4;
+    if (A.t === A.w || A.t === A.w + 24 || (B.hp < 66 && A.t === A.w + 48)) {
+      const p = bdToScreen(-6 + Math.random() * 12, -104);
+      forAddDropper(p.x, p.y, -2.5 - Math.random() * 2, -3 - Math.random() * 2);
+    }
+    if (A.t > A.w + 70) A.done = true;
+  } else if (A.kind === 'spores') {
+    if (A.t === A.w) {
+      [[-12, -76], [12, -76]].forEach(([lx, ly]) => {
+        const p = bdToScreen(lx, ly);
+        for (let k = 0; k < 3; k++) {
+          const a = Math.PI + (k - 1) * 0.5 - 0.15;
+          F.spores.push({ x: p.x, y: p.y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 320, r: 7, t: Math.random() * 6 });
+        }
+      });
+      sound.spawnWail(0.2);
+    }
+    if (A.t > A.w + 40) A.done = true;
+  }
+  if (A.done) { B.atk = null; B.cool = Math.round((70 + Math.random() * 40) * pace); }
+}
+function bdUpdateRoots() {
+  const B = forest.boss, gY = forFloorY();
+  B.roots.forEach(r => {
+    if (r.warn > 0) {
+      r.warn--;
+      if (r.warn === 0) { sound.collapseBoom(); forest.shake = 6; for (let i = 0; i < 10; i++) particles.push({ x: r.x + (Math.random() - 0.5) * 30, y: gY, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 4, size: 2 + Math.random() * 4, life: 30, color: '#3a2a1e', gravity: 0.2 }); }
+      return;
+    }
+    r.life++;
+    const up = 10, hold = 40, down = 24;
+    r.h = r.life < up ? r.life / up : r.life < up + hold ? 1 : Math.max(0, 1 - (r.life - up - hold) / down);
+    const top = gY - r.h * gY * BD_ROOT_H;
+    if (r.h > 0.3 && Math.abs(dragon.x - r.x) < 14 + dragon.size / 2 - 10 && dragon.y + dragon.size / 2 - 8 > top) forHitDragon(r.x);
+    if (r.life > up + hold + down) r.gone = true;
+  });
+  B.roots = B.roots.filter(r => !r.gone);
+}
+// his fire on her: the sores burn, the bark does not
+function bdFlames() {
+  const F = forest, B = F.boss, u = bdU();
+  let barkHits = 0;
+  flames.forEach(f => {
+    if (f.life <= 0) return;
+    const L = bdToLocal(f.x, f.y);
+    if (L.x < -16 || L.x > 16 || L.y < -104 || L.y > 0) return;
+    for (let i = 0; i < BD_SORES.length; i++) {
+      const d = BD_SORES[i], s = B.sores[i];
+      if (s.hp <= 0) continue;
+      if (Math.hypot(L.x - d.x, L.y - d.y) > d.r + 2.5) continue;
+      f.life = 0;
+      s.hp -= BD_SORE_DMG; s.flash = 4; B.heat = Math.min(1, B.heat + 0.05);
+      B.hp = bdSoreHpSum(B);
+      if (Math.random() < 0.3) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
+      if (s.hp <= 0) bdSoreBurned(i);
+      return;
+    }
+    f.life = 0;
+    barkHits++;
+    if (Math.random() < 0.4) particles.push({ x: f.x, y: f.y, vx: -0.5 + Math.random(), vy: -0.6 - Math.random(), size: 3 + Math.random() * 3, life: 20, color: 'rgba(220,220,210,0.7)' });
+  });
+  if (barkHits) { B.bark = (B.bark || 0) + barkHits; if (B.bark > 80) bdSayOnce('bark', BD_LINES.bark); }
+  if (!B.cpDone && B.hp <= BD_CHECKPOINTS[0]) {
+    B.cpDone = true; bdCheckpoint = { hp: B.hp }; F.cpFlash = 150;
+    bdSayOnce('half', BD_LINES.half);
+  }
+  if (B.hp <= 0.001) bdBeginEnd();
+}
+function bdSoreBurned(i) {
+  const F = forest, B = F.boss, d = BD_SORES[i], p = bdToScreen(d.x, d.y);
+  B.sores[i].hp = 0;
+  B.hp = bdSoreHpSum(B);
+  const r = addScore(BD_PTS.sore);
+  floatingTexts.push({ x: Math.max(6, Math.min(width - 150, p.x - 60)), y: p.y - 20, text: 'BLIGHT BURNED +' + r.totalPts, color: '#d8ff6a', alpha: 1.0, vy: -1 });
+  sound.spawnWail(0.5); sound.spiderSquish();
+  B.flash = 10; F.shake = 8;
+  for (let k = 0; k < 24; k++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.7) * 6, size: 2 + Math.random() * 4, life: 30 + Math.random() * 20, color: ['#2a1a30', '#d8ff6a', '#ff9f43', '#ffe36e'][k % 4], gravity: 0.1 });
+  if (B.hp > 0) bdSayOnce('sore', BD_LINES.sore);
+}
+function bdBeginEnd() {
+  const F = forest, B = F.boss;
+  B.hp = 0; B.atk = null; B.roots = [];
+  bdCheckpoint = null;
+  F.creatures.forEach(c => { if (!c.dead) { c.dead = true; for (let i = 0; i < 8; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, size: 2 + Math.random() * 3, life: 30, color: '#3a2440' }); } });
+  F.creatures = []; F.thorns = []; F.spores = [];
+  flames = [];
+  isHoldingAction = false; holdTimer = 0;
+  invulnerableTimer = 0;
+  khaleesiBannerTimer = 0;
+  const r = addScore(BD_PTS.heal);
+  floatingTexts.push({ x: width * 0.2, y: height * 0.3, text: 'THE DRYAD IS HEALED +' + r.totalPts, color: '#ffe36e', alpha: 1.0, vy: -0.6 });
+  sound.powerup();
+  state = 'FOREST';
+  F.scene = forNewScene('bossEnd', bdEndSteps(), { calm: false });
+  bdSceneEnter(F.scene.steps[0]);
+}
+</script>
+<script>
+// render-blight-dryad.js — drawing for blight-dryad.js: the blighted dryad (drawBlightDryad(): drawDryad() from
+// render-forest.js with the 'blight' palette, then thorns, a crown of dead branches with hanging vines, rot veins and
+// the glowing sores; healing turns her into a silver birch dryad), her lashing branch and its warning line, the roots
+// of thorns and their glowing cracks, Goldleaf at the end, her life bar and the title card.
+// Classic script: shares global scope with the other src/js/*.js files.
+
+FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a' };
+
+function drawBlightDryad(B, t) {
+  const u = bdU(), gY = forFloorY(), x = bdX(), H = 100 * u;
+  const rise = (1 - B.e) * H * 1.05;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-50, -200, width + 100, gY + 200); ctx.clip();
+  ctx.translate(0, rise);
+  const heal = B.heal || 0;
+  // her shadow of blight on the floor
+  if (heal < 1) {
+    ctx.fillStyle = 'rgba(30,12,36,' + 0.6 * (1 - heal) + ')';
+    ctx.beginPath(); ctx.ellipse(x, gY - rise, 28 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // dead branches crowning her, with blighted vines hanging off them
+  if (heal < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - heal;
+    ctx.strokeStyle = '#1a0e14'; ctx.lineCap = 'round';
+    [[-1, 0.9], [1, 1], [-1, 0.6], [1, 0.55], [0, 0.8]].forEach(([sd, l], k) => {
+      const bx = x + sd * 4 * u, by = gY - 95 * u, sw = Math.sin(t * 0.02 + k) * u;
+      const ex = bx + sd * 20 * u * l + sw, ey = by - 18 * u * l - (sd === 0 ? 10 * u : 0);
+      ctx.lineWidth = 2.6 * u * 0.5;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sd * 6 * u, by - 12 * u * l, ex, ey); ctx.stroke();
+      ctx.lineWidth = 1.2 * u * 0.5;
+      ctx.beginPath(); ctx.moveTo((bx + ex) / 2, (by + ey) / 2 - 3 * u); ctx.lineTo((bx + ex) / 2 + sd * 6 * u, (by + ey) / 2 - 10 * u); ctx.stroke();
+      ctx.strokeStyle = '#3a2440'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + sw * 2, ey + 14 * u, ex + sw * 3, ey + (18 + k * 4) * u); ctx.stroke();
+      ctx.strokeStyle = '#1a0e14';
+    });
+    ctx.restore();
+  }
+  // the body: blighted, then the healed dryad fading over it
+  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: 1 });
+  if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: 1 }); ctx.restore(); }
+  if (heal < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - heal;
+    // thorns bristling from her
+    ctx.fillStyle = '#140a10';
+    for (let k = 0; k < 22; k++) {
+      const yy = -40 - k * 1.7, sd = k % 2 ? 1 : -1, w = k < 12 ? 12 : 13 - (k - 12) * 0.1;
+      const bx = x + sd * w * u * 0.95, by = gY + yy * u;
+      ctx.beginPath(); ctx.moveTo(bx, by - 1.2 * u); ctx.lineTo(bx + sd * 3.6 * u, by - 2.4 * u); ctx.lineTo(bx, by + 1.2 * u); ctx.fill();
+    }
+    // purple veins of rot
+    ctx.strokeStyle = 'rgba(120,50,140,0.85)'; ctx.lineWidth = Math.max(1.2, u * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(x - 6 * u, gY - 40 * u); ctx.lineTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x - 4 * u, gY - 66 * u); ctx.lineTo(x - 11 * u, gY - 70 * u);
+    ctx.moveTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x + 8 * u, gY - 68 * u); ctx.lineTo(x + 4 * u, gY - 80 * u); ctx.lineTo(x + 4 * u, gY - 88 * u);
+    ctx.moveTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x - 5 * u, gY - 45 * u); ctx.lineTo(x - 8 * u, gY - 20 * u);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the sores: swollen, glowing pustules of blight; burned out, a scar of golden sap
+  BD_SORES.forEach((d, i) => {
+    const s = B.sores[i], p = { x: x + d.x * u, y: gY + d.y * u }, r = d.r * u;
+    if (s.hp > 0 && heal < 1) {
+      const k = s.hp / BD_HP_SORE, pulse = 0.75 + 0.25 * Math.sin(t * 0.12 + i * 1.7);
+      ctx.fillStyle = '#2a0f30';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.8 + 0.4 * k), 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.2);
+      g.addColorStop(0, s.flash > 0 ? 'rgba(255,240,170,0.95)' : 'rgba(220,255,110,' + 0.9 * pulse + ')');
+      g.addColorStop(0.45, 'rgba(170,230,70,' + 0.45 * pulse * (0.4 + 0.6 * k) + ')'); g.addColorStop(1, 'rgba(150,200,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#140a16'; ctx.lineWidth = 1.4;
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); ctx.lineTo(p.x + Math.cos(a) * r * 1.7, p.y + Math.sin(a) * r * 1.7); ctx.stroke(); }
+    } else if (heal < 1) {
+      const k = s.heal;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.6);
+      g.addColorStop(0, 'rgba(255,226,110,' + 0.7 * k + ')'); g.addColorStop(1, 'rgba(255,226,110,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(p.x - r * 0.6, p.y); ctx.quadraticCurveTo(p.x, p.y - r * 0.5, p.x + r * 0.6, p.y); ctx.stroke();
+    }
+  });
+  // white flash when a sore bursts or she calls her spawn
+  if (B.flash > 0 && heal < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(216,255,106,' + B.flash * 0.03 + ')';
+    ctx.beginPath(); ctx.ellipse(x, gY - 55 * u, 22 * u, 55 * u, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  // the light of her healing
+  if (heal > 0 && heal < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, gY - 55 * u, 0, x, gY - 55 * u, 70 * u);
+    g.addColorStop(0, 'rgba(255,236,150,' + 0.5 * Math.sin(heal * Math.PI) + ')'); g.addColorStop(1, 'rgba(255,236,150,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 70 * u, gY - 125 * u, 140 * u, 140 * u);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+// the lash: the warning line, then her arm sweeping along it
+function bdDrawLash(B, t) {
+  const A = B.atk;
+  if (!A || A.kind !== 'lash') return;
+  const u = bdU(), sh = bdToScreen(-13, -70);
+  if (A.t < A.w) {
+    const flick = A.locked ? 1 : 0.45 + 0.3 * Math.sin(t * 0.6);
+    ctx.save();
+    ctx.setLineDash([10, 8]); ctx.lineDashOffset = t * 2;
+    ctx.strokeStyle = A.locked ? 'rgba(255,90,70,' + flick + ')' : 'rgba(216,255,106,' + flick + ')';
+    ctx.lineWidth = A.locked ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(sh.x - 10 * u, A.ty); ctx.lineTo(0, A.ty); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const ext = A.ext || 0;
+  if (ext <= 0.02) return;
+  const ex = A.front, ey = A.ty, kx = sh.x - 14 * u, ky = ey;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1a0e14'; ctx.lineWidth = 4 * u * 0.6 + 4;
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.quadraticCurveTo(sh.x - 6 * u, (sh.y + ky) / 2, kx, ky); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.strokeStyle = '#3e2e30'; ctx.lineWidth = 4 * u * 0.6;
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.quadraticCurveTo(sh.x - 6 * u, (sh.y + ky) / 2, kx, ky); ctx.lineTo(ex, ey); ctx.stroke();
+  // thorns along it and a twiggy claw at its end
+  ctx.fillStyle = '#140a10';
+  for (let xx = kx - 10; xx > ex + 6; xx -= 18) {
+    const sd = Math.floor(xx / 18) % 2 ? 1 : -1;
+    ctx.beginPath(); ctx.moveTo(xx - 4, ey); ctx.lineTo(xx - 1, ey + sd * 11); ctx.lineTo(xx + 4, ey); ctx.fill();
+  }
+  ctx.strokeStyle = '#1a0e14'; ctx.lineWidth = 3;
+  [-0.6, 0, 0.6].forEach(a => { ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(a) * 18, ey + Math.sin(a) * 18); ctx.stroke(); });
+  // a streak of motion behind the sweep
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(ex, 0, ex + 120, 0); g.addColorStop(0, 'rgba(216,255,106,0.35)'); g.addColorStop(1, 'rgba(216,255,106,0)');
+  ctx.fillStyle = g; ctx.fillRect(ex, ey - 12, 120, 24);
+  ctx.restore();
+}
+function bdDrawRoots(B, t, warnOnly) {
+  const gY = forFloorY();
+  B.roots.forEach(r => {
+    if (r.warn > 0) {
+      if (!warnOnly) return;
+      const near = 1 - r.warn / r.warn0, fl = 0.55 + 0.45 * (Math.floor(t / 5) % 2);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(r.x, gY, 0, r.x, gY, 40);
+      g.addColorStop(0, 'rgba(216,255,106,' + (0.25 + 0.5 * near) * fl + ')'); g.addColorStop(1, 'rgba(216,255,106,0)');
+      ctx.fillStyle = g; ctx.fillRect(r.x - 40, gY - 40, 80, 50);
+      ctx.strokeStyle = 'rgba(216,255,106,' + (0.4 + 0.5 * near) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(r.x - 26, gY + 2); ctx.lineTo(r.x - 8, gY - 3); ctx.lineTo(r.x + 4, gY + 2); ctx.lineTo(r.x + 24, gY - 2); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (warnOnly || r.h <= 0) return;
+    const top = gY - r.h * gY * BD_ROOT_H;
+    ctx.save();
+    ctx.fillStyle = '#2a1a22'; ctx.strokeStyle = '#140a10'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(r.x - 16, gY + 6);
+    ctx.quadraticCurveTo(r.x - 12, (gY + top) / 2, r.x - 2, top + 8); ctx.lineTo(r.x + 1, top); ctx.lineTo(r.x + 4, top + 8);
+    ctx.quadraticCurveTo(r.x + 12, (gY + top) / 2, r.x + 16, gY + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#140a10';
+    for (let y = gY - 12; y > top + 16; y -= 16) {
+      const sd = Math.floor(y / 16) % 2 ? 1 : -1, w = 12 * (y - top) / (gY - top) + 3;
+      ctx.beginPath(); ctx.moveTo(r.x + sd * w, y - 3); ctx.lineTo(r.x + sd * (w + 9), y - 8); ctx.lineTo(r.x + sd * w, y + 3); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(216,255,106,0.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(r.x - 4, gY); ctx.lineTo(r.x, top + 12); ctx.stroke();
+    ctx.restore();
+  });
+}
+function bdDrawHpBar(B) {
+  const gY = forFloorY(), W = width, tot = BD_HP_SORE * BD_SORES.length;
+  const bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = gY - 24, bh = 10;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  ctx.fillStyle = '#1e1022'; ctx.fillRect(bx, by, bw, bh);
+  const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#6a2a7a'); gr.addColorStop(1, '#c8ff6a');
+  ctx.fillStyle = gr; ctx.fillRect(bx, by, bw * B.hp / tot, bh);
+  for (let i = 1; i < BD_SORES.length; i++) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx + bw * i / BD_SORES.length - 0.5, by, 1, bh); }
+  BD_CHECKPOINTS.forEach(c => { ctx.fillStyle = bdCheckpoint && bdCheckpoint.hp <= c ? '#ffffff' : '#e8b33a'; ctx.fillRect(bx + bw * c / tot - 1, by - 3, 2, bh + 6); });
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8ffd0';
+  ctx.fillText('THE BLIGHTED DRYAD', W / 2, by - 7);
+  if (forest.cpFlash > 0) { ctx.globalAlpha = Math.min(1, forest.cpFlash / 30); ctx.fillStyle = '#ffe08a'; ctx.fillText('CHECKPOINT', W / 2, by - 24); }
+  ctx.restore();
+}
+
+function drawDryadBossScene() {
+  const F = forest, B = F.boss, W = width, H = height, gY = forFloorY();
+  const S = F.scene, s = forStep() || {};
+  const key = 'boss';
+  const shake = (F.shake || 0) + (S ? S.shake : 0);
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  forDrawBackdrop(F, key);
+  // as she heals, the grove's light comes back
+  if (B.heal > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,236,170,' + 0.12 * B.heal + ')'; ctx.fillRect(0, 0, W, gY); ctx.restore();
+  }
+  forDrawCanopy(F, key);
+  bdDrawRoots(B, F.t, true);
+  drawBlightDryad(B, B.t);
+  bdDrawLash(B, F.t);
+  F.creatures.forEach(c => forDrawCreature(c, F));
+  forDrawFloor(F, key);
+  bdDrawRoots(B, F.t, false);
+  if (B.gold) drawDryad(B.gold.x, gY + 2, gY * 0.62, 'aspen', { t: F.t, walk: B.gold.walk, ph: 1 });
+  forDrawHearts(F);
+  forDrawShots(F);
+  forDrawLeaves(F, key);
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  ctx.restore();
+
+  // HUD
+  if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
+  if (state === 'PLAYING' || state === 'GAMEOVER' || state === 'PAUSED') {
+    bdDrawHpBar(B);
+    if (B.title > 0) forDrawTitle(BD_TITLE, Math.min(1, B.title / 40, (200 - B.title) / 30));
+    renderMountedKhaleesiHUD();
+  }
+  if (S && s.act === 'end') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, S.t / 60) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (F.fadeIn > 0) { ctx.fillStyle = 'rgba(0,0,0,' + F.fadeIn / 45 + ')'; ctx.fillRect(0, 0, W, H); }
 }
 </script>
 <script>
@@ -29829,6 +32740,7 @@ function drawWedOverlay() {
       if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { updateReunionScene(); return; }      // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { updateColossusEnd(); return; }     // the colossus falls (colossus.js)
+      if (state === 'FOREST') { updateForestScene(); return; }       // the grove, the owlbear, the blighted dryad's scenes (forest.js)
       if (state === 'DUNGEON') { updateDungeonScene(); return; }      // Sarai's cell and the stair out (dungeon.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
       if (state === 'SURFACE') { updateSurface(); return; }
@@ -29883,6 +32795,7 @@ function drawWedOverlay() {
 
       if (state === 'PLAYING' && dungeon) { updateDungeon(); return; }   // Sarai's escape from the dungeon (dungeon.js)
       if (state === 'PLAYING' && colossus) { updateColossus(); return; }   // Threnody the colossus (colossus.js)
+      if (state === 'PLAYING' && forest) { updateForest(); return; }       // the forest after the colossus (forest.js, blight-dryad.js)
       if (state === 'PLAYING' && reunion) { updateReunion(); return; }     // the castle heights after level 5 (reunion.js)
       if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
       if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
@@ -30308,6 +33221,14 @@ function drawWedOverlay() {
       if (dungeonView()) {        // Sarai's escape from the dungeon (render-dungeon.js)
         drawDungeonScene();
         if (state === 'PAUSED') renderPauseScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (forestView()) {         // the forest, the grove and the blighted dryad (render-forest.js, render-blight-dryad.js)
+        drawForestScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

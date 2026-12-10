@@ -151,8 +151,12 @@
           const inDrow = !!drow;                                // ...and in Sherazzendar, the city
           const inCol = !!colossus;                             // ...and against the colossus, the fight
           const inReu = !!reunion;                              // ...and over the castle heights
+          const forInfo = forest ? forRestartInfo() : null;     // ...and in the forest, that part of it (forest.js)
+          const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives;   // a checkpoint restart keeps Seluna's mirror and the heart containers
           resetGame();
-          if (proLvl !== null) startPrologueLevel(proLvl);
+          if (cp) { seluMirror = mir; maxLives = ml; lives = ml; }
+          if (forInfo) forRestart(forInfo);
+          else if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
           else if (inCol) startColossus(false, true);           // from the last checkpoint (colossus.js)
           else if (inReu) startReunion(false);
@@ -174,7 +178,7 @@
     // the game-over RESTART resumes this scene or battle (its checkpoint) rather than the whole game: the same
     // cases as the restart branch above, so its button reads RESTART CHECKPOINT (screens.js)
     function restartIsCheckpoint() {
-      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow;
+      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow || !!forest;
     }
 
     function handleActionPress(clientX, clientY) {
@@ -197,6 +201,7 @@
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
+      if (state === 'FOREST') { forestTap(); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
       if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
@@ -332,6 +337,7 @@
     });
 
 window.addEventListener('keydown', (e) => {
+  if (e.shiftKey && /^Digit[0-7]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);
   }
@@ -578,6 +584,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
         else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
         else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
         else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar

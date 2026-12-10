@@ -429,6 +429,9 @@ function drawColossusScene() {
     ctx.restore();
   }
 
+  // the fallen greatsword: stuck in the ground (buried part clipped), or in his claws
+  const Sw = C.sword;
+  if (Sw) forDrawSword(Sw.x, Sw.y, Sw.a, Sw.sc, C.t, Sw.stuck && !Sw.held ? gY : undefined, 1);
   drawDragon(dragon.x, dragon.y);
   drawParticles();
   ctx.restore();
@@ -452,7 +455,7 @@ function drawColossusScene() {
     if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
   } else if (s.say) drawCathDialogue(s, C);
   if (C.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + C.fade / 40 + ')'; ctx.fillRect(0, 0, W, H); }
-  if (ending && s.act === 'end') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, C.st / 50) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (ending && s.act === 'leave' && C.st > 90) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, (C.st - 90) / 55) + ')'; ctx.fillRect(0, 0, W, H); }
 }
 
 // his life on the ground strip, with gold marks at the checkpoints

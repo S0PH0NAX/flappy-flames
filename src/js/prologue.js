@@ -103,7 +103,7 @@ function sunnyScene() {
 }
 
 function fireDisabled() {
-  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire();
+  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire() || forNoFire();
 }
 
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
@@ -116,7 +116,7 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || forestCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
@@ -792,19 +792,21 @@ const SING_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];   /
 
 function festCanSing() {
   if (poolCanSing()) return true;                      // Ilythra's funeral (pool.js)
+  if (forCanSing() || forCanDrop() || forCanBite()) return true;   // the forest: SING, DROP, BITE (forest.js)
   const F = pro && pro.fest;
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
 }
 
 let singBtnMode = null;
 function updateSingButton() {
-  const mode = festCanSing() ? 'sing' : (fwCanLaunch() ? 'fw' : null);   // FIREWORK: the wedding and level celebrations (fireworks.js)
+  const mode = forCanDrop() ? 'drop' : forCanBite() ? 'bite' : festCanSing() ? 'sing' : (fwCanLaunch() ? 'fw' : null);   // FIREWORK: the wedding and level celebrations (fireworks.js)
   if (mode === singBtnMode) return;
   singBtnMode = mode;
   const on = !!mode;
   singBtnShown = on;
   manualFireBtn.classList.toggle('sing-btn', on);
-  manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
+  manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : mode === 'drop' ? 'DROP <span class="btn-symbol">⬇</span>' :
+    mode === 'bite' ? 'BITE <span class="btn-symbol">🦷</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
 }
 
@@ -837,6 +839,9 @@ function playSingChime() {
 // press SING: a happy hop and wing flap, a burst of notes and hearts, the crowd cheers
 function festSing() {
   if (poolCanSing()) { poolSing(); return; }
+  if (forCanDrop()) { forDropSword(); return; }        // the forest (forest.js)
+  if (forCanBite()) { forBite(); return; }
+  if (forCanSing()) { forSing(); return; }
   const F = pro.fest;
   if (F.singCool > 0) return;
   F.singCool = 14;

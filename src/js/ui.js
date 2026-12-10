@@ -151,6 +151,8 @@
     // The 3 villager characters also carry the extra heart containers (0-2): value = extra * SAVE_HEART_STEP + villagers,
     // so codes made before this (villagers far below 15,552) still load with no extra hearts.
     const SAVE_HEART_STEP = 15552;   // 36^3 / 3
+    // ...and whether he carries Queen Seluna's mirror (seluMirror): value += SAVE_MIRROR_STEP, villagers capped below it
+    const SAVE_MIRROR_STEP = 7776;
     //   score (5) · kings (1) · queens (1) · villagers (3) · level (1, "B" = boss) · check (1)
     // Old 6- and 7-character codes still load.
     function codeEncode(n, len) {
@@ -178,13 +180,14 @@
       const k = Math.min(gameStats.kingsBeheaded, 35);
       const q = Math.min(gameStats.queensBeheaded, 35);
       const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
-      const v = Math.min(gameStats.villagersKilled, SAVE_HEART_STEP - 1) + extraHearts * SAVE_HEART_STEP;
+      const v = Math.min(gameStats.villagersKilled, SAVE_MIRROR_STEP - 1) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
       if (inPrologue() || state === 'CAPTURE') lvl = currentLevel === PRO_MEADOW ? PRO_CODE_MEADOW : PRO_CODE_VILLAGE;
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
       if (typeof drow !== 'undefined' && drow) lvl = DROW_CODE;
       if (typeof pool !== 'undefined' && pool) lvl = POOL_CODE;
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
+      if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -193,7 +196,7 @@
     function loadSaveCode(codeStr) {
       if (!codeStr) return false;
       const clean = codeStr.toUpperCase().replace(/[^0-9A-Z]/g, '');
-      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0;
+      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false;
 
       if (clean.length === 12) {
         const body = clean.slice(0, 11);
@@ -205,6 +208,8 @@
         if (savedVillagers >= 0) {
           savedHearts = Math.min(2, Math.floor(savedVillagers / SAVE_HEART_STEP));
           savedVillagers = savedVillagers % SAVE_HEART_STEP;
+          savedMirror = savedVillagers >= SAVE_MIRROR_STEP;
+          savedVillagers = savedVillagers % SAVE_MIRROR_STEP;
         }
         lvlVal = codeDecode(body[10]);
       } else if (clean.length === 6 || clean.length === 7) {
@@ -226,6 +231,9 @@
       const poolCode = clean.length === 12 && lvlVal === POOL_CODE;
       const colCode = clean.length === 12 && lvlVal === COL_CODE;
       if (colCode) savedLvl = 5;
+      const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES.boss]: 'boss' };
+      const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
+      if (forCode !== null) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
 
@@ -246,12 +254,14 @@
       royalHeadNobles = royalHeadTypes.map(t => randomNoble(t));
       maxLives = 3 + savedHearts;     // heart containers from the cathedral and Brown Jenkins
       lives = maxLives;
+      seluMirror = savedMirror;       // the dark mirror from Ilythra's funeral, for Clement
 
       updateLevelBadgeUI();
       scoreDisplay.innerText = score;
       updateHeartsDisplay();
       saveCodeBoss = isBoss;
       saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
+      saveCodeForest = forCode;
       return true;
     }
 
@@ -382,6 +392,7 @@
 
     function resetGame() {
       bossIntro = null;
+      resetForest();
       pro = null;
       gkTalkSeen = { spot: false, shield: false };
       dragon.x = 80;

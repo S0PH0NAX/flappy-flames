@@ -152,6 +152,7 @@ function colPose() {
   const sF = colShoulder(true), sB = colShoulder(false);
   const P = { hand: { x: -16, y: -46 }, swordA: -Math.PI * 0.62, sword: true, shield: { x: -3, y: -56 }, shieldR: 13, swordHot: false,
     shieldHot: false, lean: 0, glint: 0 };
+  if (C.sword) P.sword = false;     // dropped at his fall (colBeginEnd)
   if (C.kneel > 0) return P;
   if (!A) return P;
   const toLocal = (x, y) => colToLocal(x, y);
@@ -430,7 +431,10 @@ function colEndSteps() {
     { say: 'THREN', text: COL_LINES.e1 },
     { say: 'SARAI', text: COL_LINES.e2 },
     { say: 'THINK', text: COL_LINES.e3 },
-    { act: 'end', frames: 60, noSkip: true }
+    { say: 'SARAI', text: FOR_LINES.sword1 },
+    { say: 'SARAI', text: FOR_LINES.sword2 },
+    { act: 'take', frames: 150, noSkip: true },
+    { act: 'leave', frames: 150, noSkip: true }
   ];
 }
 function colBeginEnd() {
@@ -446,6 +450,9 @@ function colBeginEnd() {
   const r = addScore(COL_PTS_KILL);
   floatingTexts.push({ x: width * 0.3, y: height * 0.3, text: 'COLOSSUS FELLED +' + r.totalPts, color: '#ffe08a', alpha: 1.0, vy: -0.6 });
   sound.powerup();
+  // the greatsword falls from his hand, turning, and sticks point down in the ground
+  const P = colPose(), h = colToScreen(P.hand.x, P.hand.y);
+  C.sword = { x: h.x, y: h.y, a: P.swordA, vx: -3.2, vy: -6, stuck: false, held: false, sc: colU() };
   C.steps = colEndSteps(); C.i = 0; C.st = 0; C.typed = 0; C.clock = 0;
   C.shake = 10;
   sound.collapseBoom();
@@ -457,7 +464,28 @@ function colNext() {
   const s = colStep();
   if (!s) return;
   if (s.act === 'break') { sound.towerDestroy(); sound.glassShatter(); colBreakArmor(); }
-  if (s.act === 'end') { /* fade, then the celebration */ }
+}
+// the sword: falling, turning point down, then stuck with its tip in the ground; as the witchfire leaves the armor it
+// shrinks to the size Cyndraxx can carry (FOR_SWORD_SC); then he takes it in his claws
+function colUpdateSword(s) {
+  const C = colossus, W = C.sword, gY = colFloorY();
+  if (!W) return;
+  if (W.held) return;
+  if (!W.stuck) {
+    W.vy += 0.3; W.x += W.vx; W.y += W.vy;
+    W.a += (Math.PI / 2 - W.a) * 0.07;
+    if (W.x < width * 0.38) { W.x = width * 0.38; W.vx = 0; }
+    const tipY = W.y + Math.sin(W.a) * COL_SWORD_L * W.sc;
+    if (W.vy > 0 && tipY >= gY + 6 * W.sc) {
+      W.stuck = true; W.a = Math.PI / 2 - 0.1;
+      C.shake = 8; sound.collapseBoom();
+      for (let k = 0; k < 14; k++) C.dust.push({ x: W.x + Math.cos(W.a) * COL_SWORD_L * W.sc + (Math.random() - 0.5) * 30, y: gY - Math.random() * 6, vx: (Math.random() - 0.5) * 4, vy: -0.6 - Math.random() * 2.4, life: 50, s: 4 + Math.random() * 7 });
+    }
+    return;
+  }
+  if (C.i >= 1) W.sc += (FOR_SWORD_SC - W.sc) * 0.04;          // from the armor's breaking on
+  if (Math.abs(W.sc - FOR_SWORD_SC) < 0.02) W.sc = FOR_SWORD_SC;
+  W.y = gY + 6 * W.sc - Math.sin(W.a) * COL_SWORD_L * W.sc;    // keep the tip buried
 }
 function colBreakArmor() {
   const C = colossus, u = colU();
@@ -477,11 +505,40 @@ function updateColossusEnd() {
   if (C.flash > 0) C.flash--;
   if (s.say) C.typed = Math.min(s.text.length, C.typed + 0.9);
   const gY = colFloorY();
-  // Cyndraxx and Sarai hover, watching
-  dragon.velocity = 0;
-  dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.03;
-  dragon.y += (height * 0.36 + Math.sin(C.clock * 0.05) * 8 - dragon.y) * 0.05;
-  if (C.clock % 22 === 0) { dragon.wingState = 1; }
+  colUpdateSword(s);
+  const W = C.sword;
+  if (s.act === 'take' && W) {
+    // he swoops down to the hilt, takes it in his claws and climbs with it
+    const hx = W.held ? 0 : W.x - 2, hy = W.held ? 0 : W.y - 19;
+    if (C.st < 70) {
+      const k = Math.min(1, C.st / 60);
+      dragon.x += (hx - dragon.x) * (0.04 + 0.14 * k);
+      dragon.y += (hy - dragon.y) * (0.04 + 0.14 * k);
+      dragon.velocity = C.st < 40 ? 3 : 0;
+    } else {
+      if (!W.held) { W.held = true; sound.knightHit(); C.shake = 4; }
+      dragon.velocity = -2.2;
+      dragon.y += (height * 0.3 - dragon.y) * 0.03;
+      dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.02;
+    }
+    if (C.clock % 14 === 0) { dragon.wingState = 1; sound.flap && C.st > 70 && sound.flap(); }
+  } else if (s.act === 'leave') {
+    // away over the wall toward the forest, the sword hanging heavy below them
+    dragon.velocity = -1.5;
+    dragon.x += 2.4 + C.st * 0.03;
+    dragon.y += (height * 0.22 - dragon.y) * 0.02;
+    if (C.clock % 16 === 0) dragon.wingState = 1;
+  } else {
+    // Cyndraxx and Sarai hover, watching
+    dragon.velocity = 0;
+    dragon.x += (Math.max(dragon.baseX, width * 0.3) - dragon.x) * 0.03;
+    dragon.y += (height * 0.36 + Math.sin(C.clock * 0.05) * 8 - dragon.y) * 0.05;
+    if (C.clock % 22 === 0) { dragon.wingState = 1; }
+  }
+  if (W && W.held) {
+    const c = forCarriedSword(dragon.x, dragon.y, C.t, dragon.velocity);
+    W.x = c.hx; W.y = c.hy; W.a += (c.a - W.a) * 0.12; W.sc = FOR_SWORD_SC;
+  }
   if (s.act === 'kneel') {
     C.kneel = Math.min(1, C.st / 120);
     if (C.st === 60 || C.st === 120) { C.shake = 10; sound.collapseBoom(); }
@@ -496,7 +553,7 @@ function updateColossusEnd() {
   C.dust.forEach(d => { d.x += d.vx; d.y += d.vy; d.vy *= 0.95; d.life--; });
   C.dust = C.dust.filter(d => d.life > 0);
   if (s.frames && C.st >= s.frames) {
-    if (s.act === 'end') { colFinish(); return; }
+    if (s.act === 'leave') { colFinish(); return; }
     colNext();
   }
 }
@@ -511,5 +568,5 @@ function colossusTap() {
 }
 function colFinish() {
   resetColossus();
-  startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+  startForestCarry();               // the sword is carried into the forest (forest.js)
 }

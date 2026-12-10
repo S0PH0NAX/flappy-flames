@@ -92,6 +92,7 @@
       if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { updateReunionScene(); return; }      // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { updateColossusEnd(); return; }     // the colossus falls (colossus.js)
+      if (state === 'FOREST') { updateForestScene(); return; }       // the grove, the owlbear, the blighted dryad's scenes (forest.js)
       if (state === 'DUNGEON') { updateDungeonScene(); return; }      // Sarai's cell and the stair out (dungeon.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
       if (state === 'SURFACE') { updateSurface(); return; }
@@ -146,6 +147,7 @@
 
       if (state === 'PLAYING' && dungeon) { updateDungeon(); return; }   // Sarai's escape from the dungeon (dungeon.js)
       if (state === 'PLAYING' && colossus) { updateColossus(); return; }   // Threnody the colossus (colossus.js)
+      if (state === 'PLAYING' && forest) { updateForest(); return; }       // the forest after the colossus (forest.js, blight-dryad.js)
       if (state === 'PLAYING' && reunion) { updateReunion(); return; }     // the castle heights after level 5 (reunion.js)
       if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
       if (state === 'PLAYING' && nave) { updateNave(); return; }   // level 5's cathedral nave (nave.js)
@@ -571,6 +573,14 @@
       if (dungeonView()) {        // Sarai's escape from the dungeon (render-dungeon.js)
         drawDungeonScene();
         if (state === 'PAUSED') renderPauseScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (forestView()) {         // the forest, the grove and the blighted dryad (render-forest.js, render-blight-dryad.js)
+        drawForestScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

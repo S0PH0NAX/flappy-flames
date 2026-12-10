@@ -626,6 +626,78 @@
         n.start(now); n.stop(now + 0.45);
       }
 
+      // a blight creature spits a thorn: a short dry whip and a tick
+      thornShot() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 4;
+        bp.frequency.setValueAtTime(1800, now);
+        bp.frequency.exponentialRampToValueAtTime(5200, now + 0.12);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.22, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        n.connect(bp).connect(g).connect(c.destination);
+        n.start(now); n.stop(now + 0.2);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'square'; o.frequency.setValueAtTime(900, now); o.frequency.exponentialRampToValueAtTime(300, now + 0.05);
+        og.gain.setValueAtTime(0.06, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        o.connect(og).connect(c.destination); o.start(now); o.stop(now + 0.08);
+      }
+
+      // a blighted vine bitten through: a fibrous snap
+      vineSnap() {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const now = c.currentTime;
+        const n = c.createBufferSource();
+        n.buffer = this.noiseBuffer();
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 1.5; bp.frequency.value = 1400;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.45, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.05, now + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+        n.connect(bp).connect(g).connect(c.destination);
+        n.start(now); n.stop(now + 0.3);
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(70, now + 0.15);
+        og.gain.setValueAtTime(0.25, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        o.connect(og).connect(c.destination); o.start(now); o.stop(now + 0.2);
+      }
+
+      // the owlbear's roar: a growl under a screeching hoot
+      owlbearRoar(vol) {
+        if (this.muted || this.hidden) return;
+        this.init();
+        const c = this.ctx;
+        if (!c) return;
+        const v = vol === undefined ? 0.5 : vol, now = c.currentTime;
+        const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(70, now); o.frequency.linearRampToValueAtTime(110, now + 0.3); o.frequency.exponentialRampToValueAtTime(55, now + 1.1);
+        const lfo = c.createOscillator(), lg = c.createGain();
+        lfo.frequency.value = 23; lg.gain.value = 18; lfo.connect(lg).connect(o.frequency);
+        lp.type = 'lowpass'; lp.frequency.value = 700;
+        g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.5 * v, now + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+        o.connect(lp).connect(g).connect(c.destination);
+        o.start(now); o.stop(now + 1.25); lfo.start(now); lfo.stop(now + 1.25);
+        const h = c.createOscillator(), hg = c.createGain();
+        h.type = 'triangle';
+        h.frequency.setValueAtTime(600, now + 0.05); h.frequency.linearRampToValueAtTime(900, now + 0.25); h.frequency.exponentialRampToValueAtTime(450, now + 0.8);
+        hg.gain.setValueAtTime(0.0001, now); hg.gain.exponentialRampToValueAtTime(0.16 * v, now + 0.1); hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        h.connect(hg).connect(c.destination); h.start(now); h.stop(now + 0.9);
+      }
+
       // a spider burning up: a wet crackle and a squeal
       spiderSquish() {
         if (this.muted || this.hidden) return;
@@ -966,6 +1038,8 @@ knightHit() {
         if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
+        const fm = forestMusic();          // the forest after the colossus (forest.js)
+        if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
         const dm = drowMusic() || reunionMusic() || bqMusic();
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));

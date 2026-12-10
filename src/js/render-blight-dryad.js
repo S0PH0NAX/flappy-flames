@@ -1,0 +1,221 @@
+// render-blight-dryad.js — drawing for blight-dryad.js: the blighted dryad (drawBlightDryad(): drawDryad() from
+// render-forest.js with the 'blight' palette, then thorns, a crown of dead branches with hanging vines, rot veins and
+// the glowing sores; healing turns her into a silver birch dryad), her lashing branch and its warning line, the roots
+// of thorns and their glowing cracks, Goldleaf at the end, her life bar and the title card.
+// Classic script: shares global scope with the other src/js/*.js files.
+
+FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a' };
+
+function drawBlightDryad(B, t) {
+  const u = bdU(), gY = forFloorY(), x = bdX(), H = 100 * u;
+  const rise = (1 - B.e) * H * 1.05;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-50, -200, width + 100, gY + 200); ctx.clip();
+  ctx.translate(0, rise);
+  const heal = B.heal || 0;
+  // her shadow of blight on the floor
+  if (heal < 1) {
+    ctx.fillStyle = 'rgba(30,12,36,' + 0.6 * (1 - heal) + ')';
+    ctx.beginPath(); ctx.ellipse(x, gY - rise, 28 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // dead branches crowning her, with blighted vines hanging off them
+  if (heal < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - heal;
+    ctx.strokeStyle = '#1a0e14'; ctx.lineCap = 'round';
+    [[-1, 0.9], [1, 1], [-1, 0.6], [1, 0.55], [0, 0.8]].forEach(([sd, l], k) => {
+      const bx = x + sd * 4 * u, by = gY - 95 * u, sw = Math.sin(t * 0.02 + k) * u;
+      const ex = bx + sd * 20 * u * l + sw, ey = by - 18 * u * l - (sd === 0 ? 10 * u : 0);
+      ctx.lineWidth = 2.6 * u * 0.5;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sd * 6 * u, by - 12 * u * l, ex, ey); ctx.stroke();
+      ctx.lineWidth = 1.2 * u * 0.5;
+      ctx.beginPath(); ctx.moveTo((bx + ex) / 2, (by + ey) / 2 - 3 * u); ctx.lineTo((bx + ex) / 2 + sd * 6 * u, (by + ey) / 2 - 10 * u); ctx.stroke();
+      ctx.strokeStyle = '#3a2440'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + sw * 2, ey + 14 * u, ex + sw * 3, ey + (18 + k * 4) * u); ctx.stroke();
+      ctx.strokeStyle = '#1a0e14';
+    });
+    ctx.restore();
+  }
+  // the body: blighted, then the healed dryad fading over it
+  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: 1 });
+  if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: 1 }); ctx.restore(); }
+  if (heal < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - heal;
+    // thorns bristling from her
+    ctx.fillStyle = '#140a10';
+    for (let k = 0; k < 22; k++) {
+      const yy = -40 - k * 1.7, sd = k % 2 ? 1 : -1, w = k < 12 ? 12 : 13 - (k - 12) * 0.1;
+      const bx = x + sd * w * u * 0.95, by = gY + yy * u;
+      ctx.beginPath(); ctx.moveTo(bx, by - 1.2 * u); ctx.lineTo(bx + sd * 3.6 * u, by - 2.4 * u); ctx.lineTo(bx, by + 1.2 * u); ctx.fill();
+    }
+    // purple veins of rot
+    ctx.strokeStyle = 'rgba(120,50,140,0.85)'; ctx.lineWidth = Math.max(1.2, u * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(x - 6 * u, gY - 40 * u); ctx.lineTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x - 4 * u, gY - 66 * u); ctx.lineTo(x - 11 * u, gY - 70 * u);
+    ctx.moveTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x + 8 * u, gY - 68 * u); ctx.lineTo(x + 4 * u, gY - 80 * u); ctx.lineTo(x + 4 * u, gY - 88 * u);
+    ctx.moveTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x - 5 * u, gY - 45 * u); ctx.lineTo(x - 8 * u, gY - 20 * u);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the sores: swollen, glowing pustules of blight; burned out, a scar of golden sap
+  BD_SORES.forEach((d, i) => {
+    const s = B.sores[i], p = { x: x + d.x * u, y: gY + d.y * u }, r = d.r * u;
+    if (s.hp > 0 && heal < 1) {
+      const k = s.hp / BD_HP_SORE, pulse = 0.75 + 0.25 * Math.sin(t * 0.12 + i * 1.7);
+      ctx.fillStyle = '#2a0f30';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.8 + 0.4 * k), 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.2);
+      g.addColorStop(0, s.flash > 0 ? 'rgba(255,240,170,0.95)' : 'rgba(220,255,110,' + 0.9 * pulse + ')');
+      g.addColorStop(0.45, 'rgba(170,230,70,' + 0.45 * pulse * (0.4 + 0.6 * k) + ')'); g.addColorStop(1, 'rgba(150,200,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#140a16'; ctx.lineWidth = 1.4;
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); ctx.lineTo(p.x + Math.cos(a) * r * 1.7, p.y + Math.sin(a) * r * 1.7); ctx.stroke(); }
+    } else if (heal < 1) {
+      const k = s.heal;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 1.6);
+      g.addColorStop(0, 'rgba(255,226,110,' + 0.7 * k + ')'); g.addColorStop(1, 'rgba(255,226,110,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(p.x - r * 0.6, p.y); ctx.quadraticCurveTo(p.x, p.y - r * 0.5, p.x + r * 0.6, p.y); ctx.stroke();
+    }
+  });
+  // white flash when a sore bursts or she calls her spawn
+  if (B.flash > 0 && heal < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(216,255,106,' + B.flash * 0.03 + ')';
+    ctx.beginPath(); ctx.ellipse(x, gY - 55 * u, 22 * u, 55 * u, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  // the light of her healing
+  if (heal > 0 && heal < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, gY - 55 * u, 0, x, gY - 55 * u, 70 * u);
+    g.addColorStop(0, 'rgba(255,236,150,' + 0.5 * Math.sin(heal * Math.PI) + ')'); g.addColorStop(1, 'rgba(255,236,150,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 70 * u, gY - 125 * u, 140 * u, 140 * u);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+// the lash: the warning line, then her arm sweeping along it
+function bdDrawLash(B, t) {
+  const A = B.atk;
+  if (!A || A.kind !== 'lash') return;
+  const u = bdU(), sh = bdToScreen(-13, -70);
+  if (A.t < A.w) {
+    const flick = A.locked ? 1 : 0.45 + 0.3 * Math.sin(t * 0.6);
+    ctx.save();
+    ctx.setLineDash([10, 8]); ctx.lineDashOffset = t * 2;
+    ctx.strokeStyle = A.locked ? 'rgba(255,90,70,' + flick + ')' : 'rgba(216,255,106,' + flick + ')';
+    ctx.lineWidth = A.locked ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(sh.x - 10 * u, A.ty); ctx.lineTo(0, A.ty); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const ext = A.ext || 0;
+  if (ext <= 0.02) return;
+  const ex = A.front, ey = A.ty, kx = sh.x - 14 * u, ky = ey;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1a0e14'; ctx.lineWidth = 4 * u * 0.6 + 4;
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.quadraticCurveTo(sh.x - 6 * u, (sh.y + ky) / 2, kx, ky); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.strokeStyle = '#3e2e30'; ctx.lineWidth = 4 * u * 0.6;
+  ctx.beginPath(); ctx.moveTo(sh.x, sh.y); ctx.quadraticCurveTo(sh.x - 6 * u, (sh.y + ky) / 2, kx, ky); ctx.lineTo(ex, ey); ctx.stroke();
+  // thorns along it and a twiggy claw at its end
+  ctx.fillStyle = '#140a10';
+  for (let xx = kx - 10; xx > ex + 6; xx -= 18) {
+    const sd = Math.floor(xx / 18) % 2 ? 1 : -1;
+    ctx.beginPath(); ctx.moveTo(xx - 4, ey); ctx.lineTo(xx - 1, ey + sd * 11); ctx.lineTo(xx + 4, ey); ctx.fill();
+  }
+  ctx.strokeStyle = '#1a0e14'; ctx.lineWidth = 3;
+  [-0.6, 0, 0.6].forEach(a => { ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - Math.cos(a) * 18, ey + Math.sin(a) * 18); ctx.stroke(); });
+  // a streak of motion behind the sweep
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(ex, 0, ex + 120, 0); g.addColorStop(0, 'rgba(216,255,106,0.35)'); g.addColorStop(1, 'rgba(216,255,106,0)');
+  ctx.fillStyle = g; ctx.fillRect(ex, ey - 12, 120, 24);
+  ctx.restore();
+}
+function bdDrawRoots(B, t, warnOnly) {
+  const gY = forFloorY();
+  B.roots.forEach(r => {
+    if (r.warn > 0) {
+      if (!warnOnly) return;
+      const near = 1 - r.warn / r.warn0, fl = 0.55 + 0.45 * (Math.floor(t / 5) % 2);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(r.x, gY, 0, r.x, gY, 40);
+      g.addColorStop(0, 'rgba(216,255,106,' + (0.25 + 0.5 * near) * fl + ')'); g.addColorStop(1, 'rgba(216,255,106,0)');
+      ctx.fillStyle = g; ctx.fillRect(r.x - 40, gY - 40, 80, 50);
+      ctx.strokeStyle = 'rgba(216,255,106,' + (0.4 + 0.5 * near) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(r.x - 26, gY + 2); ctx.lineTo(r.x - 8, gY - 3); ctx.lineTo(r.x + 4, gY + 2); ctx.lineTo(r.x + 24, gY - 2); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (warnOnly || r.h <= 0) return;
+    const top = gY - r.h * gY * BD_ROOT_H;
+    ctx.save();
+    ctx.fillStyle = '#2a1a22'; ctx.strokeStyle = '#140a10'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(r.x - 16, gY + 6);
+    ctx.quadraticCurveTo(r.x - 12, (gY + top) / 2, r.x - 2, top + 8); ctx.lineTo(r.x + 1, top); ctx.lineTo(r.x + 4, top + 8);
+    ctx.quadraticCurveTo(r.x + 12, (gY + top) / 2, r.x + 16, gY + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#140a10';
+    for (let y = gY - 12; y > top + 16; y -= 16) {
+      const sd = Math.floor(y / 16) % 2 ? 1 : -1, w = 12 * (y - top) / (gY - top) + 3;
+      ctx.beginPath(); ctx.moveTo(r.x + sd * w, y - 3); ctx.lineTo(r.x + sd * (w + 9), y - 8); ctx.lineTo(r.x + sd * w, y + 3); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(216,255,106,0.6)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(r.x - 4, gY); ctx.lineTo(r.x, top + 12); ctx.stroke();
+    ctx.restore();
+  });
+}
+function bdDrawHpBar(B) {
+  const gY = forFloorY(), W = width, tot = BD_HP_SORE * BD_SORES.length;
+  const bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = gY - 24, bh = 10;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  ctx.fillStyle = '#1e1022'; ctx.fillRect(bx, by, bw, bh);
+  const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#6a2a7a'); gr.addColorStop(1, '#c8ff6a');
+  ctx.fillStyle = gr; ctx.fillRect(bx, by, bw * B.hp / tot, bh);
+  for (let i = 1; i < BD_SORES.length; i++) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx + bw * i / BD_SORES.length - 0.5, by, 1, bh); }
+  BD_CHECKPOINTS.forEach(c => { ctx.fillStyle = bdCheckpoint && bdCheckpoint.hp <= c ? '#ffffff' : '#e8b33a'; ctx.fillRect(bx + bw * c / tot - 1, by - 3, 2, bh + 6); });
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8ffd0';
+  ctx.fillText('THE BLIGHTED DRYAD', W / 2, by - 7);
+  if (forest.cpFlash > 0) { ctx.globalAlpha = Math.min(1, forest.cpFlash / 30); ctx.fillStyle = '#ffe08a'; ctx.fillText('CHECKPOINT', W / 2, by - 24); }
+  ctx.restore();
+}
+
+function drawDryadBossScene() {
+  const F = forest, B = F.boss, W = width, H = height, gY = forFloorY();
+  const S = F.scene, s = forStep() || {};
+  const key = 'boss';
+  const shake = (F.shake || 0) + (S ? S.shake : 0);
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  forDrawBackdrop(F, key);
+  // as she heals, the grove's light comes back
+  if (B.heal > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,236,170,' + 0.12 * B.heal + ')'; ctx.fillRect(0, 0, W, gY); ctx.restore();
+  }
+  forDrawCanopy(F, key);
+  bdDrawRoots(B, F.t, true);
+  drawBlightDryad(B, B.t);
+  bdDrawLash(B, F.t);
+  F.creatures.forEach(c => forDrawCreature(c, F));
+  forDrawFloor(F, key);
+  bdDrawRoots(B, F.t, false);
+  if (B.gold) drawDryad(B.gold.x, gY + 2, gY * 0.62, 'aspen', { t: F.t, walk: B.gold.walk, ph: 1 });
+  forDrawHearts(F);
+  forDrawShots(F);
+  forDrawLeaves(F, key);
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  ctx.restore();
+
+  // HUD
+  if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
+  if (state === 'PLAYING' || state === 'GAMEOVER' || state === 'PAUSED') {
+    bdDrawHpBar(B);
+    if (B.title > 0) forDrawTitle(BD_TITLE, Math.min(1, B.title / 40, (200 - B.title) / 30));
+    renderMountedKhaleesiHUD();
+  }
+  if (S && s.act === 'end') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, S.t / 60) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (F.fadeIn > 0) { ctx.fillStyle = 'rgba(0,0,0,' + F.fadeIn / 45 + ')'; ctx.fillRect(0, 0, W, H); }
+}
