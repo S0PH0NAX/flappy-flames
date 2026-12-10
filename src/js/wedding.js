@@ -477,7 +477,7 @@ function debugStartWedding() {
   resetGame();
   startPrologueLevel(PRO_VILLAGE);
   pro.title = 0; pro.fadeIn = 0;
-  pro.line = 4;
+  pro.line = 3;
   levelTimerSeconds = 33;
   pro.ents = [];
   proSpawnFestival(8);

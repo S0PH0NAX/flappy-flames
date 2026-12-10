@@ -47,24 +47,22 @@ totalCharCount = PRO_INVITE_TEXT.join('\n').length;   // the opening screen type
 const PRO_SCRIPT = {};
 PRO_SCRIPT[PRO_MEADOW] = [
   { at: 1,  dur: 260, text: 'Cyndraxx, tap the screen to fly, and press and hold to boost forward!' },
-  { at: 6,  dur: 240, text: 'Feel the sun on your wings, Cyndraxx! Isn\'t our valley beautiful?' },
-  { at: 13, dur: 260, text: 'Wildflowers as far as the eye can see... I never tire of this view.' },
-  { at: 25, dur: 300, text: 'This valley was meant to live in peace, my love. Every shepherd, every lamb, every child.' },
-  { at: 38, dur: 340, text: 'The only reason ever to go to war is to protect the innocent and the vulnerable. Never forget that, Cyndraxx.' },
+  { at: 6,  dur: 200, text: 'Feel the sun on your wings, Cyndraxx!' },
+  { at: 13, dur: 200, text: 'Aren\'t the flowers beautiful, Cyndraxx?' },
+  { at: 25, dur: 220, text: 'Look at the lambs, my love. So peaceful down there.' },
   { at: 50, fn: () => { pro.forceNext = 'maypole'; } },
-  { at: 54, dur: 260, text: 'Listen! They\'re singing! Look at them dance around the maypole!' },
-  { at: 66, dur: 320, text: 'You must be getting hungry, my love. Go on, swoop down and snatch up a sheep!',
+  { at: 54, dur: 220, text: 'Listen! They\'re singing round the maypole!' },
+  { at: 66, dur: 320, text: 'Hungry, my love? Swoop down and snatch a sheep!',
     fn: () => { pro.hungry = true; pro.forceNext = 'flock'; pro.hungryAt = pro.t; } }
 ];
 PRO_SCRIPT[PRO_VILLAGE] = [
-  { at: 2,  dur: 260, text: 'Look down there, Cyndraxx... the village! Fly gently, let\'s not frighten anyone.' },
-  { at: 14, dur: 320, text: 'See how everything fits together? The farmer grows the wheat, the miller grinds it, the baker feeds them all.' },
-  { at: 28, dur: 280, text: 'The smith, the weaver, the shepherd... each one needs the others. Like you and me.' },
+  { at: 2,  dur: 240, text: 'The village! Fly gently, Cyndraxx. Let\'s not frighten anyone.' },
+  { at: 24, dur: 220, text: 'Everyone here needs each other. Like you and me.' },
   { at: 32, fn: () => { pro.forceNext = 'festival'; pro.spawnGap = Math.min(pro.spawnGap, 60); } },
-  { at: 42, dur: 260, text: 'Hear that? Their songs, their laughter... the music of their lives.' },
-  { at: 56, dur: 300, text: 'Children chasing hens, grandmothers telling stories by the door. I could watch them forever.' },
-  { at: 70, dur: 260, text: 'This is why we fly, Cyndraxx. Not for glory. For them.' },
-  { at: 85, dur: 300, text: 'What\'s that up ahead? A castle... I don\'t like the look of those walls.' }
+  { at: 42, dur: 200, text: 'Hear them laughing? I love this place.' },
+  { at: 56, dur: 200, text: 'Look, the children are chasing the hens!' },
+  { at: 70, dur: 200, text: 'This is why we fly, Cyndraxx. For them.' },
+  { at: 85, dur: 240, text: 'A castle up ahead... I don\'t like the look of those walls.' }
 ];
 
 // Rolling ground: height above the flat ground line at world position wx (screen x + sunnyScroll).
@@ -519,7 +517,7 @@ function proUpdateSheep(gY) {
         // the rest of the flock scatters
         P.ents.forEach(o => { if (o.type === 'sheep' && Math.abs(o.x - e.x) < 160) { o.scared = 50; o.dir = o.x < e.x ? -1 : 1; } });
         proDropGold(e.x);
-        showKhaleesiBanner('Good boy! And a few gold coins for the shepherd. We never take without paying.', 300);
+        showKhaleesiBanner('Good boy! And some gold for the shepherd.', 220);
         break;
       }
     }
@@ -706,7 +704,7 @@ function festApproach() {
   const F = pro.fest, e = F.ent;
   if (!F.announced && e.x < width - 40) {
     F.announced = true;
-    showKhaleesiBanner('Cyndraxx, look! The spring festival! Let\'s land on that big roof and join them!', 300);
+    showKhaleesiBanner('Look, the spring festival! Let\'s land on that big roof!', 260);
   }
   const top = festHallTop(e) + 6;
   const L = dragon.x - dragon.size / 2 + 6, R = dragon.x + dragon.size / 2 - 6;
@@ -998,7 +996,7 @@ function debugStartFestival() {
   resetGame();
   startPrologueLevel(PRO_VILLAGE);
   pro.title = 0; pro.fadeIn = 0;
-  pro.line = 3;
+  pro.line = 2;   // the festival line
   levelTimerSeconds = 31.9;
 }
 
