@@ -59,6 +59,8 @@ const POOL_LINES = {
   f3: 'A child of Ilythra. The last of her brood, hatched in the dark while we fought.',
   f4: 'I will raise you as your mother raised me, little one. Sherazzendar will not be without her line.',
   f5: 'She has her mother\'s eyes.',
+  bond: 'Seluna and Ilythra shared a life-bond. Just like I do with Sarai. I should have died in these caverns, if not for Brown Jenkins.',
+  mirror: 'Let this mirror reveal my grief, my loss, my vengeance. Give this to Clement that it may reflect his true form.',
   s5: 'Go back to your sky, Cyndraxx. Look up, above my palace, where the roots break the stone. The roof is thin there. Break it, and the surface is yours.',
   break: 'He drives himself up into the cracked stone. It gives way.'
 };
@@ -78,6 +80,7 @@ Object.keys(POOL_STORY).forEach(k => {
 });
 
 let pool = null;
+let seluMirror = false;       // Seluna gave him her dark mirror at the funeral; in the level 5 nave it forces Clement's change (nave.js)
 
 function poolView() { return !!pool && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'POOL'); }
 function poolFighting() { return !!pool && state === 'PLAYING'; }
@@ -272,6 +275,9 @@ function poolAfterSteps() {
     { say: 'SELU', text: POOL_LINES.f3, sad: true },
     { say: 'SELU', text: POOL_LINES.f4 },
     { say: 'CYN', text: POOL_LINES.f5 },
+    { say: 'THINK', text: POOL_LINES.bond },
+    { act: 'mirror', frames: 190 },                    // she gives him the dark mirror (seluMirror) for Clement
+    { say: 'SELU', text: POOL_LINES.mirror, sad: true },
     { say: 'SELU', text: POOL_LINES.s5 },
     { act: 'point', frames: 110 },
     { act: 'break', frames: 260, noSkip: true },
@@ -303,6 +309,7 @@ function poolStepBegin() {
   else if (s.act === 'sing') { P.singCool = 0; P.notes = P.notes || []; }
   else if (s.act === 'procession') P.proc = 0;
   else if (s.act === 'gift') sound.magicShimmer(1.4, 0.35);
+  else if (s.act === 'mirror') { sound.magicShimmer(1.1, 0.4); seluMirror = true; }
   else if (s.act === 'point') sound.magicShimmer(1.0);
   else if (s.act === 'break') sound.whoosh();
   else if (s.act === 'end') poolFinish();
@@ -1020,6 +1027,7 @@ function poolTap() {
   if (s.act && !s.noSkip && P.st > 40) {
     if (s.act === 'procession') P.proc = 1;
     if (s.act === 'gift') P.gift = 1;
+    if (s.act === 'mirror') P.mirror = 1;
     // finish what the step was doing before moving on
     if (s.act === 'rise') { pool.spawn.rise = 1; P.title = Math.max(P.title, 160); }
     if (s.act === 'die') { pool.spawn.dead = 1; pool.spawn.sink = 1; }
@@ -1038,7 +1046,7 @@ function poolEnterPalace() {
   P.dark = 0; P.fade = 45;
   P.crack = 0; P.nyar = 0; P.jenk = 0; P.white = 0;
   P.rocks = []; particles = [];
-  P.notes = []; P.lights = []; P.hum = 0; P.proc = 0; P.gift = 0; P.sung = 0;
+  P.notes = []; P.lights = []; P.hum = 0; P.proc = 0; P.gift = 0; P.sung = 0; P.mirror = 0; P.stow = 0;
   dragon.x = p.x; dragon.y = p.y; dragon.velocity = 0;
 }
 function updatePoolFuneral(P, s) {
@@ -1063,6 +1071,8 @@ function updatePoolFuneral(P, s) {
   P.notes = P.notes.filter(n => n.life > 0);
   if (s.act === 'procession') P.proc = Math.min(1, P.st / 260);
   if (s.act === 'gift') { P.proc = 1; P.gift = Math.min(1, P.st / 200); if (P.st === 120) sound.spiderHiss(); }
+  if (s.act === 'mirror') P.mirror = Math.min(1, P.st / 150);
+  if (P.mirror >= 1 && s.act !== 'mirror' && !(s.say && s.text === POOL_LINES.mirror)) P.stow = Math.min(1, P.stow + 1 / 50);   // tucked away with him
 }
 // press SING at the funeral: a soft, low phrase, notes and pale lights rising, the city sings with him
 function poolSing() {

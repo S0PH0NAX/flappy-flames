@@ -636,6 +636,7 @@ function drawNaveScene() {
 
   drawNaveClement();
   drawNaveIntroEyes();
+  drawNaveMirror();
   if (N.exitWall) drawNaveExitWall(t);
 
   // marble chunks
@@ -851,4 +852,32 @@ function drawPortraitTentacles(px, py, P, t, clock) {
     ctx.beginPath(); ctx.arc(fx + Math.cos(an) * rr, fy + Math.sin(an) * rr, P * 0.018, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+}
+
+// Queen Seluna's mirror (seluMirror): it floats from Cyndraxx to Clement's hands, fills the view while he looks into it,
+// shows the Angel that Weeps in his face, and cracks as the change takes him (drawSeluMirror() in render-pool.js)
+function drawNaveMirror() {
+  const I = nave.intro;
+  if (!I || I.mg <= 0) return;
+  const s = naveIntroStep() || {};
+  const c = naveClemSpot(), p = 3.3 * NAVE_CLEM_SCALE;
+  const hand = { x: c.x - 3 * p, y: c.y - 13 * p };
+  const v = naveMirrorView();
+  let x, y, h, a = 1;
+  if (I.mg < 0.55) {                                  // out of his claws, across to Clement
+    const k = I.mg / 0.55, e = k * k * (3 - 2 * k);
+    x = dragon.x + 20 + (hand.x - dragon.x - 20) * e; y = dragon.y + (hand.y - dragon.y) * e - Math.sin(e * Math.PI) * 60; h = 18;
+    a = Math.min(1, I.mg * 10);
+  } else {                                            // he lifts it up and we see what he sees
+    const k = (I.mg - 0.55) / 0.45, e = k * k * (3 - 2 * k);
+    x = hand.x + (v.x - hand.x) * e; y = hand.y + (v.y - hand.y) * e; h = 18 + (v.h - 18) * e;
+  }
+  if (s.act === 'burst') a = Math.max(0, 1 - I.t / 50);
+  if (a <= 0) return;
+  if (I.mg >= 1) {                                    // the nave dims behind it
+    ctx.save(); ctx.globalAlpha = 0.45 * a; ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, width, height); ctx.restore();
+  }
+  const shake = s.act === 'gaze' ? I.reflect * 2.5 : 0;
+  drawSeluMirror(x + (Math.random() - 0.5) * shake, y + (Math.random() - 0.5) * shake, h,
+    { alpha: a, glow: 0.4 + I.reflect * 0.6, clock: I.clock, clem: I.mg > 0.55, reflect: I.reflect, crack: I.mcrack });
 }

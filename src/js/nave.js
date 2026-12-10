@@ -119,10 +119,29 @@ const NAVE_CLEM_LINES = {
   c1: 'You again, beast of fire! You burn my faithful in their towers, and now you crash into the house of the holy and defile my sacred cathedral.',
   c2: 'Cursed be your wings. Cursed be your fire. Cursed be the witch who rides you. You will not leave this holy place alive.',
   c3: 'You who dwell within me, I call on you now. Awaken! Breathe your life into the stone and let my angels rise!',
-  c4: 'I welcome your power. Change me. Change me Oh Angel that Weeps.'
+  c4: 'I welcome your power. Change me. Change me Oh Angel that Weeps.',
+  // with Queen Seluna's dark mirror (seluMirror, pool.js): the mirror forces the change
+  m1: 'A gift from Queen Seluna, Clement. Look into it and tell me what you see.',
+  m2: 'Nothing. It is just a mirror. I see only my face.',
+  m3: 'Oh Angel that Weeps. I see your holy visage in this mirror. Come forth. Change me.',
+  m4: 'Yes... I feel you in me. Wake, my angels! Rise, and tear this beast out of the air!'
 };
 const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
 function naveIntroSteps() {
+  if (seluMirror) return [
+    { act: 'enter', frames: 95 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
+    { say: 'CYN', text: NAVE_CLEM_LINES.m1 },
+    { act: 'give', frames: 130 },                     // the mirror floats from him to Clement and fills the view
+    { say: 'CLEM', text: NAVE_CLEM_LINES.m2 },
+    { act: 'gaze', frames: 200 },                     // the tentacles grow out of his face in the glass
+    { say: 'CLEM', text: NAVE_CLEM_LINES.m3 },
+    { act: 'burst', frames: 210 },
+    { say: 'CLEM', text: NAVE_CLEM_LINES.m4, writhe: true },
+    { act: 'teleport', frames: 120 },
+    { act: 'awaken', frames: 60 }
+  ];
   return [
     { act: 'enter', frames: 95 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
@@ -134,6 +153,11 @@ function naveIntroSteps() {
     { act: 'awaken', frames: 60 }
   ];
 }
+// where the mirror is held up close (the close-up while Clement looks into it)
+function naveMirrorView() {
+  const h = Math.min(height * 0.42, 280, width * 0.9);
+  return { x: width / 2, y: Math.max(height * 0.56, 170 + h * 0.55), h: h };
+}
 function naveIntroBusy() { return !!nave && !!nave.intro && state === 'PLAYING'; }
 function naveIntroStep() { return nave.intro.steps[nave.intro.i]; }
 function naveClemSpot() { return { x: Math.min(width * 0.64, width - 90), y: naveFloorY() - 4 }; }
@@ -141,7 +165,7 @@ function startNaveIntro() {
   const N = nave;
   N.title = 0;
   N.intro = { steps: naveIntroSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
-    clem: 0, tent: 0, scream: 0, vanish: 0, gone: false, eyes: 0, blood: [] };
+    clem: 0, tent: 0, scream: 0, vanish: 0, gone: false, eyes: 0, blood: [], mg: 0, reflect: 0, mcrack: 0 };
   // the first statue already stands in view behind him
   const wx = Math.min(width * 0.86, width - 50);
   N.angels.push(naveMakeAngel(wx));
@@ -155,8 +179,17 @@ function naveIntroNext() {
   if (s.act === 'burst') {
     sound.clementScream();
     nave.shake = 12;
+    if (I.mg > 0) {                                   // the mirror cracks as the change takes him
+      sound.glassShatter(); I.mcrack = 1;
+      const m = naveMirrorView();
+      for (let i = 0; i < 30; i++) particles.push({ x: m.x + (Math.random() - 0.5) * m.h * 0.5, y: m.y + (Math.random() - 0.5) * m.h * 0.7, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.7) * 7, size: 2 + Math.random() * 3, life: 30 + Math.random() * 30, color: i % 3 ? '#cfc4ea' : '#7a4fc0' });
+    }    // the mirror cracks as the change takes him
     const c = naveClemSpot(), hy = c.y - 19 * 3.3 * NAVE_CLEM_SCALE;
     for (let i = 0; i < 26; i++) particles.push({ x: c.x + (Math.random() - 0.5) * 14, y: hy, vx: (Math.random() - 0.5) * 6, vy: -2 - Math.random() * 5, size: 2 + Math.random() * 3, life: 30 + Math.random() * 30, color: i % 3 ? '#8a0f1a' : '#c2182b' });
+  } else if (s.act === 'give') {
+    sound.magicShimmer(1.1, 0.4);
+  } else if (s.act === 'gaze') {
+    sound.heartbeat(0.7);
   } else if (s.act === 'teleport') {
     sound.teleportWhoosh();
     sound.magicShimmer(1.8);
@@ -178,6 +211,9 @@ function naveIntroTap() {
   if (s.say) {
     if (I.typed < s.text.length) I.typed = s.text.length;
     else naveIntroNext();
+  } else if ((s.act === 'give' || s.act === 'gaze') && I.t > 40) {
+    if (s.act === 'give') I.mg = 1; else I.reflect = 1;
+    naveIntroNext();
   } else if (s.act === 'enter' && I.t > 30) naveIntroNext();   // the scream, the change and the spell play out
 }
 function updateNaveIntro() {
@@ -197,6 +233,9 @@ function updateNaveIntro() {
     if (I.t === 35) sound.magicShimmer(1.2);
     if (I.t > 35) I.clem = Math.min(1, I.clem + 1 / 40);
   }
+  if (s.act === 'give') I.mg = Math.min(1, I.t / 110);
+  if (s.act === 'gaze') { I.reflect = Math.min(1, I.t / 170); if (I.t === 60 || I.t === 130) sound.heartbeat(0.8); if (I.t === 110) sound.clementScream(0.35); }
+  if (I.mcrack > 0 && s.act !== 'burst') I.mg = 0;
   if (s.act === 'burst' || I.tent > 0) {
     I.tent = Math.min(1, I.tent + (s.act === 'burst' ? 1 / 26 : 0));
     I.scream = s.act === 'burst' ? Math.max(0, 1 - I.t / s.frames) : 0;

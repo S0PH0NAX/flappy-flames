@@ -438,6 +438,7 @@
       holdTimer = 0;
       saraiWithHim = false;
       metClement = false;
+      seluMirror = false;
       naveDone = false;
       naveReturnTrip = false;
       clearLevelExtras();

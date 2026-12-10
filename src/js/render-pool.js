@@ -1189,6 +1189,7 @@ function drawPoolFuneral(P, s) {
   const vg = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.3, W / 2, H * 0.5, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  drawPoolFunMirror(P);
   // the prompt while he can sing
   if (s.act === 'sing') {
     const a = Math.min(1, P.st / 30, (s.frames - P.st) / 40) * (0.75 + Math.sin(P.clock * 0.08) * 0.25);
@@ -1235,4 +1236,142 @@ function drawPoolBier(P, g) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let k = 0; k < 7; k++) { ctx.fillStyle = drowNeon(DROW_NEON[k % 4], 70, 0.7); ctx.fillRect(b.x - 46 + k * 15, top - 2 - (k % 2) * 2, 3, 3); }
   ctx.restore();
+}
+
+// Queen Seluna's dark mirror (pool.js seluMirror): an oval of black glass in an ornate frame of dark silver,
+// spider-leg filigree and a violet gem. (x, y) is its center, h its height. o.alpha, o.glow (0..1),
+// o.clock, o.reflect: 0 a slow violet mist in the glass; with o.clem, Clement's face (0) and the tentacles
+// of the Angel that Weeps growing out of it (up to 1); o.crack: cracks across the glass.
+function drawSeluMirror(x, y, h, o) {
+  o = o || {};
+  const t = o.clock || 0, rx = h * 0.34, ry = h * 0.44, a = o.alpha == null ? 1 : o.alpha;
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(x, y);
+  if (o.glow) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, 0, h * 0.2, 0, 0, h * 0.85);
+    g.addColorStop(0, 'rgba(170,110,255,' + 0.35 * o.glow + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(-h, -h, h * 2, h * 2);
+    ctx.restore();
+  }
+  // filigree: curling legs of black silver round the frame, eight like a spider's
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const side = i < 4 ? -1 : 1, k = i % 4, an = -0.95 + k * 0.62;
+    const sx = side * rx * 1.08 * Math.cos(an), sy = ry * 1.05 * Math.sin(an);
+    const ex = sx + side * h * (0.13 + (k === 1 || k === 2 ? 0.05 : 0)), ey = sy + (k - 1.5) * h * 0.06;
+    ctx.strokeStyle = '#2c2638'; ctx.lineWidth = Math.max(2, h * 0.055);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + side * h * 0.1, sy - h * 0.09, ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#8f86a8'; ctx.lineWidth = Math.max(0.8, h * 0.018);
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + side * h * 0.1, sy - h * 0.09, ex, ey); ctx.stroke();
+    ctx.fillStyle = '#b9b0d0'; ctx.beginPath(); ctx.arc(ex, ey, Math.max(1, h * 0.024), 0, Math.PI * 2); ctx.fill();
+  }
+  // the handle below
+  ctx.fillStyle = '#2c2638'; ctx.fillRect(-h * 0.035, ry * 0.95, h * 0.07, h * 0.24);
+  ctx.fillStyle = '#6f6788'; ctx.fillRect(-h * 0.012, ry * 0.95, h * 0.024, h * 0.24);
+  ctx.fillStyle = '#3a3248'; ctx.beginPath(); ctx.arc(0, ry * 0.95 + h * 0.26, h * 0.05, 0, Math.PI * 2); ctx.fill();
+  // the frame: a thick oval rim with beading
+  ctx.fillStyle = '#1e1a28'; ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.18, ry * 1.13, 0, 0, Math.PI * 2); ctx.fill();
+  const fr = ctx.createLinearGradient(-rx, -ry, rx, ry);
+  fr.addColorStop(0, '#a49cbc'); fr.addColorStop(0.5, '#4a4260'); fr.addColorStop(1, '#8a82a2');
+  ctx.strokeStyle = fr; ctx.lineWidth = Math.max(2, h * 0.07);
+  ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.09, ry * 1.06, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#c8c0dc';
+  for (let i = 0; i < 22; i++) {
+    const an = i / 22 * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(Math.cos(an) * rx * 1.09, Math.sin(an) * ry * 1.06, Math.max(0.7, h * 0.011), 0, Math.PI * 2); ctx.fill();
+  }
+  // the crest: a crescent and a violet gem
+  ctx.fillStyle = '#3a3248';
+  ctx.beginPath(); ctx.moveTo(-h * 0.1, -ry * 1.08); ctx.quadraticCurveTo(0, -ry * 1.08 - h * 0.2, h * 0.1, -ry * 1.08); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gem = ctx.createRadialGradient(0, -ry * 1.16, 0, 0, -ry * 1.16, h * 0.09);
+  gem.addColorStop(0, 'rgba(230,190,255,0.95)'); gem.addColorStop(0.4, 'rgba(160,80,255,0.6)'); gem.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gem; ctx.fillRect(-h * 0.1, -ry * 1.16 - h * 0.1, h * 0.2, h * 0.2);
+  ctx.restore();
+  ctx.fillStyle = '#9b5cff'; ctx.beginPath(); ctx.arc(0, -ry * 1.16, Math.max(1.2, h * 0.03), 0, Math.PI * 2); ctx.fill();
+  // the glass
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+  const gl = ctx.createRadialGradient(-rx * 0.3, -ry * 0.4, 1, 0, 0, ry * 1.1);
+  gl.addColorStop(0, '#2a2140'); gl.addColorStop(1, '#07050c');
+  ctx.fillStyle = gl; ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+  if (o.clem) {
+    // Clement's face looking back out of it, then what is really there
+    const img = clemPortraitImg.complete && clemPortraitImg.naturalWidth ? clemPortraitImg : clementPortrait();
+    const P = ry * 2.1, px = -P * 0.62, py = -P * 0.42, r = o.reflect || 0;
+    ctx.save(); ctx.globalAlpha = a * (0.4 - r * 0.12);
+    ctx.drawImage(img, px, py, P, P);
+    ctx.globalCompositeOperation = 'color';
+    ctx.fillStyle = 'rgba(120,80,190,0.6)'; ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+    ctx.restore();
+    const dv = ctx.createRadialGradient(0, 0, ry * 0.4, 0, 0, ry * 1.05);   // the dark gathering round the edge of the glass
+    dv.addColorStop(0, 'rgba(5,3,10,0)'); dv.addColorStop(1, 'rgba(5,3,10,0.85)');
+    ctx.fillStyle = dv; ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+    if (r > 0) {
+      const fx = px + P * 0.62, fy = py + P * 0.4;
+      ctx.save(); ctx.globalAlpha = a * Math.min(1, r * 1.5);
+      drawClemTentacles(fx, fy, ry * 1.4, r, t, h / 80, 9);
+      ctx.restore();
+      // pale weeping eyes opening in the dark around it
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        const e = Math.max(0, Math.min(1, r * 2 - i * 0.22));
+        if (e <= 0) continue;
+        const ex = (hash2(i, 41) - 0.5) * rx * 1.5, ey = (hash2(i, 42) - 0.5) * ry * 1.6;
+        ctx.fillStyle = 'rgba(190,225,255,' + 0.8 * e + ')';
+        ctx.beginPath(); ctx.ellipse(ex, ey, h * 0.03, h * 0.012 * e, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(190,225,255,' + 0.5 * e + ')';
+        ctx.fillRect(ex - 0.6, ey + h * 0.015, 1.2, ((t * 0.4 + i * 7) % (h * 0.12)));
+      }
+      ctx.restore();
+    }
+  } else {
+    // a slow violet mist turning in the dark
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const an = t * 0.012 * (i % 2 ? 1 : -1) + i * 1.3, rr = ry * (0.25 + i * 0.12);
+      const mx = Math.cos(an) * rr * 0.5, my = Math.sin(an) * rr * 0.6;
+      const m = ctx.createRadialGradient(mx, my, 0, mx, my, ry * 0.5);
+      m.addColorStop(0, 'rgba(140,70,220,0.22)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = m; ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+    }
+    ctx.restore();
+  }
+  // a sheen across the glass
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const sh = ctx.createLinearGradient(-rx, -ry, rx * 0.2, ry * 0.2);
+  sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.45, 'rgba(220,200,255,0.16)'); sh.addColorStop(0.55, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sh; ctx.fillRect(-rx, -ry, rx * 2, ry * 2);
+  ctx.restore();
+  if (o.crack) {
+    ctx.strokeStyle = 'rgba(230,220,255,' + 0.8 * o.crack + ')'; ctx.lineWidth = Math.max(1, h * 0.008);
+    for (let i = 0; i < 7; i++) {
+      let cx = rx * 0.1, cy = -ry * 0.1, an = i / 7 * Math.PI * 2 + 0.3;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let k = 0; k < 4; k++) { an += (hash2(i, k + 60) - 0.5) * 0.9; cx += Math.cos(an) * ry * 0.3; cy += Math.sin(an) * ry * 0.3; ctx.lineTo(cx, cy); }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+// the mirror at the funeral: from her hand up before him, held there while she speaks, then tucked away with him
+function drawPoolFunMirror(P) {
+  if (!P.mirror || P.stow >= 1) return;
+  const q = poolFunQueen(), qp = 2.6 * 1.25;
+  const hx = q.x - 2.2 * qp, hy = q.y - 9 * qp;
+  const big = Math.min(height * 0.36, 220), cx = width / 2, cy = Math.max(height * 0.5, 150 + big * 0.6);
+  const k = Math.min(1, P.mirror / 0.7), e = k * k * (3 - 2 * k);
+  let x = hx + (cx - hx) * e, y = hy + (cy - hy) * e - Math.sin(e * Math.PI) * 50, h = 16 + (big - 16) * e;
+  let a = Math.min(1, P.mirror * 6);
+  if (P.stow > 0) {
+    const u = P.stow * P.stow;
+    x += (dragon.x - x) * u; y += (dragon.y - y) * u; h *= 1 - u * 0.9; a *= 1 - Math.max(0, (P.stow - 0.6) / 0.4);
+  }
+  if (P.mirror >= 0.7) { ctx.save(); ctx.globalAlpha = 0.4 * a; ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, width, height); ctx.restore(); }
+  drawSeluMirror(x, y, h, { alpha: a, glow: 0.6 + Math.sin(P.clock * 0.07) * 0.25, clock: P.clock });
 }
