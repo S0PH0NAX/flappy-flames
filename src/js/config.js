@@ -191,7 +191,7 @@
       }
       if (typeof pool !== 'undefined' && pool) {   // the breeding pool fight (pool.js): the bar is the spawn's health burned away
         levelBadge.innerText = 'BOSS';
-        if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - pool.spawn.hp / POOL_HP) * 100) + '%';
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, (1 - (pool.duel ? pool.duel.hp / SD_HP : pool.spawn.hp / POOL_HP)) * 100) + "%";
         return;
       }
       if (typeof drow !== 'undefined' && drow) {   // Sherazzendar (drow.js)

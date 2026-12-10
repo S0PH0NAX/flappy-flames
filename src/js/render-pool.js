@@ -654,7 +654,7 @@ function drawPoolSelu(P) {
   const U = P.selu, sc = POOL_SELU_SC, t = P.clock, p = sc * 1.25;
   if (U.mounted) return;   // drawn on the spider
   const lift = U.lift * 40 + (U.lift > 0 ? Math.sin(t * 0.06) * 3 : 0);
-  const casting = U.wind > 0 || (U.bolt && !U.bolt.sick) || (P.steps && (poolStep() || {}).act === 'strike');
+  const casting = U.wind > 0 || U.cast > 0 || (U.bolt && !U.bolt.sick) || (P.steps && (poolStep() || {}).act === 'strike');
   const kneel = U.kneel > 0.5 || U.collapse > 0;
   const running = U.run && !kneel;
   const alt = U.alt || 0;
@@ -946,7 +946,16 @@ function drawPoolSay(P) {
   ctx.globalAlpha = a;
   ctx.fillStyle = '#11161d'; ctx.fillRect(pX, pY, pSize, pSize);
   const spk = SPEAKERS[S.who] || SPEAKERS.CYN;
-  if (S.who === 'SELU') { const ok = seluPortraitImg.complete && seluPortraitImg.naturalWidth; ctx.drawImage(ok ? seluPortraitImg : seluPortrait(), pX, pY, pSize, pSize); }
+  if (S.who === 'SELU' || S.who === 'ANGEL') {
+    const ok = seluPortraitImg.complete && seluPortraitImg.naturalWidth; ctx.drawImage(ok ? seluPortraitImg : seluPortrait(), pX, pY, pSize, pSize);
+    if (S.who === 'ANGEL') {                 // the Angel speaking through her (seluna-duel.js): shifting color, pale eyes
+      ctx.save(); ctx.globalCompositeOperation = 'color';
+      ctx.fillStyle = 'hsla(' + ((P.clock * 3) % 360) + ',70%,55%,0.45)'; ctx.fillRect(pX, pY, pSize, pSize);
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(150,200,255,0.8)';
+      [0.44, 0.715].forEach(ex => { ctx.beginPath(); ctx.arc(pX + pSize * ex, pY + pSize * 0.535, pSize * 0.035, 0, Math.PI * 2); ctx.fill(); });
+      ctx.restore();
+    }
+  }
   else if (cynPortrait.complete && cynPortrait.naturalWidth) ctx.drawImage(cynPortrait, pX, pY, pSize, pSize);
   ctx.lineWidth = 3; ctx.strokeStyle = spk.frame; ctx.strokeRect(pX, pY, pSize, pSize);
   // the bubble stays clear of the hearts at the top right
@@ -1012,8 +1021,10 @@ function drawPoolScene() {
   drawPoolSpray(P);
   drawPoolShore(P);           // the shore along the bottom, in front of the water
   if (P.nyar > 0) { ctx.fillStyle = 'rgba(0,0,0,' + 0.5 * P.nyar + ')'; ctx.fillRect(0, poolFarY(), W, H - poolFarY()); }
+  if (P.duel) drawSeluDuelBack(P);          // the possessed queen's fight (render-seluna-duel.js)
   drawPoolRings(P);
   drawPoolSpider(P);
+  if (P.loomK > 0) drawSdLoom(P);
   drawPoolSelu(P);
   drawPoolBind(P);
   drawNyarlathotepReach(P);
@@ -1033,8 +1044,9 @@ function drawPoolScene() {
       ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(dragon.x, dragon.y, r, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
-    drawDragon(dragon.x, dragon.y);
+    if (P.downed) drawSdLyingDragon(P); else drawDragon(dragon.x, dragon.y);
   }
+  if (P.duel) drawSeluDuelFront(P);
   drawPoolBolt(P);
   drawParticles();
   P.rocks.forEach(r => {
@@ -1062,6 +1074,7 @@ function drawPoolScene() {
     ctx.restore();
   }
   if (!P.after && state !== 'POOL') { drawPoolHpBar(P); drawPoolSay(P); }
+  if (P.duel && P.duel.phase !== 'over' && state !== 'POOL') { drawSdTitle(P); drawSdHpBar(P); drawPoolSay(P); }
   drawPoolOverlays(P, s);
 }
 // over everything: the cutscene dialogue, the white of the break-out, the storybook, the fades

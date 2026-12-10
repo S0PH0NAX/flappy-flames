@@ -359,7 +359,7 @@ window.addEventListener('keydown', (e) => {
   if (state === 'BOSS_FALL' && !e.repeat && bossFallKey(e.code)) return;    // A = accept, R = reject
   if (state === 'DROW' && !e.repeat && drowKey(e.code)) return;             // L = lead on, X = not my concern
   if (e.code === 'KeyO' && !e.repeat) startDrowCity(true);                 // debug: Sherazzendar, from the end of cave 2
-  if (e.code === 'KeyW' && !e.repeat) startPool(true);                     // debug: the breeding pool, from the spawn rising
+  if (e.code === 'KeyW' && !e.repeat) { if (e.shiftKey) { poolCheckpoint = { duel: true, hp: SD_HP }; startPool(false, true); } else startPool(true); }   // debug: the breeding pool, from the spawn rising (Shift+W: the possessed queen's duel)
   if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
   if (e.code === 'KeyD' && !e.repeat) { currentLevel = 3; startDungeon(true); }   // debug: the dungeon escape, from the cell
   if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth

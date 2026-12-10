@@ -10,7 +10,8 @@
 // His fire burns the body, severs tentacles and pops the slime. When it is down to POOL_SPIDER_DIES_AT the
 // tentacles seize Ilythra and hurl her dead onto the shore, and Seluna fights on in fury.
 // When it dies (state 'POOL' again, poolAfterSteps()): it sinks burning; Seluna mourns her spider at the
-// water's edge, the slime takes her and she turns on Cyndraxx; Brown Jenkins steps in and calls up
+// water's edge, the slime takes her and she turns on Cyndraxx: the possessed queen's duel (seluna-duel.js),
+// which he cannot win; he falls to the shore by Ilythra, she looms over him, and Brown Jenkins steps in and calls up
 // Nyarlathotep, who tears the infection out of her; she will carry Ilythra home for a funeral, and shows him
 // the thin place in the cavern roof. He breaks through it, then startSurfaceScene() (cave.js) and level 4.
 // Drawing: render-pool.js. Classic script: shares global scope with the other src/js files.
@@ -218,6 +219,7 @@ function startPool(intro, resume) {
     state = 'POOL';
     poolStepBegin();
   } else {
+    if (resume && poolCheckpoint && poolCheckpoint.duel) { sdResume(poolCheckpoint.hp); updateLevelBadgeUI(); updateHeartsDisplay(); return; }
     if (resume) poolResumeCheckpoint();
     poolBeginFight();
   }
@@ -250,6 +252,13 @@ function poolAfterSteps() {
     { say: 'SELU', text: POOL_LINES.inf1, infected: true },
     { act: 'turn', frames: 110, noSkip: true },
     { say: 'ANGEL', text: POOL_LINES.inf2, infected: true },
+    { say: 'CYN', text: SD_LINES.resist },
+    { say: 'ANGEL', text: SD_LINES.devour, infected: true },
+    { act: 'duel' },                                   // the possessed queen: a boss fight (seluna-duel.js), state 'PLAYING'
+    { act: 'downed', frames: 170, noSkip: true },      // his last heart gone, he falls to the shore by Ilythra
+    { act: 'loom', frames: 120, noSkip: true },        // she hangs over him, radiating power
+    { say: 'ANGEL', text: SD_LINES.loom, infected: true },
+    { say: 'THINK', text: SD_LINES.think },
     { act: 'strike', frames: 70, noSkip: true },
     { act: 'jenkins', frames: 110, noSkip: true },
     { say: 'JENK', text: POOL_LINES.j1 },
@@ -266,6 +275,8 @@ function poolAfterSteps() {
     { act: 'fadeOut', frames: 70, noSkip: true },     // the lake shore fades out...
     { act: 'palace', frames: 150 },                    // ...and in on Ilythra lying in state at the palace
     { say: 'NARR', text: POOL_LINES.fun0 },
+    { say: 'SELU', text: SD_LINES.sorry, sad: true },
+    { say: 'CYN', text: SD_LINES.notYou },
     { say: 'SELU', text: POOL_LINES.f1, sad: true },
     { say: 'CYN', text: POOL_LINES.f2 },
     { act: 'sing', frames: POOL_FUN_SING },            // the SING button
@@ -292,6 +303,8 @@ function poolStepBegin() {
   const P = pool, s = poolStep();
   P.st = 0; P.typed = 0; P.buttons = null;
   if (!s) return;
+  sdStepBegin(P, s);
+  if (s.act === 'duel') { startSeluDuel(); return; }
   if (s.act === 'rise') { sound.collapseBoom(); P.title = 0; }
   else if (s.act === 'dismount') sound.spiderHiss();
   else if (s.act === 'fight') poolBeginFight();
@@ -480,6 +493,7 @@ function poolFling() {
 
 function updatePool() {
   const P = pool;
+  if (P.duel && P.duel.phase !== 'over') { updateSeluDuel(); return; }   // the possessed queen (seluna-duel.js)
   P.t++; P.clock++; P.fightT++;
   if (P.fade > 0) P.fade--;
   if (P.title > 0) P.title--;
@@ -913,7 +927,7 @@ function updatePoolScene() {
   if (s.act === 'fadeOut') P.dark = Math.min(1, P.st / 60);
   if (P.palace) updatePoolFuneral(P, s);
   // he hovers over the shore
-  const hx = (s.act === 'break' || P.palace) ? null : Math.max(dragon.baseX + 30, width * 0.3), hy = height * 0.3;
+  const hx = (s.act === 'break' || P.palace || P.downed) ? null : Math.max(dragon.baseX + 30, width * 0.3), hy = height * 0.3;
   if (hx !== null) {
     dragon.x += (hx - dragon.x) * 0.04;
     dragon.y += (hy + Math.sin(P.clock * 0.05) * 8 - dragon.y) * 0.05;
@@ -1010,6 +1024,7 @@ function updatePoolScene() {
     }
     if (P.st > 150) P.white = Math.min(1, (P.st - 150) / 100);
   }
+  sdUpdateScene(P, s);
   P.rocks.forEach(r => { r.x += r.vx; r.y += r.vy; r.vy += 0.3; r.r += r.vr; if (r.y > lakeY && !r.splashed && !P.palace) { r.splashed = true; poolSplash(r.x, 6, true); } });
   P.rocks = P.rocks.filter(r => r.y < height + 20);
   if (s.frames && P.st >= s.frames) poolNext();
