@@ -6446,19 +6446,36 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       ctx.font = 'bold 15px "Proxima Nova", sans-serif';
       ctx.fillText("NOBLE HEADS: " + royalHeads, width / 2, height / 2 - 175);
 
-      const headIconSize = 48;
-      const headGap = 10;
-      const totalHeadsWidth = (royalHeads * headIconSize) + (Math.max(0, royalHeads - 1) * headGap);
-      const startHeadX = (width - Math.min(totalHeadsWidth, width - 40)) / 2;
+      // One row of 48px heads; once that row is full, half-size heads in two rows (the buttons start at height / 2 - 100).
+      // If even two half-size rows are full, the last slot shows how many more there are.
       const headsY = height / 2 - 160;
+      const rowW = width - 40;
+      const perRow = (size, gap) => Math.max(1, Math.floor((rowW + gap) / (size + gap)));
+      const small = royalHeads > perRow(48, 10);
+      const headIconSize = small ? 24 : 48;
+      const headGap = small ? 5 : 10;
+      const cols = perRow(headIconSize, headGap);
+      const rows = small ? 2 : 1;
+      const slots = cols * rows;
+      const extra = royalHeads > slots ? royalHeads - (slots - 1) : 0;
+      const shown = extra ? slots - 1 : royalHeads;
+      const rowCount = r => Math.min(cols, Math.max(0, (extra ? slots : shown) - r * cols));
 
-      for (let h = 0; h < royalHeads; h++) {
-        const hx = startHeadX + (h * (headIconSize + headGap));
-        if (hx + headIconSize > width - 10) break;
+      for (let h = 0; h < (extra ? slots : shown); h++) {
+        const r = Math.floor(h / cols), c = h % cols;
+        const n = rowCount(r);
+        const hx = (width - (n * headIconSize + (n - 1) * headGap)) / 2 + c * (headIconSize + headGap);
+        const hy = headsY + r * (headIconSize + headGap);
 
         ctx.save();
-        drawNoble(royalHeadNobles[h] || 0, hx, headsY, headIconSize);
-        ctx.lineWidth = 2; ctx.strokeStyle = "#8a1a1a"; ctx.strokeRect(hx, headsY, headIconSize, headIconSize);
+        if (h < shown) {
+          drawNoble(royalHeadNobles[h] || 0, hx, hy, headIconSize);
+        } else {
+          ctx.fillStyle = '#2a0d0d'; ctx.fillRect(hx, hy, headIconSize, headIconSize);
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('+' + extra, hx + headIconSize / 2, hy + headIconSize / 2 + 4);
+        }
+        ctx.lineWidth = small ? 1.5 : 2; ctx.strokeStyle = "#8a1a1a"; ctx.strokeRect(hx, hy, headIconSize, headIconSize);
         ctx.restore();
       }
 
