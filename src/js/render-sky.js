@@ -308,72 +308,172 @@
       });
     }
 
-    // One castle silhouette tile. towers: [x, w, hFrac, roof], walls: [x, w, hFrac]
+    // Castle silhouettes. towers: [x, w, hFrac, roof], walls: [x, w, hFrac], bartizans: [x, wallIndex]
+    // (the near tile's window glows in CASTLE_WINDOWS line up with these, so keep the towers where they are)
+    const CASTLE_NEAR = {
+      towers: [[20, 50, 1.0, 'cone'], [190, 110, 0.88, 'flat'], [400, 60, 0.95, 'cone'], [520, 40, 0.7, 'cone']],
+      walls: [[70, 120, 0.65], [300, 100, 0.58], [460, 140, 0.45]],
+      bartizans: [[128, 0], [578, 2]]
+    };
+    const CASTLE_FAR = {
+      towers: [[60, 70, 0.85, 'cone'], [240, 16, 1.12, 'spire'], [300, 50, 1.0, 'cone'], [470, 90, 0.75, 'flat'], [585, 26, 0.8, 'cone']],
+      walls: [[0, 60, 0.5], [130, 170, 0.55], [350, 120, 0.6], [560, 40, 0.5]],
+      bartizans: [[180, 1], [395, 2]]
+    };
+    const castleRoofH = (t) => t[3] === 'spire' ? t[1] * 3.2 : t[1] * 0.95;
+
+    // where the waving pennants fly: [x, y of the pole foot] in tile coords
+    function castlePennants(spec, baseY, maxH, detail) {
+      const out = [];
+      spec.towers.forEach(t => {
+        if (t[3] === 'flat') {
+          const top = baseY - maxH * t[2];
+          out.push([t[0] + t[1] - 6, top - (detail ? 22 : 17), 1]);
+        } else {
+          out.push([t[0] + t[1] / 2, baseY - maxH * t[2] - castleRoofH(t) - (detail ? 5 : 3), 0]);
+        }
+      });
+      spec.bartizans.forEach(bz => {
+        const wl = spec.walls[bz[1]];
+        const top = baseY - maxH * wl[2];
+        out.push([bz[0], top - (detail ? 14 : 9) - 4 - (detail ? 18 : 12) - (detail ? 5 : 3), 0]);
+      });
+      return out;
+    }
+
     function paintCastleTile(c, w, h, baseY, maxH, color, rim, detail) {
+      const spec = detail ? CASTLE_NEAR : CASTLE_FAR;
+      const shade = (amt) => shadeHex(color, amt);
       c.fillStyle = color;
       const crenels = (x, top, ww, cw, gap) => {
         for (let bx = x; bx < x + ww - cw + 1; bx += cw + gap) c.fillRect(bx, top - cw * 0.8, cw, cw * 0.8);
       };
-      const towers = detail
-        ? [[20, 50, 1.0, 'cone'], [190, 110, 0.88, 'flat'], [400, 60, 0.95, 'cone'], [520, 40, 0.7, 'cone']]
-        : [[60, 70, 0.85, 'cone'], [300, 50, 1.0, 'cone'], [470, 90, 0.75, 'flat']];
-      const walls = detail
-        ? [[70, 120, 0.65], [300, 100, 0.58], [460, 140, 0.45]]
-        : [[0, 60, 0.5], [130, 170, 0.55], [350, 120, 0.6], [560, 40, 0.5]];
+      // a little row of corbels under a parapet: the gaps read as dark drop-holes
+      const machicolate = (x, y, ww, s) => {
+        c.fillStyle = color;
+        c.fillRect(x - 2, y - s, ww + 4, s);
+        c.fillStyle = 'rgba(0,0,0,0.5)';
+        for (let bx = x; bx < x + ww - 2; bx += s * 1.6) c.fillRect(bx + s * 0.5, y - s * 0.55, s * 0.6, s * 0.55);
+        if (detail) { c.fillStyle = rim + '0.14)'; c.fillRect(x - 2, y - s, ww + 4, 1); }
+        c.fillStyle = color;
+      };
+      const finial = (x, y, s) => {
+        c.fillStyle = color;
+        c.fillRect(x - 0.75, y - s * 2.2, 1.5, s * 2.2);
+        c.beginPath(); c.arc(x, y - s * 0.7, s * 0.7, 0, Math.PI * 2); c.fill();
+      };
+      // a conical roof with flared eaves, slate courses and a lit right flank
+      const coneRoof = (cx, top, rw, rh) => {
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(cx - rw / 2 - 5, top + 2);
+        c.quadraticCurveTo(cx - rw * 0.2, top - rh * 0.35, cx, top - rh);
+        c.quadraticCurveTo(cx + rw * 0.2, top - rh * 0.35, cx + rw / 2 + 5, top + 2);
+        c.closePath();
+        c.fill();
+        if (detail) {
+          c.strokeStyle = rim + '0.28)';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(cx, top - rh);
+          c.quadraticCurveTo(cx + rw * 0.2, top - rh * 0.35, cx + rw / 2 + 5, top + 2);
+          c.stroke();
+          c.strokeStyle = 'rgba(255,255,255,0.04)';
+          c.lineWidth = 1;
+          for (let k = 1; k < 5; k++) {
+            const yy = top - rh * k / 5.5, hw = (rw / 2 + 4) * Math.pow(1 - k / 5.5, 1.3);
+            c.beginPath(); c.moveTo(cx - hw, yy); c.lineTo(cx + hw, yy); c.stroke();
+          }
+          // a little dormer window
+          c.fillStyle = 'rgba(0,0,0,0.45)';
+          c.fillRect(cx - 2, top - rh * 0.32, 4, 5);
+        }
+        finial(cx, top - rh + 1, detail ? 2.5 : 1.6);
+      };
 
-      walls.forEach(wl => {
+      spec.walls.forEach(wl => {
         const top = baseY - maxH * wl[2];
+        c.fillStyle = color;
         c.fillRect(wl[0], top, wl[1], baseY - top);
         crenels(wl[0], top, wl[1], detail ? 8 : 6, detail ? 8 : 6);
+        if (detail) {
+          // walkway corbels, arrow loops in the wall and a buttress every so often
+          c.fillStyle = 'rgba(0,0,0,0.42)';
+          for (let bx = wl[0] + 10; bx < wl[0] + wl[1] - 6; bx += 16) c.fillRect(bx, top + 3, 3, 3);
+          for (let bx = wl[0] + 20; bx < wl[0] + wl[1] - 10; bx += 40) { c.fillRect(bx, top + 22, 2, 10); c.fillRect(bx - 2, top + 25, 6, 2); }
+          for (let bx = wl[0] + 34; bx < wl[0] + wl[1] - 20; bx += 56) {
+            c.fillStyle = shade(-6);
+            c.beginPath(); c.moveTo(bx - 5, baseY); c.lineTo(bx - 3, top + (baseY - top) * 0.35); c.lineTo(bx + 3, top + (baseY - top) * 0.35); c.lineTo(bx + 5, baseY); c.fill();
+            c.fillStyle = rim + '0.10)';
+            c.fillRect(bx + 3, top + (baseY - top) * 0.35, 1, baseY - top);
+          }
+          c.fillStyle = rim + '0.07)';
+          c.fillRect(wl[0], top + (baseY - top) * 0.5, wl[1], 2);
+        }
       });
 
-      towers.forEach(t => {
+      spec.towers.forEach(t => {
         const tx = t[0], tw = t[1], top = baseY - maxH * t[2];
         c.fillStyle = color;
         c.fillRect(tx, top, tw, baseY - top);
-        if (t[3] === 'cone') {
-          c.beginPath();
-          c.moveTo(tx - 6, top);
-          c.lineTo(tx + tw / 2, top - tw * 0.95);
-          c.lineTo(tx + tw + 6, top);
-          c.closePath();
-          c.fill();
-          // pennant
-          c.fillRect(tx + tw / 2 - 1, top - tw * 0.95 - 14, 2, 14);
-          c.beginPath();
-          c.moveTo(tx + tw / 2 + 1, top - tw * 0.95 - 14);
-          c.lineTo(tx + tw / 2 + 14, top - tw * 0.95 - 10);
-          c.lineTo(tx + tw / 2 + 1, top - tw * 0.95 - 6);
-          c.fill();
+        if (t[3] === 'cone' || t[3] === 'spire') {
+          if (t[3] === 'cone' && tw > 30) machicolate(tx, top + (detail ? 10 : 6), tw, detail ? 6 : 4);
+          coneRoof(tx + tw / 2, top, tw, castleRoofH(t));
         } else {
-          c.fillRect(tx - 4, top - 6, tw + 8, 6);
-          crenels(tx - 4, top - 6, tw + 8, 10, 8);
+          machicolate(tx, top, tw, detail ? 8 : 5);
+          c.fillRect(tx - 4, top - (detail ? 14 : 11), tw + 8, 6);
+          crenels(tx - 4, top - (detail ? 14 : 11), tw + 8, 10, 8);
+          // corner bartizans on the big flat tower
+          [tx - 4, tx + tw + 4].forEach(bx => {
+            const bw = detail ? 14 : 10;
+            c.fillStyle = color;
+            c.fillRect(bx - bw / 2, top - 4, bw, detail ? 26 : 18);
+            c.beginPath(); c.moveTo(bx - bw / 2, top + (detail ? 22 : 14)); c.lineTo(bx, top + (detail ? 34 : 22)); c.lineTo(bx + bw / 2, top + (detail ? 22 : 14)); c.fill();
+            coneRoof(bx, top - 4, bw, bw * 1.3);
+          });
+          if (detail) {
+            // stepped buttresses at its feet
+            [tx - 8, tx + tw].forEach(bx => {
+              c.fillStyle = color;
+              c.beginPath(); c.moveTo(bx, baseY); c.lineTo(bx, baseY - 40); c.lineTo(bx + 4, baseY - 52); c.lineTo(bx + 8, baseY - 52); c.lineTo(bx + 8, baseY); c.fill();
+            });
+          }
         }
 
         if (detail) {
-          // moonlit right edge and roof edge
+          // moonlit right edge
           c.fillStyle = rim + '0.16)';
           c.fillRect(tx + tw - 3, top, 3, baseY - top);
-          if (t[3] === 'cone') {
-            c.strokeStyle = rim + '0.25)';
-            c.lineWidth = 2;
-            c.beginPath();
-            c.moveTo(tx + tw / 2, top - tw * 0.95);
-            c.lineTo(tx + tw + 6, top);
-            c.stroke();
-          }
-          // dark arrow slits
+          // arrow slits with crossbow arms
           c.fillStyle = 'rgba(0,0,0,0.45)';
-          for (let sy = top + 40; sy < baseY - 40; sy += 46) c.fillRect(tx + tw / 2 - 2, sy, 4, 14);
-          // faint stone courses
+          for (let sy = top + 40; sy < baseY - 40; sy += 46) { c.fillRect(tx + tw / 2 - 2, sy, 4, 14); c.fillRect(tx + tw / 2 - 5, sy + 4, 10, 2); }
+          // faint stone courses and a lit string course or two
           c.fillStyle = 'rgba(255,255,255,0.025)';
           for (let sy = top + 8; sy < baseY; sy += 10) c.fillRect(tx, sy, tw, 1);
+          for (let sy = top + 64; sy < baseY - 30; sy += 90) {
+            c.fillStyle = rim + '0.13)'; c.fillRect(tx - 1, sy, tw + 2, 2);
+            c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(tx - 1, sy + 2, tw + 2, 2);
+          }
+          c.fillStyle = color;
+        } else {
+          c.fillStyle = 'rgba(0,0,0,0.35)';
+          for (let sy = top + 30; sy < baseY - 30; sy += 40) c.fillRect(tx + tw / 2 - 1, sy, 2, 7);
           c.fillStyle = color;
         }
       });
 
+      spec.bartizans.forEach(bz => {
+        const wl = spec.walls[bz[1]], top = baseY - maxH * wl[2];
+        const bw = detail ? 14 : 10, bh = detail ? 14 : 9;
+        c.fillStyle = color;
+        c.fillRect(bz[0] - bw / 2, top - bh - 4, bw, bh + 8);
+        c.beginPath(); c.moveTo(bz[0] - bw / 2, top + 4); c.lineTo(bz[0], top + 14); c.lineTo(bz[0] + bw / 2, top + 4); c.fill();
+        coneRoof(bz[0], top - bh - 4, bw, detail ? 18 : 12);
+        if (detail) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(bz[0] - 1, top - bh + 2, 2, 6); c.fillStyle = rim + '0.14)'; c.fillRect(bz[0] + bw / 2 - 2, top - bh - 4, 2, bh + 8); }
+      });
+
       if (detail) {
-        // great gate on the big tower
+        // great gate on the big tower, with a portcullis, voussoirs and a heraldic shield above
         c.fillStyle = 'rgba(0,0,0,0.55)';
         c.beginPath();
         c.arc(245, baseY - 40, 24, Math.PI, 0);
@@ -382,9 +482,26 @@
         c.strokeStyle = 'rgba(0,0,0,0.5)';
         c.lineWidth = 1;
         for (let gx = 225; gx < 268; gx += 6) { c.beginPath(); c.moveTo(gx, baseY - 60); c.lineTo(gx, baseY); c.stroke(); }
+        for (let gy = baseY - 52; gy < baseY; gy += 10) { c.beginPath(); c.moveTo(222, gy); c.lineTo(268, gy); c.stroke(); }
+        c.strokeStyle = rim + '0.18)';
+        c.lineWidth = 3;
+        c.beginPath(); c.arc(245, baseY - 40, 27, Math.PI, 0); c.stroke();
+        const hd = heraldryTheme();
+        c.globalAlpha = 0.55;
+        heaterShieldPath(c, 236, baseY - 88, 18, 22);
+        c.fillStyle = hd.field; c.fill();
+        c.save(); c.clip(); paintCharge(c, 3, 238, baseY - 86, 14, 16, hd.charge); c.restore();
+        // long banners hanging from the big tower's parapet
+        [202, 290].forEach((bx, i) => {
+          const by = baseY - maxH * 0.88 + 6, bl = Math.min(56, maxH * 0.14);
+          c.fillStyle = i ? hd.alt : hd.field;
+          c.beginPath(); c.moveTo(bx - 5, by); c.lineTo(bx + 5, by); c.lineTo(bx + 5, by + bl); c.lineTo(bx, by + bl - 6); c.lineTo(bx - 5, by + bl); c.closePath(); c.fill();
+          c.fillStyle = hd.trim; c.fillRect(bx - 5, by + 2, 10, 1); c.fillRect(bx - 1, by + 8, 2, bl * 0.4);
+        });
+        c.globalAlpha = 1;
         // moonlit wall tops
         c.fillStyle = rim + '0.12)';
-        walls.forEach(wl => c.fillRect(wl[0], baseY - maxH * wl[2], wl[1], 2));
+        spec.walls.forEach(wl => c.fillRect(wl[0], baseY - maxH * wl[2], wl[1], 2));
       }
     }
 
@@ -428,6 +545,16 @@
       for (let offset = farStart - 640; offset < width + 640; offset += 640) {
         ctx.drawImage(farTile, Math.round(offset), gY - tileBase);
       }
+      // far pennants waving on the spires (live, cheap polygons)
+      const farPen = castlePennants(CASTLE_FAR, gY - maxCastleH * 0.25, maxCastleH * 0.55, false);
+      const farFlag = shadeHex(th.castleFar, 26);
+      for (let offset = farStart - 640; offset < width + 640; offset += 640) {
+        farPen.forEach((p, i) => {
+          const px = offset + p[0];
+          if (px < -20 || px > width + 20) return;
+          drawPennant(px, p[1], 8, 10, farFlag, i * 1.9, false, th.castleFar);
+        });
+      }
 
       // tiny far windows
       const t = Date.now();
@@ -445,9 +572,16 @@
         paintCastleTile(c, w, h, h, maxCastleH, th.castleNear, th.rim, true);
       });
       const patternWidth = 600;
+      const nearPen = castlePennants(CASTLE_NEAR, gY, maxCastleH, true);
+      const heraldicNear = heraldryTheme();
       const startX = -(backgroundParallaxX % patternWidth);
       for (let offset = startX - patternWidth; offset < width + patternWidth; offset += patternWidth) {
         ctx.drawImage(nearTile, Math.round(offset), gY - tileBase);
+        nearPen.forEach((p, i) => {
+          const px = offset + p[0];
+          if (px < -30 || px > width + 30) return;
+          drawPennant(px, p[1], p[2] ? 16 : 12, p[2] ? 20 : 15, shadeHex(i % 2 ? heraldicNear.alt : heraldicNear.field, -20), i * 2.3, false, th.castleNear);
+        });
 
         CASTLE_WINDOWS.forEach((wd, i) => {
           const lx = offset + wd[0];

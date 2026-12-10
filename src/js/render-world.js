@@ -75,6 +75,7 @@
           ctx.fillStyle = useP.dark;
           ctx.fillRect(x + crenelW - 3, bY - crenelH, 3, crenelH);
         }
+        drawBattlementDecor(b, bY, useP === charPalette);   // corbels, slits, shields, banners, turret (render-heraldry.js)
       });
     }
 

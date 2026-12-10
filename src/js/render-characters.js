@@ -315,6 +315,7 @@
 
       drawStoneRect(obs.x, 0, obs.width, obs.topHeight - 12, pTop);
       drawStoneRect(obs.x - 6, obs.topHeight - 12, obs.width + 12, 12, pTop);
+      drawTowerDecor(obs, 'top', 0, obs.topHeight, pTop === charPalette);   // banners, slits, shields, gargoyles (render-heraldry.js)
       if (obs.topHeight > 90) {
         drawArchedWindow(obs.x + obs.width / 2 - 16, obs.topHeight / 2 - 28);
         if (obs.width > 80) {
@@ -327,7 +328,8 @@
       if (bHeight > 0) {
         drawStoneRect(obs.x - 6, obs.bottomY, obs.width + 12, 12, pBottom);
         drawStoneRect(obs.x, obs.bottomY + 12, obs.width, bHeight - 12, pBottom);
-        
+        drawTowerDecor(obs, 'bottom', obs.bottomY, bHeight, pBottom === charPalette);
+
         if (obs.charProgress > 0 && !obs.isCharred) {
           ctx.save();
           const charredH = bHeight * obs.charProgress;
@@ -399,8 +401,8 @@
           ctx.fillRect(obs.x + obs.width + 20, gY - 20, 12, 2);
         }
 
-        const t = Date.now() / 180;
-        
+        drawTowerPennants(obs, pBottom === charPalette);
+
         obs.surfaceFlames.forEach(sf => {
           if (sf.width < sf.maxWidth) sf.width += 0.45;
           if (sf.height < sf.maxHeight) sf.height += 0.55;
