@@ -885,7 +885,7 @@ function bqDrawParapet(D, step) {
   const W = width, H = height, t = D.ot;
   drawNightSky(); drawMoon(); drawGiantClouds(); drawParallaxCastleBackground();
   // far off, a dragon crosses the moon
-  if (t > 120) {
+  if (t > 120 && !(D.pull > 0)) {
     const k = (t - 120) / 260, dx = W * (1.1 - k * 1.4), dy = H * 0.2 + Math.sin(k * 6) * 10, fl = Math.sin(t * 0.25) * 5;
     ctx.fillStyle = 'rgba(12,8,14,0.9)';
     ctx.beginPath(); ctx.ellipse(dx, dy, 9, 3, 0, 0, 7); ctx.fill();
@@ -893,10 +893,16 @@ function bqDrawParapet(D, step) {
     ctx.beginPath(); ctx.moveTo(dx - 4, dy); ctx.lineTo(dx - 12, dy - 9 - fl); ctx.lineTo(dx - 8, dy); ctx.closePath(); ctx.fill();
     ctx.fillRect(dx - 15, dy - 1, 6, 1.5);
   }
-  const gY = H * 0.8, wallR = W * 0.3;
+  const gY = H * 0.8, wallR = W * 0.3, sx = W * 0.58;
+  // Cyndraxx coming over the castle as the view pulls back, then swooping at us
+  const pull = D.pull || 0, lau = D.launch || 0;
+  if (pull > 0) bqDrawCyndraxxComing(W, H, pull, lau);
+  const z = 1 - 0.48 * pull, X0 = -W * 1.6, XW = W * 4.2;
+  ctx.save();
+  ctx.translate(sx, gY); ctx.scale(z, z); ctx.translate(-sx, -gY);
   // the keep's wall and the broken window, warm light spilling out
-  ctx.fillStyle = '#2a2420'; ctx.fillRect(0, 0, wallR, gY);
-  ctx.fillStyle = '#3a322a'; for (let y = 0; y < gY; y += 22) for (let x = (y / 22) % 2 ? 0 : -18; x < wallR; x += 36) ctx.fillRect(x + 1, y + 1, 34, 20);
+  ctx.fillStyle = '#2a2420'; ctx.fillRect(X0, -H, wallR - X0, gY + H);
+  ctx.fillStyle = '#3a322a'; for (let y = -H + 6; y < gY; y += 22) for (let x = X0 + (((y + H) / 22) % 2 ? 0 : -18); x < wallR; x += 36) ctx.fillRect(x + 1, y + 1, 34, 20);
   const wx = wallR * 0.55, wt = gY - 160, wb = gY - 20;
   ctx.fillStyle = '#ffb860';
   ctx.beginPath(); ctx.moveTo(wx - 28, wb); ctx.lineTo(wx - 28, wt + 26); ctx.arc(wx, wt + 26, 28, Math.PI, 0); ctx.lineTo(wx + 28, wb); ctx.closePath(); ctx.fill();
@@ -908,7 +914,7 @@ function bqDrawParapet(D, step) {
   ctx.fillStyle = 'rgba(170,200,245,0.6)';
   for (let k = 0; k < 7; k++) { ctx.beginPath(); ctx.moveTo(wx - 28 + k * 9, wt + 20 + hash2(k, 500) * 60); ctx.lineTo(wx - 24 + k * 9, wt + 40 + hash2(k, 501) * 70); ctx.lineTo(wx - 30 + k * 9, wt + 44 + hash2(k, 502) * 60); ctx.closePath(); ctx.fill(); }
   // the walkway
-  ctx.fillStyle = '#3a322a'; ctx.fillRect(0, gY, W, H - gY);
+  ctx.fillStyle = '#3a322a'; ctx.fillRect(X0, gY, XW, H * 2);
   ctx.fillStyle = 'rgba(200,220,255,0.7)'; for (let k = 0; k < 9; k++) ctx.fillRect(wallR - 10 + hash2(k, 503) * 90, gY + 2 + hash2(k, 504) * 6, 2, 1.5);
   // a pennant on a pole, cracking in the wind
   const px = W * 0.86;
@@ -918,7 +924,7 @@ function bqDrawParapet(D, step) {
   for (let k = 8; k >= 0; k--) ctx.lineTo(px + 2 + k * 7, gY - 128 + Math.sin(t * 0.25 - k * 0.8) * 4 - k * 0.9);
   ctx.closePath(); ctx.fill();
   // Sarai between the merlons, her hair streaming in the wind
-  const sx = W * 0.58, sc = Math.max(1.6, Math.min(2.4, H / 360));
+  const sc = Math.max(1.6, Math.min(2.4, H / 360));
   ctx.save(); ctx.translate(sx, gY); ctx.scale(sc, sc);
   for (let k = 0; k < 4; k++) {
     ctx.fillStyle = k % 2 ? DUN_HAIR_D : DUN_HAIR;
@@ -929,26 +935,52 @@ function bqDrawParapet(D, step) {
   ctx.restore();
   // the parapet in front of her, a crenel where she stands
   const pTop = gY - 26 * sc / 1.4;
-  ctx.fillStyle = '#4a4038'; ctx.fillRect(0, pTop, W, H - pTop);
-  ctx.fillStyle = '#5a4e44'; for (let x = 0; x < W; x += 30) ctx.fillRect(x + 1, pTop + 1, 28, 12);
+  ctx.fillStyle = '#4a4038'; ctx.fillRect(X0, pTop, XW, H * 2);
+  ctx.fillStyle = '#5a4e44'; for (let x = X0; x < X0 + XW; x += 30) ctx.fillRect(x + 1, pTop + 1, 28, 12);
   const mw = 34, gap = 26;
-  for (let x = -10; x < W; x += mw + gap) {
+  for (let x = -10 - (mw + gap) * 20; x < X0 + XW; x += mw + gap) {
     if (Math.abs(x + mw / 2 - sx) < mw * 0.9) continue;
     ctx.fillStyle = '#4a4038'; ctx.fillRect(x, pTop - 30, mw, 32);
     ctx.fillStyle = '#5a4e44'; ctx.fillRect(x, pTop - 30, mw, 3);
   }
-  for (let y = pTop + 16; y < H; y += 22) {             // the curtain wall's face falling away below
-    for (let x = ((y - pTop) / 22) % 2 ? -20 : 0; x < W; x += 40) {
+  for (let y = pTop + 16; y < gY + (H - gY) / z + 22; y += 22) {             // the curtain wall's face falling away below
+    for (let x = X0 + (((y - pTop) / 22) % 2 ? -20 : 0); x < X0 + XW; x += 40) {
       ctx.fillStyle = 'rgb(' + Math.round(58 + hash2(Math.floor(x / 40), Math.floor(y / 22)) * 14) + ',' + Math.round(50 + hash2(Math.floor(x / 40), Math.floor(y / 22) + 3) * 10) + ',44)';
       ctx.fillRect(x + 1, y + 1, 38, 20);
     }
   }
   const sh = ctx.createLinearGradient(0, pTop, 0, H);
   sh.addColorStop(0, 'rgba(0,0,0,0.1)'); sh.addColorStop(1, 'rgba(0,0,0,0.7)');
-  ctx.fillStyle = sh; ctx.fillRect(0, pTop + 14, W, H);
+  ctx.fillStyle = sh; ctx.fillRect(X0, pTop + 14, XW, H * 2);
+  ctx.restore();
+  if (lau > 0.25) bqDrawCyndraxxComing(W, H, pull, lau, true);   // swooping past, in front of everything
+  if (lau > 0) {                                       // a rush of dusk light carrying into level 5
+    ctx.fillStyle = 'rgba(255,190,110,' + Math.pow(lau, 1.6) + ')'; ctx.fillRect(0, 0, W, H);
+  }
   if (step.say) drawCathDialogue(step, D);
   if (D.out > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.out + ')'; ctx.fillRect(0, 0, W, H); }
   if (D.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.fade / 50 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// Cyndraxx in the night sky: far over the castle, beating toward her as the view pulls back; at the launch he
+// banks and swoops straight at us (front: drawn again over the parapet once he is that close)
+function bqDrawCyndraxxComing(W, H, pull, lau, front) {
+  const e = lau * lau;
+  const x = W * (1.18 - 0.36 * pull) - e * W * 0.25, y = H * (0.3 + 0.04 * Math.sin(Date.now() / 700)) + e * H * 0.15;
+  const sc = 0.42 + 0.22 * pull + e * 2.8;
+  if (!front && lau > 0.25) return;
+  const it = invulnerableTimer; invulnerableTimer = 0;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(-sc, sc);            // facing her, toward the keep
+  drawDragon(0, 0, -0.1 - lau * 0.4);
+  ctx.restore();
+  invulnerableTimer = it;
+}
+// level 5 opens out of the swoop's rush of light (bqFinish() sets bqWhipIn; counted per game step: render() runs every step)
+function bqDrawWhipIn() {
+  if (!(bqWhipIn > 0)) return;
+  ctx.fillStyle = 'rgba(255,190,110,' + Math.pow(bqWhipIn / BQ_WHIP_IN, 1.4) + ')'; ctx.fillRect(0, 0, width, height);
+  bqWhipIn--;
 }
 
 // the drunken lord's portrait for the dialogue

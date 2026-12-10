@@ -15,7 +15,8 @@
 //   CUT ROPE:   at the cleat on the east gallery: the chandelier crashes onto the great table
 // Every noble killed is a noble head (a continue), as in the main game (bqKillNoble()).
 // Checkpoints: after every kill and move, as in the dungeon, and at BQ_CHECKPOINTS.
-// At the far end she breaks out through the window onto a parapet (bqEndSteps()), then BANQUET_CLEAR and level 5.
+// At the far end she breaks out through the window onto a parapet (bqEndSteps()); the view pulls back to
+// Cyndraxx coming, she calls him, and level 5 starts straight from the scene.
 
 const BQ_CRAWL = 1.15;            // px per frame crawling under a table
 const BQ_RAIL_H = 44;             // the galleries' balustrade
@@ -24,6 +25,8 @@ const BQ_CHOKE = 150;             // frames a poisoned noble chokes before he di
 const BQ_DISGUISE_END = 3790;
 const BQ_CHECKPOINTS = [1900, 2700, 3800, 5700];
 const BQ_GAL_A = 1, BQ_GAL_B = 2; // the galleries either side of the great chandelier (DUN_LEDGES indexes)
+let bqWhipIn = 0;                 // frames left of the light fading off level 5's opening (render-banquet.js)
+const BQ_WHIP_IN = 36;
 const BQ_CRASH_PAN = 260, BQ_CRASH_ZOOM = 0.6;   // frames the view stays pulled back after the crash, and how far back
 const BQ_CH_X = 4820, BQ_CH_Y = 230, BQ_CH_ANCHOR = 520, BQ_CLEAT = 5080;   // the chandelier: x, ring height, ceiling hook, rope cleat
 const BQ_HANG = 66;               // from her hands on the ring to her feet
@@ -42,6 +45,7 @@ const BQ_LINES = {
   poison: 'Their cups are full. A few drops of this, and they will feast no more.',
   drink: 'Drink deep, my lords.',
   wine: 'More wine, milady?',
+  come: 'Come to me, Cyndraxx.',
   stranger: 'The nobility pay no attention to a stranger, and don\'t notice my knife.',
   unmask: 'Too many eyes ahead who know every servant by name. I must hide and lose the livery.',
   climb: 'A stair to the gallery. No one ever looks up.',
@@ -129,8 +133,9 @@ function bqEndSteps() {
     { say: 'GUARD', text: BQ_LINES.e2 },
     { act: 'parapet', frames: 170 },                  // outside: she waits on the parapet in the wind
     { say: 'SARAI', text: BQ_LINES.e3 },
-    { act: 'gaze', frames: 110 },
-    { act: 'fin', frames: 60, noSkip: true }
+    { act: 'pull', frames: 230 },                     // the view pulls back: Cyndraxx comes over the castle
+    { say: 'SARAI', text: BQ_LINES.come },
+    { act: 'launch', frames: 40, noSkip: true }        // he swoops at us, and level 5 begins on the move
   ];
 }
 
@@ -153,12 +158,16 @@ function bqSceneAct(D, s) {
     if (D.st === 22) bqShatter(D);
     if (D.st > 24) S.gone = true;
     D.chaos = true;
-  } else if (s.act === 'parapet' || s.act === 'gaze' || (D.outside && s.say)) {
+  } else if (s.act === 'parapet' || s.act === 'pull' || s.act === 'launch' || (D.outside && s.say)) {
     if (!D.outside) { D.outside = true; D.fade = 40; D.ot = 0; }
+    if (s.act === 'pull') { const k = Math.min(1, D.st / 200); D.pull = k * k * (3 - 2 * k); }
+    if (s.act === 'launch') { D.pull = 1; D.launch = Math.min(1, D.st / 40); if (D.st === 1) sound.whoosh(); if (D.st >= 40) { dunFinish(); return; } }
+    if (D.pull > 0 && D.ot % 22 === 0) { dragon.wingState = 1; if (D.pull > 0.5) sound.flap(); }
   }
 }
 function bqSkipAct(D, s) {
   if (s.act === 'open') D.cam = 0;
+  if (s.act === 'pull') D.pull = 1;
 }
 function bqShatter(D) {
   const fY = dunFloorY(), wx = DUN_EXIT + 70;
@@ -175,8 +184,12 @@ function bqFinish() {
   currentLevel = 5; levelTimerSeconds = 0;
   dragon.x = dragon.baseX || 80; dragon.y = height * 0.4; dragon.velocity = 0;
   lives = maxLives; updateHeartsDisplay();
-  levelDialogueType = 'BANQUET_CLEAR';
-  state = 'LEVEL_DIALOGUE';
+  // no START LEVEL screen: the parapet's swoop carries straight into level 5 (bqDrawWhipIn() fades the rush of light)
+  state = 'PLAYING';
+  dragon.velocity = dragon.jump; dragon.wingState = 1.0;
+  sound.flap();
+  bqWhipIn = BQ_WHIP_IN;
+  announceLevelStart();
   updateLevelBadgeUI();
 }
 

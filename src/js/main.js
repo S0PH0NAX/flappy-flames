@@ -724,6 +724,7 @@
         drawCathedralHUD();
         drawExtrasHUD();
         if (inPrologue()) drawProOverlay();
+        bqDrawWhipIn();           // level 5 opening out of the banquet parapet's swoop (render-banquet.js)
       }
 
       if (state === 'START') {
