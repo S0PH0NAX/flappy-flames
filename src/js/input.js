@@ -345,6 +345,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.code === 'Digit7' || e.code === 'Numpad7') && !e.repeat) { resetGame(); startPrologueLevel(PRO_MEADOW); }   // debug: prologue meadow
   if ((e.code === 'Digit8' || e.code === 'Numpad8') && !e.repeat) { resetGame(); startPrologueLevel(PRO_VILLAGE); }  // debug: prologue village
   if ((e.code === 'Digit9' || e.code === 'Numpad9') && !e.repeat) debugStartCapture();                                // debug: ballista capture
+  if (e.code === 'KeyL' && !e.repeat && state !== 'DROW') debugStartWedding();   // debug: Gren and Gemma's wedding at sunset (L is also LEAD ON at the drow queen's choice)
   if (e.code === 'KeyB') triggerBossBattle();
   if (e.code === 'KeyE' && !e.repeat && state !== 'BOSS_FALL') {   // debug: the boss ending
     if (state !== 'BOSS') triggerBossBattle();
@@ -398,6 +399,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) {
     e.preventDefault();
     sound.init();
+    if (wedCanFire()) { wedFire(); return; }
     if (festCanSing()) { festSing(); return; }
     if (dungeonPlaying()) { dunAssassinate(); return; }
     if (naveIntroBusy()) return;
@@ -446,6 +448,7 @@ window.addEventListener('keydown', (e) => {
 
     isolateBtnTouch(manualFireBtn, () => {
       sound.init();
+      if (wedCanFire()) { wedFire(); return; }             // at the wedding it launches fireworks (wedding.js)
       if (festCanSing()) { festSing(); return; }   // on the festival roof the button sings
       if (dungeonPlaying()) { dunAssassinate(); return; }   // in the dungeon it is ASSASSINATE
       if (state === 'PLAYING' || state === 'BOSS') {

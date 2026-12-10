@@ -49,8 +49,13 @@ function drowNoFire() { return !!drow && (state === 'PLAYING' || state === 'DROW
 // HUD hidden: the opening shot and the parley
 function drowCinematic() { return state === 'DROW' || (!!drow && drow.phase === 'reveal' && state === 'PLAYING'); }
 // the city plays the village music, the lake the beheading music
-// Queen Seluna's theme (audio.js): on her terrace, through the parley and her ride to the lake, and at Ilythra's funeral
-function seluMusicOn() { return (state === 'DROW' && !!drowScene) || (!!pool && state === 'POOL' && !!pool.palace); }
+// Queen Seluna's theme (audio.js): her city, the parley, her ride to the lake, Ilythra's funeral, and the angels' nave (nave.js)
+function seluMusicOn() {
+  if (drow && (state === 'PLAYING' || state === 'DROW')) return true;
+  if (state === 'DROW' && !!drowScene) return true;
+  if (!!pool && state === 'POOL' && !!pool.palace) return true;
+  return !!nave && state === 'PLAYING';
+}
 function drowMusic() {
   if (state === 'DROW' && drowScene && drowScene.lake) return 'sad';
   if (drow && (state === 'PLAYING' || state === 'DROW')) return 'ui';

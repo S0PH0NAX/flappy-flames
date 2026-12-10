@@ -960,91 +960,41 @@ knightHit() {
         this.rumbleGain.gain.setTargetAtTime(level * 0.9, this.ctx.currentTime, 0.15);
       }
 
-      updateMusicState(gameState) {
-        if (this.muted || this.hidden || gameState === 'PAUSED') {   // the pause menu is silent
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!seluMusicAudio.paused) seluMusicAudio.pause();
-          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          return;
-        }
-
-        // Queen Seluna's theme: her parley, her ride to the lake, and Ilythra's funeral (drow.js)
-        if (seluMusicOn()) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (seluMusicAudio.paused) seluMusicAudio.play().catch(() => {});
-          return;
-        }
-        if (!seluMusicAudio.paused) seluMusicAudio.pause();
-
+      // Picks the one track for the current scene, pauses the others and plays it. 'keep' leaves whatever is
+      // playing alone: the level celebrations and level start screens carry on the music of the level before.
+      musicWanted(gameState) {
+        if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
+        // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
+        if (seluMusicOn()) return seluMusicAudio;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic() || bqMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
+        const dm = drowMusic() || reunionMusic() || bqMusic();
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
-        // the prologue keeps the opening-screen music until the net drags them over the wall
         // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
-        if (!sadMusic && saraiMusicOn()) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (saraiMusicAudio.paused) saraiMusicAudio.play().catch(() => {});
-          return;
-        }
-        if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
-        const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
-          (inPrologue() && (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER')));
-        if (sadMusic) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (cutsceneMusicAudio.paused) cutsceneMusicAudio.play().catch(() => {});
-        }
-        else if (prologueMusic) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (uiMusicAudio.paused) uiMusicAudio.play().catch(() => {});
-        }
-        else if (gameState === 'BOSS_INTRO') {
-          // silence, then the boss music kicks in when the tower smashes through the wall
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (bossIntroMusicOn() && cutsceneMusicAudio.paused) cutsceneMusicAudio.play().catch(() => {});
-        }
-        else if (gameState === 'BOSS_FALL' && bossFallSilent()) {   // his death on the cavern floor: no music, only his heart
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-        }
-        else if (gameState === 'CATHEDRAL') {   // the cathedral cutscene plays the village music
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (uiMusicAudio.paused) uiMusicAudio.play().catch(() => {});
-        }
-        else if (gameState === 'PLAYING' || gameState === 'LEVEL_CELEBRATE') {
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (bgMusicAudio.paused) {
-            bgMusicAudio.play().catch(() => {});
-          }
-        } 
-        else if (gameState === 'PAUSED' || gameState === 'GAMEOVER' || gameState === 'SPLASH' || gameState === 'LEVEL_DIALOGUE') {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (uiMusicAudio.paused) {
-            uiMusicAudio.play().catch(() => {});
-          }
-        } 
-        else if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') {   // the boss ending keeps the boss music   // the boss fight uses the beheading music
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (cutsceneMusicAudio.paused) {
-            cutsceneMusicAudio.play().catch(() => {});
-          }
-        }
+        if (!sadMusic && saraiMusicOn()) return saraiMusicAudio;
+        if (sadMusic) return cutsceneMusicAudio;
+        if (dm === 'ui') return uiMusicAudio;
+        if (gameState === 'LEVEL_CELEBRATE' || gameState === 'LEVEL_DIALOGUE') return 'keep';
+        if (gameState === 'BOSS_INTRO') return bossIntroMusicOn() ? cutsceneMusicAudio : null;   // silence, then the boss music when the tower smashes through
+        if (gameState === 'BOSS_FALL' && bossFallSilent()) return null;   // his death on the cavern floor: no music, only his heart
+        if (gameState === 'CATHEDRAL') return uiMusicAudio;               // the cathedral cutscene
+        if (gameState === 'START' || gameState === 'CAPTURE' || (inPrologue() && (gameState === 'PLAYING' || gameState === 'GAMEOVER'))) return uiMusicAudio;
+        if (gameState === 'PLAYING') return levelMusicAudio();
+        if (gameState === 'GAMEOVER' || gameState === 'SPLASH') return uiMusicAudio;
+        if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') return cutsceneMusicAudio;
+        return 'keep';
+      }
+
+      updateMusicState(gameState) {
+        const want = this.musicWanted(gameState);
+        if (want === 'keep') return;
+        MUSIC_TRACKS.forEach(a => { if (a !== want && !a.paused) a.pause(); });
+        if (want && want.paused) want.play().catch(() => {});
       }
     }
+
+    // every music track (index.html); the level music rotates by level: levelMusicAudio()
+    const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio];
+    function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
 
     const sound = new SoundEngine();
 

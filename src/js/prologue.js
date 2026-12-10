@@ -17,6 +17,7 @@ const FEST_APPROACH_SPEED = 1.1;      // slower scroll while the festival hall c
 const PRO_PTS_SHEEP = 250, PRO_PTS_ROOF = 500, PRO_PTS_SING = 50;
 // current world scroll: eases down to FEST_APPROACH_SPEED as the festival hall approaches
 function proSpeed() {
+  if (pro && pro.wed && pro.wed.follow) return 1.0;   // following the wedding guests at night (wedding.js)
   const F = pro && pro.fest;
   if (!F || F.phase !== 'approach') return PRO_SPEED;
   const k = Math.max(0, Math.min(1, (width + 260 - F.ent.x) / 260));
@@ -117,7 +118,7 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
@@ -305,6 +306,7 @@ function updatePrologue() {
   if (!(P.fest && !P.fest.done)) levelTimerSeconds += 1 / 60;   // the clock waits while the festival is on
   updateLevelBadgeUI();
   if (P.fest && P.fest.halted) { updateFestival(); return; }
+  if (P.wed && wedHalted()) { updateWedHalt(); return; }   // talking to the guests at the drawbridge (wedding.js)
 
   const gY = height - groundHeight;
   const stopped = P.wall && P.wall.stopped;
@@ -335,6 +337,7 @@ function updatePrologue() {
   if (dragon.y - dragon.size / 2 < 4) { dragon.y = dragon.size / 2 + 4; dragon.velocity = Math.max(0, dragon.velocity); }
   // the ground still hurts
   const groundHere = Math.min(proGroundY(dragon.x - 10), proGroundY(dragon.x + 12));
+  if (P.wed && dragon.y + dragon.size / 2 - 4 >= groundHere) { dragon.y = groundHere - dragon.size / 2 - 2; dragon.velocity = dragon.jump * 0.8; dragon.wingState = 1; sound.flap(); }
   if (dragon.y + dragon.size / 2 - 4 >= groundHere && P.ending === 0) {
     triggerHit();
     if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; }
@@ -353,7 +356,7 @@ function updatePrologue() {
   }
 
   // huts are solid
-  if (currentLevel === PRO_VILLAGE) {
+  if (currentLevel === PRO_VILLAGE && !P.wed) {   // (the huts are harmless at the wedding)
     P.ents.forEach(e => {
       if (e.type !== 'hut') return;
       const top = proGroundY(e.x + e.w / 2) - e.wallH - e.roofH * 0.55;
@@ -367,6 +370,7 @@ function updatePrologue() {
   proUpdateSheep(gY);
   proUpdateNotes(shift);
   proUpdateRings(shift);
+  if (P.wed) wedPlayTick(shift);       // following the guests, and pleading with them at the drawbridge
 
   // end of the meadow: fade out into the village
   if (currentLevel === PRO_MEADOW) {
@@ -394,7 +398,7 @@ function updatePrologue() {
     }
     if (P.wall && !P.wall.stopped) {
       P.wall.x -= shift;
-      if (P.wall.x <= width * 0.6) { P.wall.x = width * 0.6; P.wall.stopped = true; startCapture(); }
+      if (P.wall.x <= width * 0.6) { P.wall.x = width * 0.6; P.wall.stopped = true; if (P.wed) wedAtCastle(); else startCapture(); }
     }
   }
 }
@@ -413,7 +417,7 @@ const PRO_RING_COLORS = ['#ff6fae', '#ff9ecf', '#ffffff', '#ffd23f', '#f2569b', 
 
 function proRingsAllowed() {
   const P = pro;
-  return P.ending === 0 && !P.wall && !(P.fest && !P.fest.done) && levelTimerSeconds > 3;
+  return P.ending === 0 && !P.wall && !(P.fest && !P.fest.done) && !P.wed && levelTimerSeconds > 3;
 }
 
 function proUpdateRings(shift) {
@@ -686,10 +690,11 @@ function festHallTop(e) {        // the roof ridge, where Cyndraxx perches
   return proGroundY(e.x + FEST_HALL_W / 2) - FEST_WALL_H - FEST_ROOF_H;
 }
 
-function festBusy() { return !!(pro && pro.fest && pro.fest.halted); }
+function festBusy() { return !!(pro && ((pro.fest && pro.fest.halted) || wedHalted())); }
 function festStory() { return !!(pro && pro.fest && pro.fest.phase === 'story'); }
 
 function festTap() {
+  if (pro.wed && (wedHalted() || (pro.fest && pro.fest.phase === 'wed'))) { wedTap(); return; }   // the wedding (wedding.js)
   const F = pro.fest;
   if (F.phase !== 'story') return;
   if (F.t >= 40 && F.t < FEST_IMG_FRAMES) F.t = FEST_IMG_FRAMES;
@@ -725,6 +730,7 @@ function festApproach() {
 function updateFestival() {
   const F = pro.fest, e = F.ent;
   F.t++;
+  if (F.phase === 'wed') { updateWedding(e.x + FEST_HALL_W * 0.42, festHallTop(e) - 16); proUpdateNotes(0); return; }   // Gren and Gemma's wedding (wedding.js)
   if (F.singCool > 0) F.singCool--;
   if (F.singT > 0) F.singT--;
   if (e.crowd.cheer > 0) e.crowd.cheer--;
@@ -765,10 +771,7 @@ function updateFestival() {
     if (F.t >= FEST_SING_FRAMES) { F.phase = 'story'; F.t = 0; khaleesiBannerTimer = 0; }
   } else if (F.phase === 'story') {
     dragon.x = perchX; dragon.y = perchY;
-    if (F.t >= FEST_IMG_FRAMES * 2) {
-      F.phase = 'after'; F.t = 0;
-      showKhaleesiBanner('We should journey on, my love, and leave the townsfolk to their revels.', FEST_AFTER_FRAMES);
-    }
+    if (F.t >= FEST_IMG_FRAMES * 2) startWedding(perchX, perchY);   // two villagers come to invite them to their wedding (wedding.js)
   } else if (F.phase === 'after') {
     dragon.x = perchX;
     dragon.y = perchY - Math.abs(Math.sin(F.t * 0.08)) * 2;
@@ -795,12 +798,15 @@ function festCanSing() {
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
 }
 
+let singBtnMode = null;
 function updateSingButton() {
-  const on = festCanSing();
-  if (on === singBtnShown) return;
+  const mode = festCanSing() ? 'sing' : (wedCanFire() ? 'fw' : null);   // FIREWORK: the wedding (wedding.js)
+  if (mode === singBtnMode) return;
+  singBtnMode = mode;
+  const on = !!mode;
   singBtnShown = on;
   manualFireBtn.classList.toggle('sing-btn', on);
-  manualFireBtn.innerHTML = on ? 'SING <span class="btn-symbol">🎵</span>' : FIRE_BTN_HTML;
+  manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
 }
 
@@ -881,6 +887,7 @@ function proWallHeight() { return Math.min(height * 0.42, 300); }
 // Dragon Queen Sarai's theme (audio.js): her happy scenes. The opening and the start menu, the meadow and the village
 // (until the net drags them over the wall), the reunion on the castle heights (reunion.js) and the victory.
 function saraiMusicOn() {
+  if (pro && pro.wed && pro.wed.eerie) return false;
   if (state === 'SPLASH' || state === 'START') return true;
   if (state === 'CAPTURE') return !captureSadMusic();
   if (inPrologue() && (state === 'PLAYING' || state === 'GAMEOVER')) return true;
@@ -888,6 +895,7 @@ function saraiMusicOn() {
   return (state === 'LEVEL_CELEBRATE' || state === 'LEVEL_DIALOGUE') && levelDialogueType === 'VICTORY';
 }
 function captureSadMusic() {
+  if (pro && pro.wed && pro.wed.eerie && (state === 'PLAYING' || state === 'CAPTURE')) return true;   // the guests walking to the castle (wedding.js)
   if (state === 'CAPTURED_MSG') return true;
   return state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE);
 }
@@ -897,7 +905,7 @@ function startCapture() {
   isHoldingAction = false;
   invulnerableTimer = 0;
   pro.cap = { t: 0, net: null, hoverY: Math.min(Math.max(dragon.y, height * 0.3), height * 0.5), tumble: 0, from: null };
-  showKhaleesiBanner('Cyndraxx... the knights are aiming something at us! Pull up!', 120);
+  showKhaleesiBanner(pro.wed ? 'Please, come back! Listen to me! You are not damned...' : 'Cyndraxx... the knights are aiming something at us! Pull up!', 120);
 }
 
 // taps during the story images move on to the next one
@@ -912,6 +920,7 @@ function updateCapture() {
   const C = pro.cap;
   const t = ++C.t;
   pro.t++;
+  if (pro.wed) { pro.wed.clock++; wedWalkers(0); }   // the guests go on into the castle
   const B = proBallista();
   const hoverX = width * 0.3;
 

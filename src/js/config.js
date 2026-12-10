@@ -24,6 +24,7 @@
     }
 
     const bgMusicAudio = document.getElementById('bgMusic');
+    const bgMusic2Audio = document.getElementById('bgMusic2');   // level 3 music (audio.js: levelMusicAudio())
     const uiMusicAudio = document.getElementById('uiMusic');
     const cutsceneMusicAudio = document.getElementById('cutsceneMusic');
     const seluMusicAudio = document.getElementById('seluMusic');       // Queen Seluna's theme (drow.js: seluMusicOn())
@@ -38,6 +39,7 @@
     const sfxFireworks = document.getElementById('sfxFireworks');
 
     bgMusicAudio.volume = 0.25;
+    bgMusic2Audio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
     seluMusicAudio.volume = 0.3;

@@ -350,6 +350,7 @@
 
 <!-- Level & Cutscene Audio Tracks -->
   <audio id="bgMusic" src="assets/audio/battleground_remastered.m4a" loop preload="none" data-later></audio>
+  <audio id="bgMusic2" src="assets/audio/symphonic_dubstep.m4a" loop preload="none" data-later></audio>
   <audio id="saraiMusic" src="assets/audio/sarai_theme.m4a" loop preload="auto"></audio>
   <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="none" data-later></audio>
   <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
@@ -420,7 +421,8 @@
         <div class="credits-list">
           <h4>Music</h4>
           <p><b>Fountain of Life</b> (Sarai's theme)<br>Music by SunixMuz, licensed under CC BY<br><a href="https://www.youtube.com/@SunixMuz" target="_blank" rel="noopener">youtube.com/@SunixMuz</a></p>
-          <p><b>Deep Epic</b> (Queen Seluna's theme)<br>by SergeQuadrado, CC BY-NC 4.0<br><a href="https://freesound.org/s/654727/" target="_blank" rel="noopener">freesound.org/s/654727</a></p>
+          <p><b>Epic Chorus-Song</b> (Queen Seluna's theme)<br>by Frankum &amp; Frankumjay, CC BY 4.0<br><a href="https://freesound.org/s/384308/" target="_blank" rel="noopener">freesound.org/s/384308</a></p>
+          <p><b>Epic Symphonic Dubstep</b><br>by SoundFlakes, CC BY 4.0<br><a href="https://freesound.org/s/523339/" target="_blank" rel="noopener">freesound.org/s/523339</a></p>
           <p><b>Epic Orchestral Fantasy Theme</b><br>by Markus Lindner, CC BY 4.0<br><a href="https://opengameart.org/content/epic-orchestral-fantasy-theme" target="_blank" rel="noopener">OpenGameArt</a></p>
           <p><b>Dark Descent</b><br>by Matthew Pablo, CC BY 3.0<br><a href="https://opengameart.org/content/dark-descent" target="_blank" rel="noopener">OpenGameArt</a></p>
           <p><b>Fantasy Battlegrounds</b><br>by Doge, CC0<br><a href="https://opengameart.org/content/fantasy-battlegrounds" target="_blank" rel="noopener">OpenGameArt</a></p>
@@ -429,7 +431,7 @@
           <p>Cannon and fireworks by rubberduck, sword swish by artisticdude, voice clip by Nocturnal_Vanguard, laughter by Supergeek (OpenGameArt), wing flap by dave.des (Freesound), all CC0</p>
           <h4>Characters</h4>
           <p>Brown Jenkins and Nyarlathotep come from the stories of H. P. Lovecraft</p>
-          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a><br>CC BY-NC: <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by-nc/4.0</a></p>
+          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a></p>
         </div>
         <button id="closeCreditsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
       </div>
@@ -476,6 +478,7 @@
     }
 
     const bgMusicAudio = document.getElementById('bgMusic');
+    const bgMusic2Audio = document.getElementById('bgMusic2');   // level 3 music (audio.js: levelMusicAudio())
     const uiMusicAudio = document.getElementById('uiMusic');
     const cutsceneMusicAudio = document.getElementById('cutsceneMusic');
     const seluMusicAudio = document.getElementById('seluMusic');       // Queen Seluna's theme (drow.js: seluMusicOn())
@@ -490,6 +493,7 @@
     const sfxFireworks = document.getElementById('sfxFireworks');
 
     bgMusicAudio.volume = 0.25;
+    bgMusic2Audio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
     seluMusicAudio.volume = 0.3;
@@ -1751,91 +1755,41 @@ knightHit() {
         this.rumbleGain.gain.setTargetAtTime(level * 0.9, this.ctx.currentTime, 0.15);
       }
 
-      updateMusicState(gameState) {
-        if (this.muted || this.hidden || gameState === 'PAUSED') {   // the pause menu is silent
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!seluMusicAudio.paused) seluMusicAudio.pause();
-          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          return;
-        }
-
-        // Queen Seluna's theme: her parley, her ride to the lake, and Ilythra's funeral (drow.js)
-        if (seluMusicOn()) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (seluMusicAudio.paused) seluMusicAudio.play().catch(() => {});
-          return;
-        }
-        if (!seluMusicAudio.paused) seluMusicAudio.pause();
-
+      // Picks the one track for the current scene, pauses the others and plays it. 'keep' leaves whatever is
+      // playing alone: the level celebrations and level start screens carry on the music of the level before.
+      musicWanted(gameState) {
+        if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
+        // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
+        if (seluMusicOn()) return seluMusicAudio;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic() || bqMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
+        const dm = drowMusic() || reunionMusic() || bqMusic();
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
-        // the prologue keeps the opening-screen music until the net drags them over the wall
         // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
-        if (!sadMusic && saraiMusicOn()) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (saraiMusicAudio.paused) saraiMusicAudio.play().catch(() => {});
-          return;
-        }
-        if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
-        const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
-          (inPrologue() && (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER')));
-        if (sadMusic) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (cutsceneMusicAudio.paused) cutsceneMusicAudio.play().catch(() => {});
-        }
-        else if (prologueMusic) {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (uiMusicAudio.paused) uiMusicAudio.play().catch(() => {});
-        }
-        else if (gameState === 'BOSS_INTRO') {
-          // silence, then the boss music kicks in when the tower smashes through the wall
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (bossIntroMusicOn() && cutsceneMusicAudio.paused) cutsceneMusicAudio.play().catch(() => {});
-        }
-        else if (gameState === 'BOSS_FALL' && bossFallSilent()) {   // his death on the cavern floor: no music, only his heart
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-        }
-        else if (gameState === 'CATHEDRAL') {   // the cathedral cutscene plays the village music
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (uiMusicAudio.paused) uiMusicAudio.play().catch(() => {});
-        }
-        else if (gameState === 'PLAYING' || gameState === 'LEVEL_CELEBRATE') {
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (bgMusicAudio.paused) {
-            bgMusicAudio.play().catch(() => {});
-          }
-        } 
-        else if (gameState === 'PAUSED' || gameState === 'GAMEOVER' || gameState === 'SPLASH' || gameState === 'LEVEL_DIALOGUE') {
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
-          if (uiMusicAudio.paused) {
-            uiMusicAudio.play().catch(() => {});
-          }
-        } 
-        else if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') {   // the boss ending keeps the boss music   // the boss fight uses the beheading music
-          if (!bgMusicAudio.paused) bgMusicAudio.pause();
-          if (!uiMusicAudio.paused) uiMusicAudio.pause();
-          if (cutsceneMusicAudio.paused) {
-            cutsceneMusicAudio.play().catch(() => {});
-          }
-        }
+        if (!sadMusic && saraiMusicOn()) return saraiMusicAudio;
+        if (sadMusic) return cutsceneMusicAudio;
+        if (dm === 'ui') return uiMusicAudio;
+        if (gameState === 'LEVEL_CELEBRATE' || gameState === 'LEVEL_DIALOGUE') return 'keep';
+        if (gameState === 'BOSS_INTRO') return bossIntroMusicOn() ? cutsceneMusicAudio : null;   // silence, then the boss music when the tower smashes through
+        if (gameState === 'BOSS_FALL' && bossFallSilent()) return null;   // his death on the cavern floor: no music, only his heart
+        if (gameState === 'CATHEDRAL') return uiMusicAudio;               // the cathedral cutscene
+        if (gameState === 'START' || gameState === 'CAPTURE' || (inPrologue() && (gameState === 'PLAYING' || gameState === 'GAMEOVER'))) return uiMusicAudio;
+        if (gameState === 'PLAYING') return levelMusicAudio();
+        if (gameState === 'GAMEOVER' || gameState === 'SPLASH') return uiMusicAudio;
+        if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') return cutsceneMusicAudio;
+        return 'keep';
+      }
+
+      updateMusicState(gameState) {
+        const want = this.musicWanted(gameState);
+        if (want === 'keep') return;
+        MUSIC_TRACKS.forEach(a => { if (a !== want && !a.paused) a.pause(); });
+        if (want && want.paused) want.play().catch(() => {});
       }
     }
+
+    // every music track (index.html); the level music rotates by level: levelMusicAudio()
+    const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio];
+    function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
 
     const sound = new SoundEngine();
 
@@ -2955,6 +2909,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.code === 'Digit7' || e.code === 'Numpad7') && !e.repeat) { resetGame(); startPrologueLevel(PRO_MEADOW); }   // debug: prologue meadow
   if ((e.code === 'Digit8' || e.code === 'Numpad8') && !e.repeat) { resetGame(); startPrologueLevel(PRO_VILLAGE); }  // debug: prologue village
   if ((e.code === 'Digit9' || e.code === 'Numpad9') && !e.repeat) debugStartCapture();                                // debug: ballista capture
+  if (e.code === 'KeyL' && !e.repeat && state !== 'DROW') debugStartWedding();   // debug: Gren and Gemma's wedding at sunset (L is also LEAD ON at the drow queen's choice)
   if (e.code === 'KeyB') triggerBossBattle();
   if (e.code === 'KeyE' && !e.repeat && state !== 'BOSS_FALL') {   // debug: the boss ending
     if (state !== 'BOSS') triggerBossBattle();
@@ -3008,6 +2963,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) {
     e.preventDefault();
     sound.init();
+    if (wedCanFire()) { wedFire(); return; }
     if (festCanSing()) { festSing(); return; }
     if (dungeonPlaying()) { dunAssassinate(); return; }
     if (naveIntroBusy()) return;
@@ -3056,6 +3012,7 @@ window.addEventListener('keydown', (e) => {
 
     isolateBtnTouch(manualFireBtn, () => {
       sound.init();
+      if (wedCanFire()) { wedFire(); return; }             // at the wedding it launches fireworks (wedding.js)
       if (festCanSing()) { festSing(); return; }   // on the festival roof the button sings
       if (dungeonPlaying()) { dunAssassinate(); return; }   // in the dungeon it is ASSASSINATE
       if (state === 'PLAYING' || state === 'BOSS') {
@@ -9851,6 +9808,7 @@ const FEST_APPROACH_SPEED = 1.1;      // slower scroll while the festival hall c
 const PRO_PTS_SHEEP = 250, PRO_PTS_ROOF = 500, PRO_PTS_SING = 50;
 // current world scroll: eases down to FEST_APPROACH_SPEED as the festival hall approaches
 function proSpeed() {
+  if (pro && pro.wed && pro.wed.follow) return 1.0;   // following the wedding guests at night (wedding.js)
   const F = pro && pro.fest;
   if (!F || F.phase !== 'approach') return PRO_SPEED;
   const k = Math.max(0, Math.min(1, (width + 260 - F.ent.x) / 260));
@@ -9951,7 +9909,7 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
@@ -10139,6 +10097,7 @@ function updatePrologue() {
   if (!(P.fest && !P.fest.done)) levelTimerSeconds += 1 / 60;   // the clock waits while the festival is on
   updateLevelBadgeUI();
   if (P.fest && P.fest.halted) { updateFestival(); return; }
+  if (P.wed && wedHalted()) { updateWedHalt(); return; }   // talking to the guests at the drawbridge (wedding.js)
 
   const gY = height - groundHeight;
   const stopped = P.wall && P.wall.stopped;
@@ -10169,6 +10128,7 @@ function updatePrologue() {
   if (dragon.y - dragon.size / 2 < 4) { dragon.y = dragon.size / 2 + 4; dragon.velocity = Math.max(0, dragon.velocity); }
   // the ground still hurts
   const groundHere = Math.min(proGroundY(dragon.x - 10), proGroundY(dragon.x + 12));
+  if (P.wed && dragon.y + dragon.size / 2 - 4 >= groundHere) { dragon.y = groundHere - dragon.size / 2 - 2; dragon.velocity = dragon.jump * 0.8; dragon.wingState = 1; sound.flap(); }
   if (dragon.y + dragon.size / 2 - 4 >= groundHere && P.ending === 0) {
     triggerHit();
     if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; }
@@ -10187,7 +10147,7 @@ function updatePrologue() {
   }
 
   // huts are solid
-  if (currentLevel === PRO_VILLAGE) {
+  if (currentLevel === PRO_VILLAGE && !P.wed) {   // (the huts are harmless at the wedding)
     P.ents.forEach(e => {
       if (e.type !== 'hut') return;
       const top = proGroundY(e.x + e.w / 2) - e.wallH - e.roofH * 0.55;
@@ -10201,6 +10161,7 @@ function updatePrologue() {
   proUpdateSheep(gY);
   proUpdateNotes(shift);
   proUpdateRings(shift);
+  if (P.wed) wedPlayTick(shift);       // following the guests, and pleading with them at the drawbridge
 
   // end of the meadow: fade out into the village
   if (currentLevel === PRO_MEADOW) {
@@ -10228,7 +10189,7 @@ function updatePrologue() {
     }
     if (P.wall && !P.wall.stopped) {
       P.wall.x -= shift;
-      if (P.wall.x <= width * 0.6) { P.wall.x = width * 0.6; P.wall.stopped = true; startCapture(); }
+      if (P.wall.x <= width * 0.6) { P.wall.x = width * 0.6; P.wall.stopped = true; if (P.wed) wedAtCastle(); else startCapture(); }
     }
   }
 }
@@ -10247,7 +10208,7 @@ const PRO_RING_COLORS = ['#ff6fae', '#ff9ecf', '#ffffff', '#ffd23f', '#f2569b', 
 
 function proRingsAllowed() {
   const P = pro;
-  return P.ending === 0 && !P.wall && !(P.fest && !P.fest.done) && levelTimerSeconds > 3;
+  return P.ending === 0 && !P.wall && !(P.fest && !P.fest.done) && !P.wed && levelTimerSeconds > 3;
 }
 
 function proUpdateRings(shift) {
@@ -10520,10 +10481,11 @@ function festHallTop(e) {        // the roof ridge, where Cyndraxx perches
   return proGroundY(e.x + FEST_HALL_W / 2) - FEST_WALL_H - FEST_ROOF_H;
 }
 
-function festBusy() { return !!(pro && pro.fest && pro.fest.halted); }
+function festBusy() { return !!(pro && ((pro.fest && pro.fest.halted) || wedHalted())); }
 function festStory() { return !!(pro && pro.fest && pro.fest.phase === 'story'); }
 
 function festTap() {
+  if (pro.wed && (wedHalted() || (pro.fest && pro.fest.phase === 'wed'))) { wedTap(); return; }   // the wedding (wedding.js)
   const F = pro.fest;
   if (F.phase !== 'story') return;
   if (F.t >= 40 && F.t < FEST_IMG_FRAMES) F.t = FEST_IMG_FRAMES;
@@ -10559,6 +10521,7 @@ function festApproach() {
 function updateFestival() {
   const F = pro.fest, e = F.ent;
   F.t++;
+  if (F.phase === 'wed') { updateWedding(e.x + FEST_HALL_W * 0.42, festHallTop(e) - 16); proUpdateNotes(0); return; }   // Gren and Gemma's wedding (wedding.js)
   if (F.singCool > 0) F.singCool--;
   if (F.singT > 0) F.singT--;
   if (e.crowd.cheer > 0) e.crowd.cheer--;
@@ -10599,10 +10562,7 @@ function updateFestival() {
     if (F.t >= FEST_SING_FRAMES) { F.phase = 'story'; F.t = 0; khaleesiBannerTimer = 0; }
   } else if (F.phase === 'story') {
     dragon.x = perchX; dragon.y = perchY;
-    if (F.t >= FEST_IMG_FRAMES * 2) {
-      F.phase = 'after'; F.t = 0;
-      showKhaleesiBanner('We should journey on, my love, and leave the townsfolk to their revels.', FEST_AFTER_FRAMES);
-    }
+    if (F.t >= FEST_IMG_FRAMES * 2) startWedding(perchX, perchY);   // two villagers come to invite them to their wedding (wedding.js)
   } else if (F.phase === 'after') {
     dragon.x = perchX;
     dragon.y = perchY - Math.abs(Math.sin(F.t * 0.08)) * 2;
@@ -10629,12 +10589,15 @@ function festCanSing() {
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
 }
 
+let singBtnMode = null;
 function updateSingButton() {
-  const on = festCanSing();
-  if (on === singBtnShown) return;
+  const mode = festCanSing() ? 'sing' : (wedCanFire() ? 'fw' : null);   // FIREWORK: the wedding (wedding.js)
+  if (mode === singBtnMode) return;
+  singBtnMode = mode;
+  const on = !!mode;
   singBtnShown = on;
   manualFireBtn.classList.toggle('sing-btn', on);
-  manualFireBtn.innerHTML = on ? 'SING <span class="btn-symbol">🎵</span>' : FIRE_BTN_HTML;
+  manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
 }
 
@@ -10715,6 +10678,7 @@ function proWallHeight() { return Math.min(height * 0.42, 300); }
 // Dragon Queen Sarai's theme (audio.js): her happy scenes. The opening and the start menu, the meadow and the village
 // (until the net drags them over the wall), the reunion on the castle heights (reunion.js) and the victory.
 function saraiMusicOn() {
+  if (pro && pro.wed && pro.wed.eerie) return false;
   if (state === 'SPLASH' || state === 'START') return true;
   if (state === 'CAPTURE') return !captureSadMusic();
   if (inPrologue() && (state === 'PLAYING' || state === 'GAMEOVER')) return true;
@@ -10722,6 +10686,7 @@ function saraiMusicOn() {
   return (state === 'LEVEL_CELEBRATE' || state === 'LEVEL_DIALOGUE') && levelDialogueType === 'VICTORY';
 }
 function captureSadMusic() {
+  if (pro && pro.wed && pro.wed.eerie && (state === 'PLAYING' || state === 'CAPTURE')) return true;   // the guests walking to the castle (wedding.js)
   if (state === 'CAPTURED_MSG') return true;
   return state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE);
 }
@@ -10731,7 +10696,7 @@ function startCapture() {
   isHoldingAction = false;
   invulnerableTimer = 0;
   pro.cap = { t: 0, net: null, hoverY: Math.min(Math.max(dragon.y, height * 0.3), height * 0.5), tumble: 0, from: null };
-  showKhaleesiBanner('Cyndraxx... the knights are aiming something at us! Pull up!', 120);
+  showKhaleesiBanner(pro.wed ? 'Please, come back! Listen to me! You are not damned...' : 'Cyndraxx... the knights are aiming something at us! Pull up!', 120);
 }
 
 // taps during the story images move on to the next one
@@ -10746,6 +10711,7 @@ function updateCapture() {
   const C = pro.cap;
   const t = ++C.t;
   pro.t++;
+  if (pro.wed) { pro.wed.clock++; wedWalkers(0); }   // the guests go on into the castle
   const B = proBallista();
   const hoverX = width * 0.3;
 
@@ -10869,7 +10835,9 @@ function drawSunnyBackdrop() {
 }
 
 function drawSunnySun() {
-  const sx = width * 0.8, sy = height * 0.13, R = 30;
+  const dusk = typeof wedSky === 'function' ? wedSky() : 0;   // the sun sets during the wedding (wedding.js)
+  if (dusk > 1.25) return;
+  const sx = width * 0.8, sy = height * 0.13 + Math.min(1, dusk) * height * 0.4, R = 30;
   const t = Date.now() / 6000;
   ctx.save();
   const glow = ctx.createRadialGradient(sx, sy, R * 0.6, sx, sy, R * 5);
@@ -11499,6 +11467,7 @@ function drawProCastle(e, gY) {
       ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * 9, cy - Math.sin(a) * 9); ctx.lineTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9); ctx.stroke();
     }
   });
+  if (pro && pro.wed) drawWedCastleFront(x, gY, wallTop);   // the drawbridge the wedding guests cross (render-wedding.js)
   drawProBallista(x, wallTop);
   // the crew
   if (!W.crew) {
@@ -11610,6 +11579,7 @@ function drawProEnts() {
     ctx.fillStyle = '#fff3a0'; ctx.fillRect(pch.x - 1, pch.y - 1, 1, 1);
   }
   drawProRings(false);   // far half of the petal rings, behind the dragon
+  drawWedWorld();          // Gren and Gemma's wedding, sunset and night, the fireworks (render-wedding.js)
 }
 
 // Flower-petal rings (prologue.js, proUpdateRings). The hoop is drawn in two halves so Cyndraxx flies
@@ -11683,6 +11653,7 @@ function drawProOverlay() {
   if (!pro) return;
   drawProRings(true);
   if (festStory()) { drawFestStory(); return; }
+  drawWedOverlay();         // the wedding's dialogue and its cut to the evening (render-wedding.js)
   if (pro.title > 0) {
     const t = PRO_TITLE_FRAMES - pro.title;
     const a = Math.min(1, t / 30, pro.title / 40);
@@ -18391,8 +18362,13 @@ function drowNoFire() { return !!drow && (state === 'PLAYING' || state === 'DROW
 // HUD hidden: the opening shot and the parley
 function drowCinematic() { return state === 'DROW' || (!!drow && drow.phase === 'reveal' && state === 'PLAYING'); }
 // the city plays the village music, the lake the beheading music
-// Queen Seluna's theme (audio.js): on her terrace, through the parley and her ride to the lake, and at Ilythra's funeral
-function seluMusicOn() { return (state === 'DROW' && !!drowScene) || (!!pool && state === 'POOL' && !!pool.palace); }
+// Queen Seluna's theme (audio.js): her city, the parley, her ride to the lake, Ilythra's funeral, and the angels' nave (nave.js)
+function seluMusicOn() {
+  if (drow && (state === 'PLAYING' || state === 'DROW')) return true;
+  if (state === 'DROW' && !!drowScene) return true;
+  if (!!pool && state === 'POOL' && !!pool.palace) return true;
+  return !!nave && state === 'PLAYING';
+}
 function drowMusic() {
   if (state === 'DROW' && drowScene && drowScene.lake) return 'sad';
   if (drow && (state === 'PLAYING' || state === 'DROW')) return 'ui';
@@ -26725,6 +26701,852 @@ function drawColStruct(s, x, gY) {
         ctx.restore();
       }
     }
+  }
+}
+</script>
+<script>
+// wedding.js — Gren and Gemma's wedding, the end of the village (prologue), after the festival storybook.
+//   Two villagers come up to the festival hall where Cyndraxx and Sarai rest and invite them to their wedding.
+//   That evening, at sunset, there is no priest: Gren and Gemma make their own vows, bind their joined hands with
+//   a ribbon, everyone dances and the ribbon flies off into the sky. Then Sarai asks Cyndraxx for his firework
+//   trick: a playable part (act 'fireworks') where the FIRE button is a FIREWORK button that launches different
+//   fireworks for points. As night falls the guests start to leave, walking in a trance; Sarai and Cyndraxx follow
+//   them (act 'follow', a slow night flight) to the slavers' castle, where they cross the drawbridge toward the
+//   weeping. Sarai pleads with them (act 'turn', playable: he can fly in front of them but they will not stop),
+//   and while she is distracted the ballista's net takes them: startCapture() in prologue.js.
+// The run is a step list like the cathedral's: steps in wedSteps(), lines in WED_LINES, taps in wedTap().
+// No hearts are lost during any of it: the ground only bounces him. Art: render-wedding.js.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+const WED_FW_FRAMES = 1500;                 // the playable fireworks, 25 s
+const WED_FW_COOL = 30;                     // frames between launches
+const WED_TURN_FRAMES = 480;                // pleading with the guests at the drawbridge, before the net
+const WED_ROAD_H = 34;                      // the road at the castle is raised above the button strip, so the drawbridge shows
+const WED_FW_TYPES = [                      // name, points, weight
+  { id: 'peony', name: 'PEONY', pts: 30, w: 3 },
+  { id: 'ring', name: 'RING', pts: 40, w: 2 },
+  { id: 'willow', name: 'GOLDEN WILLOW', pts: 50, w: 2 },
+  { id: 'crossette', name: 'CROSSETTE', pts: 60, w: 1.5 },
+  { id: 'heart', name: 'HEART', pts: 80, w: 1 }
+];
+const WED_FW_COLORS = ['#ff4d6d', '#ffd23f', '#5ec8ff', '#b07cff', '#7dff9b', '#ff9f43', '#ffffff', '#ff7fd0'];
+const WED_POLE_DX = FEST_HALL_W + FEST_GAP + FEST_POLE_DX;   // the maypole, from the festival's left edge
+
+const WED_LINES = {
+  invite1: 'Queen Sarai, you would honor us if you attend our wedding festivities this evening.',
+  invite2: 'Oh yes, Queen Sarai! We\'re only peasants but we would be so honored.',
+  invite3: 'Gemma, don\'t let anyone determine your rank in life. You look like a queen today in your bridal gown. Cyndraxx and I wouldn\'t miss it.',
+  evening: 'That evening, as the sun went down, the whole village gathered in the square. No priest came to marry them. Gren and Gemma needed none.',
+  vow1: 'You are my twin soul, I would never be parted from you.',
+  vow2: 'My fate is intertwined with yours for always, Gemma.',
+  cord: 'They bound their joined hands together with the ceremonial cord, a long ribbon of every color.',
+  trick: 'Do your firework trick to celebrate the bride and groom, Cyndraxx!',
+  leaving: 'Gren, look. The Millers are leaving, and the Thatchers too. Where is everyone going so early?',
+  follow: 'Let\'s follow them, Cyndraxx, and see what\'s happening.',
+  where: 'Wait! Where are you all going?',
+  weeping: 'Don\'t you hear the weeping? A compassionate sadness. She weeps for all of us. Lost to sin, damned since birth.',
+  plead: 'Don\'t go in there! You aren\'t damned. Stop! Don\'t listen to the weeping!'
+};
+
+function wedSteps() {
+  return [
+    { act: 'approach', dur: 150 },
+    { say: 'GREN', text: WED_LINES.invite1 },
+    { say: 'GEMMA', text: WED_LINES.invite2 },
+    { say: 'SARAI', text: WED_LINES.invite3 },
+    { act: 'evening', dur: 200, noSkip: true, id: 'evening' },
+    { say: 'NARR', text: WED_LINES.evening },
+    { say: 'GEMMA', text: WED_LINES.vow1 },
+    { say: 'GREN', text: WED_LINES.vow2 },
+    { say: 'NARR', text: WED_LINES.cord, cord: true },
+    { act: 'dance', dur: 330 },
+    { say: 'SARAI', text: WED_LINES.trick },
+    { act: 'fireworks', noSkip: true, id: 'fireworks' },
+    { act: 'return', dur: 90, noSkip: true },
+    { act: 'leave', dur: 170 },
+    { say: 'GEMMA', text: WED_LINES.leaving },
+    { say: 'SARAI', text: WED_LINES.follow },
+    { act: 'follow', noSkip: true, id: 'follow' },
+    { say: 'SARAI', text: WED_LINES.where },
+    { say: 'GUEST', text: WED_LINES.weeping },
+    { say: 'SARAI', text: WED_LINES.plead },
+    { act: 'turn', noSkip: true }
+  ];
+}
+
+function wedStep() { const W = pro && pro.wed; return W ? W.steps[W.i] : null; }
+// the castle dialogue after the night flight: the world is stopped and taps go to the dialogue
+function wedHalted() { const W = pro && pro.wed; const s = wedStep(); return !!(W && W.follow && s && s.say); }
+// the HUD is hidden for the talking and the set pieces, shown for the fireworks and the flights
+function wedCinematic() {
+  if (state !== 'PLAYING' || !pro || !pro.wed) return false;
+  const s = wedStep();
+  return !!s && !(s.act === 'fireworks' || s.act === 'follow' || s.act === 'turn');
+}
+function wedCanFire() { const s = wedStep(); return state === 'PLAYING' && !!s && s.act === 'fireworks' && pro.wed.fw.t < WED_FW_FRAMES; }
+// 0 day, 1 sunset, 2 night (render-wedding.js tints the whole prologue scene by it)
+function wedSky() { return pro && pro.wed ? pro.wed.sky : 0; }
+
+function wedPerson(groom) {
+  return proPerson(groom
+    ? { costume: { tunic: '#2f6b3a', pants: '#4a3424', hair: '#5a3417' }, dress: false, scale: 1.12, dir: -1,
+        look: { hat: 0, beard: false, skin: '#e2b48c', apron: false }, groom: true }
+    : { costume: { tunic: '#f6f1e4', pants: '#d8d0c0', hair: '#a8542a' }, dress: true, scale: 1.12, dir: -1,
+        look: { hat: 0, beard: false, skin: '#f0c8a8', apron: false }, bride: true });
+}
+
+// called by updateFestival() when the festival storybook ends; `at` jumps to a step id (debug)
+function startWedding(perchX, perchY, at) {
+  const F = pro.fest, e = F.ent;
+  F.phase = 'wed'; F.t = 0;
+  khaleesiBannerTimer = 0;
+  const gren = wedPerson(true), gemma = wedPerson(false);
+  pro.wed = {
+    steps: wedSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
+    e: e, perch: { x: perchX, y: perchY },
+    gren: { p: gren, dx: WED_POLE_DX - 30 }, gemma: { p: gemma, dx: WED_POLE_DX - 6 },
+    sky: 0, evening: false, cordK: 0, ribbon: null, released: false,
+    fw: { t: 0, cool: 0, rockets: [], sparks: [], lastBurst: -999, combo: 0 },
+    walkers: [], follow: false, eerie: false, black: 0
+  };
+  wedBegin();
+  if (at) {
+    const W = pro.wed;
+    const k = W.steps.findIndex(s => s.id === at);
+    if (k > 0) {
+      if (k > 4) wedEveningSetup();
+      W.i = k; W.t = 0; W.typed = 0;
+      wedBegin();
+    }
+  }
+}
+
+function wedNext() {
+  const W = pro.wed;
+  if (wedStep() && wedStep().cord) W.cordK = 1;   // the ribbon is fully wound even if the line was tapped through
+  W.i++; W.t = 0; W.typed = 0; W.buttons = null;
+  wedBegin();
+}
+
+// side effects when a step starts
+function wedBegin() {
+  const W = pro.wed, s = wedStep();
+  if (!s) return;
+  if (s.say) khaleesiBannerTimer = 0;
+  if (s.say === 'GEMMA' && s.text === WED_LINES.leaving) W.eerie = true;   // Sarai's theme gives way to the beheading music
+  if (s.act === 'dance') {
+    W.e.crowd.people.forEach(p => { if (p.act !== 'lute') p.act = 'dance'; });
+    if (W.savedDancers) { W.e.pole.dancers = W.savedDancers; W.savedDancers = null; }
+  }
+  if (s.act === 'fireworks') {
+    W.fw = { t: 0, cool: 0, rockets: [], sparks: [], lastBurst: -999, combo: 0, vy: 0 };
+    dragon.velocity = dragon.jump * 1.2; W.fw.vy = dragon.velocity;
+    dragon.wingState = 1; sound.flap();
+    W.e.crowd.people.forEach(p => { if (p.act !== 'lute') p.act = 'wave'; });
+    showKhaleesiBanner('Higher, Cyndraxx! Tap to fly and press FIREWORK to light up the sky!', 260);
+  }
+  if (s.act === 'return') W.from = { x: dragon.x, y: dragon.y };
+  if (s.act === 'leave') W.e.crowd.people.forEach(p => { if (p.act === 'dance' || p.act === 'wave') p.act = 'talk'; });
+  if (s.act === 'follow') wedStartFollow();
+  if (s.act === 'turn') showKhaleesiBanner('Fly down in front of them, Cyndraxx! Make them turn back!', 240);
+}
+
+// the cut to the evening: the couple at the maypole under a flower arch, the guests watching
+function wedEveningSetup() {
+  const W = pro.wed, e = W.e;
+  W.evening = true;
+  W.sky = 1;
+  W.gren.dx = WED_POLE_DX - 15; W.gren.p.dir = 1;
+  W.gemma.dx = WED_POLE_DX + 15; W.gemma.p.dir = -1;
+  if (!W.savedDancers) { W.savedDancers = e.pole.dancers; e.pole.dancers = []; }
+  e.crowd.people.forEach(p => {
+    if (p.act !== 'lute') p.act = 'talk';
+    p.dir = FEST_HALL_W + FEST_GAP + p.dx < WED_POLE_DX ? 1 : -1;   // everyone turns toward the couple
+  });
+}
+
+function wedTap() {
+  const W = pro.wed, s = wedStep();
+  if (!s) return;
+  if (s.act === 'fireworks') {               // in the sky: a tap is a flap
+    W.fw.vy = dragon.jump; dragon.wingState = 1; sound.flap();
+    return;
+  }
+  if (s.say) {
+    if (W.typed < s.text.length) { W.typed = s.text.length; return; }
+    wedNext();
+    return;
+  }
+  if (!s.noSkip && s.dur) W.t = s.dur;       // skip a set piece
+}
+
+// one step of the wedding while Cyndraxx rests on the hall (called from updateFestival)
+function updateWedding(perchX, perchY) {
+  const W = pro.wed, e = W.e;
+  W.clock++; W.t++;
+  W.perch = { x: perchX, y: perchY };
+  const s = wedStep();
+  if (!s) return;
+  if (s.say) W.typed = Math.min(s.text.length, W.typed + 0.9);
+  const perched = !(s.act === 'fireworks' || s.act === 'return');
+  if (perched) {
+    dragon.x = perchX;
+    dragon.y = perchY - Math.abs(Math.sin(W.clock * 0.06)) * 2;
+    dragon.velocity = 0;
+    if (W.clock % 70 === 0) dragon.wingState = 1;
+  }
+  if (s.cord) W.cordK = Math.min(1, W.cordK + 1 / 150);
+
+  if (s.act === 'approach') {
+    // they come out of the crowd and stand by the hall's door, looking up at the dragon and the queen
+    const k = Math.min(1, W.t / s.dur), q = k * k * (3 - 2 * k);
+    W.gren.dx = (WED_POLE_DX - 30) + (FEST_HALL_W - 62 - (WED_POLE_DX - 30)) * q;
+    W.gemma.dx = (WED_POLE_DX - 6) + (FEST_HALL_W - 38 - (WED_POLE_DX - 6)) * q;
+    W.walking = k < 1;
+  } else W.walking = false;
+
+  if (s.act === 'evening') {
+    W.black = W.t < 60 ? W.t / 60 : (W.t < 140 ? 1 : Math.max(0, 1 - (W.t - 140) / 60));
+    if (W.t === 60) wedEveningSetup();
+  } else W.black = 0;
+
+  if (s.act === 'dance') {
+    if (W.t === 200 && !W.released) {
+      // they raise their joined hands and let the ribbon fly into the sky
+      W.released = true;
+      const h = wedHands();
+      W.ribbon = { x: h.x, y: h.y, t: 0 };
+      e.crowd.cheer = 50;
+      playSingChime();
+    }
+    if (W.t % 60 === 0) e.crowd.cheer = 30;
+  }
+
+  if (s.act === 'fireworks') wedFireworks();
+  else wedUpdateSparks();
+
+  if (s.act === 'return') {
+    const k = Math.min(1, W.t / s.dur), q = k * k * (3 - 2 * k);
+    dragon.x = W.from.x + (perchX - W.from.x) * q;
+    dragon.y = W.from.y + (perchY - W.from.y) * q - Math.sin(q * Math.PI) * 20;
+    dragon.velocity = 0;
+    if (W.t % 10 === 0) { dragon.wingState = 1; sound.flap(); }
+  }
+
+  if (s.act === 'leave') {
+    W.sky = Math.min(2, W.sky + 0.004);
+    // one by one the guests on the far side of the square walk off into the dark
+    if (W.t % 26 === 10) {
+      const cands = e.crowd.people.filter(p => p.act !== 'lute' && p.dx > 120);
+      if (cands.length) {
+        const p = cands[cands.length - 1];
+        e.crowd.people.splice(e.crowd.people.indexOf(p), 1);
+        W.walkers.push(wedWalker(p, e.crowd.x + p.dx));
+      }
+    }
+  }
+  if (W.eerie) W.sky = Math.min(2, W.sky + 0.004);
+  if (W.ribbon) { W.ribbon.t++; W.ribbon.x += 0.45; W.ribbon.y -= 1.05; if (W.ribbon.t > 420) W.ribbon = null; }
+  wedWalkers(0);
+
+  if (s.dur && W.t >= s.dur) wedNext();
+}
+
+// joined hands, between the two of them
+function wedHands() {
+  const W = pro.wed, e = W.e;
+  const x = e.x + (W.gren.dx + W.gemma.dx) / 2;
+  return { x: x, y: proGroundY(x) - 15 };
+}
+
+// ---------- the fireworks (playable) ----------
+function wedFireworks() {
+  const W = pro.wed, F = W.fw;
+  F.t++;
+  if (F.cool > 0) F.cool--;
+  W.sky = 1 + 0.75 * Math.min(1, F.t / WED_FW_FRAMES);
+  // flight: up and down over the square; the ground only bounces him, the top of the screen stops him
+  F.vy += dragon.gravity;
+  dragon.y += F.vy;
+  dragon.velocity = F.vy;
+  dragon.x += (width * 0.4 + Math.sin(F.t * 0.012) * width * 0.12 - dragon.x) * 0.03;
+  if (dragon.y - dragon.size / 2 < 50) { dragon.y = 50 + dragon.size / 2; F.vy = Math.max(0, F.vy); }
+  const gy = proGroundY(dragon.x) - 30;
+  if (dragon.y + dragon.size / 2 > gy) { dragon.y = gy - dragon.size / 2; F.vy = dragon.jump * 0.8; dragon.wingState = 1; sound.flap(); }
+  if (F.t === 600) showKhaleesiBanner('Look at Gemma, Cyndraxx! She is laughing like a little girl!', 220);
+  if (F.t === 1080) showKhaleesiBanner('One more, my love! Make it the brightest of all!', 200);
+  wedUpdateSparks();
+  if (F.t >= WED_FW_FRAMES && !F.rockets.length && (F.sparks.length === 0 || F.t >= WED_FW_FRAMES + 120)) wedNext();
+}
+
+function wedFire() {
+  const W = pro.wed, F = W.fw;
+  if (F.cool > 0 || F.t >= WED_FW_FRAMES) return;
+  F.cool = WED_FW_COOL;
+  let r = Math.random() * WED_FW_TYPES.reduce((a, b) => a + b.w, 0), type = WED_FW_TYPES[0];
+  for (const ty of WED_FW_TYPES) { r -= ty.w; if (r <= 0) { type = ty; break; } }
+  const col = WED_FW_COLORS[Math.floor(Math.random() * WED_FW_COLORS.length)];
+  let col2 = WED_FW_COLORS[Math.floor(Math.random() * WED_FW_COLORS.length)];
+  if (type.id === 'heart') col2 = '#ff4d8d';
+  F.rockets.push({ x: dragon.x + 26, y: dragon.y - 14, vx: 0.6 + Math.random() * 1.4, vy: -6.4 - Math.random() * 1.8,
+                   type: type, col: type.id === 'willow' ? '#ffd76a' : col, col2: col2 });
+  dragon.wingState = 1;
+  wedWhistle();
+}
+
+function wedUpdateSparks() {
+  const W = pro.wed, F = W.fw;
+  F.rockets.forEach(k => {
+    k.x += k.vx; k.y += k.vy; k.vy += 0.1;
+    F.sparks.push({ x: k.x, y: k.y, vx: (Math.random() - 0.5) * 0.4, vy: 0.6, life: 16, max: 16, col: '#ffe9b0', g: 0.02, size: 1.4 });
+    if (k.vy > -1.3 || k.y < 46) { k.done = true; wedBurst(k); }
+  });
+  F.rockets = F.rockets.filter(k => !k.done);
+  F.sparks.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag || 0.985; p.vy *= p.drag || 0.985;
+    p.life--;
+    if (p.split && p.life === p.split) {
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + Math.PI / 4;
+        F.sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * 1.6, vy: Math.sin(a) * 1.6, life: 36, max: 36, col: p.col2 || p.col, g: 0.03, size: 1.6 });
+      }
+      p.life = 0;
+    }
+  });
+  F.sparks = F.sparks.filter(p => p.life > 0);
+}
+
+function wedBurst(k) {
+  const W = pro.wed, F = W.fw, ty = k.type.id;
+  const add = (vx, vy, o) => F.sparks.push(Object.assign({ x: k.x, y: k.y, vx: vx, vy: vy, life: 60, max: 60, col: k.col, g: 0.035, size: 2 }, o || {}));
+  if (ty === 'peony') {
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, sp = 2.2 + Math.random() * 0.6; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: i % 3 ? k.col : k.col2 }); }
+  } else if (ty === 'ring') {
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; add(Math.cos(a) * 3, Math.sin(a) * 3 * 0.6, { col: i % 2 ? k.col : k.col2, life: 54, max: 54 }); }
+  } else if (ty === 'willow') {
+    for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2, sp = 1.4 + Math.random() * 0.8; add(Math.cos(a) * sp, Math.sin(a) * sp, { col: '#ffd76a', life: 110, max: 110, g: 0.045, drag: 0.97, trail: true, size: 1.6 }); }
+  } else if (ty === 'crossette') {
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(Math.cos(a) * 2.6, Math.sin(a) * 2.6, { life: 52, max: 52, split: 26, col2: k.col2, size: 2.6 }); }
+  } else if (ty === 'heart') {
+    for (let i = 0; i < 50; i++) {
+      const t = i / 50 * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      add(hx * 0.16, hy * 0.16, { col: i % 4 ? '#ff4d8d' : '#ffd1e8', g: 0.012, drag: 0.975, life: 74, max: 74 });
+    }
+  }
+  F.sparks.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 10, max: 10, col: '#ffffff', g: 0, size: 18, flash: true });
+  wedBang(ty === 'crossette' || ty === 'heart');
+  // points: the kind, a bonus for bursting high, more for bursts in quick succession
+  let pts = k.type.pts, label = k.type.name;
+  if (k.y < height * 0.28) { pts += 20; label = 'HIGH ' + label; }
+  F.combo = F.t - F.lastBurst < 45 ? Math.min(3, F.combo + 1) : 0;
+  F.lastBurst = F.t;
+  if (F.combo >= 1) { pts += 25 * F.combo; label += F.combo === 1 ? ' DOUBLE!' : ' x' + (F.combo + 1) + '!'; }
+  proScore(pts, label, k.x - 30, k.y + 36, k.type.id === 'heart' ? '#ffb3cf' : '#fff3a0');
+  W.e.crowd.cheer = 40;
+}
+
+// a rising whistle, made in Web Audio
+function wedWhistle() {
+  if (sound.muted || sound.hidden) return;
+  sound.init();
+  const c = sound.ctx; if (!c) return;
+  const now = c.currentTime;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(700, now);
+  o.frequency.exponentialRampToValueAtTime(2100, now + 0.55);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.035, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+  o.connect(g); g.connect(c.destination);
+  o.start(now); o.stop(now + 0.62);
+}
+
+// a burst: a deep thump, a fizzing bang and a trail of crackles
+function wedBang(big) {
+  if (sound.muted || sound.hidden) return;
+  sound.init();
+  const c = sound.ctx; if (!c) return;
+  const now = c.currentTime;
+  const o = c.createOscillator(), og = c.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(110, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.35);
+  og.gain.setValueAtTime(big ? 0.32 : 0.24, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+  o.connect(og); og.connect(c.destination); o.start(now); o.stop(now + 0.42);
+  const n = c.createBufferSource(); n.buffer = sound.noiseBuffer();
+  const f = c.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(2600, now); f.frequency.exponentialRampToValueAtTime(260, now + 0.7);
+  const ng = c.createGain();
+  ng.gain.setValueAtTime(0.22, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+  n.connect(f); f.connect(ng); ng.connect(c.destination); n.start(now); n.stop(now + 0.82);
+  for (let i = 0; i < (big ? 9 : 6); i++) {
+    const t0 = now + 0.25 + Math.random() * 0.75;
+    const cs = c.createBufferSource(); cs.buffer = sound.noiseBuffer();
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+    const cg = c.createGain();
+    cg.gain.setValueAtTime(0.05, t0); cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
+    cs.connect(hp); hp.connect(cg); cg.connect(c.destination);
+    cs.start(t0, Math.random()); cs.stop(t0 + 0.05);
+  }
+}
+
+// ---------- the guests walking away in a trance ----------
+function wedWalker(p, x) {
+  p.dir = 1; p.act = 'trance'; p.scale = 1;
+  return { p: p, x: x, phase: Math.random() * 6, stopT: 0, alpha: 1 };
+}
+
+// the guests walk on: off the square, along the road at night, over the drawbridge and into the castle's gate
+function wedWalkers(shift) {
+  const W = pro.wed;
+  const wall = pro.wall;
+  const s = wedStep();
+  let speed = 0.6;
+  if (W.follow) speed = 0.85;
+  if (wall && wall.stopped) speed = s && s.act === 'turn' ? 0.42 : (s && s.say ? 0.22 : 0.42);
+  const order = W.walkers.filter(w => w.alpha > 0).sort((a, b) => b.x - a.x);
+  order.forEach((w, rank) => {
+    if (w.stopT > 0) w.stopT--;
+    else w.x += speed;
+    w.x -= shift;
+    if (wall) {
+      if (!wall.stopped) w.x = Math.min(w.x, wall.x - 86 - rank * 20);   // they wait at the moat while the castle comes into view
+      else if (w.x > wall.x + 12) w.alpha = Math.max(0, w.alpha - 0.03);  // through the gate, into the dark
+    }
+  });
+  W.walkers = W.walkers.filter(w => w.alpha > 0 && w.x > -60);
+}
+
+// the night flight after the guests (called from updatePrologue while the world scrolls)
+function wedStartFollow() {
+  const W = pro.wed, F = pro.fest, e = W.e;
+  W.follow = true;
+  W.sky = 2;
+  F.phase = 'done'; F.halted = false; F.done = true;
+  dragon.velocity = dragon.jump * 1.3; dragon.wingState = 1; sound.flap();
+  // the rest of the guests join the line: nine of them, walking ahead of him along the road
+  while (W.walkers.length < 9 && e.crowd.people.length) {
+    const p = e.crowd.people.pop();
+    W.walkers.push(wedWalker(p, 0));
+  }
+  while (W.walkers.length < 9) W.walkers.push(wedWalker(proPerson({}), 0));
+  W.walkers.forEach((w, i) => { w.x = width * 0.5 + i * 24; w.alpha = 1; });
+  // the village's remaining lines are skipped; the castle comes in a few seconds later on level ground
+  pro.line = PRO_SCRIPT[PRO_VILLAGE].length;
+  levelTimerSeconds = LEVEL_DURATIONS[PRO_VILLAGE] - 9;
+  pro.spawnGap = 1e9;
+  proFlats.push({ a: sunnyScroll + width + 160, b: sunnyScroll + 1e6, h: WED_ROAD_H });
+  showKhaleesiBanner('Stay close to them, Cyndraxx... something is wrong.', 220);
+}
+
+// while flying after them and at the drawbridge (from updatePrologue)
+function wedPlayTick(shift) {
+  const W = pro.wed;
+  const s = wedStep();
+  if (!s || !W.follow) return;
+  W.clock++; W.t++;
+  wedWalkers(shift);
+  if (s.act === 'turn') {
+    // he can swoop down in front of them, and they stop for a moment, then walk on around him
+    const gY = height - groundHeight - WED_ROAD_H;
+    W.walkers.forEach(w => {
+      if (w.stopT === 0 && dragon.x > w.x && dragon.x - w.x < 44 && dragon.y > gY - 120) { w.stopT = 40; w.p.wave = true; }
+      if (w.stopT === 0) w.p.wave = false;
+    });
+    if (W.t === 250) showKhaleesiBanner('Why won\'t they stop? Please, wake up! You are not damned!', 220);
+    if (W.t >= WED_TURN_FRAMES || !W.walkers.length) { W.walkers.forEach(w => { w.p.wave = false; }); startCapture(); }
+  }
+}
+
+// the castle dialogue: he hovers in place while Sarai calls to them (from updatePrologue)
+function updateWedHalt() {
+  const W = pro.wed, s = wedStep();
+  W.clock++; W.t++;
+  if (s && s.say) W.typed = Math.min(s.text.length, W.typed + 0.9);
+  dragon.velocity = Math.sin(W.clock / 12) * -1.2;
+  dragon.y += (Math.min(Math.max(dragon.y, height * 0.3), height * 0.55) + Math.sin(W.clock / 12) * 5 - dragon.y) * 0.05;
+  dragon.x += (width * 0.3 - dragon.x) * 0.04;
+  if (W.clock % 22 === 0) { dragon.wingState = 1; sound.flap(); }
+  wedWalkers(0);
+}
+
+// the castle has rolled in and stopped (from updatePrologue): talk to the guests, then the net
+function wedAtCastle() {
+  const W = pro.wed;
+  if (wedStep() && wedStep().act === 'follow') wedNext();
+  khaleesiBannerTimer = 0;
+  W.sky = 2;
+}
+
+// debug key L: the village festival, straight to the wedding at sunset
+function debugStartWedding() {
+  resetGame();
+  startPrologueLevel(PRO_VILLAGE);
+  pro.title = 0; pro.fadeIn = 0;
+  pro.line = 4;
+  levelTimerSeconds = 33;
+  pro.ents = [];
+  proSpawnFestival(8);
+  const F = pro.fest, e = F.ent;
+  F.halted = true; F.announced = true;
+  const px = e.x + FEST_HALL_W * 0.42, py = festHallTop(e) - 16;
+  dragon.x = px; dragon.y = py;
+  startWedding(px, py, 'evening');
+}
+</script>
+<script>
+// render-wedding.js — art for wedding.js: Gren and Gemma (and their painted dialogue portraits, with the
+// entranced guest's), the flower arch, the cord binding their hands and the ribbon flying away, the sunset and
+// night falling over the village (a tint over the whole prologue scene, stars and a moon, warm lantern light),
+// the fireworks, the guests walking in a trance, and the slavers' drawbridge and weeping gate.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+SPEAKERS.GREN = { name: 'GREN THE GROOM', border: '#3f8a4a', frame: '#e8c55a', label: '#2a6a34', portrait: () => wedPortrait('GREN') };
+SPEAKERS.GEMMA = { name: 'GEMMA THE BRIDE', border: '#d98aa8', frame: '#fff0f6', label: '#a8456a', portrait: () => wedPortrait('GEMMA') };
+SPEAKERS.GUEST = { name: 'A WEDDING GUEST', border: '#7f9ab8', frame: '#cfe4ff', label: '#3d5a7a', portrait: () => wedPortrait('GUEST') };
+
+// ---- painted 64 px portraits, made once ----
+const wedPortraits = {};
+function wedPortrait(who) {
+  if (wedPortraits[who]) return wedPortraits[who];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const flowers = (y, x0, x1) => {
+    const cols = ['#ff7fae', '#ffffff', '#ffd23f', '#c77dff', '#ff9ecf'];
+    for (let x = x0, i = 0; x <= x1; x += 4, i++) { R(x, y + (i % 2), 4, 4, cols[i % cols.length]); R(x + 1, y + 1 + (i % 2), 2, 2, '#fff6a8'); if (i % 2) R(x + 2, y + 4, 3, 2, '#3f8a3a'); }
+  };
+  if (who === 'GEMMA') {
+    R(0, 0, 64, 64, '#4a2232'); R(0, 40, 64, 24, '#5a2a3c');
+    R(8, 12, 48, 52, 'rgba(255,255,255,0.45)');               // the veil
+    R(14, 12, 36, 40, '#a8542a');                             // her hair
+    R(20, 18, 24, 28, '#f0c8a8');                             // face
+    R(20, 16, 24, 6, '#a8542a'); R(15, 20, 6, 24, '#a8542a'); R(43, 20, 6, 24, '#a8542a'); R(17, 40, 5, 10, '#8a4220');
+    R(25, 27, 6, 2, '#6a3418'); R(35, 27, 6, 2, '#6a3418');   // brows
+    R(26, 30, 4, 3, '#2e5a34'); R(36, 30, 4, 3, '#2e5a34'); R(26, 30, 1, 1, '#ffffff'); R(36, 30, 1, 1, '#ffffff');
+    R(32, 33, 2, 5, '#e0ac8c');
+    R(23, 36, 4, 3, '#f09a9a'); R(39, 36, 4, 3, '#f09a9a');   // blushing
+    R(29, 41, 8, 2, '#c04a62'); R(30, 43, 6, 1, '#e88a9a');   // a smile
+    flowers(11, 16, 44);                                      // her flower crown
+    R(14, 50, 36, 14, '#f6f1e4'); R(26, 46, 12, 5, '#f0c8a8'); // the bridal gown
+    for (let x = 16; x < 48; x += 4) R(x, 52, 2, 2, '#e0d6c4');
+    R(30, 50, 4, 4, '#ff7fae');
+  } else if (who === 'GREN') {
+    R(0, 0, 64, 64, '#22361e'); R(0, 40, 64, 24, '#2c4426');
+    R(20, 18, 24, 28, '#e2b48c');
+    R(18, 11, 28, 9, '#5a3417'); R(18, 18, 4, 12, '#5a3417'); R(42, 18, 4, 9, '#5a3417'); R(24, 9, 18, 4, '#6a4020');
+    R(25, 26, 6, 2, '#4a2a10'); R(35, 26, 6, 2, '#4a2a10');
+    R(26, 29, 4, 3, '#3a2a1a'); R(36, 29, 4, 3, '#3a2a1a'); R(26, 29, 1, 1, '#ffffff'); R(36, 29, 1, 1, '#ffffff');
+    R(31, 32, 3, 6, '#c8946c');
+    R(27, 40, 11, 2, '#8a4a3a'); R(26, 39, 2, 1, '#8a4a3a'); R(37, 39, 2, 1, '#8a4a3a');   // a wide grin
+    R(22, 36, 3, 2, '#d89a7a'); R(40, 36, 3, 2, '#d89a7a');
+    R(19, 12, 4, 4, '#ffd23f'); R(20, 13, 2, 2, '#fff6a8'); R(23, 13, 3, 2, '#3f8a3a');      // a sprig in his hair
+    R(12, 48, 40, 16, '#2f6b3a'); R(26, 46, 12, 5, '#e8dcc0'); R(12, 48, 6, 16, '#245430');
+    R(40, 52, 5, 5, '#ff7fae'); R(41, 53, 3, 3, '#ffd1e8'); R(44, 56, 3, 2, '#3f8a3a');   // a flower at his breast
+  } else {
+    // a guest in a trance: pale, blank glowing eyes, tears running
+    R(0, 0, 64, 64, '#121a26'); R(0, 40, 64, 24, '#18202e');
+    R(14, 10, 36, 16, '#3a3a4a'); R(14, 18, 6, 28, '#3a3a4a'); R(44, 18, 6, 28, '#3a3a4a');   // a hood
+    R(20, 18, 24, 28, '#c8c0b8');
+    R(24, 27, 7, 2, '#8a8078'); R(34, 27, 7, 2, '#8a8078');
+    R(25, 29, 6, 4, '#eaf6ff'); R(34, 29, 6, 4, '#eaf6ff');
+    R(27, 33, 2, 12, '#9fd0ff'); R(36, 33, 2, 14, '#9fd0ff');  // tears
+    R(31, 33, 2, 5, '#aaa098');
+    R(29, 41, 6, 3, '#4a3a3a');                                // mouth slack
+    R(12, 48, 40, 16, '#4a4a5a'); R(26, 46, 12, 4, '#c8c0b8');
+  }
+  wedPortraits[who] = c;
+  return c;
+}
+
+// a villager drawn like drawProPerson(), with the bride's veil and flower crown or the groom's flower
+function wedDrawPerson(p, x, footY, legMove, arm) {
+  ctx.save();
+  ctx.translate(x, footY);
+  ctx.scale(p.scale || 1, p.scale || 1);
+  ctx.translate(-11, -26);
+  if (p.dir < 0) { ctx.translate(22, 0); ctx.scale(-1, 1); }
+  if (p.bride) {                                         // the veil, behind her
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.moveTo(8, -5); ctx.lineTo(4, -3); ctx.lineTo(1, 22); ctx.lineTo(9, 22); ctx.closePath(); ctx.fill();
+  }
+  drawVillagerSprite(p, legMove, arm);
+  const cols = ['#ff7fae', '#ffffff', '#ffd23f', '#c77dff'];
+  if (p.bride) {
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = cols[i % 4]; ctx.fillRect(6 + i * 2.4, -6 + (i % 2), 2, 2); }
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(9, 9, 4, 1);      // a lace collar
+  }
+  if (p.groom) {
+    ctx.fillStyle = '#ff7fae'; ctx.fillRect(13, 8, 3, 3);
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(7, -6, 2, 2);
+  }
+  ctx.restore();
+}
+
+// ---------- the world: arch, couple, cord, ribbon, guests, then dusk or night, then the fireworks ----------
+function drawWedWorld() {
+  const W = pro && pro.wed;
+  if (!W) return;
+  const e = W.e, t = W.clock;
+  const s = wedStep() || {};
+  const onSquare = !W.follow;
+  if (onSquare) {
+    const poleX = e.x + WED_POLE_DX, gy = proGroundY(poleX);
+    if (W.evening) drawWedArch(poleX, gy);
+    // the couple
+    const dancing = s.act === 'dance';
+    [W.gren, W.gemma].forEach((c, i) => {
+      const x = e.x + c.dx;
+      let bob = 0, leg = 0;
+      if (W.walking) leg = Math.sin(t * 0.3 + i) * 2;
+      if (dancing) { bob = Math.abs(Math.sin(t * 0.18 + i * 0.6)) * 4; leg = Math.sin(t * 0.36 + i) * 2; }
+      c.p.wave = dancing && W.released;                 // arms up as the ribbon flies
+      if (dancing && !W.released && W.t > 150) c.p.wave = true;
+      wedDrawPerson(c.p, x, proGroundY(x) - bob, leg, 0);
+      c.p.wave = false;
+    });
+    if (W.evening && !W.released && W.cordK > 0) drawWedCord(W, t);
+  }
+  if (W.ribbon) drawWedRibbon(W.ribbon);
+  // the guests walking away in a trance
+  W.walkers.forEach(w => {
+    const wall = pro.wall;
+    const onBridge = wall && w.x > wall.x - 82 && w.x < wall.x + 48;
+    const fy = onBridge ? height - groundHeight - WED_ROAD_H - 3 : proGroundY(w.x);
+    ctx.save();
+    ctx.globalAlpha = w.alpha;
+    const leg = w.stopT > 0 ? 0 : Math.sin(t * 0.14 + w.phase) * 1.6;
+    drawProPerson(w.p, w.x, fy, leg, 0);
+    ctx.restore();
+  });
+  drawWedSky(W);
+}
+
+// a hoop of flowers over the couple at the maypole
+function drawWedArch(cx, gy) {
+  const R = 36, H = 66;
+  ctx.save();
+  ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx - R, gy); ctx.lineTo(cx - R, gy - H + R); ctx.arc(cx, gy - H + R, R, Math.PI, 0); ctx.lineTo(cx + R, gy); ctx.stroke();
+  const cols = ['#ff7fae', '#ffffff', '#ffd23f', '#c77dff', '#ff9ecf', '#ff6b3d'];
+  for (let i = 0; i <= 30; i++) {
+    const u = i / 30;
+    let x, y;
+    if (u < 0.3) { x = cx - R; y = gy - (u / 0.3) * (H - R); }
+    else if (u > 0.7) { x = cx + R; y = gy - ((1 - u) / 0.3) * (H - R); }
+    else { const a = Math.PI + ((u - 0.3) / 0.4) * Math.PI; x = cx + Math.cos(a) * R; y = gy - H + R + Math.sin(a) * R; }
+    ctx.fillStyle = i % 2 ? '#3f8a3a' : cols[i % cols.length];
+    ctx.beginPath(); ctx.arc(x, y, i % 2 ? 2.4 : 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// the ribbon wound round their joined hands, its long ends trailing
+function drawWedCord(W, t) {
+  const h = wedHands();
+  const k = W.cordK;
+  const cols = ['#e74c3c', '#f1c40f', '#3498db', '#9b59b6', '#2ecc71', '#ff7fbf'];
+  ctx.save();
+  const loops = Math.floor(k * 6);
+  for (let i = 0; i < loops; i++) {
+    ctx.strokeStyle = cols[i % cols.length]; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y - 1 + (i - 2.5) * 1.3, 5, 2, 0.2, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.lineWidth = 1.8;
+  [-1, 1].forEach((side, j) => {
+    ctx.strokeStyle = cols[(j * 3) % cols.length];
+    ctx.beginPath();
+    ctx.moveTo(h.x + side * 3, h.y);
+    const len = 8 + 22 * k;
+    for (let s = 1; s <= 8; s++) {
+      const u = s / 8;
+      ctx.lineTo(h.x + side * (3 + u * 6) + Math.sin(t * 0.12 + u * 5 + j) * 3 * u, h.y + u * len);
+    }
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// the released ribbon, a long bright streamer flying up into the sky
+function drawWedRibbon(r) {
+  const a = Math.min(1, (420 - r.t) / 80);
+  const cols = ['#ff7fbf', '#f1c40f', '#ffffff'];
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.lineCap = 'round';
+  cols.forEach((col, j) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 2.2 - j * 0.5;
+    ctx.beginPath();
+    for (let s = 0; s <= 16; s++) {
+      const u = s / 16;
+      const x = r.x - u * 26 + Math.sin(r.t * 0.08 + u * 7 + j) * (6 + u * 10);
+      const y = r.y + u * 86 + Math.cos(r.t * 0.06 + u * 4) * 4 + j * 2;
+      if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+// sunset and night over the whole scene, then stars, a moon, lantern light, the castle's weeping gate and the fireworks
+function drawWedSky(W) {
+  const k = W.sky;
+  if (k <= 0) { drawWedFireworks(W); return; }
+  const a = Math.min(1, k), n = Math.max(0, k - 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  const g = ctx.createLinearGradient(0, 0, 0, height);
+  g.addColorStop(0, '#5a4a9a'); g.addColorStop(0.45, '#e08a78'); g.addColorStop(1, '#ffb47a');
+  ctx.globalAlpha = a * 0.9;
+  ctx.fillStyle = g; ctx.fillRect(-20, -20, width + 40, height + 40);
+  if (n > 0) {
+    ctx.globalAlpha = n * 0.88;
+    ctx.fillStyle = '#1e2858'; ctx.fillRect(-20, -20, width + 40, height + 40);
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (n > 0.1) {
+    // stars and the moon
+    for (let i = 0; i < 70; i++) {
+      const x = hash2(i, 61) * width, y = hash2(i, 62) * height * 0.42;
+      const tw = 0.5 + 0.5 * Math.sin(W.clock * 0.05 + i);
+      ctx.fillStyle = 'rgba(255,255,240,' + (n * (0.35 + tw * 0.45)) + ')';
+      ctx.fillRect(x, y, i % 7 ? 1 : 2, i % 7 ? 1 : 2);
+    }
+    const mx = width * 0.16, my = height * 0.13;
+    const mg = ctx.createRadialGradient(mx, my, 6, mx, my, 70);
+    mg.addColorStop(0, 'rgba(220,230,255,' + 0.35 * n + ')'); mg.addColorStop(1, 'rgba(220,230,255,0)');
+    ctx.fillStyle = mg; ctx.fillRect(mx - 70, my - 70, 140, 140);
+    ctx.fillStyle = 'rgba(235,240,255,' + 0.9 * n + ')';
+    ctx.beginPath(); ctx.arc(mx, my, 14, 0, Math.PI * 2); ctx.fill();
+  }
+  // warm light from the festival hall and lanterns on the square
+  const e = W.e;
+  if (!W.follow && e.x < width + 40) {
+    const hb = proGroundY(e.x + FEST_HALL_W / 2), wy = hb - FEST_WALL_H;
+    const glow = (x, y, r, al) => {
+      const gg = ctx.createRadialGradient(x, y, 1, x, y, r);
+      gg.addColorStop(0, 'rgba(255,190,100,' + al + ')'); gg.addColorStop(1, 'rgba(255,160,60,0)');
+      ctx.fillStyle = gg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    glow(e.x + FEST_HALL_W * 0.62 + 20, hb - 18, 46, 0.45 * a);
+    glow(e.x + FEST_HALL_W * 0.12 + 8, wy + 15, 26, 0.4 * a);
+    glow(e.x + FEST_HALL_W * 0.34 + 8, wy + 15, 26, 0.4 * a);
+    const sq = e.x + FEST_HALL_W + FEST_GAP;
+    for (let i = 0; i < 6; i++) {
+      const lx = sq + 10 + i * 44, ly = proGroundY(lx) - 70 + Math.sin(i * 1.3) * 6;
+      glow(lx, ly, 22, 0.5 * a);
+      ctx.fillStyle = 'rgba(255,220,150,' + 0.9 * a + ')'; ctx.fillRect(lx - 2, ly - 2, 4, 5);
+    }
+  }
+  // the castle's gate, glowing pale, and a faint weeping light drifting out of it
+  if (pro.wall && W.follow) {
+    const gx = pro.wall.x + 26, gy = height - groundHeight - WED_ROAD_H - 26;
+    const p = 0.6 + Math.sin(W.clock * 0.05) * 0.25;
+    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 90);
+    gg.addColorStop(0, 'rgba(170,210,255,' + 0.5 * p + ')'); gg.addColorStop(1, 'rgba(120,170,255,0)');
+    ctx.fillStyle = gg; ctx.fillRect(gx - 90, gy - 90, 180, 180);
+  }
+  ctx.restore();
+  drawWedFireworks(W);
+}
+
+function drawWedFireworks(W) {
+  const F = W.fw;
+  if (!F || (!F.sparks.length && !F.rockets.length)) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  F.sparks.forEach(p => {
+    const l = p.life / p.max;
+    if (p.flash) {
+      const r = p.size * (1 + (1 - l) * 2);
+      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r * 3);
+      g.addColorStop(0, 'rgba(255,255,255,' + l * 0.8 + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(p.x - r * 3, p.y - r * 3, r * 6, r * 6);
+      return;
+    }
+    ctx.globalAlpha = Math.min(1, l * 1.4);
+    ctx.fillStyle = p.col;
+    const s = p.size * (0.6 + l * 0.6);
+    ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+    if (p.trail || p.size >= 2) {
+      ctx.strokeStyle = p.col; ctx.lineWidth = s * 0.6;
+      ctx.globalAlpha = l * 0.5;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 4, p.y - p.vy * 4); ctx.stroke();
+    }
+  });
+  ctx.globalAlpha = 1;
+  F.rockets.forEach(k => {
+    ctx.fillStyle = '#fff3c0';
+    ctx.fillRect(k.x - 1.5, k.y - 1.5, 3, 3);
+  });
+  ctx.restore();
+}
+
+// the moat, the lowered drawbridge and the open gate at the slavers' castle (from drawProCastle)
+function drawWedCastleFront(x, gY, wallTop) {
+  gY -= WED_ROAD_H;   // the raised road
+  ctx.save();
+  // the moat
+  const mg = ctx.createLinearGradient(0, gY - 2, 0, gY + 20);
+  mg.addColorStop(0, '#2a3e4a'); mg.addColorStop(1, '#0e171e');
+  ctx.fillStyle = mg; ctx.fillRect(x - 84, gY - 2, 84, 22);
+  ctx.fillStyle = 'rgba(160,200,230,0.25)';
+  for (let i = 0; i < 5; i++) ctx.fillRect(x - 80 + i * 16 + Math.sin(Date.now() / 600 + i) * 3, gY + 6 + (i % 2) * 5, 8, 1);
+  ctx.fillStyle = '#4a3a2a'; ctx.fillRect(x - 88, gY - 2, 6, 22);
+  // the drawbridge
+  ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x - 84, gY - 4, 86, 5);
+  ctx.fillStyle = '#4a2f18';
+  for (let px = x - 84; px < x; px += 7) ctx.fillRect(px, gY - 4, 1, 5);
+  ctx.fillStyle = '#8a6438'; ctx.fillRect(x - 84, gY - 4, 86, 1);
+  // its chains up to the wall
+  ctx.strokeStyle = '#2a2a2e'; ctx.lineWidth = 1.6;
+  ctx.setLineDash([3, 2]);
+  ctx.beginPath(); ctx.moveTo(x - 82, gY - 4); ctx.lineTo(x + 2, gY - 70); ctx.stroke();
+  ctx.setLineDash([]);
+  // the open gate in the wall's end
+  ctx.fillStyle = '#05070c';
+  ctx.beginPath(); ctx.moveTo(x + 4, gY); ctx.lineTo(x + 4, gY - 40); ctx.arc(x + 26, gY - 40, 22, Math.PI, 0); ctx.lineTo(x + 48, gY); ctx.fill();
+  const p = 0.5 + Math.sin(Date.now() / 700) * 0.2;
+  ctx.fillStyle = 'rgba(150,190,240,' + 0.3 * p + ')';
+  ctx.beginPath(); ctx.moveTo(x + 8, gY); ctx.lineTo(x + 8, gY - 40); ctx.arc(x + 26, gY - 40, 18, Math.PI, 0); ctx.lineTo(x + 44, gY); ctx.fill();
+  ctx.restore();
+}
+
+// over everything: the dialogue box, the black cut to the evening, and the fireworks clock
+function drawWedOverlay() {
+  const W = pro && pro.wed;
+  if (!W) return;
+  const s = wedStep();
+  if (W.black > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,' + W.black + ')';
+    ctx.fillRect(-20, -20, width + 40, height + 40);
+    if (W.black > 0.6) {
+      ctx.save();
+      ctx.globalAlpha = (W.black - 0.6) / 0.4;
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 26px "Proxima Nova", sans-serif';
+      ctx.fillStyle = '#ffd9a8';
+      ctx.fillText('THAT EVENING', width / 2, height * 0.42);
+      ctx.font = 'bold 13px "Proxima Nova", sans-serif';
+      ctx.fillStyle = '#f3e6d0';
+      ctx.fillText('THE WEDDING OF GREN AND GEMMA', width / 2, height * 0.42 + 26);
+      ctx.restore();
+    }
+  }
+  if (s && s.say) drawCathDialogue(s, W);
+  if (s && s.act === 'fireworks' && W.fw.t < WED_FW_FRAMES) {
+    const left = Math.ceil((WED_FW_FRAMES - W.fw.t) / 60);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 15px "Proxima Nova", sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.strokeText('FIREWORKS  ' + left, width / 2, 138);
+    ctx.fillStyle = '#ffe9b0';
+    ctx.fillText('FIREWORKS  ' + left, width / 2, 138);
+    ctx.restore();
   }
 }
 </script>

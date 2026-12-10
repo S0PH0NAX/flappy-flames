@@ -26,7 +26,9 @@ function drawSunnyBackdrop() {
 }
 
 function drawSunnySun() {
-  const sx = width * 0.8, sy = height * 0.13, R = 30;
+  const dusk = typeof wedSky === 'function' ? wedSky() : 0;   // the sun sets during the wedding (wedding.js)
+  if (dusk > 1.25) return;
+  const sx = width * 0.8, sy = height * 0.13 + Math.min(1, dusk) * height * 0.4, R = 30;
   const t = Date.now() / 6000;
   ctx.save();
   const glow = ctx.createRadialGradient(sx, sy, R * 0.6, sx, sy, R * 5);
@@ -656,6 +658,7 @@ function drawProCastle(e, gY) {
       ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * 9, cy - Math.sin(a) * 9); ctx.lineTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9); ctx.stroke();
     }
   });
+  if (pro && pro.wed) drawWedCastleFront(x, gY, wallTop);   // the drawbridge the wedding guests cross (render-wedding.js)
   drawProBallista(x, wallTop);
   // the crew
   if (!W.crew) {
@@ -767,6 +770,7 @@ function drawProEnts() {
     ctx.fillStyle = '#fff3a0'; ctx.fillRect(pch.x - 1, pch.y - 1, 1, 1);
   }
   drawProRings(false);   // far half of the petal rings, behind the dragon
+  drawWedWorld();          // Gren and Gemma's wedding, sunset and night, the fireworks (render-wedding.js)
 }
 
 // Flower-petal rings (prologue.js, proUpdateRings). The hoop is drawn in two halves so Cyndraxx flies
@@ -840,6 +844,7 @@ function drawProOverlay() {
   if (!pro) return;
   drawProRings(true);
   if (festStory()) { drawFestStory(); return; }
+  drawWedOverlay();         // the wedding's dialogue and its cut to the evening (render-wedding.js)
   if (pro.title > 0) {
     const t = PRO_TITLE_FRAMES - pro.title;
     const a = Math.min(1, t / 30, pro.title / 40);
