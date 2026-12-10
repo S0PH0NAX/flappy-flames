@@ -12,8 +12,10 @@
 
 <!-- Level & Cutscene Audio Tracks -->
   <audio id="bgMusic" src="assets/audio/battleground_remastered.m4a" loop preload="none" data-later></audio>
-  <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="auto"></audio>
+  <audio id="saraiMusic" src="assets/audio/sarai_theme.m4a" loop preload="auto"></audio>
+  <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="none" data-later></audio>
   <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
+  <audio id="seluMusic" src="assets/audio/seluna_theme.m4a" loop preload="none" data-later></audio>
 
   <!-- Sound Effects Preload (Only existing files) -->
   <audio id="sfxBoost" src="assets/audio/wings_flap_large.flac" preload="auto"></audio>
@@ -71,6 +73,27 @@
           <button id="downloadShareBtn" class="action-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">DOWNLOAD PHOTO</button>
           <button id="closeShareModalBtn" class="action-btn" style="background: #e74c3c; border-color: #fff; box-shadow: 0 4px 0 #c0392b;">CLOSE</button>
         </div>
+      </div>
+    </div>
+
+    <div id="creditsModal" class="modal-overlay" style="display: none;">
+      <div class="modal-box credits-box">
+        <div class="modal-title">CREDITS</div>
+        <div class="credits-list">
+          <h4>Music</h4>
+          <p><b>Fountain of Life</b> (Sarai's theme)<br>Music by SunixMuz, licensed under CC BY<br><a href="https://www.youtube.com/@SunixMuz" target="_blank" rel="noopener">youtube.com/@SunixMuz</a></p>
+          <p><b>Deep Epic</b> (Queen Seluna's theme)<br>by SergeQuadrado, CC BY-NC 4.0<br><a href="https://freesound.org/s/654727/" target="_blank" rel="noopener">freesound.org/s/654727</a></p>
+          <p><b>Epic Orchestral Fantasy Theme</b><br>by Markus Lindner, CC BY 4.0<br><a href="https://opengameart.org/content/epic-orchestral-fantasy-theme" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p><b>Dark Descent</b><br>by Matthew Pablo, CC BY 3.0<br><a href="https://opengameart.org/content/dark-descent" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p><b>Fantasy Battlegrounds</b><br>by Doge, CC0<br><a href="https://opengameart.org/content/fantasy-battlegrounds" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <h4>Sound effects</h4>
+          <p><b>Rock breaking</b> by the Blender Foundation, CC BY 3.0<br><a href="https://opengameart.org/content/rockbreaking" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p>Cannon and fireworks by rubberduck, sword swish by artisticdude, voice clip by Nocturnal_Vanguard, laughter by Supergeek (OpenGameArt), wing flap by dave.des (Freesound), all CC0</p>
+          <h4>Characters</h4>
+          <p>Brown Jenkins and Nyarlathotep come from the stories of H. P. Lovecraft</p>
+          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a><br>CC BY-NC: <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by-nc/4.0</a></p>
+        </div>
+        <button id="closeCreditsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
       </div>
     </div>
 

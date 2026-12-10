@@ -248,17 +248,9 @@
         ctx.restore();
       }
 
-      // Enlarged Canvas Buttons
-      const btnW = 240;
-      const btnH = 56;
-      const btnGap = 14;
-      const btnX = (width - btnW) / 2;
-
-      const resumeBtnY = height / 2 - 80;
-      const saveBtnY = resumeBtnY + btnH + btnGap;
-      const loadBtnY = saveBtnY + btnH + btnGap;
-      const flipBtnY = loadBtnY + btnH + btnGap;
-      const shareBtnY = flipBtnY + btnH + btnGap;
+      // Enlarged Canvas Buttons (layout shared with checkPauseScreenClick() in input.js)
+      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY } = pauseBtnLayout();
+      const tY = btnH / 2 + 6;
 
       // RESUME
       ctx.fillStyle = '#2ecc71';
@@ -268,7 +260,7 @@
       ctx.strokeRect(btnX, resumeBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('RESUME GAME', width / 2, resumeBtnY + 34);
+      ctx.fillText('RESUME GAME', width / 2, resumeBtnY + tY);
 
       // SAVE
       ctx.fillStyle = '#f39c12';
@@ -278,7 +270,7 @@
       ctx.strokeRect(btnX, saveBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('SAVE CODE', width / 2, saveBtnY + 34);
+      ctx.fillText('SAVE CODE', width / 2, saveBtnY + tY);
 
       // LOAD
       ctx.fillStyle = '#2980b9';
@@ -288,7 +280,7 @@
       ctx.strokeRect(btnX, loadBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('LOAD GAME', width / 2, loadBtnY + 34);
+      ctx.fillText('LOAD GAME', width / 2, loadBtnY + tY);
 
       // FLIP
       ctx.fillStyle = '#8e44ad';
@@ -298,7 +290,7 @@
       ctx.strokeRect(btnX, flipBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('CONTROL FLIP', width / 2, flipBtnY + 34);
+      ctx.fillText('CONTROL FLIP', width / 2, flipBtnY + tY);
 
       // SHARE
       ctx.fillStyle = '#e67e22';
@@ -308,10 +300,29 @@
       ctx.strokeRect(btnX, shareBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('SHARE POST 📸', width / 2, shareBtnY + 34);
+      ctx.fillText('SHARE POST 📸', width / 2, shareBtnY + tY);
+
+      // CREDITS (the credits screen, #creditsModal in index.html)
+      ctx.fillStyle = '#34495e';
+      ctx.fillRect(btnX, creditsBtnY, btnW, btnH);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeRect(btnX, creditsBtnY, btnW, btnH);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px "Proxima Nova", sans-serif';
+      ctx.fillText('CREDITS', width / 2, creditsBtnY + tY);
     }
 
     
+    // the pause menu's six buttons, below the noble heads (which end at height / 2 - 112)
+    function pauseBtnLayout() {
+      const btnW = 240, btnH = 50, btnGap = 12;
+      const btnX = (width - btnW) / 2;
+      const resumeBtnY = height / 2 - 100;
+      const y = i => resumeBtnY + i * (btnH + btnGap);
+      return { btnW, btnH, btnX, resumeBtnY, saveBtnY: y(1), loadBtnY: y(2), flipBtnY: y(3), shareBtnY: y(4), creditsBtnY: y(5) };
+    }
+
     function renderGameOverScreen() {
       ctx.fillStyle = 'rgba(10, 10, 20, 0.88)';
       ctx.fillRect(0, 0, width, height);

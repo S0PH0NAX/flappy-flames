@@ -72,16 +72,7 @@
   function checkPauseScreenClick(clickX, clickY) {
       if (state !== 'PAUSED') return false;
 
-      const btnW = 240;
-      const btnH = 56;
-      const btnGap = 14;
-      const btnX = (width - btnW) / 2;
-
-      const resumeBtnY = height / 2 - 80;
-      const saveBtnY = resumeBtnY + btnH + btnGap;
-      const loadBtnY = saveBtnY + btnH + btnGap;
-      const flipBtnY = loadBtnY + btnH + btnGap;
-      const shareBtnY = flipBtnY + btnH + btnGap;
+      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY } = pauseBtnLayout();
 
       if (clickX >= btnX && clickX <= btnX + btnW) {
         if (clickY >= resumeBtnY && clickY <= resumeBtnY + btnH) {
@@ -108,6 +99,12 @@
 
         if (clickY >= shareBtnY && clickY <= shareBtnY + btnH) {
           generateSharePostGraphic();
+          return true;
+        }
+
+        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH) {
+          creditsModal.style.display = 'flex';
+          creditsModal.querySelector('.credits-list').scrollTop = 0;
           return true;
         }
       }
@@ -464,6 +461,13 @@ window.addEventListener('keydown', (e) => {
       pauseModal.style.display = 'none';
       // back to the pause menu, not straight into the game
     });
+
+    isolateBtnTouch(closeCreditsBtn, () => {
+      creditsModal.style.display = 'none';      // back to the pause menu
+    });
+    creditsModal.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    creditsModal.addEventListener('touchend', (e) => e.stopPropagation(), { passive: true });
+    creditsModal.addEventListener('mousedown', (e) => e.stopPropagation());
 
     isolateBtnTouch(closeShareModalBtn, () => {
       shareModal.style.display = 'none';

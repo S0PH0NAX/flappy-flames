@@ -1,0 +1,25 @@
+Audio credits for Flappy Dragon Conqueror
+(sources traced from each file's download record; licences checked on the source pages 2026-12-09)
+
+MUSIC
+- sarai_theme.m4a: "Fountain of Life" by SunixMuz. CC BY 4.0. https://freesound.org/s/767845/
+  Credit as requested: Music by SunixMuz, licensed under CC BY (https://www.youtube.com/@SunixMuz)
+- seluna_theme.m4a: "Deep Epic" by SergeQuadrado. CC BY-NC 4.0 (non-commercial only). https://freesound.org/s/654727/
+- epic_orchestral_fantasy.m4a: "Epic Orchestral Fantasy Theme" by Markus Lindner (posted by linxiaoma). CC BY 4.0.
+  https://opengameart.org/content/epic-orchestral-fantasy-theme
+- dark_descent.m4a: "Dark Descent" by Matthew Pablo. CC BY 3.0. https://opengameart.org/content/dark-descent
+- battleground_remastered.m4a: "Fantasy - Battlegrounds" by Doge. CC0. https://opengameart.org/content/fantasy-battlegrounds
+
+SOUND EFFECTS
+- rock_breaking.m4a: "rockbreaking" by the Blender Foundation (posted by Lamoot). CC BY 3.0.
+  https://opengameart.org/content/rockbreaking
+- swish_3.wav: "battle sound effects" by artisticdude (posted by Ogrebane). CC0 (also CC BY 3.0, CC BY-SA 3.0, GPL).
+  https://opengameart.org/content/battle-sound-effects
+- cannon_01.ogg, fw_loop.m4a: "25 CC0 bang / firework SFX" by rubberduck. CC0.
+  https://opengameart.org/content/25-cc0-bang-firework-sfx
+- lets_go_i_cant_stand_another_minute_here.ogg: by Nocturnal_Vanguard (voice by AuraVoice). CC0.
+  https://opengameart.org/content/lets-go-i-cant-stand-another-minute-here
+- ogalaughter_2.ogg: "Do you remember laughter" by Supergeek. CC0. https://opengameart.org/content/do-you-remember-laughter
+- wings_flap_large.flac: from "fast simple chop 5" by dave.des. CC0. https://freesound.org/s/127197/
+
+CC0 needs no credit; it is listed here for completeness. CC BY needs visible credit.

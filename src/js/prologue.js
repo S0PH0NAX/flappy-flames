@@ -878,6 +878,15 @@ function proBallista() {
 function proWallHeight() { return Math.min(height * 0.42, 300); }
 
 // the beheading music plays from the close-up of the fall through the "captured" message
+// Dragon Queen Sarai's theme (audio.js): her happy scenes. The opening and the start menu, the meadow and the village
+// (until the net drags them over the wall), the reunion on the castle heights (reunion.js) and the victory.
+function saraiMusicOn() {
+  if (state === 'SPLASH' || state === 'START') return true;
+  if (state === 'CAPTURE') return !captureSadMusic();
+  if (inPrologue() && (state === 'PLAYING' || state === 'GAMEOVER')) return true;
+  if (reunionMusic() === 'ui') return true;
+  return (state === 'LEVEL_CELEBRATE' || state === 'LEVEL_DIALOGUE') && levelDialogueType === 'VICTORY';
+}
 function captureSadMusic() {
   if (state === 'CAPTURED_MSG') return true;
   return state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE);

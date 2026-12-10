@@ -321,3 +321,17 @@
       border: 2px solid #f1c40f;
       margin-bottom: 12px;
     }
+
+    /* the credits screen (pause menu: CREDITS) */
+    .credits-box { max-height: 86%; display: flex; flex-direction: column; }
+    .credits-list {
+      overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+      text-align: left; font-size: 13px; line-height: 1.45; color: #ddd;
+      margin-bottom: 14px; padding-right: 4px; flex: 1 1 auto; min-height: 0;
+    }
+    .credits-list h4 { color: #f1c40f; font-size: 14px; margin: 12px 0 6px; letter-spacing: 1px; text-transform: uppercase; }
+    .credits-list h4:first-child { margin-top: 0; }
+    .credits-list p { margin: 0 0 9px; }
+    .credits-list b { color: #fff; }
+    .credits-list a { color: #7fc8ff; }
+    .credits-list .credits-lic { font-size: 11px; color: #999; margin-top: 12px; }

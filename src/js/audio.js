@@ -964,14 +964,36 @@ knightHit() {
         if (this.muted || this.hidden || gameState === 'PAUSED') {   // the pause menu is silent
           if (!bgMusicAudio.paused) bgMusicAudio.pause();
           if (!uiMusicAudio.paused) uiMusicAudio.pause();
+          if (!seluMusicAudio.paused) seluMusicAudio.pause();
+          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
           if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
           return;
         }
+
+        // Queen Seluna's theme: her parley, her ride to the lake, and Ilythra's funeral (drow.js)
+        if (seluMusicOn()) {
+          if (!bgMusicAudio.paused) bgMusicAudio.pause();
+          if (!uiMusicAudio.paused) uiMusicAudio.pause();
+          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
+          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
+          if (seluMusicAudio.paused) seluMusicAudio.play().catch(() => {});
+          return;
+        }
+        if (!seluMusicAudio.paused) seluMusicAudio.pause();
 
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
         const dm = drowMusic() || reunionMusic() || bqMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // the prologue keeps the opening-screen music until the net drags them over the wall
+        // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
+        if (!sadMusic && saraiMusicOn()) {
+          if (!bgMusicAudio.paused) bgMusicAudio.pause();
+          if (!uiMusicAudio.paused) uiMusicAudio.pause();
+          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
+          if (saraiMusicAudio.paused) saraiMusicAudio.play().catch(() => {});
+          return;
+        }
+        if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
         const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
           (inPrologue() && (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER')));
         if (sadMusic) {

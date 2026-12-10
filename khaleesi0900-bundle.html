@@ -330,14 +330,30 @@
       border: 2px solid #f1c40f;
       margin-bottom: 12px;
     }
+
+    /* the credits screen (pause menu: CREDITS) */
+    .credits-box { max-height: 86%; display: flex; flex-direction: column; }
+    .credits-list {
+      overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+      text-align: left; font-size: 13px; line-height: 1.45; color: #ddd;
+      margin-bottom: 14px; padding-right: 4px; flex: 1 1 auto; min-height: 0;
+    }
+    .credits-list h4 { color: #f1c40f; font-size: 14px; margin: 12px 0 6px; letter-spacing: 1px; text-transform: uppercase; }
+    .credits-list h4:first-child { margin-top: 0; }
+    .credits-list p { margin: 0 0 9px; }
+    .credits-list b { color: #fff; }
+    .credits-list a { color: #7fc8ff; }
+    .credits-list .credits-lic { font-size: 11px; color: #999; margin-top: 12px; }
   </style>
 </head>
 <body>
 
 <!-- Level & Cutscene Audio Tracks -->
   <audio id="bgMusic" src="assets/audio/battleground_remastered.m4a" loop preload="none" data-later></audio>
-  <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="auto"></audio>
+  <audio id="saraiMusic" src="assets/audio/sarai_theme.m4a" loop preload="auto"></audio>
+  <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="none" data-later></audio>
   <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
+  <audio id="seluMusic" src="assets/audio/seluna_theme.m4a" loop preload="none" data-later></audio>
 
   <!-- Sound Effects Preload (Only existing files) -->
   <audio id="sfxBoost" src="assets/audio/wings_flap_large.flac" preload="auto"></audio>
@@ -398,6 +414,27 @@
       </div>
     </div>
 
+    <div id="creditsModal" class="modal-overlay" style="display: none;">
+      <div class="modal-box credits-box">
+        <div class="modal-title">CREDITS</div>
+        <div class="credits-list">
+          <h4>Music</h4>
+          <p><b>Fountain of Life</b> (Sarai's theme)<br>Music by SunixMuz, licensed under CC BY<br><a href="https://www.youtube.com/@SunixMuz" target="_blank" rel="noopener">youtube.com/@SunixMuz</a></p>
+          <p><b>Deep Epic</b> (Queen Seluna's theme)<br>by SergeQuadrado, CC BY-NC 4.0<br><a href="https://freesound.org/s/654727/" target="_blank" rel="noopener">freesound.org/s/654727</a></p>
+          <p><b>Epic Orchestral Fantasy Theme</b><br>by Markus Lindner, CC BY 4.0<br><a href="https://opengameart.org/content/epic-orchestral-fantasy-theme" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p><b>Dark Descent</b><br>by Matthew Pablo, CC BY 3.0<br><a href="https://opengameart.org/content/dark-descent" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p><b>Fantasy Battlegrounds</b><br>by Doge, CC0<br><a href="https://opengameart.org/content/fantasy-battlegrounds" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <h4>Sound effects</h4>
+          <p><b>Rock breaking</b> by the Blender Foundation, CC BY 3.0<br><a href="https://opengameart.org/content/rockbreaking" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p>Cannon and fireworks by rubberduck, sword swish by artisticdude, voice clip by Nocturnal_Vanguard, laughter by Supergeek (OpenGameArt), wing flap by dave.des (Freesound), all CC0</p>
+          <h4>Characters</h4>
+          <p>Brown Jenkins and Nyarlathotep come from the stories of H. P. Lovecraft</p>
+          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a><br>CC BY-NC: <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by-nc/4.0</a></p>
+        </div>
+        <button id="closeCreditsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
+      </div>
+    </div>
+
     <div id="loadModal" class="modal-overlay" style="display: none;">
       <div class="modal-box">
         <div class="modal-title">LOAD GAME</div>
@@ -441,6 +478,8 @@
     const bgMusicAudio = document.getElementById('bgMusic');
     const uiMusicAudio = document.getElementById('uiMusic');
     const cutsceneMusicAudio = document.getElementById('cutsceneMusic');
+    const seluMusicAudio = document.getElementById('seluMusic');       // Queen Seluna's theme (drow.js: seluMusicOn())
+    const saraiMusicAudio = document.getElementById('saraiMusic');     // Dragon Queen Sarai's theme (prologue.js: saraiMusicOn())
 
     const sfxBoost = document.getElementById('sfxBoost');
     const sfxRockBreak = document.getElementById('sfxRockBreak');
@@ -453,6 +492,8 @@
     bgMusicAudio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
+    seluMusicAudio.volume = 0.3;
+    saraiMusicAudio.volume = 0.3;
 
     const khaleesiFrame1 = new Image(); khaleesiFrame1.src = 'assets/images/sarai1.jpg';
     const khaleesiFrame2 = new Image(); khaleesiFrame2.src = 'assets/images/sarai2.jpg';
@@ -650,6 +691,8 @@
     const closeShareModalBtn = document.getElementById('closeShareModalBtn');
 
     const loadModal = document.getElementById('loadModal');
+    const creditsModal = document.getElementById('creditsModal');
+    const closeCreditsBtn = document.getElementById('closeCreditsBtn');
     const loadCodeInput = document.getElementById('loadCodeInput');
     const confirmLoadBtn = document.getElementById('confirmLoadBtn');
     const cancelLoadBtn = document.getElementById('cancelLoadBtn');
@@ -1712,14 +1755,36 @@ knightHit() {
         if (this.muted || this.hidden || gameState === 'PAUSED') {   // the pause menu is silent
           if (!bgMusicAudio.paused) bgMusicAudio.pause();
           if (!uiMusicAudio.paused) uiMusicAudio.pause();
+          if (!seluMusicAudio.paused) seluMusicAudio.pause();
+          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
           if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
           return;
         }
+
+        // Queen Seluna's theme: her parley, her ride to the lake, and Ilythra's funeral (drow.js)
+        if (seluMusicOn()) {
+          if (!bgMusicAudio.paused) bgMusicAudio.pause();
+          if (!uiMusicAudio.paused) uiMusicAudio.pause();
+          if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
+          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
+          if (seluMusicAudio.paused) seluMusicAudio.play().catch(() => {});
+          return;
+        }
+        if (!seluMusicAudio.paused) seluMusicAudio.pause();
 
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
         const dm = drowMusic() || reunionMusic() || bqMusic();          // Sherazzendar: the village music in the city, the beheading music at the lake (and the castle heights, the throne room: reunion.js)
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // the prologue keeps the opening-screen music until the net drags them over the wall
+        // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
+        if (!sadMusic && saraiMusicOn()) {
+          if (!bgMusicAudio.paused) bgMusicAudio.pause();
+          if (!uiMusicAudio.paused) uiMusicAudio.pause();
+          if (!cutsceneMusicAudio.paused) cutsceneMusicAudio.pause();
+          if (saraiMusicAudio.paused) saraiMusicAudio.play().catch(() => {});
+          return;
+        }
+        if (!saraiMusicAudio.paused) saraiMusicAudio.pause();
         const prologueMusic = !sadMusic && (dm === 'ui' || gameState === 'START' || gameState === 'CAPTURE' ||
           (inPrologue() && (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER')));
         if (sadMusic) {
@@ -2617,16 +2682,7 @@ function shootFire() {
   function checkPauseScreenClick(clickX, clickY) {
       if (state !== 'PAUSED') return false;
 
-      const btnW = 240;
-      const btnH = 56;
-      const btnGap = 14;
-      const btnX = (width - btnW) / 2;
-
-      const resumeBtnY = height / 2 - 80;
-      const saveBtnY = resumeBtnY + btnH + btnGap;
-      const loadBtnY = saveBtnY + btnH + btnGap;
-      const flipBtnY = loadBtnY + btnH + btnGap;
-      const shareBtnY = flipBtnY + btnH + btnGap;
+      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY } = pauseBtnLayout();
 
       if (clickX >= btnX && clickX <= btnX + btnW) {
         if (clickY >= resumeBtnY && clickY <= resumeBtnY + btnH) {
@@ -2653,6 +2709,12 @@ function shootFire() {
 
         if (clickY >= shareBtnY && clickY <= shareBtnY + btnH) {
           generateSharePostGraphic();
+          return true;
+        }
+
+        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH) {
+          creditsModal.style.display = 'flex';
+          creditsModal.querySelector('.credits-list').scrollTop = 0;
           return true;
         }
       }
@@ -3009,6 +3071,13 @@ window.addEventListener('keydown', (e) => {
       pauseModal.style.display = 'none';
       // back to the pause menu, not straight into the game
     });
+
+    isolateBtnTouch(closeCreditsBtn, () => {
+      creditsModal.style.display = 'none';      // back to the pause menu
+    });
+    creditsModal.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    creditsModal.addEventListener('touchend', (e) => e.stopPropagation(), { passive: true });
+    creditsModal.addEventListener('mousedown', (e) => e.stopPropagation());
 
     isolateBtnTouch(closeShareModalBtn, () => {
       shareModal.style.display = 'none';
@@ -6393,17 +6462,9 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
         ctx.restore();
       }
 
-      // Enlarged Canvas Buttons
-      const btnW = 240;
-      const btnH = 56;
-      const btnGap = 14;
-      const btnX = (width - btnW) / 2;
-
-      const resumeBtnY = height / 2 - 80;
-      const saveBtnY = resumeBtnY + btnH + btnGap;
-      const loadBtnY = saveBtnY + btnH + btnGap;
-      const flipBtnY = loadBtnY + btnH + btnGap;
-      const shareBtnY = flipBtnY + btnH + btnGap;
+      // Enlarged Canvas Buttons (layout shared with checkPauseScreenClick() in input.js)
+      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY } = pauseBtnLayout();
+      const tY = btnH / 2 + 6;
 
       // RESUME
       ctx.fillStyle = '#2ecc71';
@@ -6413,7 +6474,7 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       ctx.strokeRect(btnX, resumeBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('RESUME GAME', width / 2, resumeBtnY + 34);
+      ctx.fillText('RESUME GAME', width / 2, resumeBtnY + tY);
 
       // SAVE
       ctx.fillStyle = '#f39c12';
@@ -6423,7 +6484,7 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       ctx.strokeRect(btnX, saveBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('SAVE CODE', width / 2, saveBtnY + 34);
+      ctx.fillText('SAVE CODE', width / 2, saveBtnY + tY);
 
       // LOAD
       ctx.fillStyle = '#2980b9';
@@ -6433,7 +6494,7 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       ctx.strokeRect(btnX, loadBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('LOAD GAME', width / 2, loadBtnY + 34);
+      ctx.fillText('LOAD GAME', width / 2, loadBtnY + tY);
 
       // FLIP
       ctx.fillStyle = '#8e44ad';
@@ -6443,7 +6504,7 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       ctx.strokeRect(btnX, flipBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('CONTROL FLIP', width / 2, flipBtnY + 34);
+      ctx.fillText('CONTROL FLIP', width / 2, flipBtnY + tY);
 
       // SHARE
       ctx.fillStyle = '#e67e22';
@@ -6453,10 +6514,29 @@ function drawMasonry(rx, ry, rw, rh, pal, owner) {
       ctx.strokeRect(btnX, shareBtnY, btnW, btnH);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('SHARE POST 📸', width / 2, shareBtnY + 34);
+      ctx.fillText('SHARE POST 📸', width / 2, shareBtnY + tY);
+
+      // CREDITS (the credits screen, #creditsModal in index.html)
+      ctx.fillStyle = '#34495e';
+      ctx.fillRect(btnX, creditsBtnY, btnW, btnH);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeRect(btnX, creditsBtnY, btnW, btnH);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px "Proxima Nova", sans-serif';
+      ctx.fillText('CREDITS', width / 2, creditsBtnY + tY);
     }
 
     
+    // the pause menu's six buttons, below the noble heads (which end at height / 2 - 112)
+    function pauseBtnLayout() {
+      const btnW = 240, btnH = 50, btnGap = 12;
+      const btnX = (width - btnW) / 2;
+      const resumeBtnY = height / 2 - 100;
+      const y = i => resumeBtnY + i * (btnH + btnGap);
+      return { btnW, btnH, btnX, resumeBtnY, saveBtnY: y(1), loadBtnY: y(2), flipBtnY: y(3), shareBtnY: y(4), creditsBtnY: y(5) };
+    }
+
     function renderGameOverScreen() {
       ctx.fillStyle = 'rgba(10, 10, 20, 0.88)';
       ctx.fillRect(0, 0, width, height);
@@ -10615,6 +10695,15 @@ function proBallista() {
 function proWallHeight() { return Math.min(height * 0.42, 300); }
 
 // the beheading music plays from the close-up of the fall through the "captured" message
+// Dragon Queen Sarai's theme (audio.js): her happy scenes. The opening and the start menu, the meadow and the village
+// (until the net drags them over the wall), the reunion on the castle heights (reunion.js) and the victory.
+function saraiMusicOn() {
+  if (state === 'SPLASH' || state === 'START') return true;
+  if (state === 'CAPTURE') return !captureSadMusic();
+  if (inPrologue() && (state === 'PLAYING' || state === 'GAMEOVER')) return true;
+  if (reunionMusic() === 'ui') return true;
+  return (state === 'LEVEL_CELEBRATE' || state === 'LEVEL_DIALOGUE') && levelDialogueType === 'VICTORY';
+}
 function captureSadMusic() {
   if (state === 'CAPTURED_MSG') return true;
   return state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE);
@@ -18285,6 +18374,8 @@ function drowNoFire() { return !!drow && (state === 'PLAYING' || state === 'DROW
 // HUD hidden: the opening shot and the parley
 function drowCinematic() { return state === 'DROW' || (!!drow && drow.phase === 'reveal' && state === 'PLAYING'); }
 // the city plays the village music, the lake the beheading music
+// Queen Seluna's theme (audio.js): on her terrace, through the parley and her ride to the lake, and at Ilythra's funeral
+function seluMusicOn() { return (state === 'DROW' && !!drowScene) || (!!pool && state === 'POOL' && !!pool.palace); }
 function drowMusic() {
   if (state === 'DROW' && drowScene && drowScene.lake) return 'sad';
   if (drow && (state === 'PLAYING' || state === 'DROW')) return 'ui';

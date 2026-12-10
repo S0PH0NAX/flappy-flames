@@ -26,6 +26,8 @@
     const bgMusicAudio = document.getElementById('bgMusic');
     const uiMusicAudio = document.getElementById('uiMusic');
     const cutsceneMusicAudio = document.getElementById('cutsceneMusic');
+    const seluMusicAudio = document.getElementById('seluMusic');       // Queen Seluna's theme (drow.js: seluMusicOn())
+    const saraiMusicAudio = document.getElementById('saraiMusic');     // Dragon Queen Sarai's theme (prologue.js: saraiMusicOn())
 
     const sfxBoost = document.getElementById('sfxBoost');
     const sfxRockBreak = document.getElementById('sfxRockBreak');
@@ -38,6 +40,8 @@
     bgMusicAudio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
+    seluMusicAudio.volume = 0.3;
+    saraiMusicAudio.volume = 0.3;
 
     const khaleesiFrame1 = new Image(); khaleesiFrame1.src = 'assets/images/sarai1.jpg';
     const khaleesiFrame2 = new Image(); khaleesiFrame2.src = 'assets/images/sarai2.jpg';
@@ -235,6 +239,8 @@
     const closeShareModalBtn = document.getElementById('closeShareModalBtn');
 
     const loadModal = document.getElementById('loadModal');
+    const creditsModal = document.getElementById('creditsModal');
+    const closeCreditsBtn = document.getElementById('closeCreditsBtn');
     const loadCodeInput = document.getElementById('loadCodeInput');
     const confirmLoadBtn = document.getElementById('confirmLoadBtn');
     const cancelLoadBtn = document.getElementById('cancelLoadBtn');
