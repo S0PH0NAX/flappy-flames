@@ -29074,8 +29074,9 @@ function forestMusic() {
   if (!forest || (state !== 'PLAYING' && state !== 'FOREST')) return null;
   const F = forest, k = F.scene && F.scene.kind;
   if (F.phase === 'carry' || k === 'grove') return saraiMusicAudio;
-  if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : cutsceneMusicAudio;
-  if (F.phase === 'boss' || k === 'bossIntro') return cutsceneMusicAudio;
+  // forest 2's music runs on into the blighted dryad, until she is healed
+  if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : bgMusic2Audio;
+  if (F.phase === 'boss' || k === 'bossIntro') return bgMusic2Audio;
   if (k === 'owl') return 'keep';
   return F.lvl === 2 ? bgMusic2Audio : bgMusicAudio;
 }
