@@ -28,9 +28,12 @@
 const FOR_CARRY_LEN = 22;                // seconds of the carry flight before the stump comes in
 const FOR_CARRY_SPEED = 2.2, FOR_SPEED = 2.5, FOR_APPROACH_SPEED = 1.0;
 const FOR_LEN = { 1: 90, 2: 120 };       // seconds of each forest level
-const FOR_OWL_AT = 58;                   // forest 2: the owlbear's branch comes in
-const FOR_GAP = { 0: [440, 160], 1: [300, 120], 2: [270, 100] };   // world px between bough groups (0: the carry flight)
-const FOR_HOLE = { 0: 225, 1: 184, 2: 168 };                       // the open gap between an upper and a lower limb
+const FOR_OWL_AT = 45;                   // forest 1 (half way): the owlbear's branch comes in
+const FOR_HULK_AT = 52;                  // forest 2: the clearing and the thorn hulk
+const FOR_HULK = { hp: 120, r: 84, pts: 1500, owlDmg: 0.22 };   // the thorn hulk: life, body radius (px), points, owlbear damage per frame
+const FOR_HULK_TITLE = ['THE THORN HULK', 'A horror of the rotting heart'];
+const FOR_GAP = { 0: [460, 160], 1: [340, 130], 2: [310, 110] };   // world px between bough groups (0: the carry flight)
+const FOR_HOLE = { 0: 255, 1: 232, 2: 212 };                       // the open gap between an upper and a lower limb
 const FOR_ROT_BURN = 0.18;               // a limb this rotted (fraction of its length) catches fire
 const FOR_LIMB_BURN = 80;                // frames for a burning limb to burn away
 const FOR_LEAP_RANGE = 170;
@@ -75,11 +78,19 @@ const FOR_LINES = {
   biteHint: 'BITE THROUGH THE VINES',
   owl2: 'An owlbear! He hates the blight as much as we do. Hunt with him, Cyndraxx!',
   owlMissed: 'We passed the branch! Come round again.',
+  owlAsk: 'An owlbear, bound in blighted vines! He could fight beside us, or turn on us. Shall we free him?',
+  owlLeave: 'Then we leave him to the forest. Fly on, Cyndraxx.',
+  hulkSee: 'The trees are dead here. Something huge cleared this place...',
+  hulk1: 'A thorn hulk! Keep your fire on it, Cyndraxx, and watch for its leap!',
+  hulkLeap: 'It is crouching! It is going to leap!',
+  owlHulk: 'Our owlbear is tearing into it!',
+  hulkDead: 'It is down! Onward, into the rotting heart!',
   clear1: 'The elder wood breathes again. But the blight came from deeper in. Onward!'
 };
 
 let forest = null;
-let forCheckpoint = null;     // forest 2 after the owlbear: RESTART resumes there with him
+let forCheckpoint = null;     // { lvl, time, hulk }: forest 1 after the owlbear, forest 2 at the thorn hulk; RESTART resumes there
+let forOwlAlly = false;       // they freed the owlbear in forest 1: he hunts with them in forest 2, the hulk and the dryad
 let saveCodeForest = null;    // set by loadSaveCode() (ui.js): 'carry', 1, 2 or 'boss'
 
 function forestView() { return !!forest && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'FOREST'); }
@@ -134,7 +145,8 @@ function forNew(phase, lvl) {
   return { phase: phase, lvl: lvl, t: 0, time: 0, scroll: 0, title: 230, fadeIn: 45, said: {}, shake: 0, cpFlash: 0,
     limbs: [], nextLimb: width + 160, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
     fizzles: 0, distAcc: 0, carrying: phase === 'carry', stump: null, nextStumpAt: FOR_CARRY_LEN, sword: null,
-    owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0 };
+    owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owlLeft: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0,
+    hulk: null, hulkWait: false, hulkDone: false };
 }
 function forPlaceDragon() {
   dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
@@ -143,6 +155,7 @@ function forPlaceDragon() {
 }
 function startForestCarry() {
   forCheckpoint = null;
+  forOwlAlly = false;
   forClearWorld();
   lives = maxLives;
   forest = forNew('carry', 0);
@@ -158,10 +171,14 @@ function startForestLevel(lvl, resume) {
   lives = maxLives;                  // every heart refilled for each forest level
   forest = forNew('play', lvl);
   const F = forest;
+  if (lvl === 2 && forOwlAlly) F.owl = forNewOwl(width * 0.45, forFloorY());
   if (resume && forCheckpoint && forCheckpoint.lvl === lvl) {
     F.time = forCheckpoint.time;
-    F.owlFreed = true;
-    F.owl = forNewOwl(width * 0.6, forFloorY());
+    if (forCheckpoint.hulk) F.hulkWait = true;   // straight back into the clearing
+    if (lvl === 1) {   // past the owlbear: freed and with them, or left behind
+      F.owlFreed = forOwlAlly; F.owlLeft = !forOwlAlly;
+      if (forOwlAlly) F.owl = forNewOwl(width * 0.45, forFloorY());
+    }
     F.title = 0;
     F.cpFlash = 150;
     F.said.start = true; F.said.thorn = true; F.said.brute = true; F.said.bloom = true;
@@ -174,6 +191,7 @@ function startForestLevel(lvl, resume) {
 }
 // a save code: carry, a forest level or the boss
 function startForestFromCode(which) {
+  forOwlAlly = which === 2 || which === 'boss';   // a code past forest 1 brings the owlbear with them
   if (which === 'carry') startForestCarry();
   else if (which === 'boss') startDryadBoss(true, false);
   else startForestLevel(which, false);
@@ -190,7 +208,8 @@ function forRestart(info) {
 function forSpeed() {
   const F = forest;
   let v = F.phase === 'carry' ? FOR_CARRY_SPEED : FOR_SPEED;
-  const site = F.phase === 'carry' ? F.stump : (F.owlFreed ? null : F.owlSite);
+  if (F.hulk) return 0.6;   // the clearing: the forest creeps by while they fight
+  const site = F.phase === 'carry' ? F.stump : (F.owlFreed || F.owlLeft ? null : F.owlSite);
   if (site) {
     const x = site.wx - F.scroll;
     const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
@@ -258,7 +277,7 @@ function updateForest() {
   backgroundParallaxX += 0.4 * speed / FOR_SPEED;
   groundFlames = [];
   if (F.clear > 0) { forUpdateClear(speed); return; }
-  F.time += 1 / 60;
+  if (!F.hulkWait) F.time += 1 / 60;   // the clock waits while the thorn hulk lives
   levelTimerSeconds = F.time;
   if (F.t % 20 === 0) updateLevelBadgeUI();
 
@@ -277,6 +296,8 @@ function updateForest() {
   if (F.owl) forUpdateOwl(speed);
   if (F.phase === 'carry') { forUpdateStump(); return; }
   forUpdateOwlSite();
+  if (state !== 'PLAYING') return;
+  forUpdateHulk();
   if (state !== 'PLAYING') return;
   if (!F.said.start && F.time > 2) { F.said.start = true; showKhaleesiBanner(F.lvl === 1 ? FOR_LINES.start1 : FOR_LINES.start2, 300); }
   F.distAcc += speed;
@@ -314,28 +335,47 @@ function forMakeBoughs(wx) {
 function forMakeLimb(wx, kind, tipY, seed, rotP) {
   const gY = forFloorY(), h = k => hash2(seed, k);
   const tree = ['oak', 'maple', 'redwood'][Math.floor(h(1) * 3)];
-  let root, tip, ctrl;
-  if (kind === 'hang') {
-    root = { x: wx + 80 + h(2) * 60, y: -50 };
-    tip = { x: wx - 30 - h(3) * 40, y: tipY };
-    ctrl = { x: root.x - 10 + h(4) * 30, y: tipY * 0.35 + 10 };
-  } else {
-    root = { x: wx + 90 + h(2) * 60, y: gY + 50 };
-    tip = { x: wx - 30 - h(3) * 40, y: tipY };
-    ctrl = { x: root.x - 20 + h(4) * 30, y: tipY + (gY - tipY) * 0.6 };
+  // shaped like a bonsai or an old apple tree: straight sections that turn sharply, alternating a steep drop
+  // (or climb) leaning toward the tip with a shallower run, every turn between 20 and 60 degrees; it ends in a
+  // shallow run out to the tip at the gap's edge, the nearest point of the limb to the gap
+  const tip = { x: wx - 30 - h(3) * 40, y: tipY };
+  const dir = kind === 'hang' ? 1 : -1;   // +1: growing down toward the gap
+  const rootY = kind === 'hang' ? -50 : gY + 50, D = Math.abs(tip.y - rootY);
+  const V = 2 + (h(4) < 0.55 ? 1 : 0), R = Math.PI / 180;
+  const steepA = [], runB = [], runL = [];
+  for (let i = 0; i < V; i++) {
+    const a = (8 + h(50 + i) * 24) * R;                         // a drop's lean off the vertical
+    let b = (12 + h(56 + i) * 30) * R;                          // a run's tilt off the level
+    const turn = Math.PI / 2 - a - b;                           // keep each turn between 20 and 60 degrees
+    if (turn > 60 * R) b += turn - 60 * R; else if (turn < 20 * R) b -= 20 * R - turn;
+    steepA.push(a); runB.push(b); runL.push(35 + h(62 + i) * 45);
   }
-  // a crooked path: points along the curve, each knocked sideways a little so the limb bends at elbows
-  const N = 11, pts = [];
-  for (let i = 0; i <= N; i++) {
-    const u = i / N, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-    let x = a * root.x + b * ctrl.x + c * tip.x, y = a * root.y + b * ctrl.y + c * tip.y;
-    if (i > 0 && i < N) {
-      const dx = 2 * (1 - u) * (ctrl.x - root.x) + 2 * u * (tip.x - ctrl.x), dy = 2 * (1 - u) * (ctrl.y - root.y) + 2 * u * (tip.y - ctrl.y);
-      const d = Math.hypot(dx, dy) || 1, off = (h(50 + i) - 0.5) * 22 * Math.sin(u * Math.PI) * (i % 2 ? 1 : 0.6);
-      x += -dy / d * off; y += dx / d * off;
-    }
-    pts.push({ x: x, y: y });
+  let runDy = runL.reduce((sum, L, i) => sum + L * Math.tan(runB[i]), 0);
+  if (runDy > D * 0.55) { const k = D * 0.55 / runDy; for (let i = 0; i < V; i++) runL[i] *= k; runDy = D * 0.55; }
+  const wts = []; let wsum = 0;
+  for (let i = 0; i < V; i++) { const w = 0.6 + h(68 + i); wts.push(w); wsum += w; }
+  // walk from the root, toward the left and the gap, then shift it all so it ends at the tip
+  const corners = [{ x: 0, y: 0 }];
+  let x = 0, y = 0;
+  for (let i = 0; i < V; i++) {
+    const dy = (D - runDy) * wts[i] / wsum;
+    x -= dy * Math.tan(steepA[i]); y += dy; corners.push({ x: x, y: y });
+    x -= runL[i]; y += runL[i] * Math.tan(runB[i]); corners.push({ x: x, y: y });
   }
+  const end = corners[corners.length - 1];
+  corners.forEach(c => { c.x += tip.x - end.x; c.y = rootY + dir * c.y; });
+  corners[corners.length - 1].y = tip.y;
+  // bevel each elbow so the bark turns the corner cleanly; note where the elbows are for the leaf pads
+  const pts = [corners[0]], elbows = [];
+  for (let i = 1; i < corners.length - 1; i++) {
+    const a = corners[i - 1], c = corners[i], b = corners[i + 1];
+    const la = Math.hypot(a.x - c.x, a.y - c.y) || 1, lb = Math.hypot(b.x - c.x, b.y - c.y) || 1;
+    const ka = Math.min(0.35, 14 / la), kb = Math.min(0.35, 14 / lb);
+    pts.push({ x: c.x + (a.x - c.x) * ka, y: c.y + (a.y - c.y) * ka });
+    pts.push({ x: c.x + (b.x - c.x) * kb, y: c.y + (b.y - c.y) * kb });
+    elbows.push(pts.length - 1);
+  }
+  pts.push(corners[corners.length - 1]);
   const bump = pts.map((p, i) => 0.88 + h(70 + i) * 0.28);
   const knots = [], nk = 1 + Math.floor(h(80) * 3);
   for (let i = 0; i < nk; i++) knots.push({ u: 0.12 + h(81 + i) * 0.6, o: (h(85 + i) - 0.5) * 0.9, r: 0.22 + h(89 + i) * 0.14 });
@@ -344,13 +384,14 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
   const cum = [0];
   let len = 0;
   for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
+  const elbowU = elbows.map(k => cum[k] / len);
   const twigs = [], nt = 2 + Math.floor(h(7) * 3);
   for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8,
     fork: 0.4 + h(60 + i) * 0.3, flen: 0.4 + h(64 + i) * 0.3, fside: h(68 + i) < 0.5 ? -1 : 1 });
   let minX = Infinity, maxX = -Infinity;
-  pts.forEach(p => { minX = Math.min(minX, p.x - 50); maxX = Math.max(maxX, p.x + 50); });
+  pts.forEach(p => { minX = Math.min(minX, p.x - 100); maxX = Math.max(maxX, p.x + 100); });
   const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
-  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, bump: bump, knots: knots, stubs: stubs,
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, elbowU: elbowU, bump: bump, knots: knots, stubs: stubs,
     rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
 }
 // a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
@@ -376,6 +417,7 @@ function forLimbHits(L, x, y, rr) {
 }
 function forSpawn() {
   const F = forest;
+  if (F.hulkWait) { F.nextLimb = Math.max(F.nextLimb, F.scroll + width + 260); return; }   // the clearing: no limbs
   while (F.nextLimb < F.scroll + width + 200) {
     const wx = F.nextLimb;
     const keepOut = (F.stump && wx > F.stump.wx - 560 && wx < F.stump.wx + 900) || (F.owlSite && wx > F.owlSite.wx - 420 && wx < F.owlSite.wx + 330);
@@ -585,6 +627,10 @@ function forFlames() {
   const F = forest, s = F.scroll;
   flames.forEach(f => {
     if (f.life <= 0) return;
+    if (F.hulk && !F.hulk.dead) {
+      const c = forHulkCenter(F.hulk);
+      if (Math.hypot(f.x - c.x, f.y - c.y) < FOR_HULK.r * 0.98) { f.life = 0; forDamageHulk(1); return; }
+    }
     for (const c of F.creatures) {
       if (c.dead || Math.hypot(f.x - c.x, f.y - c.y) > c.r + 7) continue;
       f.life = 0;
@@ -633,11 +679,25 @@ function forUpdateHearts() {
   F.hearts = F.hearts.filter(h => !h.taken && h.wx - F.scroll > -40);
 }
 // leaves (and in the rotting wood, black flakes of blight) drifting down through the light
+// they float everywhere: drifting slowly down and across, fluttering and flipping over, nearer ones bigger and faster
+const FOR_LEAF_MAX = 120;
+function forNewLeaf(x, y) {
+  const z = 0.45 + Math.random() * 0.9;
+  return { x: x, y: y, z: z, vx: (-0.2 - Math.random() * 0.5) * z, vy: (0.25 + Math.random() * 0.35) * z, ph: Math.random() * 6, rot: Math.random() * 6,
+    spin: (Math.random() - 0.5) * 0.06, flip: Math.random() * 6, k: Math.random() };
+}
 function forUpdateLeaves(speed) {
-  const F = forest;
-  if (F.t % 9 === 0 && F.leaves.length < 40) F.leaves.push({ x: Math.random() * (width + 100), y: -10, vx: -0.3 - Math.random() * 0.6, vy: 0.5 + Math.random() * 0.6, ph: Math.random() * 6, rot: Math.random() * 6, k: Math.random() });
-  F.leaves.forEach(l => { l.ph += 0.05; l.x += l.vx + Math.sin(l.ph) * 0.6 - speed * 0.35; l.y += l.vy; l.rot += 0.04; });
-  F.leaves = F.leaves.filter(l => l.y < forFloorY() + 10 && l.x > -20);
+  const F = forest, gY = forFloorY();
+  if (!F.leaves.length) for (let i = 0; i < FOR_LEAF_MAX * 0.8; i++) F.leaves.push(forNewLeaf(Math.random() * width, Math.random() * gY));
+  if (F.leaves.length < FOR_LEAF_MAX && F.t % 2 === 0) {
+    // new ones come in from the top, and from the right as the forest scrolls past
+    F.leaves.push(Math.random() < 0.5 + Math.min(0.4, speed * 0.1) ? forNewLeaf(width + 10, Math.random() * gY) : forNewLeaf(Math.random() * (width + 60), -10));
+  }
+  F.leaves.forEach(l => {
+    l.ph += 0.035; l.flip += 0.05 + l.z * 0.02; l.rot += l.spin + Math.sin(l.ph) * 0.01;
+    l.x += l.vx + Math.sin(l.ph) * 0.7 * l.z - speed * 0.35 * l.z; l.y += l.vy + Math.cos(l.ph * 1.3) * 0.25;
+  });
+  F.leaves = F.leaves.filter(l => l.y < gY + 10 && l.x > -20 && l.x < width + 40);
 }
 
 // ---- the level ends ----
@@ -783,13 +843,19 @@ function updateForestScene() {
   else if (updateDryadScene(S, s) === 'done') return;
   if (s.frames && S.t >= s.frames && forest === F && F.scene === S) forNext();
 }
-function forestTap() {
+function forestTap(x, y) {
   const S = forest && forest.scene, s = forStep();
   if (!S || !s) return;
   if (s.act === 'sing') { forSing(); return; }
   if (s.act === 'bite') { forBite(); return; }
   if (s.say) {
     if (S.typed < s.text.length) { S.typed = s.text.length; return; }
+    if (s.choice) {
+      if (x === undefined || !S.buttons) return;
+      const hit = S.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      if (hit) forChoose(hit.id);
+      return;
+    }
     forNext();
     return;
   }
@@ -880,7 +946,8 @@ function forOwlGeom() {
 }
 function forUpdateOwlSite() {
   const F = forest;
-  if (F.lvl !== 2 || F.owlFreed) return;
+  if (F.lvl !== 1) return;
+  if (F.owlFreed || F.owlLeft) { if (F.owlSite && forOwlGeom().tx < -320) F.owlSite = null; return; }
   if (!F.owlSite && F.time >= F.nextOwlAt) {
     const wx = F.scroll + width + 400;
     F.owlSite = { wx: wx, said: false };
@@ -912,12 +979,40 @@ function startOwlScene() {
   const vines = [[-34, -50, 0.30], [-6, -66, 0.42], [20, -44, 0.55], [-20, -18, 0.75], [14, -10, 0.88]].map(v => ({ ox: v[0], oy: v[1], ty: v[2], cut: false, slack: 0 }));
   F.scene = forNewScene('owl', [
     { act: 'land', frames: 80 },
+    { say: 'SARAI', text: FOR_LINES.owlAsk, choice: [
+      { id: 'free', label: 'FREE HIM', col: '#27ae60', edge: '#1b7a43' },
+      { id: 'leave', label: 'LEAVE HIM', col: '#5a5566', edge: '#2e2b36' }
+    ] }
+  ], { vines: vines, bitten: 0, biteT: 0, allCut: 0, rise: 0, roar: 0 });
+}
+function forOwlFreeSteps() {
+  return [
     { say: 'SARAI', text: FOR_LINES.owl1 },
     { act: 'bite' },
     { act: 'free', frames: 180, noSkip: true },
     { say: 'SARAI', text: FOR_LINES.owl2 },
     { act: 'resume', frames: 50, noSkip: true }
-  ], { vines: vines, bitten: 0, biteT: 0, allCut: 0, rise: 0, roar: 0 });
+  ];
+}
+function forOwlLeaveSteps() {
+  return [
+    { say: 'SARAI', text: FOR_LINES.owlLeave },
+    { act: 'leave', frames: 50, noSkip: true }
+  ];
+}
+// the owlbear's choice: FREE HIM (R key) or LEAVE HIM (L key)
+function forChoose(id) {
+  const S = forest.scene;
+  sound.score();
+  S.steps = S.steps.slice(0, S.i + 1).concat(id === 'free' ? forOwlFreeSteps() : forOwlLeaveSteps());
+  forNext();
+}
+function forestKey(code) {
+  const S = forest && forest.scene, s = forStep();
+  if (!S || !s || !s.choice || S.typed < s.text.length) return false;
+  if (code !== 'KeyR' && code !== 'KeyL') return false;
+  forChoose(code === 'KeyR' ? 'free' : 'leave');
+  return true;
 }
 function forOwlVineMid(g, v) {   // the middle of a vine (screen), where he bites it
   const ax = g.owlX + v.ox, ay = g.gY + v.oy;
@@ -932,7 +1027,7 @@ function updateOwlScene(S, s) {
   dragon.velocity = 0;
   if (S.biteT > 0) S.biteT--;
   S.vines.forEach(v => { if (v.cut) v.slack = Math.min(1, v.slack + 0.04); });
-  if (s.act === 'land' || s.say && s.text === FOR_LINES.owl1) {
+  if (s.act === 'land' || s.say && (s.text === FOR_LINES.owl1 || s.text === FOR_LINES.owlAsk)) {
     dragon.x += (g.perchX - dragon.x) * 0.1; dragon.y += (g.perchY - dragon.y) * 0.1;
     if (S.clock % 40 === 0) dragon.wingState = 0.5;
   } else if (s.act === 'bite') {
@@ -962,14 +1057,16 @@ function updateOwlScene(S, s) {
   } else {
     dragon.x += (dragon.baseX + 30 - dragon.x) * 0.05; dragon.y += (height * 0.36 - dragon.y) * 0.05;
     if (S.clock % 16 === 0) { dragon.wingState = 1; sound.flap(); }
-    if (s.act === 'resume' && S.t >= s.frames) {
-      F.owlFreed = true;
-      F.owl = forNewOwl(g.owlX, gY);
-      F.owl.state = 'run';
+    if ((s.act === 'resume' || s.act === 'leave') && S.t >= s.frames) {
+      if (s.act === 'resume') {
+        F.owlFreed = true; forOwlAlly = true;
+        F.owl = forNewOwl(g.owlX, gY);
+        F.owl.state = 'run';
+      } else { F.owlLeft = true; forOwlAlly = false; }
       F.scene = null;
       state = 'PLAYING';
       invulnerableTimer = 60;
-      forCheckpoint = { lvl: 2, time: F.time };
+      forCheckpoint = { lvl: F.lvl, time: F.time };
       F.cpFlash = 150;
       sound.magicShimmer(0.6, 0.2);
       return 'done';
@@ -984,15 +1081,57 @@ function forBite() {
   sound.whoosh();
   dragon.wingState = 1;
 }
-function forNewOwl(x, y) { return { x: x, y: y, vx: 0, vy: 0, state: 'run', face: 1, t: 0, target: null, limb: null, lu: 0, ride: 0, cool: 30, roar: 0, run: 0 }; }
+function forNewOwl(x, y) { return { x: x, y: y, vx: 0, vy: 0, state: 'run', face: 1, t: 0, target: null, limb: null, lu: 0, ride: 0, cool: 30, roar: 0, run: 0, big: null, cling: 0, bigCool: 150 }; }
+// the big foes he goes for: the thorn hulk, or one of the blighted dryad's sores
+function forOwlBig() {
+  const F = forest, H = F.hulk;
+  if (H && !H.dead && (H.state === 'idle' || H.state === 'volley' || H.state === 'spawn' || H.state === 'spores' || H.state === 'return')) return { kind: 'hulk' };
+  if (F.phase === 'boss' && F.boss && F.boss.hp > 0 && state === 'PLAYING') {
+    const live = [];
+    F.boss.sores.forEach((sr, i) => { if (sr.hp > 0) live.push(i); });
+    if (live.length) return { kind: 'boss', i: live[Math.floor(Math.random() * live.length)] };
+  }
+  return null;
+}
+function forOwlBigPos(big) {
+  const F = forest;
+  if (big.kind === 'hulk') { const H = F.hulk; if (!H || H.dead) return null; const c = forHulkCenter(H); return { x: c.x - FOR_HULK.r * 0.45, y: c.y }; }
+  const B = F.boss;
+  if (!B || B.hp <= 0 || B.sores[big.i].hp <= 0) return null;
+  const d = BD_SORES[big.i];
+  return bdToScreen(d.x, d.y);
+}
+// clinging on: he claws at it until he is thrown off
+function forOwlMaul(O) {
+  const F = forest, big = O.big;
+  if (big.kind === 'hulk') { forDamageHulk(FOR_HULK.owlDmg, true); forSayOnce('owlHulk', FOR_LINES.owlHulk, 200); return; }
+  const B = F.boss, sr = B.sores[big.i];
+  sr.hp -= BD_OWL_DMG; sr.hitT = Math.max(sr.hitT || 0, 6); B.heat = Math.min(1, B.heat + 0.01);
+  B.hp = bdSoreHpSum(B);
+  if (O.cling % 6 === 0) particles.push({ x: O.x + 14, y: O.y - 40, vx: (Math.random() - 0.5) * 4, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
+  bdSayOnce('owl', BD_LINES.owl);
+  if (sr.hp <= 0) bdSoreBurned(big.i);
+  if (B.hp <= 0.001) bdBeginEnd();
+}
 // the owlbear hunts on his own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
 function forUpdateOwl(speed) {
   const O = forest.owl, F = forest, gY = forFloorY(), g = 0.32;
   O.t++;
   if (O.cool > 0) O.cool--;
   if (O.roar > 0) O.roar--;
+  if (O.bigCool > 0) O.bigCool--;
   if (O.state === 'run') {
     O.y = gY;
+    if (O.bigCool <= 0 && O.cool <= 0 && O.t % 6 === 0) {
+      const big = forOwlBig(), p = big && forOwlBigPos(big);
+      if (p) {
+        const T = Math.max(34, Math.min(60, Math.hypot(p.x - O.x, p.y - O.y) / 9));
+        O.vx = (p.x - O.x) / T; O.vy = (p.y + 30 - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.target = null; O.big = big; O.face = O.vx >= 0 ? 1 : -1;
+        sound.owlbearRoar(0.4);
+        return;
+      }
+    }
     if (O.cool <= 0 && O.t % 6 === 0) {
       let best = null, bd = 1e9;
       F.creatures.forEach(c => {
@@ -1009,11 +1148,25 @@ function forUpdateOwl(speed) {
         return;
       }
     }
-    const home = width * (0.48 + 0.22 * Math.sin(O.t * 0.008));
+    const home = F.phase === 'boss' ? width * (0.3 + 0.08 * Math.sin(O.t * 0.01)) : F.hulk ? width * (0.38 + 0.1 * Math.sin(O.t * 0.01)) : width * (0.48 + 0.22 * Math.sin(O.t * 0.008));
     O.vx = Math.max(-3, Math.min(3, (home - O.x) * 0.04));
     O.x += O.vx;
     O.run += 0.18 + Math.abs(O.vx) * 0.05;
     O.face = O.vx < -0.4 ? -1 : 1;
+  } else if (O.state === 'leap' && O.big) {
+    O.x += O.vx; O.y += O.vy; O.vy += g;
+    const p = forOwlBigPos(O.big);
+    if (p && Math.hypot(p.x - O.x, p.y - (O.y - 30)) < (O.big.kind === 'hulk' ? FOR_HULK.r * 0.8 : 50)) {
+      O.state = 'cling'; O.cling = 60; O.roar = 30; sound.owlbearRoar(0.6);
+    } else if (O.vy > 0 && O.y >= gY) { O.y = gY; O.state = 'run'; O.big = null; O.cool = 30; O.bigCool = 90; }
+  } else if (O.state === 'cling') {
+    const p = O.big && forOwlBigPos(O.big);
+    if (!p || --O.cling <= 0) { O.state = 'fall'; O.vx = -4; O.vy = -5; O.big = null; O.bigCool = 240; O.cool = 30; O.face = 1; }
+    else {
+      O.x = p.x - 18; O.y = p.y + 34; O.face = 1;
+      if (O.cling % 14 === 0) O.roar = 10;
+      forOwlMaul(O);
+    }
   } else if (O.state === 'leap') {
     O.x += O.vx; O.y += O.vy; O.vy += g;
     const T = O.target;
@@ -1036,6 +1189,119 @@ function forUpdateOwl(speed) {
   O.x = Math.max(-20, Math.min(width + 30, O.x));
 }
 
+// ---- the thorn hulk (forest 2): a clearing, and a blight creature far bigger than the rest ----
+// It stands on the forest floor on the right. Attacks, in a cycle: volley (a fan of thorns, twice when hurt), leap
+// (it crouches, glowing red, then leaps at him in an arc and lumbers back), spawn (thornlings shaken off its back)
+// and spores. Touching it costs a heart. The level clock waits (forest.hulkWait) and no limbs grow until it dies.
+function forHulkCenter(H) { return { x: H.x, y: H.fy - FOR_HULK.r * 0.82 + (H.air || 0) }; }
+function forNewHulk(hp) {
+  return { x: width + FOR_HULK.r * 2, fy: forFloorY(), hp: hp === undefined ? FOR_HULK.hp : hp, state: 'enter', t: 0, st: 0, cool: 90, cycle: 0,
+    vx: 0, vy: 0, hitT: 0, crouch: 0, tilt: 0, home: width * 0.74, dead: false, title: 200, seed: 77 };
+}
+function forUpdateHulk() {
+  const F = forest;
+  if (F.lvl !== 2 || F.phase !== 'play' || F.hulkDone) return;
+  if (!F.hulkWait && F.time >= FOR_HULK_AT) { F.hulkWait = true; showKhaleesiBanner(FOR_LINES.hulkSee, 240); }
+  if (!F.hulkWait) return;
+  if (!F.hulk) {
+    // the last limbs scroll away, then it comes out of the dark
+    if (F.limbs.some(L => !L.gone && L.maxX - F.scroll > 0)) return;
+    F.hulk = forNewHulk();
+    forCheckpoint = { lvl: 2, time: F.time, hulk: true };
+    F.cpFlash = 150;
+    sound.spawnWail(0.6); F.shake = 6;
+    return;
+  }
+  const H = F.hulk, R = FOR_HULK.r, gY = forFloorY(), pace = 0.6 + 0.4 * H.hp / FOR_HULK.hp;
+  H.t++; H.st++;
+  if (H.hitT > 0) H.hitT--;
+  if (H.title > 0) H.title--;
+  H.fy = gY;
+  const g = 0.35;
+  if (H.state === 'enter') {
+    H.x = Math.max(H.home, H.x - 2.2);
+    if (H.x <= H.home) { H.state = 'idle'; H.st = 0; H.cool = 70; showKhaleesiBanner(FOR_LINES.hulk1, 260); sound.owlbearRoar(0.8); F.shake = 10; }
+  } else if (H.state === 'idle') {
+    H.x += (H.home + Math.sin(H.t * 0.025) * 34 - H.x) * 0.05;
+    if (--H.cool <= 0) {
+      const cyc = H.hp > FOR_HULK.hp / 2 ? ['volley', 'leap', 'spawn', 'volley', 'leap'] : ['leap', 'volley', 'spores', 'leap', 'spawn', 'volley'];
+      H.state = cyc[H.cycle++ % cyc.length]; H.st = 0;
+      if (H.state === 'leap') forSayOnce('hulkLeap', FOR_LINES.hulkLeap, 180);
+    }
+  } else if (H.state === 'volley') {
+    const w = Math.round(40 * pace);
+    if (H.st === w || (H.hp < FOR_HULK.hp / 2 && H.st === w + 26)) {
+      const c = forHulkCenter(H), ang = Math.atan2(dragon.y - c.y, dragon.x - c.x);
+      for (let k = 0; k < 7; k++) { const a = ang + (k - 3) * 0.15; F.thorns.push({ x: c.x - R * 0.6, y: c.y - R * 0.2, vx: Math.cos(a) * 4.3, vy: Math.sin(a) * 4.3, life: 240 }); }
+      sound.thornShot();
+    }
+    if (H.st > w + 60) forHulkIdle(H, pace);
+  } else if (H.state === 'leap') {
+    const w = Math.round(48 * pace);
+    H.crouch = Math.min(1, H.st / w);
+    if (H.st >= w) {
+      const T = 40, c = forHulkCenter(H);
+      const tx = Math.max(R, dragon.x), ty = dragon.y;
+      H.vx = (tx - c.x) / T; H.vy = (ty - c.y) / T - 0.5 * g * T;
+      H.state = 'air'; H.st = 0; H.crouch = 0; sound.spiderHiss(); sound.whoosh();
+    }
+  } else if (H.state === 'air') {
+    H.x += H.vx; H.vy += g;
+    H.air = (H.air || 0) + H.vy;
+    H.tilt = Math.max(-0.5, Math.min(0.5, H.vy * 0.05));
+    if (H.air >= 0 && H.st > 5) {
+      H.air = 0; H.tilt = 0; H.state = 'return'; H.st = 0;
+      F.shake = 12; sound.collapseBoom();
+      for (let i = 0; i < 16; i++) particles.push({ x: H.x + (Math.random() - 0.5) * R * 2, y: gY - 4, vx: (Math.random() - 0.5) * 6, vy: -1 - Math.random() * 4, size: 3 + Math.random() * 4, life: 34, color: i % 2 ? '#3a2a1e' : '#2a1a30', gravity: 0.2 });
+    }
+  } else if (H.state === 'return') {
+    H.x = Math.min(H.home, H.x + 3);
+    if (H.x >= H.home) forHulkIdle(H, pace);
+  } else if (H.state === 'spawn') {
+    if (H.st === 20 || H.st === 44 || (H.hp < FOR_HULK.hp / 2 && H.st === 68)) {
+      const c = forHulkCenter(H);
+      forAddDropper(c.x, c.y - R * 0.7, -2.5 - Math.random() * 2.5, -4 - Math.random() * 2);
+      sound.spawnWail(0.25);
+    }
+    if (H.st > 90) forHulkIdle(H, pace);
+  } else if (H.state === 'spores') {
+    if (H.st === 30) {
+      const c = forHulkCenter(H);
+      for (let k = 0; k < 6; k++) { const a = Math.PI + (k - 2.5) * 0.32; F.spores.push({ x: c.x, y: c.y - R * 0.5, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 300, r: 7, t: Math.random() * 6 }); }
+      sound.spawnWail(0.3);
+    }
+    if (H.st > 70) forHulkIdle(H, pace);
+  }
+  // touching it costs a heart
+  const c = forHulkCenter(H);
+  if (Math.hypot(dragon.x - c.x, dragon.y - c.y) < R * 0.85 + dragon.size / 2 - 12) {
+    if (forHitDragon(c.x)) dragon.vx -= 4;
+  }
+}
+function forHulkIdle(H, pace) { H.state = 'idle'; H.st = 0; H.cool = Math.round((60 + Math.random() * 40) * pace); }
+function forDamageHulk(n, byOwl) {
+  const F = forest, H = F.hulk;
+  if (!H || H.dead || H.state === 'enter') return;
+  H.hp -= n; H.hitT = Math.max(H.hitT, byOwl ? 4 : 8);
+  const c = forHulkCenter(H);
+  if (!byOwl && Math.random() < 0.35) particles.push({ x: c.x + (Math.random() - 0.5) * 40, y: c.y + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 16, color: Math.random() < 0.5 ? '#d8ff6a' : '#ff9f43' });
+  if (H.hp <= 0) forHulkDies();
+}
+function forHulkDies() {
+  const F = forest, H = F.hulk, c = forHulkCenter(H);
+  H.dead = true;
+  F.hulk = null; F.hulkDone = true; F.hulkWait = false;
+  F.nextLimb = F.scroll + width + 280;
+  const r = addScore(FOR_HULK.pts);
+  floatingTexts.push({ x: Math.max(6, Math.min(width - 190, c.x - 80)), y: c.y - 40, text: 'THORN HULK SLAIN +' + r.totalPts, color: '#d8ff6a', alpha: 1.0, vy: -0.8 });
+  sound.collapseBoom(); sound.spawnWail(0.6); sound.spiderSquish();
+  F.shake = 16;
+  for (let i = 0; i < 46; i++) particles.push({ x: c.x + (Math.random() - 0.5) * 80, y: c.y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.8) * 7, size: 3 + Math.random() * 6, life: 40 + Math.random() * 30,
+    color: ['#2a1a20', '#ff9f43', '#3a2440', '#ffd45e', '#d8ff6a'][i % 5], gravity: 0.15 });
+  [-1, 1].forEach(k => F.hearts.push({ wx: c.x + k * 40 + F.scroll, y: c.y, ty: forFloorY() * (0.4 + k * 0.08), bob: 0 }));
+  showKhaleesiBanner(FOR_LINES.hulkDead, 240);
+}
+
 // ---- debug (Shift+digits, input.js) ----
 function forDebugKey(code) {
   if (code === 'Digit0') { startColossus(false); colossus.hp = 0; colBeginEnd(); return; }   // the colossus falls, the sword
@@ -1043,7 +1309,8 @@ function forDebugKey(code) {
   if (code === 'Digit2') { startForestCarry(); forest.time = FOR_CARRY_LEN - 3; return; }       // just before the stump
   if (code === 'Digit3') { startForestLevel(1, false); return; }
   if (code === 'Digit4') { startForestLevel(2, false); return; }
-  if (code === 'Digit5') { startForestLevel(2, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // just before the owlbear
-  if (code === 'Digit6') { startDryadBoss(true, false); return; }                              // the blighted dryad
+  if (code === 'Digit5') { startForestLevel(1, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // forest 1 just before the owlbear
+  if (code === 'Digit8') { forOwlAlly = true; startForestLevel(2, false); forest.time = FOR_HULK_AT - 3; forest.said.start = true; return; }   // forest 2 just before the thorn hulk, with the owlbear
+  if (code === 'Digit6') { forOwlAlly = true; startDryadBoss(true, false); return; }                              // the blighted dryad
   if (code === 'Digit7') { startForestLevel(2, false); forest.time = FOR_LEN[2] - 3; forest.said.start = true; return; }   // the end of forest 2
 }

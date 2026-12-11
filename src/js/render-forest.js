@@ -236,13 +236,13 @@ function forLeafClump(x, y, size, cols, seed, dead, needle) {
 }
 // a bank of leaves lying flat, like a pad on a bonsai: a wide, shallow cloud, dark underneath and lit on top
 // (cols: [mid, light, dark]); squash < 1 flattens it, 1 makes a round crown blob
-function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash) {
-  const q = squash || 0.44, n = Math.max(5, Math.round(rx / 5));
+function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash, stretch) {
+  const q = squash || 0.44, st = stretch || 1.5, n = Math.max(5, Math.round(rx / 5 * st / 1.5));
   const c = dead ? ['#5a3a1e', '#7a5230', '#2a1e22'] : cols;
   const blob = (k0, col, dy, sc, shrink) => {
     g.fillStyle = col; g.beginPath();
     for (let k = 0; k < n; k++) {
-      const u = n === 1 ? 0.5 : k / (n - 1), ox = (u - 0.5) * rx * 1.5 * shrink + (forRand(seed, k0 + k) - 0.5) * rx * 0.2;
+      const u = n === 1 ? 0.5 : k / (n - 1), ox = (u - 0.5) * rx * st * shrink + (forRand(seed, k0 + k) - 0.5) * rx * 0.2;
       const arch = Math.sin(u * Math.PI);   // taller in the middle
       const r = rx * (0.24 + forRand(seed, k0 + k + 40) * 0.14) * sc * (0.75 + arch * 0.4);
       const oy = dy - arch * rx * q * 0.45 + (forRand(seed, k0 + k + 80) - 0.5) * rx * q * 0.3;
@@ -257,7 +257,7 @@ function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash) {
   if (needle) {
     g.strokeStyle = c[1]; g.lineWidth = 1.2; g.beginPath();
     for (let k = 0; k < n * 3; k++) {
-      const ox = (forRand(seed, 200 + k) - 0.5) * rx * 1.6, oy = -Math.sin((ox / rx / 1.6 + 0.5) * Math.PI) * rx * q * 0.5;
+      const ox = (forRand(seed, 200 + k) - 0.5) * rx * st, oy = -Math.sin((ox / rx / st + 0.5) * Math.PI) * rx * q * 0.5;
       g.moveTo(x + ox, y + oy); g.lineTo(x + ox + (forRand(seed, 300 + k) - 0.5) * 6, y + oy - 3 - forRand(seed, 400 + k) * 4);
     }
     g.stroke();
@@ -310,7 +310,7 @@ function forDrawLimb(L, F) {
     ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fxp, fyp); ctx.lineTo(fx, fy); ctx.stroke();
     ctx.lineCap = 'butt';
     if (charK < 0.6) {
-      tw._pads = [[ex, ey - 3, 30 + tw.len * 0.4], [fx, fy - 2, 21 + tw.len * 0.25]];
+      tw._pads = [[ex, ey - 4, 42 + tw.len * 0.5], [fx, fy - 3, 29 + tw.len * 0.3]];
     } else tw._pads = null;
   });
   // broken-off stubs of old branches
@@ -406,14 +406,14 @@ function forDrawLimb(L, F) {
   }
   // banks of leaves, lying flat like a bonsai's pads: on the side branches, along the top of the limb, and at the tip
   if (charK < 0.6) {
-    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle)); });
-    [0.3, 0.5, 0.7].forEach((u, j) => {
-      if (forRand(L.seed, 600 + j) < 0.2) return;
+    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle, 0.3, 2.8)); });
+    (L.elbowU || [0.3, 0.5, 0.7]).forEach((u, j) => {
+      if (forRand(L.seed, 600 + j) < 0.15) return;
       const p = forLimbAt(L, u), up = p.ny < 0 ? 1 : -1;   // the pad rests on the upper side
-      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 6, 26 + forRand(L.seed, 610 + j) * 14, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle);
+      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 8, 36 + forRand(L.seed, 610 + j) * 18, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle, 0.3, 2.8);
     });
     const tp = forLimbAt(L, 1);
-    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 4, 40, T.leaves, L.seed + 99, L.rot > 0.05, T.needle);
+    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 5, 56, T.leaves, L.seed + 99, L.rot > 0.05, T.needle, 0.3, 2.8);
   }
   // fire along a burning limb
   if (L.lit) {
@@ -549,11 +549,17 @@ function forDrawHearts(F) {
   });
 }
 function forDrawLeaves(F, key) {
-  const P = FOR_PAL[key];
+  const P = FOR_PAL[key], cols = ['#d9a030', '#c8451f', '#7aa83a', '#a8742e', '#5a9a3f', '#e8c040'];
   F.leaves.forEach(l => {
-    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
-    ctx.fillStyle = P.blight > 0.5 && l.k < 0.5 ? '#2a1e26' : ['#d9a030', '#c8451f', '#7aa83a', '#a8742e'][Math.floor(l.k * 4)];
-    ctx.beginPath(); ctx.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+    const sz = 3.2 + l.z * 3.4, fl = Math.cos(l.flip);   // fl: the leaf turning over as it flutters
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot); ctx.scale(1, 0.25 + Math.abs(fl) * 0.75);
+    const dead = P.blight > 0.5 && l.k < 0.5;
+    ctx.fillStyle = dead ? '#2a1e26' : cols[Math.floor(l.k * cols.length)];
+    ctx.globalAlpha *= 0.55 + l.z * 0.35;
+    ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.quadraticCurveTo(0, -sz * 0.6, sz, 0); ctx.quadraticCurveTo(0, sz * 0.6, -sz, 0); ctx.fill();
+    if (fl < 0 && !dead) { ctx.fillStyle = 'rgba(255,255,220,0.25)'; ctx.fill(); }   // the paler underside
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(-sz * 1.2, 0); ctx.lineTo(sz * 0.8, 0); ctx.stroke();
     ctx.restore();
   });
 }
@@ -715,14 +721,15 @@ function forDrawGrowTree(F, S) {
 // the blighted dryad keeps 1, the width of her hit box) }. Arms are branches with twigs, and leaves grow all over.
 const FOR_DRYAD_SLIM = 0.6;
 // the dryads' crowns, painted once per kind and size: local units, the broken top of the head at y -95
-const FOR_CROWN_BOX = { x: -60, y: -175, w: 120, h: 135 };
+const FOR_CROWN_BOX = { x: -85, y: -185, w: 170, h: 145 };
 const FOR_CROWN_SHAPE = {   // canopy half-width, half-height, centre height, how flat its leaf banks are
-  oak: { rx: 40, ry: 24, cy: -126, q: 0.5 },
+  oak: { rx: 42, ry: 26, cy: -126, q: 0.5 },
   maple: { rx: 33, ry: 29, cy: -130, q: 0.7 },
   birch: { rx: 23, ry: 33, cy: -134, q: 0.75 },
   willow: { rx: 38, ry: 20, cy: -122, q: 0.55 },
   aspen: { rx: 27, ry: 36, cy: -136, q: 0.75 },
-  pine: { rx: 30, ry: 40, cy: -134, q: 0.32 }
+  pine: { rx: 30, ry: 40, cy: -134, q: 0.32 },
+  blight: { rx: 40, ry: 26, cy: -126, q: 0.5 }
 };
 const forCrownCache = {};
 function forCrownSprite(kind, P, px) {
@@ -733,28 +740,43 @@ function forCrownSprite(kind, P, px) {
   const g = c.getContext('2d');
   g.scale(res, res); g.translate(-B.x, -B.y);
   const S = FOR_CROWN_SHAPE[kind] || FOR_CROWN_SHAPE.oak, seed = kind.length * 31 + 7;
-  // the supporting branches, fanning up and out from the broken top
-  const ends = [];
-  const nb = kind === 'pine' ? 4 : 7;
-  for (let i = 0; i < nb; i++) {
-    const u = nb === 1 ? 0.5 : i / (nb - 1), a = Math.PI * (1.12 + u * 0.76);
-    const ex = Math.cos(a) * S.rx * (0.8 + forRand(seed, i) * 0.25), ey = S.cy + Math.sin(a) * S.ry * 0.7 + S.ry * 0.25;
-    ends.push({ x: ex, y: ey });
-  }
-  g.lineCap = 'round'; g.strokeStyle = P.dark;
-  ends.forEach((e, i) => {
-    const bx = Math.max(-5, Math.min(5, e.x * 0.15)), by = -95;
-    const mx = bx + (e.x - bx) * 0.45 + (forRand(seed, 10 + i) - 0.5) * 6, my = by + (e.y - by) * 0.55;
-    g.fillStyle = P.bark;
-    g.lineWidth = 4.2; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, my); g.stroke();
-    g.lineWidth = 2.6; g.beginPath(); g.moveTo(mx, my); g.lineTo(e.x, e.y); g.stroke();
-    g.strokeStyle = P.bark; g.lineWidth = 2.4; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, my); g.stroke();
-    g.lineWidth = 1.2; g.beginPath(); g.moveTo(mx, my); g.lineTo(e.x, e.y); g.stroke();
-    // a fork off each
-    const fa = Math.atan2(e.y - my, e.x - mx) + (i % 2 ? 0.7 : -0.7), fl = 9 + forRand(seed, 20 + i) * 6;
-    g.strokeStyle = P.dark; g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(fa) * fl, my + Math.sin(fa) * fl); g.stroke();
-    e.fx = mx + Math.cos(fa) * fl; e.fy = my + Math.sin(fa) * fl;
+  // the supporting branches: spread wide and angular like a stag's antlers, a main beam out each side
+  // bending upward at each joint, with tines rising off it, and a shorter pair up the middle
+  const tips = [], joints = [];
+  const kx = S.rx / 34, ky = S.ry / 30;
+  g.lineCap = 'round'; g.lineJoin = 'miter';
+  const limb = (pts, w0, w1) => {   // an angular branch, tapering joint to joint: dark edge, then bark
+    [[P.dark, 1], [P.bark, 0.5]].forEach(([col, k]) => {
+      g.strokeStyle = col;
+      for (let i = 1; i < pts.length; i++) {
+        g.lineWidth = (w0 + (w1 - w0) * (i - 1) / Math.max(1, pts.length - 2)) * k;
+        g.beginPath(); g.moveTo(pts[i - 1].x, pts[i - 1].y); g.lineTo(pts[i].x, pts[i].y); g.stroke();
+      }
+    });
+  };
+  [-1, 1].forEach(sd => {
+    const j = k => (forRand(seed + (sd > 0 ? 50 : 0), k) - 0.5);
+    // the main beam: out and a little up, then turning up more at every joint
+    const beam = [{ x: sd * 3, y: -95 }];
+    const segs = [[17, -8], [15, -11], [11, -15], [5, -15]];
+    segs.forEach(([dx, dy], k) => { const p = beam[beam.length - 1]; beam.push({ x: p.x + sd * (dx + j(k) * 4) * kx, y: p.y + (dy + j(k + 5) * 3) * ky }); });
+    limb(beam, 4.4, 1.8);
+    tips.push(beam[beam.length - 1]);
+    // tines off the beam's joints, pointing up, each with a little kink and sometimes a fork
+    [1, 2, 3].forEach(k => {
+      const b = beam[k], len = (13 - k * 1.5 + j(10 + k) * 4) * ky;
+      const m = { x: b.x - sd * (2 + j(20 + k) * 3) * kx, y: b.y - len * 0.55 };
+      const e = { x: m.x + sd * (3 + j(30 + k) * 3) * kx, y: m.y - len * 0.6 };
+      limb([b, m, e], 2.6, 1.4);
+      tips.push(e); joints.push(b);
+      if (k === 2) { const f = { x: m.x - sd * 7 * kx, y: m.y - 6 * ky }; limb([m, f], 1.4, 1.4); tips.push(f); }
+    });
+    // the brow tine: low and forward off the first joint
+    const b1 = beam[1], bt = { x: b1.x + sd * 9 * kx, y: b1.y + 1 }, bt2 = { x: bt.x + sd * 4 * kx, y: bt.y - 6 * ky };
+    limb([b1, bt, bt2], 2.2, 1.3); tips.push(bt2);
+    // the inner pair up the middle
+    const c0 = { x: sd * 1.5, y: -96 }, c1 = { x: sd * 5 * kx, y: -96 - 12 * ky }, c2 = { x: sd * 3 * kx, y: -96 - 24 * ky }, c3 = { x: sd * 7 * kx, y: -96 - 33 * ky };
+    limb([c0, c1, c2, c3], 3, 1.4); tips.push(c3); joints.push(c2);
   });
   // the canopy
   if (kind === 'pine') {
@@ -764,14 +786,25 @@ function forCrownSprite(kind, P, px) {
     }
     g.fillStyle = P.leaves[2]; g.beginPath(); g.moveTo(-5, S.cy - S.ry * 0.65); g.lineTo(0, S.cy - S.ry * 1.05); g.lineTo(5, S.cy - S.ry * 0.65); g.fill();
   } else {
-    // a dark mass behind, so the crown reads as one canopy, then banks of leaves over each branch end
-    g.fillStyle = P.leaves[2];
-    g.beginPath(); g.ellipse(0, S.cy, S.rx * 0.85, S.ry * 0.8, 0, 0, Math.PI * 2); g.fill();
+    // banks of leaves on the antler tips and a few joints, with the branches showing between them
     const banks = [];
-    ends.forEach((e, i) => { banks.push([e.x, e.y, 15 + forRand(seed, 30 + i) * 6]); banks.push([e.fx, e.fy, 11 + forRand(seed, 40 + i) * 4]); });
-    banks.push([0, S.cy - S.ry * 0.55, S.rx * 0.5], [-S.rx * 0.35, S.cy - S.ry * 0.2, S.rx * 0.45], [S.rx * 0.35, S.cy - S.ry * 0.25, S.rx * 0.45], [0, S.cy + S.ry * 0.1, S.rx * 0.55]);
+    tips.forEach((e, i) => banks.push([e.x, e.y - 2, (12 + forRand(seed, 30 + i) * 6) * (S.rx / 34)]));
+    joints.forEach((e, i) => { if (forRand(seed, 90 + i) < 0.5) banks.push([e.x, e.y - 3, (9 + forRand(seed, 40 + i) * 3) * (S.rx / 34)]); });
     banks.sort((a, b) => a[1] - b[1]);   // top banks first, the lower ones in front of them
-    banks.forEach((b, i) => forLeafPad(g, b[0], b[1], b[2], P.leaves, seed + 50 + i * 5, false, false, S.q));
+    banks.forEach((b, i) => forLeafPad(g, b[0], b[1], b[2] * (P.blightCrown ? 0.75 : 1), P.leaves, seed + 50 + i * 5, false, false, S.q));
+    if (P.blightCrown) {   // the blight: vines hanging off the antlers, thorns and glowing pustules on them
+      tips.forEach((e, k) => {
+        const len = 18 + forRand(seed, 120 + k) * 30;
+        g.strokeStyle = '#3a2440'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(e.x, e.y); g.quadraticCurveTo(e.x + 3, e.y + len * 0.5, e.x + (k % 2 ? 4 : -4), e.y + len); g.stroke();
+        g.fillStyle = 'rgba(216,255,106,0.85)';
+        g.beginPath(); g.arc(e.x + (k % 2 ? 4 : -4), e.y + len, 0.8, 0, Math.PI * 2); g.fill();
+      });
+      joints.forEach((e, k) => {
+        g.fillStyle = '#140a10';
+        g.beginPath(); g.moveTo(e.x - 2, e.y); g.lineTo(e.x + (k % 2 ? 6 : -6), e.y - 4); g.lineTo(e.x + 2, e.y + 1); g.fill();
+      });
+    }
     if (P.drape) {   // the willow's long hanging fronds from the edge of its canopy
       for (let k = 0; k < 22; k++) {
         const u = k / 21, hx = (u - 0.5) * S.rx * 2.1;
@@ -1066,15 +1099,56 @@ function forDrawTitle(title, k) {
   ctx.fillText(title[1], width / 2, height * 0.24 + 26);
   ctx.restore();
 }
-function forDrawHint(text, t) {
+function forDrawHint(text, t, y) {
+  y = y === undefined ? forFloorY() - 16 : y;
   ctx.save(); ctx.textAlign = 'center';
   ctx.font = 'bold 15px "Proxima Nova", sans-serif';
   ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 0.1);
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(text, width / 2, forFloorY() - 16);
-  ctx.fillStyle = '#e8ffd0'; ctx.fillText(text, width / 2, forFloorY() - 16);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(text, width / 2, y);
+  ctx.fillStyle = '#e8ffd0'; ctx.fillText(text, width / 2, y);
   ctx.restore();
 }
 
+function forDrawOwl(F) {
+  const O = F.owl;
+  drawOwlbear(O.x, O.y, 0.85, { pose: O.state === 'cling' ? 'ride' : O.state, run: O.run, t: F.t, face: O.face, roar: O.roar > 0 ? Math.min(1, O.roar / 12) : 0 });
+}
+// the thorn hulk: a thornling brute drawn huge, crouching red before it leaps, white where his fire lands
+function forDrawHulk(H, F) {
+  const R = FOR_HULK.r, k = R / 20, gY = forFloorY(), air = H.air || 0;
+  // its shadow on the floor
+  ctx.fillStyle = 'rgba(20,8,24,' + (0.45 * Math.max(0.3, 1 + air / 300)) + ')';
+  ctx.beginPath(); ctx.ellipse(H.x, gY - 2, R * 1.2, R * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(H.x, H.fy - R * 0.47 + air);   // its belly rests on the floor
+  ctx.rotate(H.tilt || 0);
+  const cr = H.crouch || 0;
+  ctx.scale(k * (1 + cr * 0.12), k * (1 - cr * 0.18));
+  if (cr > 0) {   // the warning: a red glow swelling round it
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gg = ctx.createRadialGradient(0, -7, 0, 0, -7, 34);
+    gg.addColorStop(0, 'rgba(255,60,40,' + 0.5 * cr * (0.6 + 0.4 * Math.sin(F.t * 0.5)) + ')'); gg.addColorStop(1, 'rgba(255,60,40,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, -7, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  forDrawThornBeast({ r: 20, state: H.state === 'air' ? 'air' : 'limb', t: H.t, seed: H.seed }, F.t, -1, true);
+  if (H.hitT > 0) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,200,' + H.hitT * 0.04 + ')';
+    ctx.beginPath(); ctx.ellipse(0, -7, 23, 17, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function forDrawHulkBar(H) {
+  const W = width, bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = 178, bh = 10;   // at the top, clear of the hulk on the floor
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  ctx.fillStyle = '#1e1022'; ctx.fillRect(bx, by, bw, bh);
+  const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#6a2a7a'); gr.addColorStop(1, '#c8ff6a');
+  ctx.fillStyle = gr; ctx.fillRect(bx, by, bw * Math.max(0, H.hp) / FOR_HULK.hp, bh);
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8ffd0';
+  ctx.fillText(FOR_HULK_TITLE[0], W / 2, by - 7);
+  ctx.restore();
+}
 function drawForestScene() {
   const F = forest, W = width, H = height, gY = forFloorY();
   if (F.phase === 'boss') { drawDryadBossScene(); return; }
@@ -1089,10 +1163,8 @@ function drawForestScene() {
   F.limbs.forEach(L => forDrawLimb(L, F));
   forDrawCanopy(F, key);
   F.creatures.forEach(c => forDrawCreature(c, F));
-  if (F.owl) {
-    const O = F.owl;
-    drawOwlbear(O.x, O.y, 0.85, { pose: O.state, run: O.run, t: F.t, face: O.face, roar: O.roar > 0 ? Math.min(1, O.roar / 12) : 0 });
-  }
+  if (F.hulk) forDrawHulk(F.hulk, F);
+  if (F.owl) forDrawOwl(F);
   forDrawFloor(F, key);
   if (F.stump) {
     forDrawStump(F);
@@ -1102,7 +1174,7 @@ function drawForestScene() {
     if (S && S.kind === 'grove') forDrawGroveDryads(S);
     if (F.phase === 'carry' && state === 'PLAYING') { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
   }
-  if (F.owlSite && !F.owlFreed && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
+  if (F.owlSite && !F.owlFreed && !F.owlLeft && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
   forDrawHearts(F);
   forDrawShots(F);
   forDrawLeaves(F, key);
@@ -1118,6 +1190,10 @@ function drawForestScene() {
   if (forCanBite()) forDrawHint(FOR_LINES.biteHint, S.clock);
   if (state === 'PLAYING' || state === 'GAMEOVER') {
     if (F.title > 0) forDrawTitle(FOR_TITLES[F.lvl], Math.min(1, F.title / 40, (230 - F.title) / 30));
+    if (F.hulk && F.hulk.state !== 'enter') {
+      forDrawHulkBar(F.hulk);
+      if (F.hulk.title > 0) forDrawTitle(FOR_HULK_TITLE, Math.min(1, F.hulk.title / 40, (200 - F.hulk.title) / 30));
+    }
     renderMountedKhaleesiHUD();
   }
   if (F.cpFlash > 0) {

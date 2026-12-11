@@ -18,12 +18,14 @@
 // Classic script: shares global scope with the other src/js/*.js files.
 
 const BD_HP_SORE = 25;
-const BD_SORES = [            // local units (feet at 0, about 100 tall, x to the right): the sores of blight on her
-  { x: -11, y: -70, r: 4.5, name: 'shoulder' },
-  { x: 3, y: -59, r: 5, name: 'heart' },
-  { x: -5, y: -45, r: 4.5, name: 'hip' },
-  { x: 4, y: -88, r: 4, name: 'brow' }
+const BD_SL = 0.7;             // how slender she is (drawDryad()'s slim): one long trunk like the other dryads
+const BD_SORES = [            // local units (feet at 0, about 100 tall, x to the right): the sores of blight on her trunk
+  { x: -4, y: -72, r: 3.8, name: 'shoulder' },
+  { x: 2.5, y: -59, r: 4.2, name: 'heart' },
+  { x: -3, y: -46, r: 3.8, name: 'hip' },
+  { x: 2.5, y: -80, r: 3.4, name: 'brow' }
 ];
+const BD_OWL_DMG = 0.1;       // per frame while the owlbear claws at a sore
 const BD_SORE_DMG = 0.16;     // per flame on a sore
 const BD_CHECKPOINTS = [50];
 const BD_HEART_EVERY = 22;    // seconds
@@ -41,6 +43,8 @@ const BD_LINES = {
   bark: 'Not the bark, Cyndraxx! The glowing sores!',
   sore: 'Yes! It is burning out of her! Find the next one!',
   half: 'She is fighting it, Cyndraxx. Keep going!',
+  owl: 'Our owlbear is clawing at her sores! Help him, Cyndraxx!',
+  weak: 'BURN THE GLOWING SORES',
   d1: 'The fire... it burned the rot out of me. I can hear the grove singing again.',
   s2: 'Welcome back, daughter of the grove. You are safe now.',
   d2: 'Forgive me, dragon. The blight spoke with my voice. It was never mine.',
@@ -61,10 +65,10 @@ function bdNewBoss(hp) {
   const tot = BD_HP_SORE * BD_SORES.length;
   hp = hp === undefined ? tot : hp;
   // sores burn out in order: the sores beyond hp are already healed
-  const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0 }));
+  const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0, hitT: 0, ring: 0 }));
   sores.forEach(s => { if (s.hp <= 0) s.heal = 1; });
   return { hp: hp, t: 0, e: 1, off: 0, offT: 0, atk: null, cycle: 0, cool: 120, sores: sores, roots: [], heat: 0, flash: 0,
-    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50 };
+    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50, hint: 0 };
 }
 // sores in burn order (the sore with the most hp left last)
 function bdSoreHpSum(B) { return B.sores.reduce((a, s) => a + Math.max(0, s.hp), 0); }
@@ -75,7 +79,7 @@ function startDryadIntro() {
   F.phase = 'boss';
   F.creatures.forEach(c => { c.dead = true; });
   F.creatures = []; F.thorns = []; F.spores = []; F.hearts = [];
-  F.owl = null;
+  if (F.owl) { F.owl.state = 'run'; F.owl.big = null; F.owl.x = width * 0.3; F.owl.y = forFloorY(); F.owl.bigCool = 200; }   // the owlbear fights beside them
   F.boss = bdNewBoss();
   F.boss.e = 0;
   bdCheckpoint = null;
@@ -93,7 +97,8 @@ function startDryadBoss(intro, resume) {
   lives = maxLives;
   forest = forNew('boss', 2);
   const F = forest;
-  F.owlFreed = true;
+  F.owlFreed = forOwlAlly;
+  if (forOwlAlly) F.owl = forNewOwl(width * 0.3, forFloorY());
   F.title = 0;
   forPlaceDragon();
   F.boss = bdNewBoss(resume && bdCheckpoint ? bdCheckpoint.hp : undefined);
@@ -106,6 +111,7 @@ function startDryadBoss(intro, resume) {
     F.boss.title = resume ? 0 : 200;
     if (resume) F.cpFlash = 150;
     F.boss.cool = 90;
+    F.boss.hint = 420;
   }
   updateLevelBadgeUI();
   updateHeartsDisplay();
@@ -137,7 +143,7 @@ function bdSceneEnter(s) {
   if (s.act === 'fight') {
     F.scene = null;
     state = 'PLAYING';
-    B.e = 1; B.title = 200; B.cool = 90;
+    B.e = 1; B.title = 200; B.cool = 90; B.hint = 420;
     invulnerableTimer = 60;
     return;
   }
@@ -192,7 +198,8 @@ function updateDryadBoss() {
   if (B.title > 0) B.title--;
   if (B.flash > 0) B.flash--;
   if (B.heat > 0) B.heat *= 0.94;
-  B.sores.forEach(s => { if (s.flash > 0) s.flash--; if (s.hp <= 0) s.heal = Math.min(1, s.heal + 0.02); });
+  if (B.hint > 0) B.hint--;
+  B.sores.forEach(s => { if (s.flash > 0) s.flash--; if (s.hitT > 0) s.hitT--; s.ring += 0.03; if (s.hp <= 0) s.heal = Math.min(1, s.heal + 0.02); });
   F.scroll += 0.5;
   backgroundParallaxX += 0.08;
   F.time += 1 / 60;
@@ -202,9 +209,9 @@ function updateDryadBoss() {
   if (state !== 'PLAYING') return;
   // her body
   const L = bdToLocal(dragon.x, dragon.y), rr = dragon.size / 2 / bdU() * 0.7;
-  if (L.x > -15 - rr && L.x < 15 + rr && L.y > -100 - rr && L.y < 0) {
+  if (L.x > -10 - rr && L.x < 10 + rr && L.y > -100 - rr && L.y < 0) {
     if (forHitDragon(bdX() + 40)) dragon.vx -= 5;
-    dragon.x = Math.min(dragon.x, bdX() - 16 * bdU() - dragon.size / 2);
+    dragon.x = Math.min(dragon.x, bdX() - 11 * bdU() - dragon.size / 2);
   }
   if (state !== 'PLAYING') return;
   bdUpdateAttack();
@@ -217,7 +224,9 @@ function updateDryadBoss() {
   if (state !== 'PLAYING') return;
   forFlames();
   bdFlames();
-  if (!F.boss) return;
+  if (!F.boss || state !== 'PLAYING') return;
+  if (F.owl) forUpdateOwl(0);
+  if (!F.boss || state !== 'PLAYING') return;
   forUpdateHearts();
   forUpdateLeaves(0.5);
   // hearts drift in now and then
@@ -283,7 +292,7 @@ function bdUpdateAttack() {
       let ext;
       if (k < go) ext = k / go; else if (k < go + hold) ext = 1; else ext = Math.max(0, 1 - (k - go - hold) / back);
       A.ext = ext;
-      const sh = bdToScreen(-13, -70);
+      const sh = bdToScreen(-8, -71);
       A.front = sh.x - ext * (sh.x + 40);
       if (k === 1) sound.swordSwing ? sound.swordSwing() : sound.whoosh();
       // the sweeping branch: from her shoulder down to the line, then flat along it to its front
@@ -308,7 +317,7 @@ function bdUpdateAttack() {
     if (A.t > A.w + 70) A.done = true;
   } else if (A.kind === 'spores') {
     if (A.t === A.w) {
-      [[-12, -76], [12, -76]].forEach(([lx, ly]) => {
+      [[-8, -76], [8, -76]].forEach(([lx, ly]) => {
         const p = bdToScreen(lx, ly);
         for (let k = 0; k < 3; k++) {
           const a = Math.PI + (k - 1) * 0.5 - 0.15;
@@ -345,13 +354,13 @@ function bdFlames() {
   flames.forEach(f => {
     if (f.life <= 0) return;
     const L = bdToLocal(f.x, f.y);
-    if (L.x < -16 || L.x > 16 || L.y < -104 || L.y > 0) return;
+    if (L.x < -10 || L.x > 10 || L.y < -104 || L.y > 0) return;
     for (let i = 0; i < BD_SORES.length; i++) {
       const d = BD_SORES[i], s = B.sores[i];
       if (s.hp <= 0) continue;
       if (Math.hypot(L.x - d.x, L.y - d.y) > d.r + 2.5) continue;
       f.life = 0;
-      s.hp -= BD_SORE_DMG; s.flash = 4; B.heat = Math.min(1, B.heat + 0.05);
+      s.hp -= BD_SORE_DMG; s.flash = 4; s.hitT = 14; B.heat = Math.min(1, B.heat + 0.05);
       B.hp = bdSoreHpSum(B);
       if (Math.random() < 0.3) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
       if (s.hp <= 0) bdSoreBurned(i);

@@ -4,7 +4,7 @@
 // of thorns and their glowing cracks, Goldleaf at the end, her life bar and the title card.
 // Classic script: shares global scope with the other src/js/*.js files.
 
-FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a', bare: true };
+FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#4a2a3a', '#5e3a4a', '#2a1a22'], eye: '#d8ff6a', blightCrown: true };
 
 function drawBlightDryad(B, t) {
   const u = bdU(), gY = forFloorY(), x = bdX(), H = 100 * u;
@@ -18,59 +18,70 @@ function drawBlightDryad(B, t) {
     ctx.fillStyle = 'rgba(30,12,36,' + 0.6 * (1 - heal) + ')';
     ctx.beginPath(); ctx.ellipse(x, gY - rise, 28 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
   }
-  // dead branches crowning her, with blighted vines hanging off them
-  if (heal < 1) {
-    ctx.save(); ctx.globalAlpha = 1 - heal;
-    ctx.strokeStyle = '#1a0e14'; ctx.lineCap = 'round';
-    [[-1, 0.9], [1, 1], [-1, 0.6], [1, 0.55], [0, 0.8]].forEach(([sd, l], k) => {
-      const bx = x + sd * 4 * u, by = gY - 95 * u, sw = Math.sin(t * 0.02 + k) * u;
-      const ex = bx + sd * 20 * u * l + sw, ey = by - 18 * u * l - (sd === 0 ? 10 * u : 0);
-      ctx.lineWidth = 2.6 * u * 0.5;
-      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sd * 6 * u, by - 12 * u * l, ex, ey); ctx.stroke();
-      ctx.lineWidth = 1.2 * u * 0.5;
-      ctx.beginPath(); ctx.moveTo((bx + ex) / 2, (by + ey) / 2 - 3 * u); ctx.lineTo((bx + ex) / 2 + sd * 6 * u, (by + ey) / 2 - 10 * u); ctx.stroke();
-      ctx.strokeStyle = '#3a2440'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + sw * 2, ey + 14 * u, ex + sw * 3, ey + (18 + k * 4) * u); ctx.stroke();
-      ctx.strokeStyle = '#1a0e14';
-    });
-    ctx.restore();
-  }
   // the body: blighted, then the healed dryad fading over it
-  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: 1 });
-  if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: 1 }); ctx.restore(); }
+  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: BD_SL });
+  if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: BD_SL }); ctx.restore(); }
   if (heal < 1) {
     ctx.save(); ctx.globalAlpha = 1 - heal;
     // thorns bristling from her
     ctx.fillStyle = '#140a10';
     for (let k = 0; k < 22; k++) {
       const yy = -40 - k * 1.7, sd = k % 2 ? 1 : -1, w = k < 12 ? 12 : 13 - (k - 12) * 0.1;
-      const bx = x + sd * w * u * 0.95, by = gY + yy * u;
+      const bx = x + sd * w * u * 0.95 * BD_SL, by = gY + yy * u;
       ctx.beginPath(); ctx.moveTo(bx, by - 1.2 * u); ctx.lineTo(bx + sd * 3.6 * u, by - 2.4 * u); ctx.lineTo(bx, by + 1.2 * u); ctx.fill();
     }
     // purple veins of rot
     ctx.strokeStyle = 'rgba(120,50,140,0.85)'; ctx.lineWidth = Math.max(1.2, u * 0.4);
+    // they run between the sores, feeding them
+    const vx = (lx, ly) => [x + lx * u, gY + ly * u];
     ctx.beginPath();
-    ctx.moveTo(x - 6 * u, gY - 40 * u); ctx.lineTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x - 4 * u, gY - 66 * u); ctx.lineTo(x - 11 * u, gY - 70 * u);
-    ctx.moveTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x + 8 * u, gY - 68 * u); ctx.lineTo(x + 4 * u, gY - 80 * u); ctx.lineTo(x + 4 * u, gY - 88 * u);
-    ctx.moveTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x - 5 * u, gY - 45 * u); ctx.lineTo(x - 8 * u, gY - 20 * u);
+    [[[-5, -38], [-3, -46], [0, -52], [2.5, -59], [-1, -66], [-4, -72], [-7, -76]],
+     [[2.5, -59], [5, -66], [2.5, -74], [2.5, -80], [4, -90]],
+     [[-3, -46], [-5.5, -40], [-6, -20]]].forEach(line => line.forEach((pt, k) => { const q = vx(pt[0], pt[1]); if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }));
     ctx.stroke();
     ctx.restore();
   }
-  // the sores: swollen, glowing pustules of blight; burned out, a scar of golden sap
+  // the sores: swollen, glowing pustules of blight, each marked as a weak point by a turning ring of light with
+  // four arrows pointing in; a flame on one makes it swell, flash white-hot and throw off a ring. Burned out, a
+  // scar of golden sap.
   BD_SORES.forEach((d, i) => {
     const s = B.sores[i], p = { x: x + d.x * u, y: gY + d.y * u }, r = d.r * u;
     if (s.hp > 0 && heal < 1) {
-      const k = s.hp / BD_HP_SORE, pulse = 0.75 + 0.25 * Math.sin(t * 0.12 + i * 1.7);
-      ctx.fillStyle = '#2a0f30';
-      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.8 + 0.4 * k), 0, Math.PI * 2); ctx.fill();
+      const k = s.hp / BD_HP_SORE, hk = (s.hitT || 0) / 14, pulse = 0.7 + 0.3 * Math.sin(t * 0.12 + i * 1.7);
+      const sw = 1 + 0.12 * Math.sin(t * 0.12 + i * 1.7) + 0.45 * hk;   // it throbs, and swells when hit
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.2);
-      g.addColorStop(0, s.flash > 0 ? 'rgba(255,240,170,0.95)' : 'rgba(220,255,110,' + 0.9 * pulse + ')');
-      g.addColorStop(0.45, 'rgba(170,230,70,' + 0.45 * pulse * (0.4 + 0.6 * k) + ')'); g.addColorStop(1, 'rgba(150,200,60,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.5 * sw);
+      g.addColorStop(0, hk > 0 ? 'rgba(255,255,220,' + (0.7 + 0.3 * hk) + ')' : 'rgba(220,255,110,' + 0.85 * pulse + ')');
+      g.addColorStop(0.35, 'rgba(170,240,70,' + (0.45 * pulse + 0.4 * hk) * (0.4 + 0.6 * k) + ')'); g.addColorStop(1, 'rgba(150,220,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.5 * sw, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+      // the pustule itself
+      ctx.fillStyle = '#2a0f30';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.85 + 0.35 * k) * sw, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = hk > 0.3 ? '#ffffff' : '#e8ff8a';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.45 + 0.2 * k) * sw, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#140a16'; ctx.lineWidth = 1.4;
-      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); ctx.lineTo(p.x + Math.cos(a) * r * 1.7, p.y + Math.sin(a) * r * 1.7); ctx.stroke(); }
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r * sw, p.y + Math.sin(a) * r * sw); ctx.lineTo(p.x + Math.cos(a) * r * 1.7 * sw, p.y + Math.sin(a) * r * 1.7 * sw); ctx.stroke(); }
+      // the weak-point marker: a dashed ring turning round it, and four arrows pointing in
+      const rr = r * 1.85 * (1 + 0.08 * Math.sin(t * 0.15 + i));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(232,255,140,' + (0.55 + 0.35 * pulse) + ')'; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 0.8;
+      ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(232,255,140,' + (0.6 + 0.4 * pulse) + ')';
+      for (let j = 0; j < 4; j++) {
+        const a = s.ring + j * Math.PI / 2, ax = p.x + Math.cos(a) * (rr + 7), ay = p.y + Math.sin(a) * (rr + 7);
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(a + Math.PI);
+        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -5); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      // a ring thrown off when a flame lands on it
+      if (hk > 0) {
+        ctx.strokeStyle = 'rgba(255,255,200,' + hk + ')'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * (1.2 + (1 - hk) * 2.4), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
     } else if (heal < 1) {
       const k = s.heal;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -101,7 +112,7 @@ function drawBlightDryad(B, t) {
 function bdDrawLash(B, t) {
   const A = B.atk;
   if (!A || A.kind !== 'lash') return;
-  const u = bdU(), sh = bdToScreen(-13, -70);
+  const u = bdU(), sh = bdToScreen(-8, -71);
   if (A.t < A.w) {
     const flick = A.locked ? 1 : 0.45 + 0.3 * Math.sin(t * 0.6);
     ctx.save();
@@ -199,6 +210,7 @@ function drawDryadBossScene() {
   drawBlightDryad(B, B.t);
   bdDrawLash(B, F.t);
   F.creatures.forEach(c => forDrawCreature(c, F));
+  if (F.owl) forDrawOwl(F);
   forDrawFloor(F, key);
   bdDrawRoots(B, F.t, false);
   if (B.gold) drawDryad(B.gold.x, gY + 2, gY * 0.62, 'aspen', { t: F.t, walk: B.gold.walk, ph: 1 });
@@ -213,6 +225,7 @@ function drawDryadBossScene() {
   if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
   if (state === 'PLAYING' || state === 'GAMEOVER' || state === 'PAUSED') {
     bdDrawHpBar(B);
+    if (B.hint > 0 && B.title <= 0) forDrawHint(BD_LINES.weak, B.hint, forFloorY() - 46);
     if (B.title > 0) forDrawTitle(BD_TITLE, Math.min(1, B.title / 40, (200 - B.title) / 30));
     renderMountedKhaleesiHUD();
   }

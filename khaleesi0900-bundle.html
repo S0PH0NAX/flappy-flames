@@ -2863,7 +2863,7 @@ function shootFire() {
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
-      if (state === 'FOREST') { forestTap(); return; }              // the forest's scenes (forest.js)
+      if (state === 'FOREST') { forestTap(clickX, clickY); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
       if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
@@ -2999,7 +2999,8 @@ function shootFire() {
     });
 
 window.addEventListener('keydown', (e) => {
-  if (e.shiftKey && /^Digit[0-7]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (e.shiftKey && /^Digit[0-8]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R = free the owlbear, L = leave him (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);
   }
@@ -28955,9 +28956,12 @@ function drawColStruct(s, x, gY) {
 const FOR_CARRY_LEN = 22;                // seconds of the carry flight before the stump comes in
 const FOR_CARRY_SPEED = 2.2, FOR_SPEED = 2.5, FOR_APPROACH_SPEED = 1.0;
 const FOR_LEN = { 1: 90, 2: 120 };       // seconds of each forest level
-const FOR_OWL_AT = 58;                   // forest 2: the owlbear's branch comes in
-const FOR_GAP = { 0: [440, 160], 1: [300, 120], 2: [270, 100] };   // world px between bough groups (0: the carry flight)
-const FOR_HOLE = { 0: 225, 1: 184, 2: 168 };                       // the open gap between an upper and a lower limb
+const FOR_OWL_AT = 45;                   // forest 1 (half way): the owlbear's branch comes in
+const FOR_HULK_AT = 52;                  // forest 2: the clearing and the thorn hulk
+const FOR_HULK = { hp: 120, r: 84, pts: 1500, owlDmg: 0.22 };   // the thorn hulk: life, body radius (px), points, owlbear damage per frame
+const FOR_HULK_TITLE = ['THE THORN HULK', 'A horror of the rotting heart'];
+const FOR_GAP = { 0: [460, 160], 1: [340, 130], 2: [310, 110] };   // world px between bough groups (0: the carry flight)
+const FOR_HOLE = { 0: 255, 1: 232, 2: 212 };                       // the open gap between an upper and a lower limb
 const FOR_ROT_BURN = 0.18;               // a limb this rotted (fraction of its length) catches fire
 const FOR_LIMB_BURN = 80;                // frames for a burning limb to burn away
 const FOR_LEAP_RANGE = 170;
@@ -29002,11 +29006,19 @@ const FOR_LINES = {
   biteHint: 'BITE THROUGH THE VINES',
   owl2: 'An owlbear! He hates the blight as much as we do. Hunt with him, Cyndraxx!',
   owlMissed: 'We passed the branch! Come round again.',
+  owlAsk: 'An owlbear, bound in blighted vines! He could fight beside us, or turn on us. Shall we free him?',
+  owlLeave: 'Then we leave him to the forest. Fly on, Cyndraxx.',
+  hulkSee: 'The trees are dead here. Something huge cleared this place...',
+  hulk1: 'A thorn hulk! Keep your fire on it, Cyndraxx, and watch for its leap!',
+  hulkLeap: 'It is crouching! It is going to leap!',
+  owlHulk: 'Our owlbear is tearing into it!',
+  hulkDead: 'It is down! Onward, into the rotting heart!',
   clear1: 'The elder wood breathes again. But the blight came from deeper in. Onward!'
 };
 
 let forest = null;
-let forCheckpoint = null;     // forest 2 after the owlbear: RESTART resumes there with him
+let forCheckpoint = null;     // { lvl, time, hulk }: forest 1 after the owlbear, forest 2 at the thorn hulk; RESTART resumes there
+let forOwlAlly = false;       // they freed the owlbear in forest 1: he hunts with them in forest 2, the hulk and the dryad
 let saveCodeForest = null;    // set by loadSaveCode() (ui.js): 'carry', 1, 2 or 'boss'
 
 function forestView() { return !!forest && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'FOREST'); }
@@ -29061,7 +29073,8 @@ function forNew(phase, lvl) {
   return { phase: phase, lvl: lvl, t: 0, time: 0, scroll: 0, title: 230, fadeIn: 45, said: {}, shake: 0, cpFlash: 0,
     limbs: [], nextLimb: width + 160, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
     fizzles: 0, distAcc: 0, carrying: phase === 'carry', stump: null, nextStumpAt: FOR_CARRY_LEN, sword: null,
-    owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0 };
+    owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owlLeft: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0,
+    hulk: null, hulkWait: false, hulkDone: false };
 }
 function forPlaceDragon() {
   dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
@@ -29070,6 +29083,7 @@ function forPlaceDragon() {
 }
 function startForestCarry() {
   forCheckpoint = null;
+  forOwlAlly = false;
   forClearWorld();
   lives = maxLives;
   forest = forNew('carry', 0);
@@ -29085,10 +29099,14 @@ function startForestLevel(lvl, resume) {
   lives = maxLives;                  // every heart refilled for each forest level
   forest = forNew('play', lvl);
   const F = forest;
+  if (lvl === 2 && forOwlAlly) F.owl = forNewOwl(width * 0.45, forFloorY());
   if (resume && forCheckpoint && forCheckpoint.lvl === lvl) {
     F.time = forCheckpoint.time;
-    F.owlFreed = true;
-    F.owl = forNewOwl(width * 0.6, forFloorY());
+    if (forCheckpoint.hulk) F.hulkWait = true;   // straight back into the clearing
+    if (lvl === 1) {   // past the owlbear: freed and with them, or left behind
+      F.owlFreed = forOwlAlly; F.owlLeft = !forOwlAlly;
+      if (forOwlAlly) F.owl = forNewOwl(width * 0.45, forFloorY());
+    }
     F.title = 0;
     F.cpFlash = 150;
     F.said.start = true; F.said.thorn = true; F.said.brute = true; F.said.bloom = true;
@@ -29101,6 +29119,7 @@ function startForestLevel(lvl, resume) {
 }
 // a save code: carry, a forest level or the boss
 function startForestFromCode(which) {
+  forOwlAlly = which === 2 || which === 'boss';   // a code past forest 1 brings the owlbear with them
   if (which === 'carry') startForestCarry();
   else if (which === 'boss') startDryadBoss(true, false);
   else startForestLevel(which, false);
@@ -29117,7 +29136,8 @@ function forRestart(info) {
 function forSpeed() {
   const F = forest;
   let v = F.phase === 'carry' ? FOR_CARRY_SPEED : FOR_SPEED;
-  const site = F.phase === 'carry' ? F.stump : (F.owlFreed ? null : F.owlSite);
+  if (F.hulk) return 0.6;   // the clearing: the forest creeps by while they fight
+  const site = F.phase === 'carry' ? F.stump : (F.owlFreed || F.owlLeft ? null : F.owlSite);
   if (site) {
     const x = site.wx - F.scroll;
     const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
@@ -29185,7 +29205,7 @@ function updateForest() {
   backgroundParallaxX += 0.4 * speed / FOR_SPEED;
   groundFlames = [];
   if (F.clear > 0) { forUpdateClear(speed); return; }
-  F.time += 1 / 60;
+  if (!F.hulkWait) F.time += 1 / 60;   // the clock waits while the thorn hulk lives
   levelTimerSeconds = F.time;
   if (F.t % 20 === 0) updateLevelBadgeUI();
 
@@ -29204,6 +29224,8 @@ function updateForest() {
   if (F.owl) forUpdateOwl(speed);
   if (F.phase === 'carry') { forUpdateStump(); return; }
   forUpdateOwlSite();
+  if (state !== 'PLAYING') return;
+  forUpdateHulk();
   if (state !== 'PLAYING') return;
   if (!F.said.start && F.time > 2) { F.said.start = true; showKhaleesiBanner(F.lvl === 1 ? FOR_LINES.start1 : FOR_LINES.start2, 300); }
   F.distAcc += speed;
@@ -29241,28 +29263,47 @@ function forMakeBoughs(wx) {
 function forMakeLimb(wx, kind, tipY, seed, rotP) {
   const gY = forFloorY(), h = k => hash2(seed, k);
   const tree = ['oak', 'maple', 'redwood'][Math.floor(h(1) * 3)];
-  let root, tip, ctrl;
-  if (kind === 'hang') {
-    root = { x: wx + 80 + h(2) * 60, y: -50 };
-    tip = { x: wx - 30 - h(3) * 40, y: tipY };
-    ctrl = { x: root.x - 10 + h(4) * 30, y: tipY * 0.35 + 10 };
-  } else {
-    root = { x: wx + 90 + h(2) * 60, y: gY + 50 };
-    tip = { x: wx - 30 - h(3) * 40, y: tipY };
-    ctrl = { x: root.x - 20 + h(4) * 30, y: tipY + (gY - tipY) * 0.6 };
+  // shaped like a bonsai or an old apple tree: straight sections that turn sharply, alternating a steep drop
+  // (or climb) leaning toward the tip with a shallower run, every turn between 20 and 60 degrees; it ends in a
+  // shallow run out to the tip at the gap's edge, the nearest point of the limb to the gap
+  const tip = { x: wx - 30 - h(3) * 40, y: tipY };
+  const dir = kind === 'hang' ? 1 : -1;   // +1: growing down toward the gap
+  const rootY = kind === 'hang' ? -50 : gY + 50, D = Math.abs(tip.y - rootY);
+  const V = 2 + (h(4) < 0.55 ? 1 : 0), R = Math.PI / 180;
+  const steepA = [], runB = [], runL = [];
+  for (let i = 0; i < V; i++) {
+    const a = (8 + h(50 + i) * 24) * R;                         // a drop's lean off the vertical
+    let b = (12 + h(56 + i) * 30) * R;                          // a run's tilt off the level
+    const turn = Math.PI / 2 - a - b;                           // keep each turn between 20 and 60 degrees
+    if (turn > 60 * R) b += turn - 60 * R; else if (turn < 20 * R) b -= 20 * R - turn;
+    steepA.push(a); runB.push(b); runL.push(35 + h(62 + i) * 45);
   }
-  // a crooked path: points along the curve, each knocked sideways a little so the limb bends at elbows
-  const N = 11, pts = [];
-  for (let i = 0; i <= N; i++) {
-    const u = i / N, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-    let x = a * root.x + b * ctrl.x + c * tip.x, y = a * root.y + b * ctrl.y + c * tip.y;
-    if (i > 0 && i < N) {
-      const dx = 2 * (1 - u) * (ctrl.x - root.x) + 2 * u * (tip.x - ctrl.x), dy = 2 * (1 - u) * (ctrl.y - root.y) + 2 * u * (tip.y - ctrl.y);
-      const d = Math.hypot(dx, dy) || 1, off = (h(50 + i) - 0.5) * 22 * Math.sin(u * Math.PI) * (i % 2 ? 1 : 0.6);
-      x += -dy / d * off; y += dx / d * off;
-    }
-    pts.push({ x: x, y: y });
+  let runDy = runL.reduce((sum, L, i) => sum + L * Math.tan(runB[i]), 0);
+  if (runDy > D * 0.55) { const k = D * 0.55 / runDy; for (let i = 0; i < V; i++) runL[i] *= k; runDy = D * 0.55; }
+  const wts = []; let wsum = 0;
+  for (let i = 0; i < V; i++) { const w = 0.6 + h(68 + i); wts.push(w); wsum += w; }
+  // walk from the root, toward the left and the gap, then shift it all so it ends at the tip
+  const corners = [{ x: 0, y: 0 }];
+  let x = 0, y = 0;
+  for (let i = 0; i < V; i++) {
+    const dy = (D - runDy) * wts[i] / wsum;
+    x -= dy * Math.tan(steepA[i]); y += dy; corners.push({ x: x, y: y });
+    x -= runL[i]; y += runL[i] * Math.tan(runB[i]); corners.push({ x: x, y: y });
   }
+  const end = corners[corners.length - 1];
+  corners.forEach(c => { c.x += tip.x - end.x; c.y = rootY + dir * c.y; });
+  corners[corners.length - 1].y = tip.y;
+  // bevel each elbow so the bark turns the corner cleanly; note where the elbows are for the leaf pads
+  const pts = [corners[0]], elbows = [];
+  for (let i = 1; i < corners.length - 1; i++) {
+    const a = corners[i - 1], c = corners[i], b = corners[i + 1];
+    const la = Math.hypot(a.x - c.x, a.y - c.y) || 1, lb = Math.hypot(b.x - c.x, b.y - c.y) || 1;
+    const ka = Math.min(0.35, 14 / la), kb = Math.min(0.35, 14 / lb);
+    pts.push({ x: c.x + (a.x - c.x) * ka, y: c.y + (a.y - c.y) * ka });
+    pts.push({ x: c.x + (b.x - c.x) * kb, y: c.y + (b.y - c.y) * kb });
+    elbows.push(pts.length - 1);
+  }
+  pts.push(corners[corners.length - 1]);
   const bump = pts.map((p, i) => 0.88 + h(70 + i) * 0.28);
   const knots = [], nk = 1 + Math.floor(h(80) * 3);
   for (let i = 0; i < nk; i++) knots.push({ u: 0.12 + h(81 + i) * 0.6, o: (h(85 + i) - 0.5) * 0.9, r: 0.22 + h(89 + i) * 0.14 });
@@ -29271,13 +29312,14 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
   const cum = [0];
   let len = 0;
   for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
+  const elbowU = elbows.map(k => cum[k] / len);
   const twigs = [], nt = 2 + Math.floor(h(7) * 3);
   for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8,
     fork: 0.4 + h(60 + i) * 0.3, flen: 0.4 + h(64 + i) * 0.3, fside: h(68 + i) < 0.5 ? -1 : 1 });
   let minX = Infinity, maxX = -Infinity;
-  pts.forEach(p => { minX = Math.min(minX, p.x - 50); maxX = Math.max(maxX, p.x + 50); });
+  pts.forEach(p => { minX = Math.min(minX, p.x - 100); maxX = Math.max(maxX, p.x + 100); });
   const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
-  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, bump: bump, knots: knots, stubs: stubs,
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, elbowU: elbowU, bump: bump, knots: knots, stubs: stubs,
     rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
 }
 // a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
@@ -29303,6 +29345,7 @@ function forLimbHits(L, x, y, rr) {
 }
 function forSpawn() {
   const F = forest;
+  if (F.hulkWait) { F.nextLimb = Math.max(F.nextLimb, F.scroll + width + 260); return; }   // the clearing: no limbs
   while (F.nextLimb < F.scroll + width + 200) {
     const wx = F.nextLimb;
     const keepOut = (F.stump && wx > F.stump.wx - 560 && wx < F.stump.wx + 900) || (F.owlSite && wx > F.owlSite.wx - 420 && wx < F.owlSite.wx + 330);
@@ -29512,6 +29555,10 @@ function forFlames() {
   const F = forest, s = F.scroll;
   flames.forEach(f => {
     if (f.life <= 0) return;
+    if (F.hulk && !F.hulk.dead) {
+      const c = forHulkCenter(F.hulk);
+      if (Math.hypot(f.x - c.x, f.y - c.y) < FOR_HULK.r * 0.98) { f.life = 0; forDamageHulk(1); return; }
+    }
     for (const c of F.creatures) {
       if (c.dead || Math.hypot(f.x - c.x, f.y - c.y) > c.r + 7) continue;
       f.life = 0;
@@ -29560,11 +29607,25 @@ function forUpdateHearts() {
   F.hearts = F.hearts.filter(h => !h.taken && h.wx - F.scroll > -40);
 }
 // leaves (and in the rotting wood, black flakes of blight) drifting down through the light
+// they float everywhere: drifting slowly down and across, fluttering and flipping over, nearer ones bigger and faster
+const FOR_LEAF_MAX = 120;
+function forNewLeaf(x, y) {
+  const z = 0.45 + Math.random() * 0.9;
+  return { x: x, y: y, z: z, vx: (-0.2 - Math.random() * 0.5) * z, vy: (0.25 + Math.random() * 0.35) * z, ph: Math.random() * 6, rot: Math.random() * 6,
+    spin: (Math.random() - 0.5) * 0.06, flip: Math.random() * 6, k: Math.random() };
+}
 function forUpdateLeaves(speed) {
-  const F = forest;
-  if (F.t % 9 === 0 && F.leaves.length < 40) F.leaves.push({ x: Math.random() * (width + 100), y: -10, vx: -0.3 - Math.random() * 0.6, vy: 0.5 + Math.random() * 0.6, ph: Math.random() * 6, rot: Math.random() * 6, k: Math.random() });
-  F.leaves.forEach(l => { l.ph += 0.05; l.x += l.vx + Math.sin(l.ph) * 0.6 - speed * 0.35; l.y += l.vy; l.rot += 0.04; });
-  F.leaves = F.leaves.filter(l => l.y < forFloorY() + 10 && l.x > -20);
+  const F = forest, gY = forFloorY();
+  if (!F.leaves.length) for (let i = 0; i < FOR_LEAF_MAX * 0.8; i++) F.leaves.push(forNewLeaf(Math.random() * width, Math.random() * gY));
+  if (F.leaves.length < FOR_LEAF_MAX && F.t % 2 === 0) {
+    // new ones come in from the top, and from the right as the forest scrolls past
+    F.leaves.push(Math.random() < 0.5 + Math.min(0.4, speed * 0.1) ? forNewLeaf(width + 10, Math.random() * gY) : forNewLeaf(Math.random() * (width + 60), -10));
+  }
+  F.leaves.forEach(l => {
+    l.ph += 0.035; l.flip += 0.05 + l.z * 0.02; l.rot += l.spin + Math.sin(l.ph) * 0.01;
+    l.x += l.vx + Math.sin(l.ph) * 0.7 * l.z - speed * 0.35 * l.z; l.y += l.vy + Math.cos(l.ph * 1.3) * 0.25;
+  });
+  F.leaves = F.leaves.filter(l => l.y < gY + 10 && l.x > -20 && l.x < width + 40);
 }
 
 // ---- the level ends ----
@@ -29710,13 +29771,19 @@ function updateForestScene() {
   else if (updateDryadScene(S, s) === 'done') return;
   if (s.frames && S.t >= s.frames && forest === F && F.scene === S) forNext();
 }
-function forestTap() {
+function forestTap(x, y) {
   const S = forest && forest.scene, s = forStep();
   if (!S || !s) return;
   if (s.act === 'sing') { forSing(); return; }
   if (s.act === 'bite') { forBite(); return; }
   if (s.say) {
     if (S.typed < s.text.length) { S.typed = s.text.length; return; }
+    if (s.choice) {
+      if (x === undefined || !S.buttons) return;
+      const hit = S.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      if (hit) forChoose(hit.id);
+      return;
+    }
     forNext();
     return;
   }
@@ -29807,7 +29874,8 @@ function forOwlGeom() {
 }
 function forUpdateOwlSite() {
   const F = forest;
-  if (F.lvl !== 2 || F.owlFreed) return;
+  if (F.lvl !== 1) return;
+  if (F.owlFreed || F.owlLeft) { if (F.owlSite && forOwlGeom().tx < -320) F.owlSite = null; return; }
   if (!F.owlSite && F.time >= F.nextOwlAt) {
     const wx = F.scroll + width + 400;
     F.owlSite = { wx: wx, said: false };
@@ -29839,12 +29907,40 @@ function startOwlScene() {
   const vines = [[-34, -50, 0.30], [-6, -66, 0.42], [20, -44, 0.55], [-20, -18, 0.75], [14, -10, 0.88]].map(v => ({ ox: v[0], oy: v[1], ty: v[2], cut: false, slack: 0 }));
   F.scene = forNewScene('owl', [
     { act: 'land', frames: 80 },
+    { say: 'SARAI', text: FOR_LINES.owlAsk, choice: [
+      { id: 'free', label: 'FREE HIM', col: '#27ae60', edge: '#1b7a43' },
+      { id: 'leave', label: 'LEAVE HIM', col: '#5a5566', edge: '#2e2b36' }
+    ] }
+  ], { vines: vines, bitten: 0, biteT: 0, allCut: 0, rise: 0, roar: 0 });
+}
+function forOwlFreeSteps() {
+  return [
     { say: 'SARAI', text: FOR_LINES.owl1 },
     { act: 'bite' },
     { act: 'free', frames: 180, noSkip: true },
     { say: 'SARAI', text: FOR_LINES.owl2 },
     { act: 'resume', frames: 50, noSkip: true }
-  ], { vines: vines, bitten: 0, biteT: 0, allCut: 0, rise: 0, roar: 0 });
+  ];
+}
+function forOwlLeaveSteps() {
+  return [
+    { say: 'SARAI', text: FOR_LINES.owlLeave },
+    { act: 'leave', frames: 50, noSkip: true }
+  ];
+}
+// the owlbear's choice: FREE HIM (R key) or LEAVE HIM (L key)
+function forChoose(id) {
+  const S = forest.scene;
+  sound.score();
+  S.steps = S.steps.slice(0, S.i + 1).concat(id === 'free' ? forOwlFreeSteps() : forOwlLeaveSteps());
+  forNext();
+}
+function forestKey(code) {
+  const S = forest && forest.scene, s = forStep();
+  if (!S || !s || !s.choice || S.typed < s.text.length) return false;
+  if (code !== 'KeyR' && code !== 'KeyL') return false;
+  forChoose(code === 'KeyR' ? 'free' : 'leave');
+  return true;
 }
 function forOwlVineMid(g, v) {   // the middle of a vine (screen), where he bites it
   const ax = g.owlX + v.ox, ay = g.gY + v.oy;
@@ -29859,7 +29955,7 @@ function updateOwlScene(S, s) {
   dragon.velocity = 0;
   if (S.biteT > 0) S.biteT--;
   S.vines.forEach(v => { if (v.cut) v.slack = Math.min(1, v.slack + 0.04); });
-  if (s.act === 'land' || s.say && s.text === FOR_LINES.owl1) {
+  if (s.act === 'land' || s.say && (s.text === FOR_LINES.owl1 || s.text === FOR_LINES.owlAsk)) {
     dragon.x += (g.perchX - dragon.x) * 0.1; dragon.y += (g.perchY - dragon.y) * 0.1;
     if (S.clock % 40 === 0) dragon.wingState = 0.5;
   } else if (s.act === 'bite') {
@@ -29889,14 +29985,16 @@ function updateOwlScene(S, s) {
   } else {
     dragon.x += (dragon.baseX + 30 - dragon.x) * 0.05; dragon.y += (height * 0.36 - dragon.y) * 0.05;
     if (S.clock % 16 === 0) { dragon.wingState = 1; sound.flap(); }
-    if (s.act === 'resume' && S.t >= s.frames) {
-      F.owlFreed = true;
-      F.owl = forNewOwl(g.owlX, gY);
-      F.owl.state = 'run';
+    if ((s.act === 'resume' || s.act === 'leave') && S.t >= s.frames) {
+      if (s.act === 'resume') {
+        F.owlFreed = true; forOwlAlly = true;
+        F.owl = forNewOwl(g.owlX, gY);
+        F.owl.state = 'run';
+      } else { F.owlLeft = true; forOwlAlly = false; }
       F.scene = null;
       state = 'PLAYING';
       invulnerableTimer = 60;
-      forCheckpoint = { lvl: 2, time: F.time };
+      forCheckpoint = { lvl: F.lvl, time: F.time };
       F.cpFlash = 150;
       sound.magicShimmer(0.6, 0.2);
       return 'done';
@@ -29911,15 +30009,57 @@ function forBite() {
   sound.whoosh();
   dragon.wingState = 1;
 }
-function forNewOwl(x, y) { return { x: x, y: y, vx: 0, vy: 0, state: 'run', face: 1, t: 0, target: null, limb: null, lu: 0, ride: 0, cool: 30, roar: 0, run: 0 }; }
+function forNewOwl(x, y) { return { x: x, y: y, vx: 0, vy: 0, state: 'run', face: 1, t: 0, target: null, limb: null, lu: 0, ride: 0, cool: 30, roar: 0, run: 0, big: null, cling: 0, bigCool: 150 }; }
+// the big foes he goes for: the thorn hulk, or one of the blighted dryad's sores
+function forOwlBig() {
+  const F = forest, H = F.hulk;
+  if (H && !H.dead && (H.state === 'idle' || H.state === 'volley' || H.state === 'spawn' || H.state === 'spores' || H.state === 'return')) return { kind: 'hulk' };
+  if (F.phase === 'boss' && F.boss && F.boss.hp > 0 && state === 'PLAYING') {
+    const live = [];
+    F.boss.sores.forEach((sr, i) => { if (sr.hp > 0) live.push(i); });
+    if (live.length) return { kind: 'boss', i: live[Math.floor(Math.random() * live.length)] };
+  }
+  return null;
+}
+function forOwlBigPos(big) {
+  const F = forest;
+  if (big.kind === 'hulk') { const H = F.hulk; if (!H || H.dead) return null; const c = forHulkCenter(H); return { x: c.x - FOR_HULK.r * 0.45, y: c.y }; }
+  const B = F.boss;
+  if (!B || B.hp <= 0 || B.sores[big.i].hp <= 0) return null;
+  const d = BD_SORES[big.i];
+  return bdToScreen(d.x, d.y);
+}
+// clinging on: he claws at it until he is thrown off
+function forOwlMaul(O) {
+  const F = forest, big = O.big;
+  if (big.kind === 'hulk') { forDamageHulk(FOR_HULK.owlDmg, true); forSayOnce('owlHulk', FOR_LINES.owlHulk, 200); return; }
+  const B = F.boss, sr = B.sores[big.i];
+  sr.hp -= BD_OWL_DMG; sr.hitT = Math.max(sr.hitT || 0, 6); B.heat = Math.min(1, B.heat + 0.01);
+  B.hp = bdSoreHpSum(B);
+  if (O.cling % 6 === 0) particles.push({ x: O.x + 14, y: O.y - 40, vx: (Math.random() - 0.5) * 4, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
+  bdSayOnce('owl', BD_LINES.owl);
+  if (sr.hp <= 0) bdSoreBurned(big.i);
+  if (B.hp <= 0.001) bdBeginEnd();
+}
 // the owlbear hunts on his own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
 function forUpdateOwl(speed) {
   const O = forest.owl, F = forest, gY = forFloorY(), g = 0.32;
   O.t++;
   if (O.cool > 0) O.cool--;
   if (O.roar > 0) O.roar--;
+  if (O.bigCool > 0) O.bigCool--;
   if (O.state === 'run') {
     O.y = gY;
+    if (O.bigCool <= 0 && O.cool <= 0 && O.t % 6 === 0) {
+      const big = forOwlBig(), p = big && forOwlBigPos(big);
+      if (p) {
+        const T = Math.max(34, Math.min(60, Math.hypot(p.x - O.x, p.y - O.y) / 9));
+        O.vx = (p.x - O.x) / T; O.vy = (p.y + 30 - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.target = null; O.big = big; O.face = O.vx >= 0 ? 1 : -1;
+        sound.owlbearRoar(0.4);
+        return;
+      }
+    }
     if (O.cool <= 0 && O.t % 6 === 0) {
       let best = null, bd = 1e9;
       F.creatures.forEach(c => {
@@ -29936,11 +30076,25 @@ function forUpdateOwl(speed) {
         return;
       }
     }
-    const home = width * (0.48 + 0.22 * Math.sin(O.t * 0.008));
+    const home = F.phase === 'boss' ? width * (0.3 + 0.08 * Math.sin(O.t * 0.01)) : F.hulk ? width * (0.38 + 0.1 * Math.sin(O.t * 0.01)) : width * (0.48 + 0.22 * Math.sin(O.t * 0.008));
     O.vx = Math.max(-3, Math.min(3, (home - O.x) * 0.04));
     O.x += O.vx;
     O.run += 0.18 + Math.abs(O.vx) * 0.05;
     O.face = O.vx < -0.4 ? -1 : 1;
+  } else if (O.state === 'leap' && O.big) {
+    O.x += O.vx; O.y += O.vy; O.vy += g;
+    const p = forOwlBigPos(O.big);
+    if (p && Math.hypot(p.x - O.x, p.y - (O.y - 30)) < (O.big.kind === 'hulk' ? FOR_HULK.r * 0.8 : 50)) {
+      O.state = 'cling'; O.cling = 60; O.roar = 30; sound.owlbearRoar(0.6);
+    } else if (O.vy > 0 && O.y >= gY) { O.y = gY; O.state = 'run'; O.big = null; O.cool = 30; O.bigCool = 90; }
+  } else if (O.state === 'cling') {
+    const p = O.big && forOwlBigPos(O.big);
+    if (!p || --O.cling <= 0) { O.state = 'fall'; O.vx = -4; O.vy = -5; O.big = null; O.bigCool = 240; O.cool = 30; O.face = 1; }
+    else {
+      O.x = p.x - 18; O.y = p.y + 34; O.face = 1;
+      if (O.cling % 14 === 0) O.roar = 10;
+      forOwlMaul(O);
+    }
   } else if (O.state === 'leap') {
     O.x += O.vx; O.y += O.vy; O.vy += g;
     const T = O.target;
@@ -29963,6 +30117,119 @@ function forUpdateOwl(speed) {
   O.x = Math.max(-20, Math.min(width + 30, O.x));
 }
 
+// ---- the thorn hulk (forest 2): a clearing, and a blight creature far bigger than the rest ----
+// It stands on the forest floor on the right. Attacks, in a cycle: volley (a fan of thorns, twice when hurt), leap
+// (it crouches, glowing red, then leaps at him in an arc and lumbers back), spawn (thornlings shaken off its back)
+// and spores. Touching it costs a heart. The level clock waits (forest.hulkWait) and no limbs grow until it dies.
+function forHulkCenter(H) { return { x: H.x, y: H.fy - FOR_HULK.r * 0.82 + (H.air || 0) }; }
+function forNewHulk(hp) {
+  return { x: width + FOR_HULK.r * 2, fy: forFloorY(), hp: hp === undefined ? FOR_HULK.hp : hp, state: 'enter', t: 0, st: 0, cool: 90, cycle: 0,
+    vx: 0, vy: 0, hitT: 0, crouch: 0, tilt: 0, home: width * 0.74, dead: false, title: 200, seed: 77 };
+}
+function forUpdateHulk() {
+  const F = forest;
+  if (F.lvl !== 2 || F.phase !== 'play' || F.hulkDone) return;
+  if (!F.hulkWait && F.time >= FOR_HULK_AT) { F.hulkWait = true; showKhaleesiBanner(FOR_LINES.hulkSee, 240); }
+  if (!F.hulkWait) return;
+  if (!F.hulk) {
+    // the last limbs scroll away, then it comes out of the dark
+    if (F.limbs.some(L => !L.gone && L.maxX - F.scroll > 0)) return;
+    F.hulk = forNewHulk();
+    forCheckpoint = { lvl: 2, time: F.time, hulk: true };
+    F.cpFlash = 150;
+    sound.spawnWail(0.6); F.shake = 6;
+    return;
+  }
+  const H = F.hulk, R = FOR_HULK.r, gY = forFloorY(), pace = 0.6 + 0.4 * H.hp / FOR_HULK.hp;
+  H.t++; H.st++;
+  if (H.hitT > 0) H.hitT--;
+  if (H.title > 0) H.title--;
+  H.fy = gY;
+  const g = 0.35;
+  if (H.state === 'enter') {
+    H.x = Math.max(H.home, H.x - 2.2);
+    if (H.x <= H.home) { H.state = 'idle'; H.st = 0; H.cool = 70; showKhaleesiBanner(FOR_LINES.hulk1, 260); sound.owlbearRoar(0.8); F.shake = 10; }
+  } else if (H.state === 'idle') {
+    H.x += (H.home + Math.sin(H.t * 0.025) * 34 - H.x) * 0.05;
+    if (--H.cool <= 0) {
+      const cyc = H.hp > FOR_HULK.hp / 2 ? ['volley', 'leap', 'spawn', 'volley', 'leap'] : ['leap', 'volley', 'spores', 'leap', 'spawn', 'volley'];
+      H.state = cyc[H.cycle++ % cyc.length]; H.st = 0;
+      if (H.state === 'leap') forSayOnce('hulkLeap', FOR_LINES.hulkLeap, 180);
+    }
+  } else if (H.state === 'volley') {
+    const w = Math.round(40 * pace);
+    if (H.st === w || (H.hp < FOR_HULK.hp / 2 && H.st === w + 26)) {
+      const c = forHulkCenter(H), ang = Math.atan2(dragon.y - c.y, dragon.x - c.x);
+      for (let k = 0; k < 7; k++) { const a = ang + (k - 3) * 0.15; F.thorns.push({ x: c.x - R * 0.6, y: c.y - R * 0.2, vx: Math.cos(a) * 4.3, vy: Math.sin(a) * 4.3, life: 240 }); }
+      sound.thornShot();
+    }
+    if (H.st > w + 60) forHulkIdle(H, pace);
+  } else if (H.state === 'leap') {
+    const w = Math.round(48 * pace);
+    H.crouch = Math.min(1, H.st / w);
+    if (H.st >= w) {
+      const T = 40, c = forHulkCenter(H);
+      const tx = Math.max(R, dragon.x), ty = dragon.y;
+      H.vx = (tx - c.x) / T; H.vy = (ty - c.y) / T - 0.5 * g * T;
+      H.state = 'air'; H.st = 0; H.crouch = 0; sound.spiderHiss(); sound.whoosh();
+    }
+  } else if (H.state === 'air') {
+    H.x += H.vx; H.vy += g;
+    H.air = (H.air || 0) + H.vy;
+    H.tilt = Math.max(-0.5, Math.min(0.5, H.vy * 0.05));
+    if (H.air >= 0 && H.st > 5) {
+      H.air = 0; H.tilt = 0; H.state = 'return'; H.st = 0;
+      F.shake = 12; sound.collapseBoom();
+      for (let i = 0; i < 16; i++) particles.push({ x: H.x + (Math.random() - 0.5) * R * 2, y: gY - 4, vx: (Math.random() - 0.5) * 6, vy: -1 - Math.random() * 4, size: 3 + Math.random() * 4, life: 34, color: i % 2 ? '#3a2a1e' : '#2a1a30', gravity: 0.2 });
+    }
+  } else if (H.state === 'return') {
+    H.x = Math.min(H.home, H.x + 3);
+    if (H.x >= H.home) forHulkIdle(H, pace);
+  } else if (H.state === 'spawn') {
+    if (H.st === 20 || H.st === 44 || (H.hp < FOR_HULK.hp / 2 && H.st === 68)) {
+      const c = forHulkCenter(H);
+      forAddDropper(c.x, c.y - R * 0.7, -2.5 - Math.random() * 2.5, -4 - Math.random() * 2);
+      sound.spawnWail(0.25);
+    }
+    if (H.st > 90) forHulkIdle(H, pace);
+  } else if (H.state === 'spores') {
+    if (H.st === 30) {
+      const c = forHulkCenter(H);
+      for (let k = 0; k < 6; k++) { const a = Math.PI + (k - 2.5) * 0.32; F.spores.push({ x: c.x, y: c.y - R * 0.5, vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, life: 300, r: 7, t: Math.random() * 6 }); }
+      sound.spawnWail(0.3);
+    }
+    if (H.st > 70) forHulkIdle(H, pace);
+  }
+  // touching it costs a heart
+  const c = forHulkCenter(H);
+  if (Math.hypot(dragon.x - c.x, dragon.y - c.y) < R * 0.85 + dragon.size / 2 - 12) {
+    if (forHitDragon(c.x)) dragon.vx -= 4;
+  }
+}
+function forHulkIdle(H, pace) { H.state = 'idle'; H.st = 0; H.cool = Math.round((60 + Math.random() * 40) * pace); }
+function forDamageHulk(n, byOwl) {
+  const F = forest, H = F.hulk;
+  if (!H || H.dead || H.state === 'enter') return;
+  H.hp -= n; H.hitT = Math.max(H.hitT, byOwl ? 4 : 8);
+  const c = forHulkCenter(H);
+  if (!byOwl && Math.random() < 0.35) particles.push({ x: c.x + (Math.random() - 0.5) * 40, y: c.y + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 16, color: Math.random() < 0.5 ? '#d8ff6a' : '#ff9f43' });
+  if (H.hp <= 0) forHulkDies();
+}
+function forHulkDies() {
+  const F = forest, H = F.hulk, c = forHulkCenter(H);
+  H.dead = true;
+  F.hulk = null; F.hulkDone = true; F.hulkWait = false;
+  F.nextLimb = F.scroll + width + 280;
+  const r = addScore(FOR_HULK.pts);
+  floatingTexts.push({ x: Math.max(6, Math.min(width - 190, c.x - 80)), y: c.y - 40, text: 'THORN HULK SLAIN +' + r.totalPts, color: '#d8ff6a', alpha: 1.0, vy: -0.8 });
+  sound.collapseBoom(); sound.spawnWail(0.6); sound.spiderSquish();
+  F.shake = 16;
+  for (let i = 0; i < 46; i++) particles.push({ x: c.x + (Math.random() - 0.5) * 80, y: c.y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.8) * 7, size: 3 + Math.random() * 6, life: 40 + Math.random() * 30,
+    color: ['#2a1a20', '#ff9f43', '#3a2440', '#ffd45e', '#d8ff6a'][i % 5], gravity: 0.15 });
+  [-1, 1].forEach(k => F.hearts.push({ wx: c.x + k * 40 + F.scroll, y: c.y, ty: forFloorY() * (0.4 + k * 0.08), bob: 0 }));
+  showKhaleesiBanner(FOR_LINES.hulkDead, 240);
+}
+
 // ---- debug (Shift+digits, input.js) ----
 function forDebugKey(code) {
   if (code === 'Digit0') { startColossus(false); colossus.hp = 0; colBeginEnd(); return; }   // the colossus falls, the sword
@@ -29970,8 +30237,9 @@ function forDebugKey(code) {
   if (code === 'Digit2') { startForestCarry(); forest.time = FOR_CARRY_LEN - 3; return; }       // just before the stump
   if (code === 'Digit3') { startForestLevel(1, false); return; }
   if (code === 'Digit4') { startForestLevel(2, false); return; }
-  if (code === 'Digit5') { startForestLevel(2, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // just before the owlbear
-  if (code === 'Digit6') { startDryadBoss(true, false); return; }                              // the blighted dryad
+  if (code === 'Digit5') { startForestLevel(1, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // forest 1 just before the owlbear
+  if (code === 'Digit8') { forOwlAlly = true; startForestLevel(2, false); forest.time = FOR_HULK_AT - 3; forest.said.start = true; return; }   // forest 2 just before the thorn hulk, with the owlbear
+  if (code === 'Digit6') { forOwlAlly = true; startDryadBoss(true, false); return; }                              // the blighted dryad
   if (code === 'Digit7') { startForestLevel(2, false); forest.time = FOR_LEN[2] - 3; forest.said.start = true; return; }   // the end of forest 2
 }
 </script>
@@ -30214,13 +30482,13 @@ function forLeafClump(x, y, size, cols, seed, dead, needle) {
 }
 // a bank of leaves lying flat, like a pad on a bonsai: a wide, shallow cloud, dark underneath and lit on top
 // (cols: [mid, light, dark]); squash < 1 flattens it, 1 makes a round crown blob
-function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash) {
-  const q = squash || 0.44, n = Math.max(5, Math.round(rx / 5));
+function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash, stretch) {
+  const q = squash || 0.44, st = stretch || 1.5, n = Math.max(5, Math.round(rx / 5 * st / 1.5));
   const c = dead ? ['#5a3a1e', '#7a5230', '#2a1e22'] : cols;
   const blob = (k0, col, dy, sc, shrink) => {
     g.fillStyle = col; g.beginPath();
     for (let k = 0; k < n; k++) {
-      const u = n === 1 ? 0.5 : k / (n - 1), ox = (u - 0.5) * rx * 1.5 * shrink + (forRand(seed, k0 + k) - 0.5) * rx * 0.2;
+      const u = n === 1 ? 0.5 : k / (n - 1), ox = (u - 0.5) * rx * st * shrink + (forRand(seed, k0 + k) - 0.5) * rx * 0.2;
       const arch = Math.sin(u * Math.PI);   // taller in the middle
       const r = rx * (0.24 + forRand(seed, k0 + k + 40) * 0.14) * sc * (0.75 + arch * 0.4);
       const oy = dy - arch * rx * q * 0.45 + (forRand(seed, k0 + k + 80) - 0.5) * rx * q * 0.3;
@@ -30235,7 +30503,7 @@ function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash) {
   if (needle) {
     g.strokeStyle = c[1]; g.lineWidth = 1.2; g.beginPath();
     for (let k = 0; k < n * 3; k++) {
-      const ox = (forRand(seed, 200 + k) - 0.5) * rx * 1.6, oy = -Math.sin((ox / rx / 1.6 + 0.5) * Math.PI) * rx * q * 0.5;
+      const ox = (forRand(seed, 200 + k) - 0.5) * rx * st, oy = -Math.sin((ox / rx / st + 0.5) * Math.PI) * rx * q * 0.5;
       g.moveTo(x + ox, y + oy); g.lineTo(x + ox + (forRand(seed, 300 + k) - 0.5) * 6, y + oy - 3 - forRand(seed, 400 + k) * 4);
     }
     g.stroke();
@@ -30288,7 +30556,7 @@ function forDrawLimb(L, F) {
     ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fxp, fyp); ctx.lineTo(fx, fy); ctx.stroke();
     ctx.lineCap = 'butt';
     if (charK < 0.6) {
-      tw._pads = [[ex, ey - 3, 30 + tw.len * 0.4], [fx, fy - 2, 21 + tw.len * 0.25]];
+      tw._pads = [[ex, ey - 4, 42 + tw.len * 0.5], [fx, fy - 3, 29 + tw.len * 0.3]];
     } else tw._pads = null;
   });
   // broken-off stubs of old branches
@@ -30384,14 +30652,14 @@ function forDrawLimb(L, F) {
   }
   // banks of leaves, lying flat like a bonsai's pads: on the side branches, along the top of the limb, and at the tip
   if (charK < 0.6) {
-    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle)); });
-    [0.3, 0.5, 0.7].forEach((u, j) => {
-      if (forRand(L.seed, 600 + j) < 0.2) return;
+    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle, 0.3, 2.8)); });
+    (L.elbowU || [0.3, 0.5, 0.7]).forEach((u, j) => {
+      if (forRand(L.seed, 600 + j) < 0.15) return;
       const p = forLimbAt(L, u), up = p.ny < 0 ? 1 : -1;   // the pad rests on the upper side
-      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 6, 26 + forRand(L.seed, 610 + j) * 14, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle);
+      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 8, 36 + forRand(L.seed, 610 + j) * 18, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle, 0.3, 2.8);
     });
     const tp = forLimbAt(L, 1);
-    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 4, 40, T.leaves, L.seed + 99, L.rot > 0.05, T.needle);
+    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 5, 56, T.leaves, L.seed + 99, L.rot > 0.05, T.needle, 0.3, 2.8);
   }
   // fire along a burning limb
   if (L.lit) {
@@ -30527,11 +30795,17 @@ function forDrawHearts(F) {
   });
 }
 function forDrawLeaves(F, key) {
-  const P = FOR_PAL[key];
+  const P = FOR_PAL[key], cols = ['#d9a030', '#c8451f', '#7aa83a', '#a8742e', '#5a9a3f', '#e8c040'];
   F.leaves.forEach(l => {
-    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot);
-    ctx.fillStyle = P.blight > 0.5 && l.k < 0.5 ? '#2a1e26' : ['#d9a030', '#c8451f', '#7aa83a', '#a8742e'][Math.floor(l.k * 4)];
-    ctx.beginPath(); ctx.ellipse(0, 0, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+    const sz = 3.2 + l.z * 3.4, fl = Math.cos(l.flip);   // fl: the leaf turning over as it flutters
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.rot); ctx.scale(1, 0.25 + Math.abs(fl) * 0.75);
+    const dead = P.blight > 0.5 && l.k < 0.5;
+    ctx.fillStyle = dead ? '#2a1e26' : cols[Math.floor(l.k * cols.length)];
+    ctx.globalAlpha *= 0.55 + l.z * 0.35;
+    ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.quadraticCurveTo(0, -sz * 0.6, sz, 0); ctx.quadraticCurveTo(0, sz * 0.6, -sz, 0); ctx.fill();
+    if (fl < 0 && !dead) { ctx.fillStyle = 'rgba(255,255,220,0.25)'; ctx.fill(); }   // the paler underside
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(-sz * 1.2, 0); ctx.lineTo(sz * 0.8, 0); ctx.stroke();
     ctx.restore();
   });
 }
@@ -30693,14 +30967,15 @@ function forDrawGrowTree(F, S) {
 // the blighted dryad keeps 1, the width of her hit box) }. Arms are branches with twigs, and leaves grow all over.
 const FOR_DRYAD_SLIM = 0.6;
 // the dryads' crowns, painted once per kind and size: local units, the broken top of the head at y -95
-const FOR_CROWN_BOX = { x: -60, y: -175, w: 120, h: 135 };
+const FOR_CROWN_BOX = { x: -85, y: -185, w: 170, h: 145 };
 const FOR_CROWN_SHAPE = {   // canopy half-width, half-height, centre height, how flat its leaf banks are
-  oak: { rx: 40, ry: 24, cy: -126, q: 0.5 },
+  oak: { rx: 42, ry: 26, cy: -126, q: 0.5 },
   maple: { rx: 33, ry: 29, cy: -130, q: 0.7 },
   birch: { rx: 23, ry: 33, cy: -134, q: 0.75 },
   willow: { rx: 38, ry: 20, cy: -122, q: 0.55 },
   aspen: { rx: 27, ry: 36, cy: -136, q: 0.75 },
-  pine: { rx: 30, ry: 40, cy: -134, q: 0.32 }
+  pine: { rx: 30, ry: 40, cy: -134, q: 0.32 },
+  blight: { rx: 40, ry: 26, cy: -126, q: 0.5 }
 };
 const forCrownCache = {};
 function forCrownSprite(kind, P, px) {
@@ -30711,28 +30986,43 @@ function forCrownSprite(kind, P, px) {
   const g = c.getContext('2d');
   g.scale(res, res); g.translate(-B.x, -B.y);
   const S = FOR_CROWN_SHAPE[kind] || FOR_CROWN_SHAPE.oak, seed = kind.length * 31 + 7;
-  // the supporting branches, fanning up and out from the broken top
-  const ends = [];
-  const nb = kind === 'pine' ? 4 : 7;
-  for (let i = 0; i < nb; i++) {
-    const u = nb === 1 ? 0.5 : i / (nb - 1), a = Math.PI * (1.12 + u * 0.76);
-    const ex = Math.cos(a) * S.rx * (0.8 + forRand(seed, i) * 0.25), ey = S.cy + Math.sin(a) * S.ry * 0.7 + S.ry * 0.25;
-    ends.push({ x: ex, y: ey });
-  }
-  g.lineCap = 'round'; g.strokeStyle = P.dark;
-  ends.forEach((e, i) => {
-    const bx = Math.max(-5, Math.min(5, e.x * 0.15)), by = -95;
-    const mx = bx + (e.x - bx) * 0.45 + (forRand(seed, 10 + i) - 0.5) * 6, my = by + (e.y - by) * 0.55;
-    g.fillStyle = P.bark;
-    g.lineWidth = 4.2; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, my); g.stroke();
-    g.lineWidth = 2.6; g.beginPath(); g.moveTo(mx, my); g.lineTo(e.x, e.y); g.stroke();
-    g.strokeStyle = P.bark; g.lineWidth = 2.4; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, my); g.stroke();
-    g.lineWidth = 1.2; g.beginPath(); g.moveTo(mx, my); g.lineTo(e.x, e.y); g.stroke();
-    // a fork off each
-    const fa = Math.atan2(e.y - my, e.x - mx) + (i % 2 ? 0.7 : -0.7), fl = 9 + forRand(seed, 20 + i) * 6;
-    g.strokeStyle = P.dark; g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(fa) * fl, my + Math.sin(fa) * fl); g.stroke();
-    e.fx = mx + Math.cos(fa) * fl; e.fy = my + Math.sin(fa) * fl;
+  // the supporting branches: spread wide and angular like a stag's antlers, a main beam out each side
+  // bending upward at each joint, with tines rising off it, and a shorter pair up the middle
+  const tips = [], joints = [];
+  const kx = S.rx / 34, ky = S.ry / 30;
+  g.lineCap = 'round'; g.lineJoin = 'miter';
+  const limb = (pts, w0, w1) => {   // an angular branch, tapering joint to joint: dark edge, then bark
+    [[P.dark, 1], [P.bark, 0.5]].forEach(([col, k]) => {
+      g.strokeStyle = col;
+      for (let i = 1; i < pts.length; i++) {
+        g.lineWidth = (w0 + (w1 - w0) * (i - 1) / Math.max(1, pts.length - 2)) * k;
+        g.beginPath(); g.moveTo(pts[i - 1].x, pts[i - 1].y); g.lineTo(pts[i].x, pts[i].y); g.stroke();
+      }
+    });
+  };
+  [-1, 1].forEach(sd => {
+    const j = k => (forRand(seed + (sd > 0 ? 50 : 0), k) - 0.5);
+    // the main beam: out and a little up, then turning up more at every joint
+    const beam = [{ x: sd * 3, y: -95 }];
+    const segs = [[17, -8], [15, -11], [11, -15], [5, -15]];
+    segs.forEach(([dx, dy], k) => { const p = beam[beam.length - 1]; beam.push({ x: p.x + sd * (dx + j(k) * 4) * kx, y: p.y + (dy + j(k + 5) * 3) * ky }); });
+    limb(beam, 4.4, 1.8);
+    tips.push(beam[beam.length - 1]);
+    // tines off the beam's joints, pointing up, each with a little kink and sometimes a fork
+    [1, 2, 3].forEach(k => {
+      const b = beam[k], len = (13 - k * 1.5 + j(10 + k) * 4) * ky;
+      const m = { x: b.x - sd * (2 + j(20 + k) * 3) * kx, y: b.y - len * 0.55 };
+      const e = { x: m.x + sd * (3 + j(30 + k) * 3) * kx, y: m.y - len * 0.6 };
+      limb([b, m, e], 2.6, 1.4);
+      tips.push(e); joints.push(b);
+      if (k === 2) { const f = { x: m.x - sd * 7 * kx, y: m.y - 6 * ky }; limb([m, f], 1.4, 1.4); tips.push(f); }
+    });
+    // the brow tine: low and forward off the first joint
+    const b1 = beam[1], bt = { x: b1.x + sd * 9 * kx, y: b1.y + 1 }, bt2 = { x: bt.x + sd * 4 * kx, y: bt.y - 6 * ky };
+    limb([b1, bt, bt2], 2.2, 1.3); tips.push(bt2);
+    // the inner pair up the middle
+    const c0 = { x: sd * 1.5, y: -96 }, c1 = { x: sd * 5 * kx, y: -96 - 12 * ky }, c2 = { x: sd * 3 * kx, y: -96 - 24 * ky }, c3 = { x: sd * 7 * kx, y: -96 - 33 * ky };
+    limb([c0, c1, c2, c3], 3, 1.4); tips.push(c3); joints.push(c2);
   });
   // the canopy
   if (kind === 'pine') {
@@ -30742,14 +31032,25 @@ function forCrownSprite(kind, P, px) {
     }
     g.fillStyle = P.leaves[2]; g.beginPath(); g.moveTo(-5, S.cy - S.ry * 0.65); g.lineTo(0, S.cy - S.ry * 1.05); g.lineTo(5, S.cy - S.ry * 0.65); g.fill();
   } else {
-    // a dark mass behind, so the crown reads as one canopy, then banks of leaves over each branch end
-    g.fillStyle = P.leaves[2];
-    g.beginPath(); g.ellipse(0, S.cy, S.rx * 0.85, S.ry * 0.8, 0, 0, Math.PI * 2); g.fill();
+    // banks of leaves on the antler tips and a few joints, with the branches showing between them
     const banks = [];
-    ends.forEach((e, i) => { banks.push([e.x, e.y, 15 + forRand(seed, 30 + i) * 6]); banks.push([e.fx, e.fy, 11 + forRand(seed, 40 + i) * 4]); });
-    banks.push([0, S.cy - S.ry * 0.55, S.rx * 0.5], [-S.rx * 0.35, S.cy - S.ry * 0.2, S.rx * 0.45], [S.rx * 0.35, S.cy - S.ry * 0.25, S.rx * 0.45], [0, S.cy + S.ry * 0.1, S.rx * 0.55]);
+    tips.forEach((e, i) => banks.push([e.x, e.y - 2, (12 + forRand(seed, 30 + i) * 6) * (S.rx / 34)]));
+    joints.forEach((e, i) => { if (forRand(seed, 90 + i) < 0.5) banks.push([e.x, e.y - 3, (9 + forRand(seed, 40 + i) * 3) * (S.rx / 34)]); });
     banks.sort((a, b) => a[1] - b[1]);   // top banks first, the lower ones in front of them
-    banks.forEach((b, i) => forLeafPad(g, b[0], b[1], b[2], P.leaves, seed + 50 + i * 5, false, false, S.q));
+    banks.forEach((b, i) => forLeafPad(g, b[0], b[1], b[2] * (P.blightCrown ? 0.75 : 1), P.leaves, seed + 50 + i * 5, false, false, S.q));
+    if (P.blightCrown) {   // the blight: vines hanging off the antlers, thorns and glowing pustules on them
+      tips.forEach((e, k) => {
+        const len = 18 + forRand(seed, 120 + k) * 30;
+        g.strokeStyle = '#3a2440'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(e.x, e.y); g.quadraticCurveTo(e.x + 3, e.y + len * 0.5, e.x + (k % 2 ? 4 : -4), e.y + len); g.stroke();
+        g.fillStyle = 'rgba(216,255,106,0.85)';
+        g.beginPath(); g.arc(e.x + (k % 2 ? 4 : -4), e.y + len, 0.8, 0, Math.PI * 2); g.fill();
+      });
+      joints.forEach((e, k) => {
+        g.fillStyle = '#140a10';
+        g.beginPath(); g.moveTo(e.x - 2, e.y); g.lineTo(e.x + (k % 2 ? 6 : -6), e.y - 4); g.lineTo(e.x + 2, e.y + 1); g.fill();
+      });
+    }
     if (P.drape) {   // the willow's long hanging fronds from the edge of its canopy
       for (let k = 0; k < 22; k++) {
         const u = k / 21, hx = (u - 0.5) * S.rx * 2.1;
@@ -31044,15 +31345,56 @@ function forDrawTitle(title, k) {
   ctx.fillText(title[1], width / 2, height * 0.24 + 26);
   ctx.restore();
 }
-function forDrawHint(text, t) {
+function forDrawHint(text, t, y) {
+  y = y === undefined ? forFloorY() - 16 : y;
   ctx.save(); ctx.textAlign = 'center';
   ctx.font = 'bold 15px "Proxima Nova", sans-serif';
   ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 0.1);
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(text, width / 2, forFloorY() - 16);
-  ctx.fillStyle = '#e8ffd0'; ctx.fillText(text, width / 2, forFloorY() - 16);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.strokeText(text, width / 2, y);
+  ctx.fillStyle = '#e8ffd0'; ctx.fillText(text, width / 2, y);
   ctx.restore();
 }
 
+function forDrawOwl(F) {
+  const O = F.owl;
+  drawOwlbear(O.x, O.y, 0.85, { pose: O.state === 'cling' ? 'ride' : O.state, run: O.run, t: F.t, face: O.face, roar: O.roar > 0 ? Math.min(1, O.roar / 12) : 0 });
+}
+// the thorn hulk: a thornling brute drawn huge, crouching red before it leaps, white where his fire lands
+function forDrawHulk(H, F) {
+  const R = FOR_HULK.r, k = R / 20, gY = forFloorY(), air = H.air || 0;
+  // its shadow on the floor
+  ctx.fillStyle = 'rgba(20,8,24,' + (0.45 * Math.max(0.3, 1 + air / 300)) + ')';
+  ctx.beginPath(); ctx.ellipse(H.x, gY - 2, R * 1.2, R * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(H.x, H.fy - R * 0.47 + air);   // its belly rests on the floor
+  ctx.rotate(H.tilt || 0);
+  const cr = H.crouch || 0;
+  ctx.scale(k * (1 + cr * 0.12), k * (1 - cr * 0.18));
+  if (cr > 0) {   // the warning: a red glow swelling round it
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const gg = ctx.createRadialGradient(0, -7, 0, 0, -7, 34);
+    gg.addColorStop(0, 'rgba(255,60,40,' + 0.5 * cr * (0.6 + 0.4 * Math.sin(F.t * 0.5)) + ')'); gg.addColorStop(1, 'rgba(255,60,40,0)');
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, -7, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  forDrawThornBeast({ r: 20, state: H.state === 'air' ? 'air' : 'limb', t: H.t, seed: H.seed }, F.t, -1, true);
+  if (H.hitT > 0) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,240,200,' + H.hitT * 0.04 + ')';
+    ctx.beginPath(); ctx.ellipse(0, -7, 23, 17, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function forDrawHulkBar(H) {
+  const W = width, bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = 178, bh = 10;   // at the top, clear of the hulk on the floor
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  ctx.fillStyle = '#1e1022'; ctx.fillRect(bx, by, bw, bh);
+  const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#6a2a7a'); gr.addColorStop(1, '#c8ff6a');
+  ctx.fillStyle = gr; ctx.fillRect(bx, by, bw * Math.max(0, H.hp) / FOR_HULK.hp, bh);
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#e8ffd0';
+  ctx.fillText(FOR_HULK_TITLE[0], W / 2, by - 7);
+  ctx.restore();
+}
 function drawForestScene() {
   const F = forest, W = width, H = height, gY = forFloorY();
   if (F.phase === 'boss') { drawDryadBossScene(); return; }
@@ -31067,10 +31409,8 @@ function drawForestScene() {
   F.limbs.forEach(L => forDrawLimb(L, F));
   forDrawCanopy(F, key);
   F.creatures.forEach(c => forDrawCreature(c, F));
-  if (F.owl) {
-    const O = F.owl;
-    drawOwlbear(O.x, O.y, 0.85, { pose: O.state, run: O.run, t: F.t, face: O.face, roar: O.roar > 0 ? Math.min(1, O.roar / 12) : 0 });
-  }
+  if (F.hulk) forDrawHulk(F.hulk, F);
+  if (F.owl) forDrawOwl(F);
   forDrawFloor(F, key);
   if (F.stump) {
     forDrawStump(F);
@@ -31080,7 +31420,7 @@ function drawForestScene() {
     if (S && S.kind === 'grove') forDrawGroveDryads(S);
     if (F.phase === 'carry' && state === 'PLAYING') { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
   }
-  if (F.owlSite && !F.owlFreed && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
+  if (F.owlSite && !F.owlFreed && !F.owlLeft && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
   forDrawHearts(F);
   forDrawShots(F);
   forDrawLeaves(F, key);
@@ -31096,6 +31436,10 @@ function drawForestScene() {
   if (forCanBite()) forDrawHint(FOR_LINES.biteHint, S.clock);
   if (state === 'PLAYING' || state === 'GAMEOVER') {
     if (F.title > 0) forDrawTitle(FOR_TITLES[F.lvl], Math.min(1, F.title / 40, (230 - F.title) / 30));
+    if (F.hulk && F.hulk.state !== 'enter') {
+      forDrawHulkBar(F.hulk);
+      if (F.hulk.title > 0) forDrawTitle(FOR_HULK_TITLE, Math.min(1, F.hulk.title / 40, (200 - F.hulk.title) / 30));
+    }
     renderMountedKhaleesiHUD();
   }
   if (F.cpFlash > 0) {
@@ -31221,12 +31565,14 @@ function forPortrait(key) {
 // Classic script: shares global scope with the other src/js/*.js files.
 
 const BD_HP_SORE = 25;
-const BD_SORES = [            // local units (feet at 0, about 100 tall, x to the right): the sores of blight on her
-  { x: -11, y: -70, r: 4.5, name: 'shoulder' },
-  { x: 3, y: -59, r: 5, name: 'heart' },
-  { x: -5, y: -45, r: 4.5, name: 'hip' },
-  { x: 4, y: -88, r: 4, name: 'brow' }
+const BD_SL = 0.7;             // how slender she is (drawDryad()'s slim): one long trunk like the other dryads
+const BD_SORES = [            // local units (feet at 0, about 100 tall, x to the right): the sores of blight on her trunk
+  { x: -4, y: -72, r: 3.8, name: 'shoulder' },
+  { x: 2.5, y: -59, r: 4.2, name: 'heart' },
+  { x: -3, y: -46, r: 3.8, name: 'hip' },
+  { x: 2.5, y: -80, r: 3.4, name: 'brow' }
 ];
+const BD_OWL_DMG = 0.1;       // per frame while the owlbear claws at a sore
 const BD_SORE_DMG = 0.16;     // per flame on a sore
 const BD_CHECKPOINTS = [50];
 const BD_HEART_EVERY = 22;    // seconds
@@ -31244,6 +31590,8 @@ const BD_LINES = {
   bark: 'Not the bark, Cyndraxx! The glowing sores!',
   sore: 'Yes! It is burning out of her! Find the next one!',
   half: 'She is fighting it, Cyndraxx. Keep going!',
+  owl: 'Our owlbear is clawing at her sores! Help him, Cyndraxx!',
+  weak: 'BURN THE GLOWING SORES',
   d1: 'The fire... it burned the rot out of me. I can hear the grove singing again.',
   s2: 'Welcome back, daughter of the grove. You are safe now.',
   d2: 'Forgive me, dragon. The blight spoke with my voice. It was never mine.',
@@ -31264,10 +31612,10 @@ function bdNewBoss(hp) {
   const tot = BD_HP_SORE * BD_SORES.length;
   hp = hp === undefined ? tot : hp;
   // sores burn out in order: the sores beyond hp are already healed
-  const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0 }));
+  const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0, hitT: 0, ring: 0 }));
   sores.forEach(s => { if (s.hp <= 0) s.heal = 1; });
   return { hp: hp, t: 0, e: 1, off: 0, offT: 0, atk: null, cycle: 0, cool: 120, sores: sores, roots: [], heat: 0, flash: 0,
-    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50 };
+    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50, hint: 0 };
 }
 // sores in burn order (the sore with the most hp left last)
 function bdSoreHpSum(B) { return B.sores.reduce((a, s) => a + Math.max(0, s.hp), 0); }
@@ -31278,7 +31626,7 @@ function startDryadIntro() {
   F.phase = 'boss';
   F.creatures.forEach(c => { c.dead = true; });
   F.creatures = []; F.thorns = []; F.spores = []; F.hearts = [];
-  F.owl = null;
+  if (F.owl) { F.owl.state = 'run'; F.owl.big = null; F.owl.x = width * 0.3; F.owl.y = forFloorY(); F.owl.bigCool = 200; }   // the owlbear fights beside them
   F.boss = bdNewBoss();
   F.boss.e = 0;
   bdCheckpoint = null;
@@ -31296,7 +31644,8 @@ function startDryadBoss(intro, resume) {
   lives = maxLives;
   forest = forNew('boss', 2);
   const F = forest;
-  F.owlFreed = true;
+  F.owlFreed = forOwlAlly;
+  if (forOwlAlly) F.owl = forNewOwl(width * 0.3, forFloorY());
   F.title = 0;
   forPlaceDragon();
   F.boss = bdNewBoss(resume && bdCheckpoint ? bdCheckpoint.hp : undefined);
@@ -31309,6 +31658,7 @@ function startDryadBoss(intro, resume) {
     F.boss.title = resume ? 0 : 200;
     if (resume) F.cpFlash = 150;
     F.boss.cool = 90;
+    F.boss.hint = 420;
   }
   updateLevelBadgeUI();
   updateHeartsDisplay();
@@ -31340,7 +31690,7 @@ function bdSceneEnter(s) {
   if (s.act === 'fight') {
     F.scene = null;
     state = 'PLAYING';
-    B.e = 1; B.title = 200; B.cool = 90;
+    B.e = 1; B.title = 200; B.cool = 90; B.hint = 420;
     invulnerableTimer = 60;
     return;
   }
@@ -31395,7 +31745,8 @@ function updateDryadBoss() {
   if (B.title > 0) B.title--;
   if (B.flash > 0) B.flash--;
   if (B.heat > 0) B.heat *= 0.94;
-  B.sores.forEach(s => { if (s.flash > 0) s.flash--; if (s.hp <= 0) s.heal = Math.min(1, s.heal + 0.02); });
+  if (B.hint > 0) B.hint--;
+  B.sores.forEach(s => { if (s.flash > 0) s.flash--; if (s.hitT > 0) s.hitT--; s.ring += 0.03; if (s.hp <= 0) s.heal = Math.min(1, s.heal + 0.02); });
   F.scroll += 0.5;
   backgroundParallaxX += 0.08;
   F.time += 1 / 60;
@@ -31405,9 +31756,9 @@ function updateDryadBoss() {
   if (state !== 'PLAYING') return;
   // her body
   const L = bdToLocal(dragon.x, dragon.y), rr = dragon.size / 2 / bdU() * 0.7;
-  if (L.x > -15 - rr && L.x < 15 + rr && L.y > -100 - rr && L.y < 0) {
+  if (L.x > -10 - rr && L.x < 10 + rr && L.y > -100 - rr && L.y < 0) {
     if (forHitDragon(bdX() + 40)) dragon.vx -= 5;
-    dragon.x = Math.min(dragon.x, bdX() - 16 * bdU() - dragon.size / 2);
+    dragon.x = Math.min(dragon.x, bdX() - 11 * bdU() - dragon.size / 2);
   }
   if (state !== 'PLAYING') return;
   bdUpdateAttack();
@@ -31420,7 +31771,9 @@ function updateDryadBoss() {
   if (state !== 'PLAYING') return;
   forFlames();
   bdFlames();
-  if (!F.boss) return;
+  if (!F.boss || state !== 'PLAYING') return;
+  if (F.owl) forUpdateOwl(0);
+  if (!F.boss || state !== 'PLAYING') return;
   forUpdateHearts();
   forUpdateLeaves(0.5);
   // hearts drift in now and then
@@ -31486,7 +31839,7 @@ function bdUpdateAttack() {
       let ext;
       if (k < go) ext = k / go; else if (k < go + hold) ext = 1; else ext = Math.max(0, 1 - (k - go - hold) / back);
       A.ext = ext;
-      const sh = bdToScreen(-13, -70);
+      const sh = bdToScreen(-8, -71);
       A.front = sh.x - ext * (sh.x + 40);
       if (k === 1) sound.swordSwing ? sound.swordSwing() : sound.whoosh();
       // the sweeping branch: from her shoulder down to the line, then flat along it to its front
@@ -31511,7 +31864,7 @@ function bdUpdateAttack() {
     if (A.t > A.w + 70) A.done = true;
   } else if (A.kind === 'spores') {
     if (A.t === A.w) {
-      [[-12, -76], [12, -76]].forEach(([lx, ly]) => {
+      [[-8, -76], [8, -76]].forEach(([lx, ly]) => {
         const p = bdToScreen(lx, ly);
         for (let k = 0; k < 3; k++) {
           const a = Math.PI + (k - 1) * 0.5 - 0.15;
@@ -31548,13 +31901,13 @@ function bdFlames() {
   flames.forEach(f => {
     if (f.life <= 0) return;
     const L = bdToLocal(f.x, f.y);
-    if (L.x < -16 || L.x > 16 || L.y < -104 || L.y > 0) return;
+    if (L.x < -10 || L.x > 10 || L.y < -104 || L.y > 0) return;
     for (let i = 0; i < BD_SORES.length; i++) {
       const d = BD_SORES[i], s = B.sores[i];
       if (s.hp <= 0) continue;
       if (Math.hypot(L.x - d.x, L.y - d.y) > d.r + 2.5) continue;
       f.life = 0;
-      s.hp -= BD_SORE_DMG; s.flash = 4; B.heat = Math.min(1, B.heat + 0.05);
+      s.hp -= BD_SORE_DMG; s.flash = 4; s.hitT = 14; B.heat = Math.min(1, B.heat + 0.05);
       B.hp = bdSoreHpSum(B);
       if (Math.random() < 0.3) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
       if (s.hp <= 0) bdSoreBurned(i);
@@ -31607,7 +31960,7 @@ function bdBeginEnd() {
 // of thorns and their glowing cracks, Goldleaf at the end, her life bar and the title card.
 // Classic script: shares global scope with the other src/js/*.js files.
 
-FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a', bare: true };
+FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#4a2a3a', '#5e3a4a', '#2a1a22'], eye: '#d8ff6a', blightCrown: true };
 
 function drawBlightDryad(B, t) {
   const u = bdU(), gY = forFloorY(), x = bdX(), H = 100 * u;
@@ -31621,59 +31974,70 @@ function drawBlightDryad(B, t) {
     ctx.fillStyle = 'rgba(30,12,36,' + 0.6 * (1 - heal) + ')';
     ctx.beginPath(); ctx.ellipse(x, gY - rise, 28 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
   }
-  // dead branches crowning her, with blighted vines hanging off them
-  if (heal < 1) {
-    ctx.save(); ctx.globalAlpha = 1 - heal;
-    ctx.strokeStyle = '#1a0e14'; ctx.lineCap = 'round';
-    [[-1, 0.9], [1, 1], [-1, 0.6], [1, 0.55], [0, 0.8]].forEach(([sd, l], k) => {
-      const bx = x + sd * 4 * u, by = gY - 95 * u, sw = Math.sin(t * 0.02 + k) * u;
-      const ex = bx + sd * 20 * u * l + sw, ey = by - 18 * u * l - (sd === 0 ? 10 * u : 0);
-      ctx.lineWidth = 2.6 * u * 0.5;
-      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sd * 6 * u, by - 12 * u * l, ex, ey); ctx.stroke();
-      ctx.lineWidth = 1.2 * u * 0.5;
-      ctx.beginPath(); ctx.moveTo((bx + ex) / 2, (by + ey) / 2 - 3 * u); ctx.lineTo((bx + ex) / 2 + sd * 6 * u, (by + ey) / 2 - 10 * u); ctx.stroke();
-      ctx.strokeStyle = '#3a2440'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + sw * 2, ey + 14 * u, ex + sw * 3, ey + (18 + k * 4) * u); ctx.stroke();
-      ctx.strokeStyle = '#1a0e14';
-    });
-    ctx.restore();
-  }
   // the body: blighted, then the healed dryad fading over it
-  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: 1 });
-  if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: 1 }); ctx.restore(); }
+  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: BD_SL });
+  if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: BD_SL }); ctx.restore(); }
   if (heal < 1) {
     ctx.save(); ctx.globalAlpha = 1 - heal;
     // thorns bristling from her
     ctx.fillStyle = '#140a10';
     for (let k = 0; k < 22; k++) {
       const yy = -40 - k * 1.7, sd = k % 2 ? 1 : -1, w = k < 12 ? 12 : 13 - (k - 12) * 0.1;
-      const bx = x + sd * w * u * 0.95, by = gY + yy * u;
+      const bx = x + sd * w * u * 0.95 * BD_SL, by = gY + yy * u;
       ctx.beginPath(); ctx.moveTo(bx, by - 1.2 * u); ctx.lineTo(bx + sd * 3.6 * u, by - 2.4 * u); ctx.lineTo(bx, by + 1.2 * u); ctx.fill();
     }
     // purple veins of rot
     ctx.strokeStyle = 'rgba(120,50,140,0.85)'; ctx.lineWidth = Math.max(1.2, u * 0.4);
+    // they run between the sores, feeding them
+    const vx = (lx, ly) => [x + lx * u, gY + ly * u];
     ctx.beginPath();
-    ctx.moveTo(x - 6 * u, gY - 40 * u); ctx.lineTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x - 4 * u, gY - 66 * u); ctx.lineTo(x - 11 * u, gY - 70 * u);
-    ctx.moveTo(x + 3 * u, gY - 59 * u); ctx.lineTo(x + 8 * u, gY - 68 * u); ctx.lineTo(x + 4 * u, gY - 80 * u); ctx.lineTo(x + 4 * u, gY - 88 * u);
-    ctx.moveTo(x - 2 * u, gY - 50 * u); ctx.lineTo(x - 5 * u, gY - 45 * u); ctx.lineTo(x - 8 * u, gY - 20 * u);
+    [[[-5, -38], [-3, -46], [0, -52], [2.5, -59], [-1, -66], [-4, -72], [-7, -76]],
+     [[2.5, -59], [5, -66], [2.5, -74], [2.5, -80], [4, -90]],
+     [[-3, -46], [-5.5, -40], [-6, -20]]].forEach(line => line.forEach((pt, k) => { const q = vx(pt[0], pt[1]); if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }));
     ctx.stroke();
     ctx.restore();
   }
-  // the sores: swollen, glowing pustules of blight; burned out, a scar of golden sap
+  // the sores: swollen, glowing pustules of blight, each marked as a weak point by a turning ring of light with
+  // four arrows pointing in; a flame on one makes it swell, flash white-hot and throw off a ring. Burned out, a
+  // scar of golden sap.
   BD_SORES.forEach((d, i) => {
     const s = B.sores[i], p = { x: x + d.x * u, y: gY + d.y * u }, r = d.r * u;
     if (s.hp > 0 && heal < 1) {
-      const k = s.hp / BD_HP_SORE, pulse = 0.75 + 0.25 * Math.sin(t * 0.12 + i * 1.7);
-      ctx.fillStyle = '#2a0f30';
-      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.8 + 0.4 * k), 0, Math.PI * 2); ctx.fill();
+      const k = s.hp / BD_HP_SORE, hk = (s.hitT || 0) / 14, pulse = 0.7 + 0.3 * Math.sin(t * 0.12 + i * 1.7);
+      const sw = 1 + 0.12 * Math.sin(t * 0.12 + i * 1.7) + 0.45 * hk;   // it throbs, and swells when hit
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.2);
-      g.addColorStop(0, s.flash > 0 ? 'rgba(255,240,170,0.95)' : 'rgba(220,255,110,' + 0.9 * pulse + ')');
-      g.addColorStop(0.45, 'rgba(170,230,70,' + 0.45 * pulse * (0.4 + 0.6 * k) + ')'); g.addColorStop(1, 'rgba(150,200,60,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.5 * sw);
+      g.addColorStop(0, hk > 0 ? 'rgba(255,255,220,' + (0.7 + 0.3 * hk) + ')' : 'rgba(220,255,110,' + 0.85 * pulse + ')');
+      g.addColorStop(0.35, 'rgba(170,240,70,' + (0.45 * pulse + 0.4 * hk) * (0.4 + 0.6 * k) + ')'); g.addColorStop(1, 'rgba(150,220,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.5 * sw, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+      // the pustule itself
+      ctx.fillStyle = '#2a0f30';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.85 + 0.35 * k) * sw, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = hk > 0.3 ? '#ffffff' : '#e8ff8a';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.45 + 0.2 * k) * sw, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#140a16'; ctx.lineWidth = 1.4;
-      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); ctx.lineTo(p.x + Math.cos(a) * r * 1.7, p.y + Math.sin(a) * r * 1.7); ctx.stroke(); }
+      for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + i; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r * sw, p.y + Math.sin(a) * r * sw); ctx.lineTo(p.x + Math.cos(a) * r * 1.7 * sw, p.y + Math.sin(a) * r * 1.7 * sw); ctx.stroke(); }
+      // the weak-point marker: a dashed ring turning round it, and four arrows pointing in
+      const rr = r * 1.85 * (1 + 0.08 * Math.sin(t * 0.15 + i));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(232,255,140,' + (0.55 + 0.35 * pulse) + ')'; ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 0.8;
+      ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(232,255,140,' + (0.6 + 0.4 * pulse) + ')';
+      for (let j = 0; j < 4; j++) {
+        const a = s.ring + j * Math.PI / 2, ax = p.x + Math.cos(a) * (rr + 7), ay = p.y + Math.sin(a) * (rr + 7);
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(a + Math.PI);
+        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -5); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      // a ring thrown off when a flame lands on it
+      if (hk > 0) {
+        ctx.strokeStyle = 'rgba(255,255,200,' + hk + ')'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * (1.2 + (1 - hk) * 2.4), 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
     } else if (heal < 1) {
       const k = s.heal;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -31704,7 +32068,7 @@ function drawBlightDryad(B, t) {
 function bdDrawLash(B, t) {
   const A = B.atk;
   if (!A || A.kind !== 'lash') return;
-  const u = bdU(), sh = bdToScreen(-13, -70);
+  const u = bdU(), sh = bdToScreen(-8, -71);
   if (A.t < A.w) {
     const flick = A.locked ? 1 : 0.45 + 0.3 * Math.sin(t * 0.6);
     ctx.save();
@@ -31802,6 +32166,7 @@ function drawDryadBossScene() {
   drawBlightDryad(B, B.t);
   bdDrawLash(B, F.t);
   F.creatures.forEach(c => forDrawCreature(c, F));
+  if (F.owl) forDrawOwl(F);
   forDrawFloor(F, key);
   bdDrawRoots(B, F.t, false);
   if (B.gold) drawDryad(B.gold.x, gY + 2, gY * 0.62, 'aspen', { t: F.t, walk: B.gold.walk, ph: 1 });
@@ -31816,6 +32181,7 @@ function drawDryadBossScene() {
   if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
   if (state === 'PLAYING' || state === 'GAMEOVER' || state === 'PAUSED') {
     bdDrawHpBar(B);
+    if (B.hint > 0 && B.title <= 0) forDrawHint(BD_LINES.weak, B.hint, forFloorY() - 46);
     if (B.title > 0) forDrawTitle(BD_TITLE, Math.min(1, B.title / 40, (200 - B.title) / 30));
     renderMountedKhaleesiHUD();
   }

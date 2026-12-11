@@ -201,7 +201,7 @@
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
-      if (state === 'FOREST') { forestTap(); return; }              // the forest's scenes (forest.js)
+      if (state === 'FOREST') { forestTap(clickX, clickY); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
       if (state === 'PLAYING' && dungeon) { dunPress(clickX, clickY); return; }   // the dungeon: hold to move
       if (state === 'PLAYING' && drow && drow.phase === 'reveal') { drowRevealTap(); return; }
@@ -337,7 +337,8 @@
     });
 
 window.addEventListener('keydown', (e) => {
-  if (e.shiftKey && /^Digit[0-7]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (e.shiftKey && /^Digit[0-8]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R = free the owlbear, L = leave him (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);
   }
