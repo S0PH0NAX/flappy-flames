@@ -808,6 +808,7 @@ function updateSingButton() {
   manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : mode === 'drop' ? 'DROP <span class="btn-symbol">⬇</span>' :
     mode === 'bite' ? 'BITE <span class="btn-symbol">🦷</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
+  toggleFireModeBtn.classList.toggle('disabled', mode === 'drop');   // MODE is locked while the button is DROP (ui.js toggleModeSwitch())
 }
 
 // a short, bright three-note chime, a little different every time

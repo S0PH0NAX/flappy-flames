@@ -242,6 +242,11 @@
       opacity: 0.35;
       filter: grayscale(1);
     }
+    /* MODE is locked while the FIRE button is DROP (forest.js) */
+    #toggleFireModeBtn.disabled {
+      opacity: 0.35;
+      filter: grayscale(1);
+    }
     .sound-toggle-btn {
       max-width: 48px;
       min-width: 44px;

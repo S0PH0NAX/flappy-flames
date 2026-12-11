@@ -6,9 +6,10 @@
     }
 
     function toggleModeSwitch() {
+      if (forCanDrop()) return;     // the DROP button (forest.js) must stay up while he carries the sword
       isFlapLockActive = !isFlapLockActive;
       toggleFireModeBtn.classList.toggle('active', isFlapLockActive);
-      manualFireBtn.style.display = isFlapLockActive ? 'inline-block' : 'none';
+      manualFireBtn.style.display = (isFlapLockActive || singBtnShown) ? 'inline-block' : 'none';   // SING, DROP, BITE, FIREWORK stay up
     }
 
     let statePrePause = 'PLAYING';

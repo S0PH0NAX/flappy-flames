@@ -4,7 +4,7 @@
 // of thorns and their glowing cracks, Goldleaf at the end, her life bar and the title card.
 // Classic script: shares global scope with the other src/js/*.js files.
 
-FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a' };
+FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a', bare: true };
 
 function drawBlightDryad(B, t) {
   const u = bdU(), gY = forFloorY(), x = bdX(), H = 100 * u;

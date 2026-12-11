@@ -251,6 +251,11 @@
       opacity: 0.35;
       filter: grayscale(1);
     }
+    /* MODE is locked while the FIRE button is DROP (forest.js) */
+    #toggleFireModeBtn.disabled {
+      opacity: 0.35;
+      filter: grayscale(1);
+    }
     .sound-toggle-btn {
       max-width: 48px;
       min-width: 44px;
@@ -1917,9 +1922,10 @@ knightHit() {
     }
 
     function toggleModeSwitch() {
+      if (forCanDrop()) return;     // the DROP button (forest.js) must stay up while he carries the sword
       isFlapLockActive = !isFlapLockActive;
       toggleFireModeBtn.classList.toggle('active', isFlapLockActive);
-      manualFireBtn.style.display = isFlapLockActive ? 'inline-block' : 'none';
+      manualFireBtn.style.display = (isFlapLockActive || singBtnShown) ? 'inline-block' : 'none';   // SING, DROP, BITE, FIREWORK stay up
     }
 
     let statePrePause = 'PLAYING';
@@ -11482,6 +11488,7 @@ function updateSingButton() {
   manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : mode === 'drop' ? 'DROP <span class="btn-symbol">⬇</span>' :
     mode === 'bite' ? 'BITE <span class="btn-symbol">🦷</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
+  toggleFireModeBtn.classList.toggle('disabled', mode === 'drop');   // MODE is locked while the button is DROP (ui.js toggleModeSwitch())
 }
 
 // a short, bright three-note chime, a little different every time
@@ -28201,6 +28208,7 @@ function updateColossusEnd() {
   const C = colossus, s = colStep();
   if (!s) return;
   C.st++; C.clock++; C.t++;
+  if (C.fade > 0) C.fade--;           // the fight's fade-in, if the fight was skipped straight to its end
   if (C.shake > 0) C.shake *= 0.9;
   if (C.flash > 0) C.flash--;
   if (s.say) C.typed = Math.min(s.text.length, C.typed + 0.9);
@@ -29243,20 +29251,33 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
     tip = { x: wx - 30 - h(3) * 40, y: tipY };
     ctrl = { x: root.x - 20 + h(4) * 30, y: tipY + (gY - tipY) * 0.6 };
   }
-  const N = 6, pts = [];
+  // a crooked path: points along the curve, each knocked sideways a little so the limb bends at elbows
+  const N = 11, pts = [];
   for (let i = 0; i <= N; i++) {
     const u = i / N, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-    pts.push({ x: a * root.x + b * ctrl.x + c * tip.x, y: a * root.y + b * ctrl.y + c * tip.y });
+    let x = a * root.x + b * ctrl.x + c * tip.x, y = a * root.y + b * ctrl.y + c * tip.y;
+    if (i > 0 && i < N) {
+      const dx = 2 * (1 - u) * (ctrl.x - root.x) + 2 * u * (tip.x - ctrl.x), dy = 2 * (1 - u) * (ctrl.y - root.y) + 2 * u * (tip.y - ctrl.y);
+      const d = Math.hypot(dx, dy) || 1, off = (h(50 + i) - 0.5) * 22 * Math.sin(u * Math.PI) * (i % 2 ? 1 : 0.6);
+      x += -dy / d * off; y += dx / d * off;
+    }
+    pts.push({ x: x, y: y });
   }
+  const bump = pts.map((p, i) => 0.88 + h(70 + i) * 0.28);
+  const knots = [], nk = 1 + Math.floor(h(80) * 3);
+  for (let i = 0; i < nk; i++) knots.push({ u: 0.12 + h(81 + i) * 0.6, o: (h(85 + i) - 0.5) * 0.9, r: 0.22 + h(89 + i) * 0.14 });
+  const stubs = [], ns = Math.floor(h(90) * 2.6);
+  for (let i = 0; i < ns; i++) stubs.push({ u: 0.15 + h(91 + i) * 0.5, side: h(94 + i) < 0.5 ? -1 : 1, len: 10 + h(97 + i) * 12 });
   const cum = [0];
   let len = 0;
   for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
   const twigs = [], nt = 2 + Math.floor(h(7) * 3);
-  for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8 });
+  for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8,
+    fork: 0.4 + h(60 + i) * 0.3, flen: 0.4 + h(64 + i) * 0.3, fside: h(68 + i) < 0.5 ? -1 : 1 });
   let minX = Infinity, maxX = -Infinity;
   pts.forEach(p => { minX = Math.min(minX, p.x - 50); maxX = Math.max(maxX, p.x + 50); });
   const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
-  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs,
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, bump: bump, knots: knots, stubs: stubs,
     rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
 }
 // a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
@@ -30191,6 +30212,35 @@ function forLeafClump(x, y, size, cols, seed, dead, needle) {
   }
   if (!dead) { ctx.fillStyle = 'rgba(255,255,220,0.18)'; ctx.beginPath(); ctx.arc(x - size * 0.2, y - size * 0.25, size * 0.25, 0, Math.PI * 2); ctx.fill(); }
 }
+// a bank of leaves lying flat, like a pad on a bonsai: a wide, shallow cloud, dark underneath and lit on top
+// (cols: [mid, light, dark]); squash < 1 flattens it, 1 makes a round crown blob
+function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash) {
+  const q = squash || 0.44, n = Math.max(5, Math.round(rx / 5));
+  const c = dead ? ['#5a3a1e', '#7a5230', '#2a1e22'] : cols;
+  const blob = (k0, col, dy, sc, shrink) => {
+    g.fillStyle = col; g.beginPath();
+    for (let k = 0; k < n; k++) {
+      const u = n === 1 ? 0.5 : k / (n - 1), ox = (u - 0.5) * rx * 1.5 * shrink + (forRand(seed, k0 + k) - 0.5) * rx * 0.2;
+      const arch = Math.sin(u * Math.PI);   // taller in the middle
+      const r = rx * (0.24 + forRand(seed, k0 + k + 40) * 0.14) * sc * (0.75 + arch * 0.4);
+      const oy = dy - arch * rx * q * 0.45 + (forRand(seed, k0 + k + 80) - 0.5) * rx * q * 0.3;
+      g.moveTo(x + ox + r, y + oy); g.ellipse(x + ox, y + oy, r, r * Math.max(q * 1.5, 0.55), 0, 0, Math.PI * 2);
+    }
+    g.fill();
+  };
+  if (dead) { blob(0, c[2], rx * q * 0.15, 0.7, 0.9); blob(20, c[0], 0, 0.55, 0.8); return; }
+  blob(0, c[2], rx * q * 0.22, 1, 1);          // the shadowed underside
+  blob(20, c[0], 0, 0.9, 0.92);                 // the body of the pad
+  blob(60, c[1], -rx * q * 0.3, 0.55, 0.7);    // sunlit top
+  if (needle) {
+    g.strokeStyle = c[1]; g.lineWidth = 1.2; g.beginPath();
+    for (let k = 0; k < n * 3; k++) {
+      const ox = (forRand(seed, 200 + k) - 0.5) * rx * 1.6, oy = -Math.sin((ox / rx / 1.6 + 0.5) * Math.PI) * rx * q * 0.5;
+      g.moveTo(x + ox, y + oy); g.lineTo(x + ox + (forRand(seed, 300 + k) - 0.5) * 6, y + oy - 3 - forRand(seed, 400 + k) * 4);
+    }
+    g.stroke();
+  }
+}
 function forDrawLimb(L, F) {
   if (L.gone) return;
   const s = F.scroll;
@@ -30200,15 +30250,25 @@ function forDrawLimb(L, F) {
   for (let i = 0; i < n; i++) {
     const a = L.pts[Math.max(0, i - 1)], b = L.pts[Math.min(n - 1, i + 1)];
     let tx = b.x - a.x, ty = b.y - a.y; const d = Math.hypot(tx, ty) || 1; tx /= d; ty /= d;
-    const r = L.r0 + (L.r1 - L.r0) * (L.cum[i] / L.len), p = L.pts[i];
+    const r = (L.r0 + (L.r1 - L.r0) * (L.cum[i] / L.len)) * (L.bump ? L.bump[i] : 1), p = L.pts[i];
     left.push({ x: p.x - s - ty * r, y: p.y + tx * r }); right.push({ x: p.x - s + ty * r, y: p.y - tx * r });
   }
   const path = () => {
+    // a ragged bark edge: a small notch or bulge between each pair of points
     ctx.beginPath(); ctx.moveTo(left[0].x, left[0].y);
-    for (let i = 1; i < n; i++) ctx.lineTo(left[i].x, left[i].y);
+    for (let i = 1; i < n; i++) {
+      const j = (forRand(L.seed, i * 3) - 0.5) * 5;
+      ctx.lineTo((left[i - 1].x + left[i].x) / 2 + j, (left[i - 1].y + left[i].y) / 2 - j * 0.5);
+      ctx.lineTo(left[i].x, left[i].y);
+    }
     const tp = L.pts[n - 1];
-    ctx.quadraticCurveTo(tp.x - s + (tp.x - L.pts[n - 2].x) * 0.3, tp.y + (tp.y - L.pts[n - 2].y) * 0.3, right[n - 1].x, right[n - 1].y);
-    for (let i = n - 2; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+    ctx.lineTo(tp.x - s + (tp.x - L.pts[n - 2].x) * 0.35, tp.y + (tp.y - L.pts[n - 2].y) * 0.35);
+    ctx.lineTo(right[n - 1].x, right[n - 1].y);
+    for (let i = n - 2; i >= 0; i--) {
+      const j = (forRand(L.seed, i * 3 + 1) - 0.5) * 5;
+      ctx.lineTo((right[i + 1].x + right[i].x) / 2 + j, (right[i + 1].y + right[i].y) / 2 + j * 0.5);
+      ctx.lineTo(right[i].x, right[i].y);
+    }
     ctx.closePath();
   };
   const charK = L.lit ? Math.min(1, L.burn * 1.4) : 0;
@@ -30217,9 +30277,29 @@ function forDrawLimb(L, F) {
   L.twigs.forEach((tw, k) => {
     const p = forLimbAt(L, tw.u), ang = Math.atan2(p.ty, p.tx) + tw.side * (0.9 + tw.bend);
     const ex = p.x - s + Math.cos(ang) * tw.len, ey = p.y + Math.sin(ang) * tw.len;
-    ctx.strokeStyle = charK > 0.5 ? '#1a1210' : T.dark; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(p.x - s, p.y); ctx.quadraticCurveTo((p.x - s + ex) / 2 + tw.bend * 8, (p.y + ey) / 2 - 4, ex, ey); ctx.stroke();
-    if (charK < 0.6) forLeafClump(ex, ey, 16, T.leaves, L.seed + k * 7, tw.u >= rotFrom, T.needle);
+    ctx.strokeStyle = charK > 0.5 ? '#1a1210' : T.dark; ctx.lineCap = 'round';
+    // a crooked side branch: thick at the base, an elbow halfway, and a fork
+    const mx = (p.x - s + ex) / 2 + tw.bend * 10 + Math.sin(ang) * 5, my = (p.y + ey) / 2 - Math.cos(ang) * 5;
+    ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(p.x - s, p.y); ctx.lineTo(mx, my); ctx.stroke();
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke();
+    const fk = tw.fork || 0.5, fxp = mx + (ex - mx) * fk, fyp = my + (ey - my) * fk;
+    const fa = ang + (tw.fside || 1) * 0.8, fl = tw.len * (tw.flen || 0.5);
+    const fx = fxp + Math.cos(fa) * fl, fy = fyp + Math.sin(fa) * fl;
+    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fxp, fyp); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.lineCap = 'butt';
+    if (charK < 0.6) {
+      tw._pads = [[ex, ey - 3, 30 + tw.len * 0.4], [fx, fy - 2, 21 + tw.len * 0.25]];
+    } else tw._pads = null;
+  });
+  // broken-off stubs of old branches
+  if (L.stubs) L.stubs.forEach(st => {
+    const p = forLimbAt(L, st.u), ang = Math.atan2(p.ty, p.tx) + st.side * 1.1;
+    const bx = p.x - s, by = p.y, ex = bx + Math.cos(ang) * (p.r + st.len), ey = by + Math.sin(ang) * (p.r + st.len);
+    const w = p.r * 0.45, nx = -Math.sin(ang) * w, ny = Math.cos(ang) * w;
+    ctx.fillStyle = charK > 0.5 ? '#1a1210' : T.bark; ctx.strokeStyle = T.dark; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(bx + nx * 1.3, by + ny * 1.3); ctx.lineTo(ex + nx * 0.7, ey + ny * 0.7);
+    ctx.lineTo(ex + Math.cos(ang) * 4, ey + Math.sin(ang) * 4); ctx.lineTo(ex - nx * 0.2, ey - ny * 0.2); ctx.lineTo(ex - nx * 0.7 + Math.cos(ang) * 2, ey - ny * 0.7 + Math.sin(ang) * 2);
+    ctx.lineTo(bx - nx * 1.3, by - ny * 1.3); ctx.closePath(); ctx.fill(); ctx.stroke();
   });
   // the limb
   path();
@@ -30230,11 +30310,45 @@ function forDrawLimb(L, F) {
   ctx.lineWidth = 2; ctx.strokeStyle = T.dark; ctx.stroke();
   // grain running along it
   ctx.save(); path(); ctx.clip();
-  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1.2;
-  [-0.45, 0, 0.4].forEach(o => {
-    ctx.beginPath();
-    for (let u = 0; u <= 1.001; u += 0.1) { const p = forLimbAt(L, u); const x = p.x - s + p.nx * p.r * o, y = p.y + p.ny * p.r * o; if (u === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
+  // deep broken fissures running along it, wandering and stopping short, with cross cracks between the plates
+  ctx.strokeStyle = 'rgba(0,0,0,0.34)'; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  [-0.62, -0.28, 0.05, 0.36, 0.66].forEach((o, li) => {
+    let pen = false;
+    for (let k = 0; k <= 24; k++) {
+      const u = k / 24, rr = forRand(L.seed, li * 40 + k);
+      if (rr < 0.18) { pen = false; continue; }
+      const p = forLimbAt(L, u), oo = o + (rr - 0.5) * 0.18;
+      const x = p.x - s + p.nx * p.r * oo, y = p.y + p.ny * p.r * oo;
+      if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      pen = true;
+    }
+  });
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let k = 1; k < 22; k++) {
+    const u = k / 22, o = (forRand(L.seed, 300 + k) - 0.5) * 1.2, p = forLimbAt(L, u);
+    const x = p.x - s + p.nx * p.r * o, y = p.y + p.ny * p.r * o;
+    ctx.moveTo(x - p.nx * p.r * 0.14, y - p.ny * p.r * 0.14); ctx.lineTo(x + p.nx * p.r * 0.14 + p.tx * 2, y + p.ny * p.r * 0.14 + p.ty * 2);
+  }
+  ctx.stroke();
+  // light catching the upper ridges
+  ctx.strokeStyle = 'rgba(255,255,230,0.10)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let k = 0; k < 16; k++) {
+    const u = (k + 0.5) / 16, o = -0.5 + forRand(L.seed, 500 + k) * 0.5, p = forLimbAt(L, u), p2 = forLimbAt(L, u + 0.04);
+    ctx.moveTo(p.x - s + p.nx * p.r * o, p.y + p.ny * p.r * o); ctx.lineTo(p2.x - s + p2.nx * p2.r * o, p2.y + p2.ny * p2.r * o);
+  }
+  ctx.stroke();
+  // knots: a dark eye with rings of grain swirling round it
+  if (L.knots) L.knots.forEach(kn => {
+    const p = forLimbAt(L, kn.u), x = p.x - s + p.nx * p.r * kn.o, y = p.y + p.ny * p.r * kn.o, kr = p.r * kn.r, a = Math.atan2(p.ty, p.tx);
+    ctx.fillStyle = T.dark; ctx.beginPath(); ctx.ellipse(x, y, kr * 1.6, kr, a, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(10,6,4,0.8)'; ctx.beginPath(); ctx.ellipse(x, y, kr * 0.8, kr * 0.5, a, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, kr * 2.4, kr * 1.5, a, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = T.light; ctx.globalAlpha *= 0.5; ctx.beginPath(); ctx.ellipse(x, y, kr * 1.6, kr, a, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke(); ctx.globalAlpha /= 0.5;
   });
   // the blight: black rot from the tip back, with thorns and glowing pustules
   if (L.rot > 0.01) {
@@ -30268,10 +30382,16 @@ function forDrawLimb(L, F) {
     }
     ctx.restore();
   }
-  // the tip's leaves
+  // banks of leaves, lying flat like a bonsai's pads: on the side branches, along the top of the limb, and at the tip
   if (charK < 0.6) {
+    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle)); });
+    [0.3, 0.5, 0.7].forEach((u, j) => {
+      if (forRand(L.seed, 600 + j) < 0.2) return;
+      const p = forLimbAt(L, u), up = p.ny < 0 ? 1 : -1;   // the pad rests on the upper side
+      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 6, 26 + forRand(L.seed, 610 + j) * 14, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle);
+    });
     const tp = forLimbAt(L, 1);
-    forLeafClump(tp.x - s + tp.tx * 6, tp.y + tp.ty * 6, 20, T.leaves, L.seed + 99, L.rot > 0.05, T.needle);
+    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 4, 40, T.leaves, L.seed + 99, L.rot > 0.05, T.needle);
   }
   // fire along a burning limb
   if (L.lit) {
@@ -30572,6 +30692,84 @@ function forDrawGrowTree(F, S) {
 // walk: stride phase, raise: 0..1 arms raised, t, glow, slim: width of the body and legs (default FOR_DRYAD_SLIM;
 // the blighted dryad keeps 1, the width of her hit box) }. Arms are branches with twigs, and leaves grow all over.
 const FOR_DRYAD_SLIM = 0.6;
+// the dryads' crowns, painted once per kind and size: local units, the broken top of the head at y -95
+const FOR_CROWN_BOX = { x: -60, y: -175, w: 120, h: 135 };
+const FOR_CROWN_SHAPE = {   // canopy half-width, half-height, centre height, how flat its leaf banks are
+  oak: { rx: 40, ry: 24, cy: -126, q: 0.5 },
+  maple: { rx: 33, ry: 29, cy: -130, q: 0.7 },
+  birch: { rx: 23, ry: 33, cy: -134, q: 0.75 },
+  willow: { rx: 38, ry: 20, cy: -122, q: 0.55 },
+  aspen: { rx: 27, ry: 36, cy: -136, q: 0.75 },
+  pine: { rx: 30, ry: 40, cy: -134, q: 0.32 }
+};
+const forCrownCache = {};
+function forCrownSprite(kind, P, px) {
+  const res = Math.min(6, Math.max(0.5, Math.round(px * 4) / 4)), key = kind + '|' + res;
+  if (forCrownCache[key]) return forCrownCache[key];
+  const B = FOR_CROWN_BOX, c = document.createElement('canvas');
+  c.width = Math.ceil(B.w * res); c.height = Math.ceil(B.h * res);
+  const g = c.getContext('2d');
+  g.scale(res, res); g.translate(-B.x, -B.y);
+  const S = FOR_CROWN_SHAPE[kind] || FOR_CROWN_SHAPE.oak, seed = kind.length * 31 + 7;
+  // the supporting branches, fanning up and out from the broken top
+  const ends = [];
+  const nb = kind === 'pine' ? 4 : 7;
+  for (let i = 0; i < nb; i++) {
+    const u = nb === 1 ? 0.5 : i / (nb - 1), a = Math.PI * (1.12 + u * 0.76);
+    const ex = Math.cos(a) * S.rx * (0.8 + forRand(seed, i) * 0.25), ey = S.cy + Math.sin(a) * S.ry * 0.7 + S.ry * 0.25;
+    ends.push({ x: ex, y: ey });
+  }
+  g.lineCap = 'round'; g.strokeStyle = P.dark;
+  ends.forEach((e, i) => {
+    const bx = Math.max(-5, Math.min(5, e.x * 0.15)), by = -95;
+    const mx = bx + (e.x - bx) * 0.45 + (forRand(seed, 10 + i) - 0.5) * 6, my = by + (e.y - by) * 0.55;
+    g.fillStyle = P.bark;
+    g.lineWidth = 4.2; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, my); g.stroke();
+    g.lineWidth = 2.6; g.beginPath(); g.moveTo(mx, my); g.lineTo(e.x, e.y); g.stroke();
+    g.strokeStyle = P.bark; g.lineWidth = 2.4; g.beginPath(); g.moveTo(bx, by); g.lineTo(mx, my); g.stroke();
+    g.lineWidth = 1.2; g.beginPath(); g.moveTo(mx, my); g.lineTo(e.x, e.y); g.stroke();
+    // a fork off each
+    const fa = Math.atan2(e.y - my, e.x - mx) + (i % 2 ? 0.7 : -0.7), fl = 9 + forRand(seed, 20 + i) * 6;
+    g.strokeStyle = P.dark; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(fa) * fl, my + Math.sin(fa) * fl); g.stroke();
+    e.fx = mx + Math.cos(fa) * fl; e.fy = my + Math.sin(fa) * fl;
+  });
+  // the canopy
+  if (kind === 'pine') {
+    for (let i = 0; i < 5; i++) {   // tiers of needle banks narrowing to a point
+      const y = S.cy + S.ry * 0.75 - i * S.ry * 0.36, w = S.rx * (1 - i * 0.17);
+      forLeafPad(g, 0, y, w, P.leaves, seed + i * 9, false, true, S.q);
+    }
+    g.fillStyle = P.leaves[2]; g.beginPath(); g.moveTo(-5, S.cy - S.ry * 0.65); g.lineTo(0, S.cy - S.ry * 1.05); g.lineTo(5, S.cy - S.ry * 0.65); g.fill();
+  } else {
+    // a dark mass behind, so the crown reads as one canopy, then banks of leaves over each branch end
+    g.fillStyle = P.leaves[2];
+    g.beginPath(); g.ellipse(0, S.cy, S.rx * 0.85, S.ry * 0.8, 0, 0, Math.PI * 2); g.fill();
+    const banks = [];
+    ends.forEach((e, i) => { banks.push([e.x, e.y, 15 + forRand(seed, 30 + i) * 6]); banks.push([e.fx, e.fy, 11 + forRand(seed, 40 + i) * 4]); });
+    banks.push([0, S.cy - S.ry * 0.55, S.rx * 0.5], [-S.rx * 0.35, S.cy - S.ry * 0.2, S.rx * 0.45], [S.rx * 0.35, S.cy - S.ry * 0.25, S.rx * 0.45], [0, S.cy + S.ry * 0.1, S.rx * 0.55]);
+    banks.sort((a, b) => a[1] - b[1]);   // top banks first, the lower ones in front of them
+    banks.forEach((b, i) => forLeafPad(g, b[0], b[1], b[2], P.leaves, seed + 50 + i * 5, false, false, S.q));
+    if (P.drape) {   // the willow's long hanging fronds from the edge of its canopy
+      for (let k = 0; k < 22; k++) {
+        const u = k / 21, hx = (u - 0.5) * S.rx * 2.1;
+        if (Math.abs(hx) < 11) continue;   // keep its face clear
+        const top = S.cy + Math.sqrt(Math.max(0, 1 - (hx / S.rx / 1.05) ** 2)) * S.ry * 0.5, len = 40 + forRand(seed, 70 + k) * 30;
+        g.strokeStyle = P.leaves[k % 3]; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(hx, top); g.quadraticCurveTo(hx * 1.08, top + len * 0.5, hx * 1.12, top + len); g.stroke();
+      }
+    }
+    if (P.crown) {   // Goldleaf: a few points of gold rising out of the top
+      for (let k = 0; k < 5; k++) {
+        const cx = -14 + k * 7, base = S.cy - S.ry * 0.75, cy = base - (k === 2 ? 14 : k % 2 ? 8 : 10);
+        g.fillStyle = P.leaves[k % 3];
+        g.beginPath(); g.moveTo(cx - 3.5, base); g.quadraticCurveTo(cx - 3, cy + 4, cx, cy); g.quadraticCurveTo(cx + 3, cy + 4, cx + 3.5, base); g.closePath(); g.fill();
+      }
+    }
+  }
+  forCrownCache[key] = c;
+  return c;
+}
 function drawDryad(x, footY, H, kind, o) {
   const P = FOR_DRYAD_PAL[kind], t = o.t || 0, e = o.e === undefined ? 1 : o.e;
   if (e <= 0) return;
@@ -30582,15 +30780,6 @@ function drawDryad(x, footY, H, kind, o) {
   ctx.scale(s, s);
   const sway = Math.sin(t * 0.03 + (o.ph || 0)) * 1.2, walk = o.walk || 0, lift = Math.max(0, Math.sin(walk)) * 3;
   const raise = o.raise || 0, slim = o.slim || FOR_DRYAD_SLIM;
-  if (e < 1) { ctx.shadowColor = kind === 'aspen' ? '#ffe36e' : '#b8ff8a'; ctx.shadowBlur = 20 * (1 - e); }
-  // willow hair hanging behind
-  if (P.drape) {
-    for (let k = 0; k < 14; k++) {
-      const hx = -11 + k * 1.7, len = 34 + (k % 4) * 6;
-      ctx.strokeStyle = P.leaves[k % 3]; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(hx, -92); ctx.quadraticCurveTo(hx * 1.6 + sway, -70, hx * 1.9 + sway * 2, -92 + len); ctx.stroke();
-    }
-  }
   // legs rooted in the soil (and the body, narrowed to slim)
   ctx.save(); ctx.scale(slim, 1);
   ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 1.2;
@@ -30603,31 +30792,27 @@ function drawDryad(x, footY, H, kind, o) {
     ctx.lineWidth = 1.2;
   });
   // the trunk of its body
-  const body = () => { ctx.beginPath(); ctx.moveTo(-10, -38); ctx.quadraticCurveTo(-6, -50, -12, -64); ctx.lineTo(-14, -72); ctx.quadraticCurveTo(-6, -76, -3, -77); ctx.lineTo(3, -77);
-    ctx.quadraticCurveTo(6, -76, 14, -72); ctx.lineTo(12, -64); ctx.quadraticCurveTo(6, -50, 10, -38); ctx.closePath(); };
-  const gr = ctx.createLinearGradient(-14, 0, 14, 0);
+  // the trunk of its body and head in one: a long cylinder, broken off jagged at the top
+  const body = () => { ctx.beginPath(); ctx.moveTo(-11.5, -38); ctx.quadraticCurveTo(-12.4, -56, -11, -72); ctx.lineTo(-10.6, -94);
+    ctx.lineTo(-7, -97); ctx.lineTo(-4, -94.4); ctx.lineTo(-0.3, -98.6); ctx.lineTo(3.2, -95); ctx.lineTo(6.6, -97.6); ctx.lineTo(10.6, -94.4);
+    ctx.lineTo(11, -72); ctx.quadraticCurveTo(12.4, -56, 11.5, -38); ctx.closePath(); };
+  const gr = ctx.createLinearGradient(-12, 0, 12, 0);
   gr.addColorStop(0, P.light); gr.addColorStop(0.45, P.bark); gr.addColorStop(1, P.dark);
   body(); ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = P.dark; ctx.stroke();
   ctx.save(); body(); ctx.clip();
   if (P.marks) {   // birch and aspen: dark lenticels and the eye-shaped scars where branches fell
     ctx.fillStyle = P.dark;
-    for (let k = 0; k < 9; k++) ctx.fillRect(-11 + forRand(kind.length, k) * 18, -74 + forRand(kind.length, k + 9) * 34, 3 + forRand(kind.length, k + 4) * 3, 0.9);
+    for (let k = 0; k < 13; k++) ctx.fillRect(-11 + forRand(kind.length, k) * 18, -95 + forRand(kind.length, k + 9) * 55, 3 + forRand(kind.length, k + 4) * 3, 0.9);
     ctx.beginPath(); ctx.ellipse(-5, -58, 2.6, 1.1, 0.2, 0, Math.PI * 2); ctx.ellipse(6, -47, 2.2, 1, -0.2, 0, Math.PI * 2); ctx.fill();
   } else {
     ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.8;
-    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 4, -77); ctx.quadraticCurveTo(k * 3 + 1, -56, k * 4.5, -38); ctx.stroke(); }
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 4, -97); ctx.quadraticCurveTo(k * 3.4 + 1, -66, k * 4.5, -38); ctx.stroke(); }
   }
   ctx.restore();
+  // the pale ring of the broken top
+  ctx.strokeStyle = P.light; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(-10, -94); ctx.lineTo(-7, -96.4); ctx.lineTo(-4, -93.8); ctx.lineTo(-0.3, -98); ctx.lineTo(3.2, -94.4); ctx.lineTo(6.6, -97); ctx.lineTo(10, -94.2); ctx.stroke();
   ctx.restore();
-  // leaves growing all over the body and legs
-  const seed0 = kind.length * 41 + (o.ph || 0) * 7;
-  for (let k = 0; k < 16; k++) {
-    const ry = forRand(seed0, k), rx = forRand(seed0, k + 50) - 0.5;
-    let lx, ly;
-    if (k < 11) { ly = -40 - ry * 34; lx = rx * 22 * slim; }
-    else { const sd = k % 2 ? 1 : -1; ly = -10 - ry * 28; lx = sd * 6.5 * slim + rx * 4; }
-    forLeafClump(lx, ly, 3.2 + forRand(seed0, k + 90) * 1.6, P.leaves, seed0 + k * 13, false, P.needle);
-  }
   // a glowing heart of sap in its chest
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const hg = ctx.createRadialGradient(0, -62, 0, 0, -62, 6);
@@ -30636,9 +30821,9 @@ function drawDryad(x, footY, H, kind, o) {
   ctx.restore();
   // arms: branches tapering from the shoulder, with twigs off them, splayed twig fingers and leaves along them
   [-1, 1].forEach(sd => {
-    const sh = { x: sd * 13 * slim, y: -71 };
-    const el = { x: sd * (13 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (13 * slim + 6 + raise * 9), y: -38 - raise * 62 };
-    const sw2 = Math.sin(t * 0.04 + sd + (o.ph || 0)) * 1.2;
+    const sh = { x: sd * 10.5 * slim, y: -71 };
+    const el = { x: sd * (10.5 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (10.5 * slim + 6 + raise * 9), y: -38 - raise * 62 };
+    const sw2 = 0;
     const seg = (a, b, w0, w1) => {   // a tapering piece of branch
       const nx = -(b.y - a.y), ny = b.x - a.x, d = Math.hypot(nx, ny) || 1;
       ctx.beginPath();
@@ -30676,62 +30861,35 @@ function drawDryad(x, footY, H, kind, o) {
     }
     // leaves: on the twig tips and along the arm
     tips.forEach((p, k) => forLeafClump(p.x, p.y, 4.2, P.leaves, kind.length * 17 + k * 5 + (sd > 0 ? 100 : 0), false, P.needle));
-    [[sh, el, 0.3], [sh, el, 0.8], [el, hd, 0.4], [el, hd, 0.8]].forEach(([a, b, u], k) => {
-      forLeafClump(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - 1, 3.2, P.leaves, kind.length * 29 + k * 3 + (sd > 0 ? 50 : 0), false, P.needle);
-    });
   });
-  // the head
-  ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.ellipse(0, -85, 8.5, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (P.marks) { ctx.fillStyle = P.dark; ctx.fillRect(-6, -92, 3, 0.8); ctx.fillRect(3, -79, 3, 0.8); }
-  ctx.strokeStyle = P.dark; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(-6, -88.5); ctx.quadraticCurveTo(-3, -90, -0.8, -88); ctx.moveTo(6, -88.5); ctx.quadraticCurveTo(3, -90, 0.8, -88); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -87); ctx.lineTo(-0.8, -82); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-3, -79); ctx.quadraticCurveTo(0, -77.6, 3, -79); ctx.stroke();
+  // deep hollows for eyes (no mouth)
+  ctx.fillStyle = 'rgba(10,6,4,0.85)';
+  [-3.2, 3.2].forEach(ex => { ctx.beginPath(); ctx.ellipse(ex, -87, 2.2, 2.7, 0, 0, Math.PI * 2); ctx.fill(); });
   // beard of moss or lichen
   if (kind === 'oak' || kind === 'aspen' || kind === 'willow') {
     ctx.strokeStyle = kind === 'aspen' ? '#d8dcb0' : '#7a9a4a'; ctx.lineWidth = 1;
-    for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(k * 1.4, -77.5); ctx.quadraticCurveTo(k * 1.8 + sway * 0.3, -73, k * 1.2, -68 - Math.abs(k)); ctx.stroke(); }
+    for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(k * 1.4, -78.5); ctx.quadraticCurveTo(k * 1.8 + sway * 0.3, -74, k * 1.2, -69 - Math.abs(k)); ctx.stroke(); }
   }
   // glowing eyes
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowBlur = 0;
   ctx.fillStyle = P.eye;
-  [-3.4, 3.4].forEach(ex => {
-    const eg = ctx.createRadialGradient(ex, -86, 0, ex, -86, 3.4);
-    eg.addColorStop(0, P.eye); eg.addColorStop(1, 'rgba(255,255,200,0)');
-    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, -86, 3.4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = P.eye; ctx.beginPath(); ctx.ellipse(ex, -86, 1.6, 1.1, 0, 0, Math.PI * 2); ctx.fill();
+  [-3.2, 3.2].forEach(ex => {
+    ctx.globalAlpha *= 0.35; ctx.fillStyle = P.eye; ctx.beginPath(); ctx.arc(ex, -86.6, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha /= 0.35;
+    ctx.beginPath(); ctx.arc(ex, -86.6, 1.1, 0, Math.PI * 2); ctx.fill();
   });
   ctx.restore();
-  // crown of leaves
-  if (P.needle) {
-    for (let k = 0; k < 9; k++) forLeafClump(-10 + k * 2.5, -94 - Math.sin(k / 8 * Math.PI) * 8, 7, P.leaves, 50 + k, false, true);
-  } else if (P.crown) {
-    // Goldleaf: a crown of yellow aspen leaves rising in points, and round leaves trembling around his head
-    for (let k = 0; k < 5; k++) {
-      const cx = -9 + k * 4.5, cy = -96 - (k === 2 ? 9 : k % 2 ? 5 : 7);
-      ctx.fillStyle = P.leaves[k % 3];
-      ctx.beginPath(); ctx.moveTo(cx - 2.6, -93); ctx.quadraticCurveTo(cx - 2.4, cy + 3, cx, cy - 2); ctx.quadraticCurveTo(cx + 2.4, cy + 3, cx + 2.6, -93); ctx.closePath(); ctx.fill();
+  // the crown: branches growing up out of the broken top, holding a canopy like a real tree's (a cached sprite)
+  if (!P.bare) {
+    const spr = forCrownSprite(kind, P, Math.abs(ctx.getTransform().a));
+    ctx.save(); ctx.translate(0, -95); ctx.rotate(sway * 0.012); ctx.translate(0, 95);
+    ctx.drawImage(spr, FOR_CROWN_BOX.x, FOR_CROWN_BOX.y, FOR_CROWN_BOX.w, FOR_CROWN_BOX.h);
+    if (P.crown) {   // Goldleaf's crown glows
+      ctx.globalCompositeOperation = 'lighter';
+      const cg = ctx.createRadialGradient(0, -128, 0, 0, -128, 40);
+      cg.addColorStop(0, 'rgba(255,226,110,0.28)'); cg.addColorStop(1, 'rgba(255,226,110,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, -128, 40, 0, Math.PI * 2); ctx.fill();
     }
-    for (let k = 0; k < 16; k++) {
-      const a = Math.PI * (1.02 + k / 15 * 0.96), rr = 10.5 + (k % 3) * 1.5;
-      const lx = Math.cos(a) * rr, ly = -87 + Math.sin(a) * rr * 0.95, tw = Math.sin(t * 0.2 + k) * 0.4;
-      ctx.save(); ctx.translate(lx, ly); ctx.rotate(a + Math.PI / 2 + tw);
-      ctx.fillStyle = P.leaves[k % 3]; ctx.beginPath(); ctx.ellipse(0, 0, 2, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const cg = ctx.createRadialGradient(0, -98, 0, 0, -98, 16);
-    cg.addColorStop(0, 'rgba(255,226,110,0.35)'); cg.addColorStop(1, 'rgba(255,226,110,0)');
-    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, -98, 16, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-  } else if (!P.drape) {
-    for (let k = 0; k < 7; k++) {
-      const a = Math.PI * (1.05 + k / 6 * 0.9);
-      forLeafClump(Math.cos(a) * 10, -88 + Math.sin(a) * 10, 7, P.leaves, 70 + k + kind.length, false, false);
-    }
-  } else {
-    for (let k = 0; k < 6; k++) forLeafClump(-8 + k * 3.2, -95 - Math.sin(k / 5 * Math.PI) * 3, 5, P.leaves, 90 + k, false, false);
   }
   ctx.restore();
 }
@@ -30979,7 +31137,9 @@ function forPortrait(key) {
   const fg = g.createLinearGradient(36, 0, 92, 0);
   fg.addColorStop(0, lerpColor(bark, '#ffffff', 0.2)); fg.addColorStop(0.5, bark); fg.addColorStop(1, lerpColor(bark, '#000000', 0.35));
   g.fillStyle = fg;
-  g.beginPath(); g.ellipse(64, 70, 30, 40, 0, 0, Math.PI * 2); g.fill();
+  const trunk = () => { g.beginPath(); g.moveTo(36, 128); g.lineTo(34, 60); g.lineTo(35, 30); g.lineTo(44, 22); g.lineTo(52, 30); g.lineTo(60, 16);
+    g.lineTo(69, 28); g.lineTo(78, 20); g.lineTo(87, 30); g.lineTo(94, 26); g.lineTo(93, 60); g.lineTo(92, 128); g.closePath(); };
+  trunk(); g.fill();
   g.strokeStyle = dark; g.lineWidth = 2; g.stroke();
   if (gold) {   // aspen: black lenticels and an eye-shaped scar on his brow
     g.fillStyle = dark;
@@ -30997,18 +31157,16 @@ function forPortrait(key) {
     const pg = g.createRadialGradient(80, 88, 0, 80, 88, 9); pg.addColorStop(0, '#f0ff9a'); pg.addColorStop(1, 'rgba(200,255,106,0)');
     g.fillStyle = pg; g.beginPath(); g.arc(80, 88, 9, 0, Math.PI * 2); g.fill();
   }
-  // brow, nose, mouth
-  g.strokeStyle = dark; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(42, 58); g.quadraticCurveTo(52, 52, 60, 58); g.moveTo(86, 58); g.quadraticCurveTo(76, 52, 68, 58); g.stroke();
-  g.lineWidth = 2; g.beginPath(); g.moveTo(64, 62); g.lineTo(61, 80); g.lineTo(66, 82); g.stroke();
-  g.beginPath(); g.moveTo(54, 94); g.quadraticCurveTo(64, blight ? 90 : 98, 74, 94); g.stroke();
+  // deep hollows for eyes (no mouth)
+  g.fillStyle = 'rgba(10,6,4,0.85)';
+  [52, 76].forEach(ex => { g.beginPath(); g.ellipse(ex, 64, 9, 11, 0, 0, Math.PI * 2); g.fill(); });
   // eyes
   const eye = gold ? '#fff09a' : blight ? '#d8ff6a' : '#b8ffb0';
   [52, 76].forEach(ex => {
     const eg = g.createRadialGradient(ex, 64, 0, ex, 64, 11);
     eg.addColorStop(0, eye); eg.addColorStop(0.35, eye); eg.addColorStop(1, 'rgba(255,255,200,0)');
     g.fillStyle = eg; g.beginPath(); g.arc(ex, 64, 11, 0, Math.PI * 2); g.fill();
-    g.fillStyle = blight ? '#2a3a0a' : '#ffffff'; g.beginPath(); g.ellipse(ex, 64, 4, 2.6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = blight ? '#2a3a0a' : eye; g.beginPath(); g.arc(ex, 64, 3.2, 0, Math.PI * 2); g.fill();
   });
   // beard of lichen (Goldleaf) or moss
   if (gold || !blight) {
@@ -31449,7 +31607,7 @@ function bdBeginEnd() {
 // of thorns and their glowing cracks, Goldleaf at the end, her life bar and the title card.
 // Classic script: shares global scope with the other src/js/*.js files.
 
-FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a' };
+FOR_DRYAD_PAL.blight = { bark: '#3e2e30', dark: '#1a0e14', light: '#5e484a', leaves: ['#3a2a22', '#2a1e22', '#4a2a3a'], eye: '#d8ff6a', bare: true };
 
 function drawBlightDryad(B, t) {
   const u = bdU(), gY = forFloorY(), x = bdX(), H = 100 * u;

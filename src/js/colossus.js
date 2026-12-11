@@ -501,6 +501,7 @@ function updateColossusEnd() {
   const C = colossus, s = colStep();
   if (!s) return;
   C.st++; C.clock++; C.t++;
+  if (C.fade > 0) C.fade--;           // the fight's fade-in, if the fight was skipped straight to its end
   if (C.shake > 0) C.shake *= 0.9;
   if (C.flash > 0) C.flash--;
   if (s.say) C.typed = Math.min(s.text.length, C.typed + 0.9);

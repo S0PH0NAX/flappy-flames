@@ -324,20 +324,33 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
     tip = { x: wx - 30 - h(3) * 40, y: tipY };
     ctrl = { x: root.x - 20 + h(4) * 30, y: tipY + (gY - tipY) * 0.6 };
   }
-  const N = 6, pts = [];
+  // a crooked path: points along the curve, each knocked sideways a little so the limb bends at elbows
+  const N = 11, pts = [];
   for (let i = 0; i <= N; i++) {
     const u = i / N, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-    pts.push({ x: a * root.x + b * ctrl.x + c * tip.x, y: a * root.y + b * ctrl.y + c * tip.y });
+    let x = a * root.x + b * ctrl.x + c * tip.x, y = a * root.y + b * ctrl.y + c * tip.y;
+    if (i > 0 && i < N) {
+      const dx = 2 * (1 - u) * (ctrl.x - root.x) + 2 * u * (tip.x - ctrl.x), dy = 2 * (1 - u) * (ctrl.y - root.y) + 2 * u * (tip.y - ctrl.y);
+      const d = Math.hypot(dx, dy) || 1, off = (h(50 + i) - 0.5) * 22 * Math.sin(u * Math.PI) * (i % 2 ? 1 : 0.6);
+      x += -dy / d * off; y += dx / d * off;
+    }
+    pts.push({ x: x, y: y });
   }
+  const bump = pts.map((p, i) => 0.88 + h(70 + i) * 0.28);
+  const knots = [], nk = 1 + Math.floor(h(80) * 3);
+  for (let i = 0; i < nk; i++) knots.push({ u: 0.12 + h(81 + i) * 0.6, o: (h(85 + i) - 0.5) * 0.9, r: 0.22 + h(89 + i) * 0.14 });
+  const stubs = [], ns = Math.floor(h(90) * 2.6);
+  for (let i = 0; i < ns; i++) stubs.push({ u: 0.15 + h(91 + i) * 0.5, side: h(94 + i) < 0.5 ? -1 : 1, len: 10 + h(97 + i) * 12 });
   const cum = [0];
   let len = 0;
   for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
   const twigs = [], nt = 2 + Math.floor(h(7) * 3);
-  for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8 });
+  for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8,
+    fork: 0.4 + h(60 + i) * 0.3, flen: 0.4 + h(64 + i) * 0.3, fside: h(68 + i) < 0.5 ? -1 : 1 });
   let minX = Infinity, maxX = -Infinity;
   pts.forEach(p => { minX = Math.min(minX, p.x - 50); maxX = Math.max(maxX, p.x + 50); });
   const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
-  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs,
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, bump: bump, knots: knots, stubs: stubs,
     rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
 }
 // a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
