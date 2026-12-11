@@ -25,7 +25,10 @@ const BD_SORES = [            // local units (feet at 0, about 100 tall, x to th
   { x: -3, y: -46, r: 3.8, name: 'hip' },
   { x: 2.5, y: -80, r: 3.4, name: 'brow' }
 ];
-const BD_OWL_DMG = 0.1;       // per frame while the owlbear claws at a sore
+const BD_OWL_DMG = 0.1;
+// the guard: when one sore takes a lot of fire she covers it with both hands for a while (flames on it are blocked);
+// then she must rest her arms before she can guard again
+const BD_GUARD = { trigger: 2.2, frames: 140, cool: 420, ease: 8 };   // trigger: about three breaths in a row on one sore       // per frame while the owlbear claws at a sore
 const BD_SORE_DMG = 0.16;     // per flame on a sore
 const BD_CHECKPOINTS = [50];
 const BD_HEART_EVERY = 22;    // seconds
@@ -42,6 +45,7 @@ const BD_LINES = {
   spores: 'Spores! Burn them out of the air!',
   bark: 'Not the bark, Cyndraxx! The glowing sores!',
   sore: 'Yes! It is burning out of her! Find the next one!',
+  guard: 'She is covering that sore with her hands! Burn another one!',
   half: 'She is fighting it, Cyndraxx. Keep going!',
   owl: 'Our owlbear is clawing at her sores! Help him, Cyndraxx!',
   weak: 'BURN THE GLOWING SORES',
@@ -68,7 +72,7 @@ function bdNewBoss(hp) {
   const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0, hitT: 0, ring: 0 }));
   sores.forEach(s => { if (s.hp <= 0) s.heal = 1; });
   return { hp: hp, t: 0, e: 1, off: 0, offT: 0, atk: null, cycle: 0, cool: 120, sores: sores, roots: [], heat: 0, flash: 0,
-    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50, hint: 0 };
+    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50, hint: 0, guard: null, guardCool: 120, recent: [0, 0, 0, 0] };
 }
 // sores in burn order (the sore with the most hp left last)
 function bdSoreHpSum(B) { return B.sores.reduce((a, s) => a + Math.max(0, s.hp), 0); }
@@ -215,6 +219,7 @@ function updateDryadBoss() {
   }
   if (state !== 'PLAYING') return;
   bdUpdateAttack();
+  bdUpdateGuard();
   if (state !== 'PLAYING') return;
   bdUpdateRoots();
   if (state !== 'PLAYING') return;
@@ -259,6 +264,29 @@ function bdPickAttack() {
   bdSayOnce(kind, BD_LINES[kind]);
   if (kind === 'lash') sound.stoneGrind();
   if (kind === 'spawn' || kind === 'spores') sound.spawnWail(0.3);
+}
+function bdUpdateGuard() {
+  const B = forest.boss, G = B.guard;
+  B.recent = B.recent.map(v => v * 0.99);   // fire each sore has taken lately
+  if (B.guardCool > 0) B.guardCool--;
+  if (G) {
+    G.t++;
+    const out = G.t > BD_GUARD.frames || B.sores[G.i].hp <= 0 || (B.atk && (B.atk.kind === 'thorns' || B.atk.kind === 'lash'));
+    if (out && !G.out) G.out = G.t;
+    G.k = G.out ? Math.max(0, 1 - (G.t - G.out) / BD_GUARD.ease) : Math.min(1, G.t / BD_GUARD.ease);
+    if (G.out && G.k <= 0) { B.guard = null; B.guardCool = BD_GUARD.cool; }
+    return;
+  }
+  // not while her arms are busy throwing thorns or lashing
+  if (B.guardCool > 0 || (B.atk && (B.atk.kind === 'thorns' || B.atk.kind === 'lash'))) return;
+  let best = -1;
+  B.recent.forEach((v, i) => { if (B.sores[i].hp > 0 && v > BD_GUARD.trigger && (best < 0 || v > B.recent[best])) best = i; });
+  if (best >= 0) {
+    B.guard = { i: best, t: 0, k: 0, out: 0 };
+    B.recent[best] = 0;
+    sound.stoneGrind();
+    bdSayOnce('guard', BD_LINES.guard);
+  }
 }
 function bdUpdateAttack() {
   const F = forest, B = F.boss, gY = forFloorY(), u = bdU();
@@ -354,18 +382,33 @@ function bdFlames() {
   flames.forEach(f => {
     if (f.life <= 0) return;
     const L = bdToLocal(f.x, f.y);
-    if (L.x < -10 || L.x > 10 || L.y < -104 || L.y > 0) return;
+    if (L.x < -16 || L.x > 10 || L.y < -104 || L.y > 0) return;
+    // a flame that reaches her trunk burns the sore it is level with, whichever side of the trunk it is on: the window
+    // round each sore is wide, and wider still while her arms are raised and off her body
+    const win = 3.5 + 3 * B.raise;
+    let best = -1, bd = 1e9;
     for (let i = 0; i < BD_SORES.length; i++) {
-      const d = BD_SORES[i], s = B.sores[i];
-      if (s.hp <= 0) continue;
-      if (Math.hypot(L.x - d.x, L.y - d.y) > d.r + 2.5) continue;
+      // the two lower sores, by her hanging hands, get a wider window whether her arms are up or down
+      const d = BD_SORES[i], dy = Math.abs(L.y - d.y), low = d.name === 'heart' || d.name === 'hip' ? 3 + 3 * (1 - B.raise) : 0;
+      if (B.sores[i].hp > 0 && dy < d.r * 1.3 + win + low && dy < bd) { bd = dy; best = i; }
+    }
+    if (best >= 0 && B.guard && B.guard.i === best && B.guard.k > 0.6) {   // her hands are over it: blocked
+      f.life = 0;
+      if (Math.random() < 0.35) particles.push({ x: f.x, y: f.y, vx: -1 - Math.random() * 2, vy: (Math.random() - 0.5) * 3, size: 2 + Math.random() * 2, life: 16, color: Math.random() < 0.5 ? '#ffb347' : '#6a4a3a' });
+      if (Math.random() < 0.05) sound.knightHit();
+      return;
+    }
+    if (best >= 0) {
+      const s = B.sores[best];
+      B.recent[best] += BD_SORE_DMG;
       f.life = 0;
       s.hp -= BD_SORE_DMG; s.flash = 4; s.hitT = 14; B.heat = Math.min(1, B.heat + 0.05);
       B.hp = bdSoreHpSum(B);
       if (Math.random() < 0.3) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
-      if (s.hp <= 0) bdSoreBurned(i);
+      if (s.hp <= 0) bdSoreBurned(best);
       return;
     }
+    if (L.x < -6) return;   // bark: the flame fizzles once it is well into the trunk
     f.life = 0;
     barkHits++;
     if (Math.random() < 0.4) particles.push({ x: f.x, y: f.y, vx: -0.5 + Math.random(), vy: -0.6 - Math.random(), size: 3 + Math.random() * 3, life: 20, color: 'rgba(220,220,210,0.7)' });

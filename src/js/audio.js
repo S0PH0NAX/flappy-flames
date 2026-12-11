@@ -1032,6 +1032,33 @@ knightHit() {
         this.rumbleGain.gain.setTargetAtTime(level * 0.9, this.ctx.currentTime, 0.15);
       }
 
+      // Rain in the forest (forest.js forRainLevel()): a looping hiss of filtered noise, 0..1
+      setRain(level) {
+        if (!this.ctx) return;
+        if (this.muted || this.hidden) level = 0;
+        if (!this.rainGain) {
+          if (level <= 0) return;
+          const sr = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0);
+          let b0 = 0, b1 = 0;
+          for (let i = 0; i < d.length; i++) {          // pink-ish noise, with now and then a louder drop
+            const w = Math.random() * 2 - 1;
+            b0 = 0.97 * b0 + w * 0.15; b1 = 0.6 * b1 + w * 0.4;
+            d[i] = (b0 + b1) * 0.5 + (Math.random() < 0.0008 ? (Math.random() - 0.5) * 1.5 : 0);
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf; src.loop = true;
+          const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+          const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
+          this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
+          src.connect(hp).connect(lp).connect(this.rainGain).connect(this.ctx.destination);
+          src.start();
+          this.rainLevel = 0;
+        }
+        if (Math.abs(level - this.rainLevel) < 0.01) return;
+        this.rainLevel = level;
+        this.rainGain.gain.setTargetAtTime(level * 0.22, this.ctx.currentTime, 0.4);
+      }
+
       // Picks the one track for the current scene, pauses the others and plays it. 'keep' leaves whatever is
       // playing alone: the level celebrations and level start screens carry on the music of the level before.
       musicWanted(gameState) {

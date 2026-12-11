@@ -77,6 +77,7 @@
     function update() {
       sound.updateMusicState(state);
       sound.setRumble(currentRumbleLevel());
+      sound.setRain(forRainLevel());
       updateFireButtonLock();
       updateSunnyAmbient();
 

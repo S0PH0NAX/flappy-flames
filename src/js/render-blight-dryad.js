@@ -19,7 +19,8 @@ function drawBlightDryad(B, t) {
     ctx.beginPath(); ctx.ellipse(x, gY - rise, 28 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
   }
   // the body: blighted, then the healed dryad fading over it
-  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: BD_SL });
+  const G = B.guard, guard = G && G.k > 0 ? { x: BD_SORES[G.i].x, y: BD_SORES[G.i].y, k: forEase(G.k) } : null;
+  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise * (guard ? 1 - guard.k : 1), ph: 0, slim: BD_SL, guard: guard });
   if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: BD_SL }); ctx.restore(); }
   if (heal < 1) {
     ctx.save(); ctx.globalAlpha = 1 - heal;
@@ -47,6 +48,9 @@ function drawBlightDryad(B, t) {
   BD_SORES.forEach((d, i) => {
     const s = B.sores[i], p = { x: x + d.x * u, y: gY + d.y * u }, r = d.r * u;
     if (s.hp > 0 && heal < 1) {
+      // a guarded sore glows only faintly between her fingers, and its marker dims
+      const gk = G && G.i === i ? forEase(G.k) : 0;
+      ctx.save(); ctx.globalAlpha *= 1 - 0.8 * gk;
       const k = s.hp / BD_HP_SORE, hk = (s.hitT || 0) / 14, pulse = 0.7 + 0.3 * Math.sin(t * 0.12 + i * 1.7);
       const sw = 1 + 0.12 * Math.sin(t * 0.12 + i * 1.7) + 0.45 * hk;   // it throbs, and swells when hit
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -82,6 +86,7 @@ function drawBlightDryad(B, t) {
         ctx.beginPath(); ctx.arc(p.x, p.y, r * (1.2 + (1 - hk) * 2.4), 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
+      ctx.restore();
     } else if (heal < 1) {
       const k = s.heal;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -93,6 +98,28 @@ function drawBlightDryad(B, t) {
       ctx.beginPath(); ctx.moveTo(p.x - r * 0.6, p.y); ctx.quadraticCurveTo(p.x, p.y - r * 0.5, p.x + r * 0.6, p.y); ctx.stroke();
     }
   });
+  // her hands cupped over the guarded sore: two bark palms with twig fingers laced across it, drawn over the glow
+  if (G && G.k > 0 && heal < 1) {
+    const d = BD_SORES[G.i], k = forEase(G.k), P = FOR_DRYAD_PAL.blight;
+    ctx.save();
+    ctx.translate(x + d.x * u, gY + d.y * u); ctx.scale(u, u);
+    ctx.globalAlpha *= k;
+    [-1, 1].forEach(sd => {
+      const cx = sd * 2.6 * (2 - k), cy = sd * 0.8;
+      ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.ellipse(cx + sd * 1.5, cy, 4.2, 3.4, sd * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = P.dark; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+      for (let f = 0; f < 4; f++) {
+        const fy = cy - 3 + f * 2;
+        ctx.beginPath(); ctx.moveTo(cx + sd * 2, fy); ctx.quadraticCurveTo(cx - sd * 2, fy - 0.6, cx - sd * 5.5, fy + 0.4); ctx.stroke();
+      }
+    });
+    // the blight's light leaking between the fingers
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(200,255,110,' + (0.25 + 0.15 * Math.sin(t * 0.2)) + ')';
+    for (let f = 0; f < 3; f++) { ctx.beginPath(); ctx.ellipse(0, -2 + f * 2, 3, 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
   // white flash when a sore bursts or she calls her spawn
   if (B.flash > 0 && heal < 1) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(216,255,106,' + B.flash * 0.03 + ')';

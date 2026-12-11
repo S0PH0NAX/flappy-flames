@@ -263,6 +263,38 @@ function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash, stretch) {
     g.stroke();
   }
 }
+// blossoms opening across a limb's leaf banks (L.bloom 0..1, set when blight nearby is burned, forest.js forLimbFall())
+const FOR_BLOSSOM_COLS = [['#ffc2d6', '#ff8fb4'], ['#ffffff', '#ffe0ec'], ['#fff1a0', '#ffd24a'], ['#e2c8ff', '#b88cff'], ['#ffd0b0', '#ff9a6a']];
+function forDrawBlossoms(L, pads) {
+  const C = FOR_BLOSSOM_COLS[L.bloomCol || 0], b = L.bloom;
+  const fl = [];
+  pads.forEach((pd, i) => {
+    if (pd[3]) return;   // none on dead leaves
+    const n = Math.round(pd[2] / 8);
+    for (let k = 0; k < n; k++) {
+      const r1 = forRand(L.seed, 900 + i * 31 + k), r2 = forRand(L.seed, 1300 + i * 31 + k), r3 = forRand(L.seed, 1700 + i * 31 + k);
+      const open = Math.max(0, Math.min(1, b * 1.6 - r3 * 0.6));   // they open one after another
+      if (open <= 0) continue;
+      fl.push([pd[0] + (r1 - 0.5) * pd[2] * 2.3, pd[1] - pd[2] * 0.12 - r2 * pd[2] * 0.22, (2.6 + r3 * 2.2) * open, r3 * 6]);
+    }
+  });
+  if (!fl.length) return;
+  // the petals: five round petals each, all in one path per colour
+  [0, 1].forEach(ci => {
+    ctx.fillStyle = C[ci]; ctx.beginPath();
+    fl.forEach(([x, y, sz, a], k) => {
+      if ((k % 3 === 0) !== (ci === 1)) return;
+      for (let j = 0; j < 5; j++) {
+        const pa = a + j * Math.PI * 0.4, px = x + Math.cos(pa) * sz * 0.75, py = y + Math.sin(pa) * sz * 0.75;
+        ctx.moveTo(px + sz * 0.6, py); ctx.arc(px, py, sz * 0.6, 0, Math.PI * 2);
+      }
+    });
+    ctx.fill();
+  });
+  ctx.fillStyle = '#ffd84a'; ctx.beginPath();
+  fl.forEach(([x, y, sz]) => { ctx.moveTo(x + sz * 0.35, y); ctx.arc(x, y, sz * 0.35, 0, Math.PI * 2); });
+  ctx.fill();
+}
 function forDrawLimb(L, F) {
   if (L.gone) return;
   const s = F.scroll;
@@ -406,14 +438,17 @@ function forDrawLimb(L, F) {
   }
   // banks of leaves, lying flat like a bonsai's pads: on the side branches, along the top of the limb, and at the tip
   if (charK < 0.6) {
-    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle, 0.3, 2.8)); });
+    const pads = [];   // [x, y, rx, dead]: where blossoms open when nearby blight is burned
+    const pad = (x, y, rx, seed, dead) => { forLeafPad(ctx, x, y, rx, T.leaves, seed, dead, T.needle, 0.3, 2.8); pads.push([x, y, rx, dead]); };
+    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => pad(pd[0], pd[1], pd[2], L.seed + k * 7 + j * 3, tw.u >= rotFrom)); });
     (L.elbowU || [0.3, 0.5, 0.7]).forEach((u, j) => {
       if (forRand(L.seed, 600 + j) < 0.15) return;
       const p = forLimbAt(L, u), up = p.ny < 0 ? 1 : -1;   // the pad rests on the upper side
-      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 8, 36 + forRand(L.seed, 610 + j) * 18, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle, 0.3, 2.8);
+      pad(p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 8, 36 + forRand(L.seed, 610 + j) * 18, L.seed + 620 + j, u >= rotFrom);
     });
     const tp = forLimbAt(L, 1);
-    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 5, 56, T.leaves, L.seed + 99, L.rot > 0.05, T.needle, 0.3, 2.8);
+    pad(tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 5, 56, L.seed + 99, L.rot > 0.05);
+    if (L.bloom > 0) forDrawBlossoms(L, pads);
   }
   // fire along a burning limb
   if (L.lit) {
@@ -540,6 +575,12 @@ function forDrawHearts(F) {
   F.hearts.forEach(h => {
     const x = h.wx - F.scroll, y = h.y, pulse = 1 + Math.sin(h.bob * 2) * 0.08;
     if (x < -30 || x > width + 30) return;
+    if (h.carried) {   // small, held in the owlbear's beak
+      heartPath(x, y + 2, 20); ctx.fillStyle = '#ff2052'; ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = '#a40021'; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 6, y - 4, 3, 3);
+      return;
+    }
     const g = ctx.createRadialGradient(x, y, 3, x, y, 32);
     g.addColorStop(0, 'rgba(255,90,110,0.6)'); g.addColorStop(1, 'rgba(255,90,110,0)');
     ctx.fillStyle = g; ctx.fillRect(x - 32, y - 32, 64, 64);
@@ -877,7 +918,13 @@ function drawDryad(x, footY, H, kind, o) {
   // arms: branches tapering from the shoulder, with twigs off them, splayed twig fingers and leaves along them
   [-1, 1].forEach(sd => {
     const sh = { x: sd * 10.5 * slim, y: -71 };
-    const el = { x: sd * (10.5 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (10.5 * slim + 6 + raise * 9), y: -38 - raise * 62 };
+    let el = { x: sd * (10.5 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (10.5 * slim + 6 + raise * 9), y: -38 - raise * 62 };
+    if (o.guard) {   // both hands cupped over one spot on the trunk (the blighted dryad guarding a sore), elbows out
+      const g = o.guard, k = g.k;
+      const ghd = { x: g.x + sd * 2.4, y: g.y + sd * 1.2 }, gel = { x: sd * (10.5 * slim + 9), y: Math.min(-50, (sh.y + ghd.y) / 2 + 5) };
+      el = { x: el.x + (gel.x - el.x) * k, y: el.y + (gel.y - el.y) * k };
+      hd = { x: hd.x + (ghd.x - hd.x) * k, y: hd.y + (ghd.y - hd.y) * k };
+    }
     const sw2 = 0;
     const seg = (a, b, w0, w1) => {   // a tapering piece of branch
       const nx = -(b.y - a.y), ny = b.x - a.x, d = Math.hypot(nx, ny) || 1;
@@ -1149,6 +1196,129 @@ function forDrawHulkBar(H) {
   ctx.fillText(FOR_HULK_TITLE[0], W / 2, by - 7);
   ctx.restore();
 }
+// ---- weather and lakes ----
+let forFogSprite = null;
+function forFogPuff() {   // one soft cloud of fog, painted once and stretched
+  if (forFogSprite) return forFogSprite;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  for (let k = 0; k < 9; k++) {
+    const x = 50 + forRand(7, k) * 156, y = 50 + forRand(8, k) * 28, r = 30 + forRand(9, k) * 26;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(235,242,236,0.42)'); gr.addColorStop(1, 'rgba(235,242,236,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  return (forFogSprite = c);
+}
+function forDrawLakes(F) {
+  if (!F.lakes || !F.lakes.length) return;
+  const gY = forFloorY(), top = gY - FOR_LAKE_RISE, t = F.t, rain = F.weather ? F.weather.rain : 0;
+  F.lakes.forEach(k => {
+    const a = k.wx0 - F.scroll, b = k.wx1 - F.scroll;
+    if (b < -40 || a > width + 40) return;
+    // muddy banks sloping down to the water at each end
+    ctx.fillStyle = '#3a2e1e';
+    ctx.beginPath(); ctx.moveTo(a - 10, gY + 4); ctx.quadraticCurveTo(a + 10, top - 6, a + 44, top + 2); ctx.lineTo(b - 44, top + 2); ctx.quadraticCurveTo(b - 10, top - 6, b + 10, gY + 4); ctx.closePath(); ctx.fill();
+    // the water: dark and still, the light of the canopy on it
+    const x0 = a + 26, x1 = b - 26;
+    const wg = ctx.createLinearGradient(0, top, 0, gY + 30);
+    wg.addColorStop(0, '#8fbcae'); wg.addColorStop(0.12, '#4e7c74'); wg.addColorStop(0.6, '#24443f'); wg.addColorStop(1, '#10201f');
+    ctx.fillStyle = wg;
+    ctx.beginPath(); ctx.moveTo(x0, top); ctx.lineTo(x1, top); ctx.quadraticCurveTo(x1 + 14, gY, x1 + 30, gY + 40); ctx.lineTo(x0 - 30, gY + 40); ctx.quadraticCurveTo(x0 - 14, gY, x0, top); ctx.closePath(); ctx.fill();
+    // the trees mirrored in it: dark wavering columns under the great trunks, and pale shafts between
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, top + 2, x1 - x0, gY + 40 - top); ctx.clip();
+    for (let i = 0; i < 6; i++) {
+      const cx = ((forRand(k.seed, 700 + i) * (x1 - x0 + 200) - F.scroll * 0.3) % (x1 - x0 + 200) + (x1 - x0 + 200)) % (x1 - x0 + 200) + x0 - 100;
+      const w = 30 + forRand(k.seed, 720 + i) * 50, wob = Math.sin(t * 0.05 + i) * 2;
+      ctx.fillStyle = i % 3 ? 'rgba(10,22,20,0.35)' : 'rgba(200,236,220,0.12)';
+      ctx.beginPath(); ctx.moveTo(cx, top + 2); ctx.lineTo(cx + w, top + 2); ctx.lineTo(cx + w * 0.9 + wob, gY + 40); ctx.lineTo(cx + w * 0.1 + wob, gY + 40); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // a bright edge where the surface catches the light, and slow glints along it
+    ctx.strokeStyle = 'rgba(220,245,230,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x0, top + 0.5); ctx.lineTo(x1, top + 0.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,245,230,0.25)'; ctx.lineWidth = 1;
+    for (let i = 0; i < (x1 - x0) / 40; i++) {
+      const gx = x0 + ((forRand(k.seed, i) * (x1 - x0)) + t * (0.15 + forRand(k.seed, i + 50) * 0.2)) % (x1 - x0), gy = top + 4 + forRand(k.seed, i + 90) * 16;
+      const w = 8 + forRand(k.seed, i + 130) * 18;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + w, gy); ctx.stroke();
+    }
+    // lily pads, some with a flower, bobbing
+    for (let i = 0; i < (x1 - x0) / 90; i++) {
+      const lx = x0 + 30 + forRand(k.seed, 200 + i) * (x1 - x0 - 60), ly = top + 3 + forRand(k.seed, 240 + i) * 10 + Math.sin(t * 0.03 + i) * 0.8, lr = 7 + forRand(k.seed, 280 + i) * 6;
+      ctx.fillStyle = '#3f7a3a';
+      ctx.beginPath(); ctx.ellipse(lx, ly, lr, lr * 0.32, 0, 0.25, Math.PI * 2 - 0.05); ctx.lineTo(lx, ly); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5c9a4c'; ctx.beginPath(); ctx.ellipse(lx - lr * 0.15, ly - 0.6, lr * 0.6, lr * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+      if (forRand(k.seed, 320 + i) < 0.35) {
+        ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.ellipse(lx + 2, ly - 2.5, 3.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(lx + 2, ly - 3, 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // rings where the rain falls
+    if (rain > 0.05) {
+      ctx.strokeStyle = 'rgba(220,245,230,' + 0.4 * rain + ')'; ctx.lineWidth = 1;
+      const n = Math.round((x1 - x0) / 30 * rain);
+      for (let i = 0; i < n; i++) {
+        const per = 40 + (i % 5) * 7, ph = ((t + i * 13) % per) / per;
+        const rx = x0 + forRand(k.seed + Math.floor((t + i * 13) / per), i) * (x1 - x0), ry = top + 3 + forRand(k.seed, i + 400) * 18;
+        ctx.globalAlpha = 1 - ph;
+        ctx.beginPath(); ctx.ellipse(rx, ry, 2 + ph * 9, (2 + ph * 9) * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // reeds and cattails at the ends
+    [[a + 18, 1], [b - 18, -1]].forEach(([rx, sd], e) => {
+      for (let i = 0; i < 7; i++) {
+        const bx = rx + sd * (i * 5 - 6), h = 26 + forRand(k.seed, 500 + e * 9 + i) * 26, sway = Math.sin(t * 0.03 + i + e) * 3 * (1 + rain);
+        ctx.strokeStyle = i % 2 ? '#4f7a32' : '#6a8e3a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bx, top + 4); ctx.quadraticCurveTo(bx + sway * 0.3, top - h * 0.5, bx + sway, top - h); ctx.stroke();
+        if (i % 3 === 0) { ctx.fillStyle = '#5a3a20'; ctx.beginPath(); ctx.ellipse(bx + sway * 0.85, top - h * 0.8, 2.2, 6, sway * 0.03, 0, Math.PI * 2); ctx.fill(); }
+      }
+    });
+  });
+}
+function forDrawWeather(F) {
+  const Wt = F.weather;
+  if (!Wt) return;
+  const gY = forFloorY(), t = F.t;
+  // banks of fog drifting through, and a pale haze over everything in thick fog
+  if (Wt.fog > 0.01) {
+    const spr = forFogPuff();
+    ctx.save(); ctx.globalAlpha = Math.min(1, Wt.fog * 1.4);
+    ctx.fillStyle = 'rgba(220,230,224,' + 0.22 * Wt.fog + ')'; ctx.fillRect(0, 0, width, gY);
+    F.fogs.forEach(f => {
+      const w = f.r * 2.6, h = f.r * 0.9 * (1 + 0.08 * Math.sin(f.ph));
+      ctx.globalAlpha = Math.min(1, Wt.fog * 1.4) * f.a;
+      ctx.drawImage(spr, f.x - w / 2, f.y - h / 2, w, h);
+    });
+    ctx.restore();
+  }
+  // rain: the wood dims, slanting streaks fall, and they splash on the floor
+  if (Wt.rain > 0.01) {
+    const r = Wt.rain;
+    ctx.fillStyle = 'rgba(18,28,44,' + 0.4 * r + ')'; ctx.fillRect(0, 0, width, gY);
+    const n = Math.round(170 * r), fall = 15, slant = -3.5;
+    ctx.strokeStyle = 'rgba(205,225,240,0.55)'; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const per = gY + 40, y = (forRand(3, i) * per + t * (fall + forRand(4, i) * 5)) % per - 20;
+      const x = ((forRand(5, i) * (width + 80) + (y + 20) * slant / fall * 1 - t * 1.5) % (width + 80) + width + 80) % (width + 80) - 20;
+      const len = 12 + forRand(6, i) * 10;
+      ctx.moveTo(x, y); ctx.lineTo(x + slant * len / fall, y + len);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(210,228,240,' + 0.5 * r + ')'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 26 * r; i++) {
+      const per = 18 + (i % 4) * 5, ph = ((t + i * 7) % per) / per;
+      const x = forRand(11 + Math.floor((t + i * 7) / per), i) * width, y = forFloorAt(x) + 2;
+      ctx.moveTo(x - 1 - ph * 4, y - ph * 5); ctx.lineTo(x - 2 - ph * 6, y - 1);
+      ctx.moveTo(x + 1 + ph * 4, y - ph * 5); ctx.lineTo(x + 2 + ph * 6, y - 1);
+    }
+    ctx.stroke();
+  }
+  if (Wt.flash > 0.02) { ctx.fillStyle = 'rgba(235,240,255,' + 0.55 * Wt.flash + ')'; ctx.fillRect(0, 0, width, height); }
+}
 function drawForestScene() {
   const F = forest, W = width, H = height, gY = forFloorY();
   if (F.phase === 'boss') { drawDryadBossScene(); return; }
@@ -1166,6 +1336,7 @@ function drawForestScene() {
   if (F.hulk) forDrawHulk(F.hulk, F);
   if (F.owl) forDrawOwl(F);
   forDrawFloor(F, key);
+  forDrawLakes(F);
   if (F.stump) {
     forDrawStump(F);
     const Sw = F.sword;
@@ -1181,6 +1352,7 @@ function drawForestScene() {
   if (F.carrying) drawCarriedSword(dragon.x, dragon.y, F.t, dragon.velocity);
   drawDragon(dragon.x, dragon.y);
   drawParticles();
+  forDrawWeather(F);
   if (S) S.notes.forEach(n => { ctx.globalAlpha = Math.min(1, n.life / 30); ctx.fillStyle = n.color; ctx.font = 'bold 18px "Proxima Nova", sans-serif'; ctx.fillText(n.glyph, n.x, n.y); ctx.globalAlpha = 1; });
   ctx.restore();
 

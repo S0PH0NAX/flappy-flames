@@ -1837,6 +1837,33 @@ knightHit() {
         this.rumbleGain.gain.setTargetAtTime(level * 0.9, this.ctx.currentTime, 0.15);
       }
 
+      // Rain in the forest (forest.js forRainLevel()): a looping hiss of filtered noise, 0..1
+      setRain(level) {
+        if (!this.ctx) return;
+        if (this.muted || this.hidden) level = 0;
+        if (!this.rainGain) {
+          if (level <= 0) return;
+          const sr = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0);
+          let b0 = 0, b1 = 0;
+          for (let i = 0; i < d.length; i++) {          // pink-ish noise, with now and then a louder drop
+            const w = Math.random() * 2 - 1;
+            b0 = 0.97 * b0 + w * 0.15; b1 = 0.6 * b1 + w * 0.4;
+            d[i] = (b0 + b1) * 0.5 + (Math.random() < 0.0008 ? (Math.random() - 0.5) * 1.5 : 0);
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf; src.loop = true;
+          const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+          const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
+          this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
+          src.connect(hp).connect(lp).connect(this.rainGain).connect(this.ctx.destination);
+          src.start();
+          this.rainLevel = 0;
+        }
+        if (Math.abs(level - this.rainLevel) < 0.01) return;
+        this.rainLevel = level;
+        this.rainGain.gain.setTargetAtTime(level * 0.22, this.ctx.currentTime, 0.4);
+      }
+
       // Picks the one track for the current scene, pauses the others and plays it. 'keep' leaves whatever is
       // playing alone: the level celebrations and level start screens carry on the music of the level before.
       musicWanted(gameState) {
@@ -2999,7 +3026,7 @@ function shootFire() {
     });
 
 window.addEventListener('keydown', (e) => {
-  if (e.shiftKey && /^Digit[0-8]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R = free the owlbear, L = leave him (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);
@@ -11487,7 +11514,7 @@ function updateSingButton() {
   singBtnShown = on;
   manualFireBtn.classList.toggle('sing-btn', on);
   manualFireBtn.innerHTML = mode === 'sing' ? 'SING <span class="btn-symbol">🎵</span>' : mode === 'drop' ? 'DROP <span class="btn-symbol">⬇</span>' :
-    mode === 'bite' ? 'BITE <span class="btn-symbol">🦷</span>' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
+    mode === 'bite' ? 'BITE' : (mode === 'fw' ? 'FIREWORK <span class="btn-symbol">🎆</span>' : FIRE_BTN_HTML);
   manualFireBtn.style.display = (on || isFlapLockActive) ? 'inline-block' : 'none';
   toggleFireModeBtn.classList.toggle('disabled', mode === 'drop');   // MODE is locked while the button is DROP (ui.js toggleModeSwitch())
 }
@@ -28968,7 +28995,10 @@ const FOR_LEAP_RANGE = 170;
 const FOR_HEART_EVERY = { 1: 20, 2: 16 };   // seconds between the hearts floating in the gaps
 const FOR_STUMP_W = 128;
 const FOR_SWORD_SC = 2.6;                // the carried greatsword, px per colossus unit (render-colossus.js drawColSword())
-const FOR_PTS = { drop: 300, limb: 30, spore: 5, owlKill: 15, land: 300, vine: 20, clear: 1000, sing: 25 };
+const FOR_LAKE_RISE = 46;               // a lake's surface stands this far above the forest floor (touching it costs a heart)
+const FOR_LAKE_LEN = [900, 700];        // world px: a lake's length, plus up to this much more
+const FOR_BLOOM_RANGE = 520;            // world px: healthy limbs this near a burned blight limb blossom
+const FOR_PTS = { bloom: 10, drop: 300, limb: 30, spore: 5, owlKill: 15, land: 300, vine: 20, clear: 1000, sing: 25 };
 const FOR_KINDS = {
   thorn: { r: 12, hp: 2, rot: 0.0011, pts: 25, heart: 0.1 },
   brute: { r: 20, hp: 8, rot: 0.0026, pts: 80, heart: 0.5 },
@@ -29012,6 +29042,7 @@ const FOR_LINES = {
   hulk1: 'A thorn hulk! Keep your fire on it, Cyndraxx, and watch for its leap!',
   hulkLeap: 'It is crouching! It is going to leap!',
   owlHulk: 'Our owlbear is tearing into it!',
+  owlHeart: 'Look, he is bringing us a heart!',
   hulkDead: 'It is down! Onward, into the rotting heart!',
   clear1: 'The elder wood breathes again. But the blight came from deeper in. Onward!'
 };
@@ -29024,6 +29055,13 @@ let saveCodeForest = null;    // set by loadSaveCode() (ui.js): 'carry', 1, 2 or
 function forestView() { return !!forest && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'FOREST'); }
 function resetForest() { forest = null; }
 function forFloorY() { return height - groundHeight; }
+// the floor under screen x: a lake's surface stands a little higher
+function forFloorAt(x) {
+  const F = forest, gY = forFloorY();
+  if (F && F.lakes) for (const k of F.lakes) { const a = k.wx0 - F.scroll, b = k.wx1 - F.scroll; if (x > a + 30 && x < b - 30) return gY - FOR_LAKE_RISE; }
+  return gY;
+}
+function forRainLevel() { return forest && forest.weather && (state === 'PLAYING' || state === 'FOREST') ? forest.weather.rain : 0; }
 function forStep() { const S = forest && forest.scene; return S && S.steps ? S.steps[S.i] : null; }
 // the HUD hides in the cutscenes, except while the FIRE button sings or bites
 function forestCinematic() { return !!forest && state === 'FOREST' && !forCanSing() && !forCanBite(); }
@@ -29071,10 +29109,12 @@ function forClearWorld() {
 }
 function forNew(phase, lvl) {
   return { phase: phase, lvl: lvl, t: 0, time: 0, scroll: 0, title: 230, fadeIn: 45, said: {}, shake: 0, cpFlash: 0,
-    limbs: [], nextLimb: width + 160, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
+    limbs: [], nextLimb: width + 260, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
     fizzles: 0, distAcc: 0, carrying: phase === 'carry', stump: null, nextStumpAt: FOR_CARRY_LEN, sword: null,
     owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owlLeft: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0,
-    hulk: null, hulkWait: false, hulkDone: false };
+    hulk: null, hulkWait: false, hulkDone: false,
+    weather: { clock: 0, rain: 0, rainT: 0, fog: 0, fogT: 0, next: 10 + Math.random() * 12, end: 0, flash: 0 }, fogs: [],
+    lakes: [], nextLakeAt: 18 + Math.random() * 16 };
 }
 function forPlaceDragon() {
   dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
@@ -29147,13 +29187,14 @@ function forSpeed() {
 }
 function forFly(speed, drift) {
   const F = forest, heavy = F.carrying;
+  if (F.hulk && !drift) drift = FOR_SPEED;   // the clearing creeps by, but he still drifts back to his spot as fast as ever
   const k = (drift || speed) / FOR_SPEED;
   dragon.velocity += dragon.gravity + (heavy ? 0.03 : 0);
   if (heavy && dragon.velocity < dragon.jump * 0.86) dragon.velocity = dragon.jump * 0.86;   // the sword drags him down
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.6 : 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.6 : F.hulk ? 0.6 : 0.95; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
@@ -29164,8 +29205,12 @@ function forFly(speed, drift) {
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
+  if (F.hulk) {   // a boost never carries him off the screen: he pulls up short of the right edge
+    const maxX = width - dragon.size;
+    if (dragon.x > maxX) { dragon.x = maxX; if (dragon.vx > 0) dragon.vx = 0; }
+  }
   // the canopy only stops him; the forest floor costs a heart
-  const gY = forFloorY();
+  const gY = forFloorAt(dragon.x);
   if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y + dragon.size / 2 >= gY) {
     if (invulnerableTimer <= 0) {
@@ -29221,8 +29266,10 @@ function updateForest() {
   forFlames();
   forUpdateHearts();
   forUpdateLeaves(speed);
+  forUpdateWeather(speed);
   if (F.owl) forUpdateOwl(speed);
   if (F.phase === 'carry') { forUpdateStump(); return; }
+  forUpdateLakes();
   forUpdateOwlSite();
   if (state !== 'PLAYING') return;
   forUpdateHulk();
@@ -29243,11 +29290,34 @@ function forMakeBoughs(wx) {
   const r = hash2(seed, 2);
   const both = r < 0.62, upOnly = r >= 0.62 && r < 0.82;
   const rotP = F.lvl === 0 ? 0 : F.lvl === 1 ? 0.3 : 0.5;
-  const made = [];
-  if (both || upOnly) made.push(forMakeLimb(wx, 'hang', gc - hole / 2 + (both ? 0 : 30), seed + 3, rotP));
-  if (both || !upOnly) made.push(forMakeLimb(wx + (hash2(seed, 4) - 0.5) * 40, 'rise', gc + hole / 2 - (both ? 0 : 30), seed + 5, rotP));
+  // some limbs grow the other way (mirrored), and some grow side branches of their own; but only if a way through
+  // stays open: forPassMin() measures the narrowest opening, and the plainer versions are tried in turn
+  const mirH = hash2(seed, 21) < 0.42, mirR = hash2(seed, 22) < 0.42, kidP = F.lvl === 0 ? 0 : 0.55;
+  const build = (mh, mr, subs) => {
+    const out = [];
+    const add = L => {
+      if (subs) {
+        const nk = hash2(L.seed, 23) < kidP ? (hash2(L.seed, 24) < 0.35 ? 2 : 1) : 0;
+        for (let k = 0; k < nk; k++) { const kid = forMakeSubLimb(L, L.seed * 3 + 101 + k * 17, k); if (kid) out.push(kid); }
+      }
+      out.push(L);   // after its side branches, so it covers where they join it
+    };
+    if (both || upOnly) add(forMakeLimb(wx, 'hang', gc - hole / 2 + (both ? 0 : 30), seed + 3, rotP, mh));
+    if (both || !upOnly) add(forMakeLimb(wx + (hash2(seed, 4) - 0.5) * 40, 'rise', gc + hole / 2 - (both ? 0 : 30), seed + 5, rotP, mr));
+    return out;
+  };
+  const plain = build(false, false, false), need = Math.min(FOR_PASS, forPassMin(plain));
+  let made = plain;
+  for (const opt of [[mirH, mirR, true], [mirH, mirR, false], [false, false, true]]) {
+    if (!opt[0] && !opt[1] && !opt[2]) continue;
+    const cand = build(opt[0], opt[1], opt[2]);
+    // nothing of it may already be on screen (or within its leaf banks' reach of the edge) when it is made
+    const offScreen = cand.every(L => L.pts.every(p => p.x - 110 > F.scroll + width));
+    if (offScreen && forPassMin(cand) >= need) { made = cand; break; }
+  }
   made.forEach(L => {
     F.limbs.push(L);
+    if (L.parent) { L.parent.kids = L.parent.kids || []; L.parent.kids.push(L); return; }
     if (F.phase === 'play' && hash2(L.seed, 60) < (F.lvl === 1 ? 0.42 : 0.55)) {
       const roll = hash2(L.seed, 61);
       const kind = F.lvl === 1 ? 'thorn' : (roll < 0.5 ? 'thorn' : roll < 0.75 ? 'brute' : 'bloom');
@@ -29260,7 +29330,70 @@ function forMakeBoughs(wx) {
     F.hearts.push({ wx: wx - 20, y: gc, ty: gc, bob: 0 });
   }
 }
-function forMakeLimb(wx, kind, tipY, seed, rotP) {
+// the narrowest opening (px) between the hanging and the rising limbs, over the columns these new limbs cover,
+// counting the limbs already there
+const FOR_PASS = 150;
+const FOR_LOOKAHEAD = 820;   // px past the right edge at which the next limbs are made
+function forPassMin(cands) {
+  const F = forest, gY = forFloorY();
+  let x0 = Infinity, x1 = -Infinity;
+  cands.forEach(L => L.pts.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }));
+  const all = F.limbs.filter(L => !L.gone && L.maxX > x0 && L.minX < x1).concat(cands);
+  let worst = Infinity;
+  for (let x = x0; x <= x1; x += 14) {
+    let top = 0, bot = gY;
+    all.forEach(L => {
+      for (let i = 1; i < L.pts.length; i++) {
+        const a = L.pts[i - 1], b = L.pts[i];
+        const lo = Math.max(x, Math.min(a.x, b.x)), hi = Math.min(x + 14, Math.max(a.x, b.x));
+        if (lo > hi && !(Math.abs(a.x - b.x) < 0.01 && a.x >= x && a.x <= x + 14)) continue;
+        const yAt = xx => Math.abs(b.x - a.x) < 0.01 ? null : a.y + (b.y - a.y) * (xx - a.x) / (b.x - a.x);
+        const ys = Math.abs(b.x - a.x) < 0.01 ? [a.y, b.y] : [yAt(lo), yAt(hi)];
+        const rad = L.r0 + (L.r1 - L.r0) * (L.cum[i - 1] / L.len);
+        if (L.kind === 'hang') top = Math.max(top, Math.max(ys[0], ys[1]) + rad);
+        else bot = Math.min(bot, Math.min(ys[0], ys[1]) - rad);
+      }
+    });
+    worst = Math.min(worst, bot - top);
+  }
+  return worst;
+}
+// a side branch growing out of a limb: a short bonsai piece of its own, from a point part way along the limb, out to
+// one side, turning 20 to 60 degrees at each elbow and kept away from the gap (above a hanging limb's tip, below a
+// rising one's). It is a limb in its own right (hits, rot, fire, leaves), and falls with its parent.
+function forMakeSubLimb(P, seed, k) {
+  const h = j => hash2(seed, j), R = Math.PI / 180;
+  const dir = P.kind === 'hang' ? 1 : -1;   // +1: toward the gap is down
+  const u = 0.3 + h(1) * 0.4, b = forLimbAt(P, u);
+  const side = (k ? -1 : 1) * (h(2) < 0.5 ? -1 : 1);
+  const limitY = P.pts[P.pts.length - 1].y - dir * 30;   // never nearer the gap than this
+  for (let tries = 0; tries < 4; tries++) {
+    const g = j => hash2(seed + tries * 997, j);
+    const corners = [{ x: b.x, y: b.y }];
+    let x = b.x, y = b.y, th = (-35 + g(3) * 40) * R;
+    const n = 2 + (g(4) < 0.5 ? 1 : 0);
+    let ok = true;
+    for (let i = 0; i < n; i++) {
+      if (i) {
+        let turn = (20 + g(10 + i) * 40) * R * (g(20 + i) < 0.5 ? -1 : 1);
+        let nt = th + turn;
+        if (nt > 25 * R || nt < -70 * R) nt = th - turn;
+        th = Math.max(-70 * R, Math.min(25 * R, nt));
+      }
+      const len = 40 + g(30 + i) * 45;
+      x += side * len * Math.cos(th); y += dir * len * Math.sin(th);
+      corners.push({ x: x, y: y });
+      if (dir * (y - limitY) > 0) { ok = false; break; }
+    }
+    if (!ok) continue;
+    const r0 = (P.r0 + (P.r1 - P.r0) * u) * 0.62, r1 = Math.max(4, P.r1 * 0.75);
+    const L = forLimbFromCorners(P.wx, P.kind, P.tree, corners, seed, r0, r1, 1);
+    L.parent = P; L.rot = P.rot;
+    return L;
+  }
+  return null;
+}
+function forMakeLimb(wx, kind, tipY, seed, rotP, mirror) {
   const gY = forFloorY(), h = k => hash2(seed, k);
   const tree = ['oak', 'maple', 'redwood'][Math.floor(h(1) * 3)];
   // shaped like a bonsai or an old apple tree: straight sections that turn sharply, alternating a steep drop
@@ -29282,17 +29415,25 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
   if (runDy > D * 0.55) { const k = D * 0.55 / runDy; for (let i = 0; i < V; i++) runL[i] *= k; runDy = D * 0.55; }
   const wts = []; let wsum = 0;
   for (let i = 0; i < V; i++) { const w = 0.6 + h(68 + i); wts.push(w); wsum += w; }
-  // walk from the root, toward the left and the gap, then shift it all so it ends at the tip
-  const corners = [{ x: 0, y: 0 }];
+  // walk from the root toward the gap (leftward, or rightward for a mirrored limb), then shift it all so it ends at the tip
+  const corners = [{ x: 0, y: 0 }], sx = mirror ? -1 : 1;
   let x = 0, y = 0;
   for (let i = 0; i < V; i++) {
     const dy = (D - runDy) * wts[i] / wsum;
-    x -= dy * Math.tan(steepA[i]); y += dy; corners.push({ x: x, y: y });
-    x -= runL[i]; y += runL[i] * Math.tan(runB[i]); corners.push({ x: x, y: y });
+    x -= sx * dy * Math.tan(steepA[i]); y += dy; corners.push({ x: x, y: y });
+    x -= sx * runL[i]; y += runL[i] * Math.tan(runB[i]); corners.push({ x: x, y: y });
   }
   const end = corners[corners.length - 1];
   corners.forEach(c => { c.x += tip.x - end.x; c.y = rootY + dir * c.y; });
   corners[corners.length - 1].y = tip.y;
+  const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
+  const L = forLimbFromCorners(wx, kind, tree, corners, seed, 22 + h(5) * 10, 7 + h(6) * 3, 0);
+  L.rot = rot; L.mirror = !!mirror;
+  return L;
+}
+// the rest of a limb from its corners (root first): bevelled elbows, ragged edge, knots, stubs, twigs, extent
+function forLimbFromCorners(wx, kind, tree, corners, seed, r0, r1, small) {
+  const h = k => hash2(seed, k);
   // bevel each elbow so the bark turns the corner cleanly; note where the elbows are for the leaf pads
   const pts = [corners[0]], elbows = [];
   for (let i = 1; i < corners.length - 1; i++) {
@@ -29313,14 +29454,13 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
   let len = 0;
   for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
   const elbowU = elbows.map(k => cum[k] / len);
-  const twigs = [], nt = 2 + Math.floor(h(7) * 3);
+  const twigs = [], nt = small ? 1 + Math.floor(h(7) * 2) : 2 + Math.floor(h(7) * 3);
   for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8,
     fork: 0.4 + h(60 + i) * 0.3, flen: 0.4 + h(64 + i) * 0.3, fside: h(68 + i) < 0.5 ? -1 : 1 });
   let minX = Infinity, maxX = -Infinity;
   pts.forEach(p => { minX = Math.min(minX, p.x - 100); maxX = Math.max(maxX, p.x + 100); });
-  const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
-  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, elbowU: elbowU, bump: bump, knots: knots, stubs: stubs,
-    rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: r0, r1: r1, twigs: twigs, elbowU: elbowU, bump: bump, knots: knots, stubs: stubs,
+    rot: 0, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
 }
 // a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
 function forLimbAt(L, u) {
@@ -29346,7 +29486,9 @@ function forLimbHits(L, x, y, rr) {
 function forSpawn() {
   const F = forest;
   if (F.hulkWait) { F.nextLimb = Math.max(F.nextLimb, F.scroll + width + 260); return; }   // the clearing: no limbs
-  while (F.nextLimb < F.scroll + width + 200) {
+  // limbs are made well ahead (FOR_LOOKAHEAD): a mirrored limb or a side branch reaches back a long way from its tip,
+  // and must not pop into view
+  while (F.nextLimb < F.scroll + width + FOR_LOOKAHEAD) {
     const wx = F.nextLimb;
     const keepOut = (F.stump && wx > F.stump.wx - 560 && wx < F.stump.wx + 900) || (F.owlSite && wx > F.owlSite.wx - 420 && wx < F.owlSite.wx + 330);
     if (!keepOut) forMakeBoughs(wx);
@@ -29367,6 +29509,16 @@ function forUpdateLimbs() {
   const half = dragon.size / 2 - 8;
   for (const L of F.limbs) {
     if (L.gone) continue;
+    if (L.bloom !== undefined && L.bloom < 1) {   // blossoms opening
+      if (L.bloomWait > 0) L.bloomWait--;
+      else {
+        L.bloom = Math.min(1, L.bloom + 1 / 70);
+        if (F.t % 4 === 0 && L.minX - F.scroll < width) {
+          const p = forLimbAt(L, 0.4 + Math.random() * 0.6);
+          particles.push({ x: p.x - F.scroll + (Math.random() - 0.5) * 50, y: p.y - p.r - 10, vx: (Math.random() - 0.5) * 1.2, vy: -0.4 - Math.random() * 0.8, size: 2 + Math.random() * 2, life: 40, color: FOR_BLOSSOM_COLS[L.bloomCol][Math.random() < 0.5 ? 0 : 1] });
+        }
+      }
+    }
     if (L.lit) {
       L.burn += 1 / FOR_LIMB_BURN;
       if (F.t % 3 === 0) {
@@ -29400,6 +29552,19 @@ function forLimbFall(L) {
     particles.push({ x: p.x - F.scroll, y: p.y, vx: (Math.random() - 0.5) * 3, vy: -1 + Math.random() * 2, size: 4 + Math.random() * 6, life: 50 + Math.random() * 30, color: ['#2a1a12', '#ff7a30', '#4a2a1a', '#ffd45e'][k % 4], gravity: 0.25 });
   }
   F.creatures.forEach(c => { if (c.limb === L && !c.dead) forKillCreature(c, true); });
+  if (L.kids) L.kids.forEach(K => { if (!K.gone) forLimbFall(K); });   // its side branches fall with it
+  // with the blight burned out, the healthy limbs nearby burst into blossom
+  let bloomed = 0;
+  F.limbs.forEach(M => {
+    if (M.gone || M === L || M.bloom !== undefined || M.rot >= FOR_ROT_BURN || Math.abs(M.wx - L.wx) > FOR_BLOOM_RANGE) return;
+    M.bloom = 0; M.bloomWait = 10 + Math.floor(Math.random() * 40); M.bloomCol = Math.floor(Math.random() * 5);
+    bloomed++;
+  });
+  if (bloomed) {
+    sound.magicShimmer(0.8, 0.18);
+    const r = addScore(FOR_PTS.bloom * bloomed);
+    floatingTexts.push({ x: Math.max(10, Math.min(width - 170, tip.x - F.scroll - 30)), y: tip.y - 26, text: 'THE WOOD BLOSSOMS +' + r.totalPts, color: '#ffc2d6', alpha: 1.0, vy: -0.9 });
+  }
 }
 
 // ---- blight creatures ----
@@ -29589,22 +29754,25 @@ function forFlames() {
     }
   });
 }
+function forTakeHeart(h) {
+  const F = forest, sx = h.wx - F.scroll;
+  h.taken = true;
+  sound.heartPickup();
+  if (lives < maxLives) { lives++; updateHeartsDisplay(); }
+  const r = addScore(20);
+  floatingTexts.push({ x: Math.max(6, sx - 20), y: h.y - 20, text: '+1 HEART +' + r.totalPts, color: '#ff6b81', alpha: 1.0, vy: -1.2 });
+  for (let p = 0; p < 12; p++) particles.push({ x: sx, y: h.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3 + Math.random() * 3, life: 25, color: '#ff3838' });
+}
 function forUpdateHearts() {
   const F = forest;
   F.hearts.forEach(h => {
+    if (h.carried) return;   // in the owlbear's beak: forUpdateOwl() moves it
     h.bob += 0.06;
     h.y += (h.ty + Math.sin(h.bob) * 6 - h.y) * 0.05;
     const sx = h.wx - F.scroll;
-    if (!h.taken && Math.hypot(sx - dragon.x, h.y - dragon.y) < dragon.size / 2 + 16) {
-      h.taken = true;
-      sound.heartPickup();
-      if (lives < maxLives) { lives++; updateHeartsDisplay(); }
-      const r = addScore(20);
-      floatingTexts.push({ x: Math.max(6, sx - 20), y: h.y - 20, text: '+1 HEART +' + r.totalPts, color: '#ff6b81', alpha: 1.0, vy: -1.2 });
-      for (let p = 0; p < 12; p++) particles.push({ x: sx, y: h.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3 + Math.random() * 3, life: 25, color: '#ff3838' });
-    }
+    if (!h.taken && Math.hypot(sx - dragon.x, h.y - dragon.y) < dragon.size / 2 + 16) forTakeHeart(h);
   });
-  F.hearts = F.hearts.filter(h => !h.taken && h.wx - F.scroll > -40);
+  F.hearts = F.hearts.filter(h => !h.taken && (h.carried || h.wx - F.scroll > -40));
 }
 // leaves (and in the rotting wood, black flakes of blight) drifting down through the light
 // they float everywhere: drifting slowly down and across, fluttering and flipping over, nearer ones bigger and faster
@@ -29628,6 +29796,45 @@ function forUpdateLeaves(speed) {
   F.leaves = F.leaves.filter(l => l.y < gY + 10 && l.x > -20 && l.x < width + 40);
 }
 
+// ---- weather: rain showers (now and then with lightning), drifting banks of fog, and lakes on the forest floor ----
+function forUpdateWeather(speed) {
+  const F = forest, W = F.weather;
+  W.clock += 1 / 60;
+  if (F.phase !== 'boss' && W.clock >= W.next) {
+    const r = Math.random(), dur = 14 + Math.random() * 12;
+    W.rainT = r < 0.5 || r >= 0.82 ? 0.6 + Math.random() * 0.4 : 0;   // rain, fog, or both
+    W.fogT = r >= 0.5 ? 0.6 + Math.random() * 0.4 : 0;
+    W.end = W.clock + dur;
+    W.next = W.end + 10 + Math.random() * 16;
+  }
+  if (W.clock >= W.end) { W.rainT = 0; W.fogT = 0; }
+  W.rain += (W.rainT - W.rain) * 0.008;
+  W.fog += (W.fogT - W.fog) * 0.008;
+  if (W.rain < 0.002 && !W.rainT) W.rain = 0;
+  if (W.fog < 0.002 && !W.fogT) W.fog = 0;
+  // lightning in a heavy shower, and thunder a moment later
+  W.flash *= 0.88;
+  if (W.rain > 0.75 && Math.random() < 1 / 480) { W.flash = 1; setTimeout(() => { if (forest) sound.collapseBoom(); }, 300 + Math.random() * 700); }
+  // fog banks drift through at the height he flies
+  const want = Math.round(W.fog * 6);
+  if (F.fogs.length < want && (F.fogs.length < 2 || Math.random() < 0.02)) {
+    const first = F.fogs.length === 0 && W.fog < 0.2;
+    F.fogs.push({ x: first ? width * (0.4 + Math.random() * 0.6) : width + 220, y: forFloorY() * (0.2 + Math.random() * 0.65), r: 150 + Math.random() * 130, sp: 0.2 + Math.random() * 0.4, a: 0.5 + Math.random() * 0.5, ph: Math.random() * 6 });
+  }
+  F.fogs.forEach(f => { f.x -= speed * 0.75 + f.sp; f.ph += 0.01; });
+  F.fogs = F.fogs.filter(f => f.x > -f.r * 1.6);
+}
+function forUpdateLakes() {
+  const F = forest, W = F.weather;
+  F.lakes = F.lakes.filter(k => k.wx1 - F.scroll > -60);
+  const busy = F.hulkWait || F.hulk || (F.owlSite && !F.owlFreed && !F.owlLeft);
+  if (F.phase === 'play' && !busy && W.clock >= F.nextLakeAt) {
+    const wx0 = F.scroll + width + 80;
+    F.lakes.push({ wx0: wx0, wx1: wx0 + FOR_LAKE_LEN[0] + Math.random() * FOR_LAKE_LEN[1], seed: Math.floor(Math.random() * 1e5) });
+    F.nextLakeAt = W.clock + 34 + Math.random() * 26;
+  }
+}
+
 // ---- the level ends ----
 function forLevelDone() {
   const F = forest;
@@ -29646,6 +29853,7 @@ function forUpdateClear(speed) {
   forFly(speed);
   if (dragon.y + dragon.size / 2 >= forFloorY() - 2) { dragon.y = forFloorY() - dragon.size / 2 - 2; dragon.velocity = Math.min(0, dragon.velocity); }
   forUpdateLeaves(speed);
+  forUpdateWeather(speed);
   F.limbs.forEach(L => { if (L.lit) { L.burn += 1 / FOR_LIMB_BURN; if (L.burn >= 1) L.gone = true; } });
   if (F.clear >= 230) startForestLevel(2, false);
 }
@@ -30042,14 +30250,55 @@ function forOwlMaul(O) {
   if (B.hp <= 0.001) bdBeginEnd();
 }
 // the owlbear hunts on his own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
+// where his beak is (screen), for carrying a heart: drawOwlbear()'s head at (46, -66), the beak below it, at scale 0.85
+function forOwlMouth(O) {
+  const lift = O.state === 'leap' ? -6 : 0;
+  return { x: O.x + (O.face < 0 ? -1 : 1) * 47, y: O.y - 47 + lift };
+}
+// does Cyndraxx touch the owlbear's body? (drawOwlbear() at 0.85: about 100 px long and 75 tall, head forward), with room to spare
+function forOwlTouches(O) {
+  const f = O.face < 0 ? -1 : 1, x0 = O.x + (f > 0 ? -55 : -75), x1 = O.x + (f > 0 ? 75 : 55), y0 = O.y - 95, y1 = O.y + 5;
+  const r = dragon.size / 2 + 10;
+  const cx = Math.max(x0, Math.min(x1, dragon.x)), cy = Math.max(y0, Math.min(y1, dragon.y));
+  return Math.hypot(dragon.x - cx, dragon.y - cy) < r;
+}
 function forUpdateOwl(speed) {
   const O = forest.owl, F = forest, gY = forFloorY(), g = 0.32;
   O.t++;
   if (O.cool > 0) O.cool--;
   if (O.roar > 0) O.roar--;
   if (O.bigCool > 0) O.bigCool--;
+  // a heart in his beak rides with him; one far from Cyndraxx he goes and fetches
+  if (O.heart && (O.heart.taken || !F.hearts.includes(O.heart))) O.heart = null;
+  if (O.heart && O.heart.carried) {
+    const m = forOwlMouth(O); O.heart.wx = m.x + F.scroll; O.heart.y = m.y;
+    // any touch between Cyndraxx and the owlbear's body hands the heart over, leaping or on the ground
+    if (forOwlTouches(O)) { forTakeHeart(O.heart); O.heart = null; O.give = false; O.roar = 14; }
+  }
   if (O.state === 'run') {
-    O.y = gY;
+    O.y = Math.min(gY, forFloorAt(O.x) + 16);   // he wades through a lake
+    if (O.heart && O.heart.carried) {
+      // run under him, then leap up and give it to him
+      O.vx = Math.max(-4.5, Math.min(4.5, (dragon.x - 20 - O.x) * 0.08));
+      O.x += O.vx; O.run += 0.25 + Math.abs(O.vx) * 0.05; O.face = O.vx < -0.4 ? -1 : 1;
+      if (O.cool <= 0 && Math.abs(O.x - dragon.x) < 90) {
+        const T = Math.max(26, Math.min(48, (gY - dragon.y) / 7)), m = forOwlMouth(O);
+        O.vx = (dragon.x + dragon.vx * T * 0.3 - (m.x - O.x) - O.x) / T;
+        O.vy = (dragon.y + 10 - (m.y - O.y) - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.give = true; O.target = null; O.face = 1; O.cool = 40;
+      }
+      return;
+    }
+    if (O.cool <= 0 && O.t % 6 === 0 && !O.heart) {
+      const h = F.hearts.find(h => { const sx = h.wx - F.scroll; return !h.taken && !h.carried && sx > 30 && sx < width - 20 && Math.hypot(sx - dragon.x, h.y - dragon.y) > width * 0.4; });
+      if (h) {
+        const sx = h.wx - F.scroll, T = Math.max(30, Math.min(56, Math.hypot(sx - O.x, h.y - O.y) / 8)), m = forOwlMouth(O);
+        O.vx = (sx - speed * T - (m.x - O.x) - O.x) / T;
+        O.vy = (h.y - (m.y - O.y) - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.heart = h; O.target = null; O.face = O.vx >= 0 ? 1 : -1;
+        return;
+      }
+    }
     if (O.bigCool <= 0 && O.cool <= 0 && O.t % 6 === 0) {
       const big = forOwlBig(), p = big && forOwlBigPos(big);
       if (p) {
@@ -30095,6 +30344,16 @@ function forUpdateOwl(speed) {
       if (O.cling % 14 === 0) O.roar = 10;
       forOwlMaul(O);
     }
+  } else if (O.state === 'leap' && (O.give || (O.heart && !O.heart.carried))) {
+    O.x += O.vx; O.y += O.vy; O.vy += g;
+    const m = forOwlMouth(O), h = O.heart;
+    if (O.give && h) {
+      if (forOwlTouches(O)) { forTakeHeart(h); O.heart = null; O.give = false; O.roar = 14; }   // he hands it over
+    } else if (h && Math.hypot(m.x - (h.wx - F.scroll), m.y - h.y) < 34) {   // he snatches it out of the air
+      h.carried = true; O.roar = 10; sound.owlbearRoar(0.3);
+      forSayOnce('owlHeart', FOR_LINES.owlHeart, 200);
+    }
+    if (O.vy > 0 && O.y >= gY) { O.y = gY; O.state = 'run'; O.give = false; O.cool = 24; if (O.heart && !O.heart.carried) O.heart = null; }
   } else if (O.state === 'leap') {
     O.x += O.vx; O.y += O.vy; O.vy += g;
     const T = O.target;
@@ -30238,6 +30497,7 @@ function forDebugKey(code) {
   if (code === 'Digit3') { startForestLevel(1, false); return; }
   if (code === 'Digit4') { startForestLevel(2, false); return; }
   if (code === 'Digit5') { startForestLevel(1, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // forest 1 just before the owlbear
+  if (code === 'Digit9') { startForestLevel(1, false); const W = forest.weather; W.next = 0.5; forest.nextLakeAt = 1; forest.said.start = true; return; }   // forest 1 with weather and a lake at once
   if (code === 'Digit8') { forOwlAlly = true; startForestLevel(2, false); forest.time = FOR_HULK_AT - 3; forest.said.start = true; return; }   // forest 2 just before the thorn hulk, with the owlbear
   if (code === 'Digit6') { forOwlAlly = true; startDryadBoss(true, false); return; }                              // the blighted dryad
   if (code === 'Digit7') { startForestLevel(2, false); forest.time = FOR_LEN[2] - 3; forest.said.start = true; return; }   // the end of forest 2
@@ -30509,6 +30769,38 @@ function forLeafPad(g, x, y, rx, cols, seed, dead, needle, squash, stretch) {
     g.stroke();
   }
 }
+// blossoms opening across a limb's leaf banks (L.bloom 0..1, set when blight nearby is burned, forest.js forLimbFall())
+const FOR_BLOSSOM_COLS = [['#ffc2d6', '#ff8fb4'], ['#ffffff', '#ffe0ec'], ['#fff1a0', '#ffd24a'], ['#e2c8ff', '#b88cff'], ['#ffd0b0', '#ff9a6a']];
+function forDrawBlossoms(L, pads) {
+  const C = FOR_BLOSSOM_COLS[L.bloomCol || 0], b = L.bloom;
+  const fl = [];
+  pads.forEach((pd, i) => {
+    if (pd[3]) return;   // none on dead leaves
+    const n = Math.round(pd[2] / 8);
+    for (let k = 0; k < n; k++) {
+      const r1 = forRand(L.seed, 900 + i * 31 + k), r2 = forRand(L.seed, 1300 + i * 31 + k), r3 = forRand(L.seed, 1700 + i * 31 + k);
+      const open = Math.max(0, Math.min(1, b * 1.6 - r3 * 0.6));   // they open one after another
+      if (open <= 0) continue;
+      fl.push([pd[0] + (r1 - 0.5) * pd[2] * 2.3, pd[1] - pd[2] * 0.12 - r2 * pd[2] * 0.22, (2.6 + r3 * 2.2) * open, r3 * 6]);
+    }
+  });
+  if (!fl.length) return;
+  // the petals: five round petals each, all in one path per colour
+  [0, 1].forEach(ci => {
+    ctx.fillStyle = C[ci]; ctx.beginPath();
+    fl.forEach(([x, y, sz, a], k) => {
+      if ((k % 3 === 0) !== (ci === 1)) return;
+      for (let j = 0; j < 5; j++) {
+        const pa = a + j * Math.PI * 0.4, px = x + Math.cos(pa) * sz * 0.75, py = y + Math.sin(pa) * sz * 0.75;
+        ctx.moveTo(px + sz * 0.6, py); ctx.arc(px, py, sz * 0.6, 0, Math.PI * 2);
+      }
+    });
+    ctx.fill();
+  });
+  ctx.fillStyle = '#ffd84a'; ctx.beginPath();
+  fl.forEach(([x, y, sz]) => { ctx.moveTo(x + sz * 0.35, y); ctx.arc(x, y, sz * 0.35, 0, Math.PI * 2); });
+  ctx.fill();
+}
 function forDrawLimb(L, F) {
   if (L.gone) return;
   const s = F.scroll;
@@ -30652,14 +30944,17 @@ function forDrawLimb(L, F) {
   }
   // banks of leaves, lying flat like a bonsai's pads: on the side branches, along the top of the limb, and at the tip
   if (charK < 0.6) {
-    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => forLeafPad(ctx, pd[0], pd[1], pd[2], T.leaves, L.seed + k * 7 + j * 3, tw.u >= rotFrom, T.needle, 0.3, 2.8)); });
+    const pads = [];   // [x, y, rx, dead]: where blossoms open when nearby blight is burned
+    const pad = (x, y, rx, seed, dead) => { forLeafPad(ctx, x, y, rx, T.leaves, seed, dead, T.needle, 0.3, 2.8); pads.push([x, y, rx, dead]); };
+    L.twigs.forEach((tw, k) => { if (tw._pads) tw._pads.forEach((pd, j) => pad(pd[0], pd[1], pd[2], L.seed + k * 7 + j * 3, tw.u >= rotFrom)); });
     (L.elbowU || [0.3, 0.5, 0.7]).forEach((u, j) => {
       if (forRand(L.seed, 600 + j) < 0.15) return;
       const p = forLimbAt(L, u), up = p.ny < 0 ? 1 : -1;   // the pad rests on the upper side
-      forLeafPad(ctx, p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 8, 36 + forRand(L.seed, 610 + j) * 18, T.leaves, L.seed + 620 + j, u >= rotFrom, T.needle, 0.3, 2.8);
+      pad(p.x - s + p.nx * p.r * 0.5 * up, p.y + p.ny * p.r * 0.5 * up - p.r * 0.6 - 8, 36 + forRand(L.seed, 610 + j) * 18, L.seed + 620 + j, u >= rotFrom);
     });
     const tp = forLimbAt(L, 1);
-    forLeafPad(ctx, tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 5, 56, T.leaves, L.seed + 99, L.rot > 0.05, T.needle, 0.3, 2.8);
+    pad(tp.x - s + tp.tx * 8, tp.y + tp.ty * 8 - 5, 56, L.seed + 99, L.rot > 0.05);
+    if (L.bloom > 0) forDrawBlossoms(L, pads);
   }
   // fire along a burning limb
   if (L.lit) {
@@ -30786,6 +31081,12 @@ function forDrawHearts(F) {
   F.hearts.forEach(h => {
     const x = h.wx - F.scroll, y = h.y, pulse = 1 + Math.sin(h.bob * 2) * 0.08;
     if (x < -30 || x > width + 30) return;
+    if (h.carried) {   // small, held in the owlbear's beak
+      heartPath(x, y + 2, 20); ctx.fillStyle = '#ff2052'; ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = '#a40021'; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 6, y - 4, 3, 3);
+      return;
+    }
     const g = ctx.createRadialGradient(x, y, 3, x, y, 32);
     g.addColorStop(0, 'rgba(255,90,110,0.6)'); g.addColorStop(1, 'rgba(255,90,110,0)');
     ctx.fillStyle = g; ctx.fillRect(x - 32, y - 32, 64, 64);
@@ -31123,7 +31424,13 @@ function drawDryad(x, footY, H, kind, o) {
   // arms: branches tapering from the shoulder, with twigs off them, splayed twig fingers and leaves along them
   [-1, 1].forEach(sd => {
     const sh = { x: sd * 10.5 * slim, y: -71 };
-    const el = { x: sd * (10.5 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (10.5 * slim + 6 + raise * 9), y: -38 - raise * 62 };
+    let el = { x: sd * (10.5 * slim + 7 + raise * 3), y: -54 - raise * 30 }, hd = { x: sd * (10.5 * slim + 6 + raise * 9), y: -38 - raise * 62 };
+    if (o.guard) {   // both hands cupped over one spot on the trunk (the blighted dryad guarding a sore), elbows out
+      const g = o.guard, k = g.k;
+      const ghd = { x: g.x + sd * 2.4, y: g.y + sd * 1.2 }, gel = { x: sd * (10.5 * slim + 9), y: Math.min(-50, (sh.y + ghd.y) / 2 + 5) };
+      el = { x: el.x + (gel.x - el.x) * k, y: el.y + (gel.y - el.y) * k };
+      hd = { x: hd.x + (ghd.x - hd.x) * k, y: hd.y + (ghd.y - hd.y) * k };
+    }
     const sw2 = 0;
     const seg = (a, b, w0, w1) => {   // a tapering piece of branch
       const nx = -(b.y - a.y), ny = b.x - a.x, d = Math.hypot(nx, ny) || 1;
@@ -31395,6 +31702,129 @@ function forDrawHulkBar(H) {
   ctx.fillText(FOR_HULK_TITLE[0], W / 2, by - 7);
   ctx.restore();
 }
+// ---- weather and lakes ----
+let forFogSprite = null;
+function forFogPuff() {   // one soft cloud of fog, painted once and stretched
+  if (forFogSprite) return forFogSprite;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  for (let k = 0; k < 9; k++) {
+    const x = 50 + forRand(7, k) * 156, y = 50 + forRand(8, k) * 28, r = 30 + forRand(9, k) * 26;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(235,242,236,0.42)'); gr.addColorStop(1, 'rgba(235,242,236,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  return (forFogSprite = c);
+}
+function forDrawLakes(F) {
+  if (!F.lakes || !F.lakes.length) return;
+  const gY = forFloorY(), top = gY - FOR_LAKE_RISE, t = F.t, rain = F.weather ? F.weather.rain : 0;
+  F.lakes.forEach(k => {
+    const a = k.wx0 - F.scroll, b = k.wx1 - F.scroll;
+    if (b < -40 || a > width + 40) return;
+    // muddy banks sloping down to the water at each end
+    ctx.fillStyle = '#3a2e1e';
+    ctx.beginPath(); ctx.moveTo(a - 10, gY + 4); ctx.quadraticCurveTo(a + 10, top - 6, a + 44, top + 2); ctx.lineTo(b - 44, top + 2); ctx.quadraticCurveTo(b - 10, top - 6, b + 10, gY + 4); ctx.closePath(); ctx.fill();
+    // the water: dark and still, the light of the canopy on it
+    const x0 = a + 26, x1 = b - 26;
+    const wg = ctx.createLinearGradient(0, top, 0, gY + 30);
+    wg.addColorStop(0, '#8fbcae'); wg.addColorStop(0.12, '#4e7c74'); wg.addColorStop(0.6, '#24443f'); wg.addColorStop(1, '#10201f');
+    ctx.fillStyle = wg;
+    ctx.beginPath(); ctx.moveTo(x0, top); ctx.lineTo(x1, top); ctx.quadraticCurveTo(x1 + 14, gY, x1 + 30, gY + 40); ctx.lineTo(x0 - 30, gY + 40); ctx.quadraticCurveTo(x0 - 14, gY, x0, top); ctx.closePath(); ctx.fill();
+    // the trees mirrored in it: dark wavering columns under the great trunks, and pale shafts between
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, top + 2, x1 - x0, gY + 40 - top); ctx.clip();
+    for (let i = 0; i < 6; i++) {
+      const cx = ((forRand(k.seed, 700 + i) * (x1 - x0 + 200) - F.scroll * 0.3) % (x1 - x0 + 200) + (x1 - x0 + 200)) % (x1 - x0 + 200) + x0 - 100;
+      const w = 30 + forRand(k.seed, 720 + i) * 50, wob = Math.sin(t * 0.05 + i) * 2;
+      ctx.fillStyle = i % 3 ? 'rgba(10,22,20,0.35)' : 'rgba(200,236,220,0.12)';
+      ctx.beginPath(); ctx.moveTo(cx, top + 2); ctx.lineTo(cx + w, top + 2); ctx.lineTo(cx + w * 0.9 + wob, gY + 40); ctx.lineTo(cx + w * 0.1 + wob, gY + 40); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // a bright edge where the surface catches the light, and slow glints along it
+    ctx.strokeStyle = 'rgba(220,245,230,0.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x0, top + 0.5); ctx.lineTo(x1, top + 0.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,245,230,0.25)'; ctx.lineWidth = 1;
+    for (let i = 0; i < (x1 - x0) / 40; i++) {
+      const gx = x0 + ((forRand(k.seed, i) * (x1 - x0)) + t * (0.15 + forRand(k.seed, i + 50) * 0.2)) % (x1 - x0), gy = top + 4 + forRand(k.seed, i + 90) * 16;
+      const w = 8 + forRand(k.seed, i + 130) * 18;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + w, gy); ctx.stroke();
+    }
+    // lily pads, some with a flower, bobbing
+    for (let i = 0; i < (x1 - x0) / 90; i++) {
+      const lx = x0 + 30 + forRand(k.seed, 200 + i) * (x1 - x0 - 60), ly = top + 3 + forRand(k.seed, 240 + i) * 10 + Math.sin(t * 0.03 + i) * 0.8, lr = 7 + forRand(k.seed, 280 + i) * 6;
+      ctx.fillStyle = '#3f7a3a';
+      ctx.beginPath(); ctx.ellipse(lx, ly, lr, lr * 0.32, 0, 0.25, Math.PI * 2 - 0.05); ctx.lineTo(lx, ly); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5c9a4c'; ctx.beginPath(); ctx.ellipse(lx - lr * 0.15, ly - 0.6, lr * 0.6, lr * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+      if (forRand(k.seed, 320 + i) < 0.35) {
+        ctx.fillStyle = '#ffd6e6'; ctx.beginPath(); ctx.ellipse(lx + 2, ly - 2.5, 3.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(lx + 2, ly - 3, 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // rings where the rain falls
+    if (rain > 0.05) {
+      ctx.strokeStyle = 'rgba(220,245,230,' + 0.4 * rain + ')'; ctx.lineWidth = 1;
+      const n = Math.round((x1 - x0) / 30 * rain);
+      for (let i = 0; i < n; i++) {
+        const per = 40 + (i % 5) * 7, ph = ((t + i * 13) % per) / per;
+        const rx = x0 + forRand(k.seed + Math.floor((t + i * 13) / per), i) * (x1 - x0), ry = top + 3 + forRand(k.seed, i + 400) * 18;
+        ctx.globalAlpha = 1 - ph;
+        ctx.beginPath(); ctx.ellipse(rx, ry, 2 + ph * 9, (2 + ph * 9) * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // reeds and cattails at the ends
+    [[a + 18, 1], [b - 18, -1]].forEach(([rx, sd], e) => {
+      for (let i = 0; i < 7; i++) {
+        const bx = rx + sd * (i * 5 - 6), h = 26 + forRand(k.seed, 500 + e * 9 + i) * 26, sway = Math.sin(t * 0.03 + i + e) * 3 * (1 + rain);
+        ctx.strokeStyle = i % 2 ? '#4f7a32' : '#6a8e3a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bx, top + 4); ctx.quadraticCurveTo(bx + sway * 0.3, top - h * 0.5, bx + sway, top - h); ctx.stroke();
+        if (i % 3 === 0) { ctx.fillStyle = '#5a3a20'; ctx.beginPath(); ctx.ellipse(bx + sway * 0.85, top - h * 0.8, 2.2, 6, sway * 0.03, 0, Math.PI * 2); ctx.fill(); }
+      }
+    });
+  });
+}
+function forDrawWeather(F) {
+  const Wt = F.weather;
+  if (!Wt) return;
+  const gY = forFloorY(), t = F.t;
+  // banks of fog drifting through, and a pale haze over everything in thick fog
+  if (Wt.fog > 0.01) {
+    const spr = forFogPuff();
+    ctx.save(); ctx.globalAlpha = Math.min(1, Wt.fog * 1.4);
+    ctx.fillStyle = 'rgba(220,230,224,' + 0.22 * Wt.fog + ')'; ctx.fillRect(0, 0, width, gY);
+    F.fogs.forEach(f => {
+      const w = f.r * 2.6, h = f.r * 0.9 * (1 + 0.08 * Math.sin(f.ph));
+      ctx.globalAlpha = Math.min(1, Wt.fog * 1.4) * f.a;
+      ctx.drawImage(spr, f.x - w / 2, f.y - h / 2, w, h);
+    });
+    ctx.restore();
+  }
+  // rain: the wood dims, slanting streaks fall, and they splash on the floor
+  if (Wt.rain > 0.01) {
+    const r = Wt.rain;
+    ctx.fillStyle = 'rgba(18,28,44,' + 0.4 * r + ')'; ctx.fillRect(0, 0, width, gY);
+    const n = Math.round(170 * r), fall = 15, slant = -3.5;
+    ctx.strokeStyle = 'rgba(205,225,240,0.55)'; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const per = gY + 40, y = (forRand(3, i) * per + t * (fall + forRand(4, i) * 5)) % per - 20;
+      const x = ((forRand(5, i) * (width + 80) + (y + 20) * slant / fall * 1 - t * 1.5) % (width + 80) + width + 80) % (width + 80) - 20;
+      const len = 12 + forRand(6, i) * 10;
+      ctx.moveTo(x, y); ctx.lineTo(x + slant * len / fall, y + len);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(210,228,240,' + 0.5 * r + ')'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 26 * r; i++) {
+      const per = 18 + (i % 4) * 5, ph = ((t + i * 7) % per) / per;
+      const x = forRand(11 + Math.floor((t + i * 7) / per), i) * width, y = forFloorAt(x) + 2;
+      ctx.moveTo(x - 1 - ph * 4, y - ph * 5); ctx.lineTo(x - 2 - ph * 6, y - 1);
+      ctx.moveTo(x + 1 + ph * 4, y - ph * 5); ctx.lineTo(x + 2 + ph * 6, y - 1);
+    }
+    ctx.stroke();
+  }
+  if (Wt.flash > 0.02) { ctx.fillStyle = 'rgba(235,240,255,' + 0.55 * Wt.flash + ')'; ctx.fillRect(0, 0, width, height); }
+}
 function drawForestScene() {
   const F = forest, W = width, H = height, gY = forFloorY();
   if (F.phase === 'boss') { drawDryadBossScene(); return; }
@@ -31412,6 +31842,7 @@ function drawForestScene() {
   if (F.hulk) forDrawHulk(F.hulk, F);
   if (F.owl) forDrawOwl(F);
   forDrawFloor(F, key);
+  forDrawLakes(F);
   if (F.stump) {
     forDrawStump(F);
     const Sw = F.sword;
@@ -31427,6 +31858,7 @@ function drawForestScene() {
   if (F.carrying) drawCarriedSword(dragon.x, dragon.y, F.t, dragon.velocity);
   drawDragon(dragon.x, dragon.y);
   drawParticles();
+  forDrawWeather(F);
   if (S) S.notes.forEach(n => { ctx.globalAlpha = Math.min(1, n.life / 30); ctx.fillStyle = n.color; ctx.font = 'bold 18px "Proxima Nova", sans-serif'; ctx.fillText(n.glyph, n.x, n.y); ctx.globalAlpha = 1; });
   ctx.restore();
 
@@ -31572,7 +32004,10 @@ const BD_SORES = [            // local units (feet at 0, about 100 tall, x to th
   { x: -3, y: -46, r: 3.8, name: 'hip' },
   { x: 2.5, y: -80, r: 3.4, name: 'brow' }
 ];
-const BD_OWL_DMG = 0.1;       // per frame while the owlbear claws at a sore
+const BD_OWL_DMG = 0.1;
+// the guard: when one sore takes a lot of fire she covers it with both hands for a while (flames on it are blocked);
+// then she must rest her arms before she can guard again
+const BD_GUARD = { trigger: 2.2, frames: 140, cool: 420, ease: 8 };   // trigger: about three breaths in a row on one sore       // per frame while the owlbear claws at a sore
 const BD_SORE_DMG = 0.16;     // per flame on a sore
 const BD_CHECKPOINTS = [50];
 const BD_HEART_EVERY = 22;    // seconds
@@ -31589,6 +32024,7 @@ const BD_LINES = {
   spores: 'Spores! Burn them out of the air!',
   bark: 'Not the bark, Cyndraxx! The glowing sores!',
   sore: 'Yes! It is burning out of her! Find the next one!',
+  guard: 'She is covering that sore with her hands! Burn another one!',
   half: 'She is fighting it, Cyndraxx. Keep going!',
   owl: 'Our owlbear is clawing at her sores! Help him, Cyndraxx!',
   weak: 'BURN THE GLOWING SORES',
@@ -31615,7 +32051,7 @@ function bdNewBoss(hp) {
   const sores = BD_SORES.map((d, i) => ({ hp: Math.max(0, Math.min(BD_HP_SORE, hp - i * BD_HP_SORE)), flash: 0, heal: 0, hitT: 0, ring: 0 }));
   sores.forEach(s => { if (s.hp <= 0) s.heal = 1; });
   return { hp: hp, t: 0, e: 1, off: 0, offT: 0, atk: null, cycle: 0, cool: 120, sores: sores, roots: [], heat: 0, flash: 0,
-    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50, hint: 0 };
+    said: {}, lastHeart: 0, title: 0, heal: 0, raise: 0, gold: null, cpDone: hp <= 50, hint: 0, guard: null, guardCool: 120, recent: [0, 0, 0, 0] };
 }
 // sores in burn order (the sore with the most hp left last)
 function bdSoreHpSum(B) { return B.sores.reduce((a, s) => a + Math.max(0, s.hp), 0); }
@@ -31762,6 +32198,7 @@ function updateDryadBoss() {
   }
   if (state !== 'PLAYING') return;
   bdUpdateAttack();
+  bdUpdateGuard();
   if (state !== 'PLAYING') return;
   bdUpdateRoots();
   if (state !== 'PLAYING') return;
@@ -31806,6 +32243,29 @@ function bdPickAttack() {
   bdSayOnce(kind, BD_LINES[kind]);
   if (kind === 'lash') sound.stoneGrind();
   if (kind === 'spawn' || kind === 'spores') sound.spawnWail(0.3);
+}
+function bdUpdateGuard() {
+  const B = forest.boss, G = B.guard;
+  B.recent = B.recent.map(v => v * 0.99);   // fire each sore has taken lately
+  if (B.guardCool > 0) B.guardCool--;
+  if (G) {
+    G.t++;
+    const out = G.t > BD_GUARD.frames || B.sores[G.i].hp <= 0 || (B.atk && (B.atk.kind === 'thorns' || B.atk.kind === 'lash'));
+    if (out && !G.out) G.out = G.t;
+    G.k = G.out ? Math.max(0, 1 - (G.t - G.out) / BD_GUARD.ease) : Math.min(1, G.t / BD_GUARD.ease);
+    if (G.out && G.k <= 0) { B.guard = null; B.guardCool = BD_GUARD.cool; }
+    return;
+  }
+  // not while her arms are busy throwing thorns or lashing
+  if (B.guardCool > 0 || (B.atk && (B.atk.kind === 'thorns' || B.atk.kind === 'lash'))) return;
+  let best = -1;
+  B.recent.forEach((v, i) => { if (B.sores[i].hp > 0 && v > BD_GUARD.trigger && (best < 0 || v > B.recent[best])) best = i; });
+  if (best >= 0) {
+    B.guard = { i: best, t: 0, k: 0, out: 0 };
+    B.recent[best] = 0;
+    sound.stoneGrind();
+    bdSayOnce('guard', BD_LINES.guard);
+  }
 }
 function bdUpdateAttack() {
   const F = forest, B = F.boss, gY = forFloorY(), u = bdU();
@@ -31901,18 +32361,33 @@ function bdFlames() {
   flames.forEach(f => {
     if (f.life <= 0) return;
     const L = bdToLocal(f.x, f.y);
-    if (L.x < -10 || L.x > 10 || L.y < -104 || L.y > 0) return;
+    if (L.x < -16 || L.x > 10 || L.y < -104 || L.y > 0) return;
+    // a flame that reaches her trunk burns the sore it is level with, whichever side of the trunk it is on: the window
+    // round each sore is wide, and wider still while her arms are raised and off her body
+    const win = 3.5 + 3 * B.raise;
+    let best = -1, bd = 1e9;
     for (let i = 0; i < BD_SORES.length; i++) {
-      const d = BD_SORES[i], s = B.sores[i];
-      if (s.hp <= 0) continue;
-      if (Math.hypot(L.x - d.x, L.y - d.y) > d.r + 2.5) continue;
+      // the two lower sores, by her hanging hands, get a wider window whether her arms are up or down
+      const d = BD_SORES[i], dy = Math.abs(L.y - d.y), low = d.name === 'heart' || d.name === 'hip' ? 3 + 3 * (1 - B.raise) : 0;
+      if (B.sores[i].hp > 0 && dy < d.r * 1.3 + win + low && dy < bd) { bd = dy; best = i; }
+    }
+    if (best >= 0 && B.guard && B.guard.i === best && B.guard.k > 0.6) {   // her hands are over it: blocked
+      f.life = 0;
+      if (Math.random() < 0.35) particles.push({ x: f.x, y: f.y, vx: -1 - Math.random() * 2, vy: (Math.random() - 0.5) * 3, size: 2 + Math.random() * 2, life: 16, color: Math.random() < 0.5 ? '#ffb347' : '#6a4a3a' });
+      if (Math.random() < 0.05) sound.knightHit();
+      return;
+    }
+    if (best >= 0) {
+      const s = B.sores[best];
+      B.recent[best] += BD_SORE_DMG;
       f.life = 0;
       s.hp -= BD_SORE_DMG; s.flash = 4; s.hitT = 14; B.heat = Math.min(1, B.heat + 0.05);
       B.hp = bdSoreHpSum(B);
       if (Math.random() < 0.3) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 18, color: Math.random() < 0.5 ? '#d8ff6a' : '#2a1a30' });
-      if (s.hp <= 0) bdSoreBurned(i);
+      if (s.hp <= 0) bdSoreBurned(best);
       return;
     }
+    if (L.x < -6) return;   // bark: the flame fizzles once it is well into the trunk
     f.life = 0;
     barkHits++;
     if (Math.random() < 0.4) particles.push({ x: f.x, y: f.y, vx: -0.5 + Math.random(), vy: -0.6 - Math.random(), size: 3 + Math.random() * 3, life: 20, color: 'rgba(220,220,210,0.7)' });
@@ -31975,7 +32450,8 @@ function drawBlightDryad(B, t) {
     ctx.beginPath(); ctx.ellipse(x, gY - rise, 28 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
   }
   // the body: blighted, then the healed dryad fading over it
-  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise, ph: 0, slim: BD_SL });
+  const G = B.guard, guard = G && G.k > 0 ? { x: BD_SORES[G.i].x, y: BD_SORES[G.i].y, k: forEase(G.k) } : null;
+  if (heal < 1) drawDryad(x, gY, H, 'blight', { t: t, raise: B.raise * (guard ? 1 - guard.k : 1), ph: 0, slim: BD_SL, guard: guard });
   if (heal > 0) { ctx.save(); ctx.globalAlpha = heal; drawDryad(x, gY, H, 'birch', { t: t, raise: B.raise * (1 - heal), ph: 0, slim: BD_SL }); ctx.restore(); }
   if (heal < 1) {
     ctx.save(); ctx.globalAlpha = 1 - heal;
@@ -32003,6 +32479,9 @@ function drawBlightDryad(B, t) {
   BD_SORES.forEach((d, i) => {
     const s = B.sores[i], p = { x: x + d.x * u, y: gY + d.y * u }, r = d.r * u;
     if (s.hp > 0 && heal < 1) {
+      // a guarded sore glows only faintly between her fingers, and its marker dims
+      const gk = G && G.i === i ? forEase(G.k) : 0;
+      ctx.save(); ctx.globalAlpha *= 1 - 0.8 * gk;
       const k = s.hp / BD_HP_SORE, hk = (s.hitT || 0) / 14, pulse = 0.7 + 0.3 * Math.sin(t * 0.12 + i * 1.7);
       const sw = 1 + 0.12 * Math.sin(t * 0.12 + i * 1.7) + 0.45 * hk;   // it throbs, and swells when hit
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -32038,6 +32517,7 @@ function drawBlightDryad(B, t) {
         ctx.beginPath(); ctx.arc(p.x, p.y, r * (1.2 + (1 - hk) * 2.4), 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
+      ctx.restore();
     } else if (heal < 1) {
       const k = s.heal;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -32049,6 +32529,28 @@ function drawBlightDryad(B, t) {
       ctx.beginPath(); ctx.moveTo(p.x - r * 0.6, p.y); ctx.quadraticCurveTo(p.x, p.y - r * 0.5, p.x + r * 0.6, p.y); ctx.stroke();
     }
   });
+  // her hands cupped over the guarded sore: two bark palms with twig fingers laced across it, drawn over the glow
+  if (G && G.k > 0 && heal < 1) {
+    const d = BD_SORES[G.i], k = forEase(G.k), P = FOR_DRYAD_PAL.blight;
+    ctx.save();
+    ctx.translate(x + d.x * u, gY + d.y * u); ctx.scale(u, u);
+    ctx.globalAlpha *= k;
+    [-1, 1].forEach(sd => {
+      const cx = sd * 2.6 * (2 - k), cy = sd * 0.8;
+      ctx.fillStyle = P.bark; ctx.strokeStyle = P.dark; ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.ellipse(cx + sd * 1.5, cy, 4.2, 3.4, sd * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = P.dark; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+      for (let f = 0; f < 4; f++) {
+        const fy = cy - 3 + f * 2;
+        ctx.beginPath(); ctx.moveTo(cx + sd * 2, fy); ctx.quadraticCurveTo(cx - sd * 2, fy - 0.6, cx - sd * 5.5, fy + 0.4); ctx.stroke();
+      }
+    });
+    // the blight's light leaking between the fingers
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(200,255,110,' + (0.25 + 0.15 * Math.sin(t * 0.2)) + ')';
+    for (let f = 0; f < 3; f++) { ctx.beginPath(); ctx.ellipse(0, -2 + f * 2, 3, 0.45, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
   // white flash when a sore bursts or she calls her spawn
   if (B.flash > 0 && heal < 1) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(216,255,106,' + B.flash * 0.03 + ')';
@@ -33249,6 +33751,7 @@ function drawWedOverlay() {
     function update() {
       sound.updateMusicState(state);
       sound.setRumble(currentRumbleLevel());
+      sound.setRain(forRainLevel());
       updateFireButtonLock();
       updateSunnyAmbient();
 

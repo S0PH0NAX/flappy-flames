@@ -337,7 +337,7 @@
     });
 
 window.addEventListener('keydown', (e) => {
-  if (e.shiftKey && /^Digit[0-8]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R = free the owlbear, L = leave him (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);

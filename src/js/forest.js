@@ -40,7 +40,10 @@ const FOR_LEAP_RANGE = 170;
 const FOR_HEART_EVERY = { 1: 20, 2: 16 };   // seconds between the hearts floating in the gaps
 const FOR_STUMP_W = 128;
 const FOR_SWORD_SC = 2.6;                // the carried greatsword, px per colossus unit (render-colossus.js drawColSword())
-const FOR_PTS = { drop: 300, limb: 30, spore: 5, owlKill: 15, land: 300, vine: 20, clear: 1000, sing: 25 };
+const FOR_LAKE_RISE = 46;               // a lake's surface stands this far above the forest floor (touching it costs a heart)
+const FOR_LAKE_LEN = [900, 700];        // world px: a lake's length, plus up to this much more
+const FOR_BLOOM_RANGE = 520;            // world px: healthy limbs this near a burned blight limb blossom
+const FOR_PTS = { bloom: 10, drop: 300, limb: 30, spore: 5, owlKill: 15, land: 300, vine: 20, clear: 1000, sing: 25 };
 const FOR_KINDS = {
   thorn: { r: 12, hp: 2, rot: 0.0011, pts: 25, heart: 0.1 },
   brute: { r: 20, hp: 8, rot: 0.0026, pts: 80, heart: 0.5 },
@@ -84,6 +87,7 @@ const FOR_LINES = {
   hulk1: 'A thorn hulk! Keep your fire on it, Cyndraxx, and watch for its leap!',
   hulkLeap: 'It is crouching! It is going to leap!',
   owlHulk: 'Our owlbear is tearing into it!',
+  owlHeart: 'Look, he is bringing us a heart!',
   hulkDead: 'It is down! Onward, into the rotting heart!',
   clear1: 'The elder wood breathes again. But the blight came from deeper in. Onward!'
 };
@@ -96,6 +100,13 @@ let saveCodeForest = null;    // set by loadSaveCode() (ui.js): 'carry', 1, 2 or
 function forestView() { return !!forest && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'FOREST'); }
 function resetForest() { forest = null; }
 function forFloorY() { return height - groundHeight; }
+// the floor under screen x: a lake's surface stands a little higher
+function forFloorAt(x) {
+  const F = forest, gY = forFloorY();
+  if (F && F.lakes) for (const k of F.lakes) { const a = k.wx0 - F.scroll, b = k.wx1 - F.scroll; if (x > a + 30 && x < b - 30) return gY - FOR_LAKE_RISE; }
+  return gY;
+}
+function forRainLevel() { return forest && forest.weather && (state === 'PLAYING' || state === 'FOREST') ? forest.weather.rain : 0; }
 function forStep() { const S = forest && forest.scene; return S && S.steps ? S.steps[S.i] : null; }
 // the HUD hides in the cutscenes, except while the FIRE button sings or bites
 function forestCinematic() { return !!forest && state === 'FOREST' && !forCanSing() && !forCanBite(); }
@@ -143,10 +154,12 @@ function forClearWorld() {
 }
 function forNew(phase, lvl) {
   return { phase: phase, lvl: lvl, t: 0, time: 0, scroll: 0, title: 230, fadeIn: 45, said: {}, shake: 0, cpFlash: 0,
-    limbs: [], nextLimb: width + 160, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
+    limbs: [], nextLimb: width + 260, creatures: [], thorns: [], spores: [], hearts: [], lastHeart: 0, leaves: [],
     fizzles: 0, distAcc: 0, carrying: phase === 'carry', stump: null, nextStumpAt: FOR_CARRY_LEN, sword: null,
     owlSite: null, nextOwlAt: FOR_OWL_AT, owlFreed: false, owlLeft: false, owl: null, scene: null, boss: null, clear: 0, notYetCool: 0,
-    hulk: null, hulkWait: false, hulkDone: false };
+    hulk: null, hulkWait: false, hulkDone: false,
+    weather: { clock: 0, rain: 0, rainT: 0, fog: 0, fogT: 0, next: 10 + Math.random() * 12, end: 0, flash: 0 }, fogs: [],
+    lakes: [], nextLakeAt: 18 + Math.random() * 16 };
 }
 function forPlaceDragon() {
   dragon.x = dragon.baseX; dragon.targetX = dragon.baseX; dragon.vx = 0;
@@ -219,13 +232,14 @@ function forSpeed() {
 }
 function forFly(speed, drift) {
   const F = forest, heavy = F.carrying;
+  if (F.hulk && !drift) drift = FOR_SPEED;   // the clearing creeps by, but he still drifts back to his spot as fast as ever
   const k = (drift || speed) / FOR_SPEED;
   dragon.velocity += dragon.gravity + (heavy ? 0.03 : 0);
   if (heavy && dragon.velocity < dragon.jump * 0.86) dragon.velocity = dragon.jump * 0.86;   // the sword drags him down
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.6 : 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.6 : F.hulk ? 0.6 : 0.95; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
@@ -236,8 +250,12 @@ function forFly(speed, drift) {
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
+  if (F.hulk) {   // a boost never carries him off the screen: he pulls up short of the right edge
+    const maxX = width - dragon.size;
+    if (dragon.x > maxX) { dragon.x = maxX; if (dragon.vx > 0) dragon.vx = 0; }
+  }
   // the canopy only stops him; the forest floor costs a heart
-  const gY = forFloorY();
+  const gY = forFloorAt(dragon.x);
   if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y + dragon.size / 2 >= gY) {
     if (invulnerableTimer <= 0) {
@@ -293,8 +311,10 @@ function updateForest() {
   forFlames();
   forUpdateHearts();
   forUpdateLeaves(speed);
+  forUpdateWeather(speed);
   if (F.owl) forUpdateOwl(speed);
   if (F.phase === 'carry') { forUpdateStump(); return; }
+  forUpdateLakes();
   forUpdateOwlSite();
   if (state !== 'PLAYING') return;
   forUpdateHulk();
@@ -315,11 +335,34 @@ function forMakeBoughs(wx) {
   const r = hash2(seed, 2);
   const both = r < 0.62, upOnly = r >= 0.62 && r < 0.82;
   const rotP = F.lvl === 0 ? 0 : F.lvl === 1 ? 0.3 : 0.5;
-  const made = [];
-  if (both || upOnly) made.push(forMakeLimb(wx, 'hang', gc - hole / 2 + (both ? 0 : 30), seed + 3, rotP));
-  if (both || !upOnly) made.push(forMakeLimb(wx + (hash2(seed, 4) - 0.5) * 40, 'rise', gc + hole / 2 - (both ? 0 : 30), seed + 5, rotP));
+  // some limbs grow the other way (mirrored), and some grow side branches of their own; but only if a way through
+  // stays open: forPassMin() measures the narrowest opening, and the plainer versions are tried in turn
+  const mirH = hash2(seed, 21) < 0.42, mirR = hash2(seed, 22) < 0.42, kidP = F.lvl === 0 ? 0 : 0.55;
+  const build = (mh, mr, subs) => {
+    const out = [];
+    const add = L => {
+      if (subs) {
+        const nk = hash2(L.seed, 23) < kidP ? (hash2(L.seed, 24) < 0.35 ? 2 : 1) : 0;
+        for (let k = 0; k < nk; k++) { const kid = forMakeSubLimb(L, L.seed * 3 + 101 + k * 17, k); if (kid) out.push(kid); }
+      }
+      out.push(L);   // after its side branches, so it covers where they join it
+    };
+    if (both || upOnly) add(forMakeLimb(wx, 'hang', gc - hole / 2 + (both ? 0 : 30), seed + 3, rotP, mh));
+    if (both || !upOnly) add(forMakeLimb(wx + (hash2(seed, 4) - 0.5) * 40, 'rise', gc + hole / 2 - (both ? 0 : 30), seed + 5, rotP, mr));
+    return out;
+  };
+  const plain = build(false, false, false), need = Math.min(FOR_PASS, forPassMin(plain));
+  let made = plain;
+  for (const opt of [[mirH, mirR, true], [mirH, mirR, false], [false, false, true]]) {
+    if (!opt[0] && !opt[1] && !opt[2]) continue;
+    const cand = build(opt[0], opt[1], opt[2]);
+    // nothing of it may already be on screen (or within its leaf banks' reach of the edge) when it is made
+    const offScreen = cand.every(L => L.pts.every(p => p.x - 110 > F.scroll + width));
+    if (offScreen && forPassMin(cand) >= need) { made = cand; break; }
+  }
   made.forEach(L => {
     F.limbs.push(L);
+    if (L.parent) { L.parent.kids = L.parent.kids || []; L.parent.kids.push(L); return; }
     if (F.phase === 'play' && hash2(L.seed, 60) < (F.lvl === 1 ? 0.42 : 0.55)) {
       const roll = hash2(L.seed, 61);
       const kind = F.lvl === 1 ? 'thorn' : (roll < 0.5 ? 'thorn' : roll < 0.75 ? 'brute' : 'bloom');
@@ -332,7 +375,70 @@ function forMakeBoughs(wx) {
     F.hearts.push({ wx: wx - 20, y: gc, ty: gc, bob: 0 });
   }
 }
-function forMakeLimb(wx, kind, tipY, seed, rotP) {
+// the narrowest opening (px) between the hanging and the rising limbs, over the columns these new limbs cover,
+// counting the limbs already there
+const FOR_PASS = 150;
+const FOR_LOOKAHEAD = 820;   // px past the right edge at which the next limbs are made
+function forPassMin(cands) {
+  const F = forest, gY = forFloorY();
+  let x0 = Infinity, x1 = -Infinity;
+  cands.forEach(L => L.pts.forEach(p => { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }));
+  const all = F.limbs.filter(L => !L.gone && L.maxX > x0 && L.minX < x1).concat(cands);
+  let worst = Infinity;
+  for (let x = x0; x <= x1; x += 14) {
+    let top = 0, bot = gY;
+    all.forEach(L => {
+      for (let i = 1; i < L.pts.length; i++) {
+        const a = L.pts[i - 1], b = L.pts[i];
+        const lo = Math.max(x, Math.min(a.x, b.x)), hi = Math.min(x + 14, Math.max(a.x, b.x));
+        if (lo > hi && !(Math.abs(a.x - b.x) < 0.01 && a.x >= x && a.x <= x + 14)) continue;
+        const yAt = xx => Math.abs(b.x - a.x) < 0.01 ? null : a.y + (b.y - a.y) * (xx - a.x) / (b.x - a.x);
+        const ys = Math.abs(b.x - a.x) < 0.01 ? [a.y, b.y] : [yAt(lo), yAt(hi)];
+        const rad = L.r0 + (L.r1 - L.r0) * (L.cum[i - 1] / L.len);
+        if (L.kind === 'hang') top = Math.max(top, Math.max(ys[0], ys[1]) + rad);
+        else bot = Math.min(bot, Math.min(ys[0], ys[1]) - rad);
+      }
+    });
+    worst = Math.min(worst, bot - top);
+  }
+  return worst;
+}
+// a side branch growing out of a limb: a short bonsai piece of its own, from a point part way along the limb, out to
+// one side, turning 20 to 60 degrees at each elbow and kept away from the gap (above a hanging limb's tip, below a
+// rising one's). It is a limb in its own right (hits, rot, fire, leaves), and falls with its parent.
+function forMakeSubLimb(P, seed, k) {
+  const h = j => hash2(seed, j), R = Math.PI / 180;
+  const dir = P.kind === 'hang' ? 1 : -1;   // +1: toward the gap is down
+  const u = 0.3 + h(1) * 0.4, b = forLimbAt(P, u);
+  const side = (k ? -1 : 1) * (h(2) < 0.5 ? -1 : 1);
+  const limitY = P.pts[P.pts.length - 1].y - dir * 30;   // never nearer the gap than this
+  for (let tries = 0; tries < 4; tries++) {
+    const g = j => hash2(seed + tries * 997, j);
+    const corners = [{ x: b.x, y: b.y }];
+    let x = b.x, y = b.y, th = (-35 + g(3) * 40) * R;
+    const n = 2 + (g(4) < 0.5 ? 1 : 0);
+    let ok = true;
+    for (let i = 0; i < n; i++) {
+      if (i) {
+        let turn = (20 + g(10 + i) * 40) * R * (g(20 + i) < 0.5 ? -1 : 1);
+        let nt = th + turn;
+        if (nt > 25 * R || nt < -70 * R) nt = th - turn;
+        th = Math.max(-70 * R, Math.min(25 * R, nt));
+      }
+      const len = 40 + g(30 + i) * 45;
+      x += side * len * Math.cos(th); y += dir * len * Math.sin(th);
+      corners.push({ x: x, y: y });
+      if (dir * (y - limitY) > 0) { ok = false; break; }
+    }
+    if (!ok) continue;
+    const r0 = (P.r0 + (P.r1 - P.r0) * u) * 0.62, r1 = Math.max(4, P.r1 * 0.75);
+    const L = forLimbFromCorners(P.wx, P.kind, P.tree, corners, seed, r0, r1, 1);
+    L.parent = P; L.rot = P.rot;
+    return L;
+  }
+  return null;
+}
+function forMakeLimb(wx, kind, tipY, seed, rotP, mirror) {
   const gY = forFloorY(), h = k => hash2(seed, k);
   const tree = ['oak', 'maple', 'redwood'][Math.floor(h(1) * 3)];
   // shaped like a bonsai or an old apple tree: straight sections that turn sharply, alternating a steep drop
@@ -354,17 +460,25 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
   if (runDy > D * 0.55) { const k = D * 0.55 / runDy; for (let i = 0; i < V; i++) runL[i] *= k; runDy = D * 0.55; }
   const wts = []; let wsum = 0;
   for (let i = 0; i < V; i++) { const w = 0.6 + h(68 + i); wts.push(w); wsum += w; }
-  // walk from the root, toward the left and the gap, then shift it all so it ends at the tip
-  const corners = [{ x: 0, y: 0 }];
+  // walk from the root toward the gap (leftward, or rightward for a mirrored limb), then shift it all so it ends at the tip
+  const corners = [{ x: 0, y: 0 }], sx = mirror ? -1 : 1;
   let x = 0, y = 0;
   for (let i = 0; i < V; i++) {
     const dy = (D - runDy) * wts[i] / wsum;
-    x -= dy * Math.tan(steepA[i]); y += dy; corners.push({ x: x, y: y });
-    x -= runL[i]; y += runL[i] * Math.tan(runB[i]); corners.push({ x: x, y: y });
+    x -= sx * dy * Math.tan(steepA[i]); y += dy; corners.push({ x: x, y: y });
+    x -= sx * runL[i]; y += runL[i] * Math.tan(runB[i]); corners.push({ x: x, y: y });
   }
   const end = corners[corners.length - 1];
   corners.forEach(c => { c.x += tip.x - end.x; c.y = rootY + dir * c.y; });
   corners[corners.length - 1].y = tip.y;
+  const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
+  const L = forLimbFromCorners(wx, kind, tree, corners, seed, 22 + h(5) * 10, 7 + h(6) * 3, 0);
+  L.rot = rot; L.mirror = !!mirror;
+  return L;
+}
+// the rest of a limb from its corners (root first): bevelled elbows, ragged edge, knots, stubs, twigs, extent
+function forLimbFromCorners(wx, kind, tree, corners, seed, r0, r1, small) {
+  const h = k => hash2(seed, k);
   // bevel each elbow so the bark turns the corner cleanly; note where the elbows are for the leaf pads
   const pts = [corners[0]], elbows = [];
   for (let i = 1; i < corners.length - 1; i++) {
@@ -385,14 +499,13 @@ function forMakeLimb(wx, kind, tipY, seed, rotP) {
   let len = 0;
   for (let i = 1; i < pts.length; i++) { len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); cum.push(len); }
   const elbowU = elbows.map(k => cum[k] / len);
-  const twigs = [], nt = 2 + Math.floor(h(7) * 3);
+  const twigs = [], nt = small ? 1 + Math.floor(h(7) * 2) : 2 + Math.floor(h(7) * 3);
   for (let i = 0; i < nt; i++) twigs.push({ u: 0.3 + h(10 + i) * 0.55, side: h(20 + i) < 0.5 ? -1 : 1, len: 24 + h(30 + i) * 36, bend: (h(40 + i) - 0.5) * 0.8,
     fork: 0.4 + h(60 + i) * 0.3, flen: 0.4 + h(64 + i) * 0.3, fside: h(68 + i) < 0.5 ? -1 : 1 });
   let minX = Infinity, maxX = -Infinity;
   pts.forEach(p => { minX = Math.min(minX, p.x - 100); maxX = Math.max(maxX, p.x + 100); });
-  const rot = rotP && h(8) < rotP ? 0.25 + h(9) * 0.45 : 0;
-  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: 22 + h(5) * 10, r1: 7 + h(6) * 3, twigs: twigs, elbowU: elbowU, bump: bump, knots: knots, stubs: stubs,
-    rot: rot, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
+  return { wx: wx, kind: kind, tree: tree, pts: pts, cum: cum, len: len, r0: r0, r1: r1, twigs: twigs, elbowU: elbowU, bump: bump, knots: knots, stubs: stubs,
+    rot: 0, lit: false, burn: 0, gone: false, noHit: false, seed: seed, minX: minX, maxX: maxX };
 }
 // a point on the limb at u (0 root, 1 tip), world x; its normal points into the open gap
 function forLimbAt(L, u) {
@@ -418,7 +531,9 @@ function forLimbHits(L, x, y, rr) {
 function forSpawn() {
   const F = forest;
   if (F.hulkWait) { F.nextLimb = Math.max(F.nextLimb, F.scroll + width + 260); return; }   // the clearing: no limbs
-  while (F.nextLimb < F.scroll + width + 200) {
+  // limbs are made well ahead (FOR_LOOKAHEAD): a mirrored limb or a side branch reaches back a long way from its tip,
+  // and must not pop into view
+  while (F.nextLimb < F.scroll + width + FOR_LOOKAHEAD) {
     const wx = F.nextLimb;
     const keepOut = (F.stump && wx > F.stump.wx - 560 && wx < F.stump.wx + 900) || (F.owlSite && wx > F.owlSite.wx - 420 && wx < F.owlSite.wx + 330);
     if (!keepOut) forMakeBoughs(wx);
@@ -439,6 +554,16 @@ function forUpdateLimbs() {
   const half = dragon.size / 2 - 8;
   for (const L of F.limbs) {
     if (L.gone) continue;
+    if (L.bloom !== undefined && L.bloom < 1) {   // blossoms opening
+      if (L.bloomWait > 0) L.bloomWait--;
+      else {
+        L.bloom = Math.min(1, L.bloom + 1 / 70);
+        if (F.t % 4 === 0 && L.minX - F.scroll < width) {
+          const p = forLimbAt(L, 0.4 + Math.random() * 0.6);
+          particles.push({ x: p.x - F.scroll + (Math.random() - 0.5) * 50, y: p.y - p.r - 10, vx: (Math.random() - 0.5) * 1.2, vy: -0.4 - Math.random() * 0.8, size: 2 + Math.random() * 2, life: 40, color: FOR_BLOSSOM_COLS[L.bloomCol][Math.random() < 0.5 ? 0 : 1] });
+        }
+      }
+    }
     if (L.lit) {
       L.burn += 1 / FOR_LIMB_BURN;
       if (F.t % 3 === 0) {
@@ -472,6 +597,19 @@ function forLimbFall(L) {
     particles.push({ x: p.x - F.scroll, y: p.y, vx: (Math.random() - 0.5) * 3, vy: -1 + Math.random() * 2, size: 4 + Math.random() * 6, life: 50 + Math.random() * 30, color: ['#2a1a12', '#ff7a30', '#4a2a1a', '#ffd45e'][k % 4], gravity: 0.25 });
   }
   F.creatures.forEach(c => { if (c.limb === L && !c.dead) forKillCreature(c, true); });
+  if (L.kids) L.kids.forEach(K => { if (!K.gone) forLimbFall(K); });   // its side branches fall with it
+  // with the blight burned out, the healthy limbs nearby burst into blossom
+  let bloomed = 0;
+  F.limbs.forEach(M => {
+    if (M.gone || M === L || M.bloom !== undefined || M.rot >= FOR_ROT_BURN || Math.abs(M.wx - L.wx) > FOR_BLOOM_RANGE) return;
+    M.bloom = 0; M.bloomWait = 10 + Math.floor(Math.random() * 40); M.bloomCol = Math.floor(Math.random() * 5);
+    bloomed++;
+  });
+  if (bloomed) {
+    sound.magicShimmer(0.8, 0.18);
+    const r = addScore(FOR_PTS.bloom * bloomed);
+    floatingTexts.push({ x: Math.max(10, Math.min(width - 170, tip.x - F.scroll - 30)), y: tip.y - 26, text: 'THE WOOD BLOSSOMS +' + r.totalPts, color: '#ffc2d6', alpha: 1.0, vy: -0.9 });
+  }
 }
 
 // ---- blight creatures ----
@@ -661,22 +799,25 @@ function forFlames() {
     }
   });
 }
+function forTakeHeart(h) {
+  const F = forest, sx = h.wx - F.scroll;
+  h.taken = true;
+  sound.heartPickup();
+  if (lives < maxLives) { lives++; updateHeartsDisplay(); }
+  const r = addScore(20);
+  floatingTexts.push({ x: Math.max(6, sx - 20), y: h.y - 20, text: '+1 HEART +' + r.totalPts, color: '#ff6b81', alpha: 1.0, vy: -1.2 });
+  for (let p = 0; p < 12; p++) particles.push({ x: sx, y: h.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3 + Math.random() * 3, life: 25, color: '#ff3838' });
+}
 function forUpdateHearts() {
   const F = forest;
   F.hearts.forEach(h => {
+    if (h.carried) return;   // in the owlbear's beak: forUpdateOwl() moves it
     h.bob += 0.06;
     h.y += (h.ty + Math.sin(h.bob) * 6 - h.y) * 0.05;
     const sx = h.wx - F.scroll;
-    if (!h.taken && Math.hypot(sx - dragon.x, h.y - dragon.y) < dragon.size / 2 + 16) {
-      h.taken = true;
-      sound.heartPickup();
-      if (lives < maxLives) { lives++; updateHeartsDisplay(); }
-      const r = addScore(20);
-      floatingTexts.push({ x: Math.max(6, sx - 20), y: h.y - 20, text: '+1 HEART +' + r.totalPts, color: '#ff6b81', alpha: 1.0, vy: -1.2 });
-      for (let p = 0; p < 12; p++) particles.push({ x: sx, y: h.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, size: 3 + Math.random() * 3, life: 25, color: '#ff3838' });
-    }
+    if (!h.taken && Math.hypot(sx - dragon.x, h.y - dragon.y) < dragon.size / 2 + 16) forTakeHeart(h);
   });
-  F.hearts = F.hearts.filter(h => !h.taken && h.wx - F.scroll > -40);
+  F.hearts = F.hearts.filter(h => !h.taken && (h.carried || h.wx - F.scroll > -40));
 }
 // leaves (and in the rotting wood, black flakes of blight) drifting down through the light
 // they float everywhere: drifting slowly down and across, fluttering and flipping over, nearer ones bigger and faster
@@ -700,6 +841,45 @@ function forUpdateLeaves(speed) {
   F.leaves = F.leaves.filter(l => l.y < gY + 10 && l.x > -20 && l.x < width + 40);
 }
 
+// ---- weather: rain showers (now and then with lightning), drifting banks of fog, and lakes on the forest floor ----
+function forUpdateWeather(speed) {
+  const F = forest, W = F.weather;
+  W.clock += 1 / 60;
+  if (F.phase !== 'boss' && W.clock >= W.next) {
+    const r = Math.random(), dur = 14 + Math.random() * 12;
+    W.rainT = r < 0.5 || r >= 0.82 ? 0.6 + Math.random() * 0.4 : 0;   // rain, fog, or both
+    W.fogT = r >= 0.5 ? 0.6 + Math.random() * 0.4 : 0;
+    W.end = W.clock + dur;
+    W.next = W.end + 10 + Math.random() * 16;
+  }
+  if (W.clock >= W.end) { W.rainT = 0; W.fogT = 0; }
+  W.rain += (W.rainT - W.rain) * 0.008;
+  W.fog += (W.fogT - W.fog) * 0.008;
+  if (W.rain < 0.002 && !W.rainT) W.rain = 0;
+  if (W.fog < 0.002 && !W.fogT) W.fog = 0;
+  // lightning in a heavy shower, and thunder a moment later
+  W.flash *= 0.88;
+  if (W.rain > 0.75 && Math.random() < 1 / 480) { W.flash = 1; setTimeout(() => { if (forest) sound.collapseBoom(); }, 300 + Math.random() * 700); }
+  // fog banks drift through at the height he flies
+  const want = Math.round(W.fog * 6);
+  if (F.fogs.length < want && (F.fogs.length < 2 || Math.random() < 0.02)) {
+    const first = F.fogs.length === 0 && W.fog < 0.2;
+    F.fogs.push({ x: first ? width * (0.4 + Math.random() * 0.6) : width + 220, y: forFloorY() * (0.2 + Math.random() * 0.65), r: 150 + Math.random() * 130, sp: 0.2 + Math.random() * 0.4, a: 0.5 + Math.random() * 0.5, ph: Math.random() * 6 });
+  }
+  F.fogs.forEach(f => { f.x -= speed * 0.75 + f.sp; f.ph += 0.01; });
+  F.fogs = F.fogs.filter(f => f.x > -f.r * 1.6);
+}
+function forUpdateLakes() {
+  const F = forest, W = F.weather;
+  F.lakes = F.lakes.filter(k => k.wx1 - F.scroll > -60);
+  const busy = F.hulkWait || F.hulk || (F.owlSite && !F.owlFreed && !F.owlLeft);
+  if (F.phase === 'play' && !busy && W.clock >= F.nextLakeAt) {
+    const wx0 = F.scroll + width + 80;
+    F.lakes.push({ wx0: wx0, wx1: wx0 + FOR_LAKE_LEN[0] + Math.random() * FOR_LAKE_LEN[1], seed: Math.floor(Math.random() * 1e5) });
+    F.nextLakeAt = W.clock + 34 + Math.random() * 26;
+  }
+}
+
 // ---- the level ends ----
 function forLevelDone() {
   const F = forest;
@@ -718,6 +898,7 @@ function forUpdateClear(speed) {
   forFly(speed);
   if (dragon.y + dragon.size / 2 >= forFloorY() - 2) { dragon.y = forFloorY() - dragon.size / 2 - 2; dragon.velocity = Math.min(0, dragon.velocity); }
   forUpdateLeaves(speed);
+  forUpdateWeather(speed);
   F.limbs.forEach(L => { if (L.lit) { L.burn += 1 / FOR_LIMB_BURN; if (L.burn >= 1) L.gone = true; } });
   if (F.clear >= 230) startForestLevel(2, false);
 }
@@ -1114,14 +1295,55 @@ function forOwlMaul(O) {
   if (B.hp <= 0.001) bdBeginEnd();
 }
 // the owlbear hunts on his own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
+// where his beak is (screen), for carrying a heart: drawOwlbear()'s head at (46, -66), the beak below it, at scale 0.85
+function forOwlMouth(O) {
+  const lift = O.state === 'leap' ? -6 : 0;
+  return { x: O.x + (O.face < 0 ? -1 : 1) * 47, y: O.y - 47 + lift };
+}
+// does Cyndraxx touch the owlbear's body? (drawOwlbear() at 0.85: about 100 px long and 75 tall, head forward), with room to spare
+function forOwlTouches(O) {
+  const f = O.face < 0 ? -1 : 1, x0 = O.x + (f > 0 ? -55 : -75), x1 = O.x + (f > 0 ? 75 : 55), y0 = O.y - 95, y1 = O.y + 5;
+  const r = dragon.size / 2 + 10;
+  const cx = Math.max(x0, Math.min(x1, dragon.x)), cy = Math.max(y0, Math.min(y1, dragon.y));
+  return Math.hypot(dragon.x - cx, dragon.y - cy) < r;
+}
 function forUpdateOwl(speed) {
   const O = forest.owl, F = forest, gY = forFloorY(), g = 0.32;
   O.t++;
   if (O.cool > 0) O.cool--;
   if (O.roar > 0) O.roar--;
   if (O.bigCool > 0) O.bigCool--;
+  // a heart in his beak rides with him; one far from Cyndraxx he goes and fetches
+  if (O.heart && (O.heart.taken || !F.hearts.includes(O.heart))) O.heart = null;
+  if (O.heart && O.heart.carried) {
+    const m = forOwlMouth(O); O.heart.wx = m.x + F.scroll; O.heart.y = m.y;
+    // any touch between Cyndraxx and the owlbear's body hands the heart over, leaping or on the ground
+    if (forOwlTouches(O)) { forTakeHeart(O.heart); O.heart = null; O.give = false; O.roar = 14; }
+  }
   if (O.state === 'run') {
-    O.y = gY;
+    O.y = Math.min(gY, forFloorAt(O.x) + 16);   // he wades through a lake
+    if (O.heart && O.heart.carried) {
+      // run under him, then leap up and give it to him
+      O.vx = Math.max(-4.5, Math.min(4.5, (dragon.x - 20 - O.x) * 0.08));
+      O.x += O.vx; O.run += 0.25 + Math.abs(O.vx) * 0.05; O.face = O.vx < -0.4 ? -1 : 1;
+      if (O.cool <= 0 && Math.abs(O.x - dragon.x) < 90) {
+        const T = Math.max(26, Math.min(48, (gY - dragon.y) / 7)), m = forOwlMouth(O);
+        O.vx = (dragon.x + dragon.vx * T * 0.3 - (m.x - O.x) - O.x) / T;
+        O.vy = (dragon.y + 10 - (m.y - O.y) - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.give = true; O.target = null; O.face = 1; O.cool = 40;
+      }
+      return;
+    }
+    if (O.cool <= 0 && O.t % 6 === 0 && !O.heart) {
+      const h = F.hearts.find(h => { const sx = h.wx - F.scroll; return !h.taken && !h.carried && sx > 30 && sx < width - 20 && Math.hypot(sx - dragon.x, h.y - dragon.y) > width * 0.4; });
+      if (h) {
+        const sx = h.wx - F.scroll, T = Math.max(30, Math.min(56, Math.hypot(sx - O.x, h.y - O.y) / 8)), m = forOwlMouth(O);
+        O.vx = (sx - speed * T - (m.x - O.x) - O.x) / T;
+        O.vy = (h.y - (m.y - O.y) - O.y) / T - 0.5 * g * T;
+        O.state = 'leap'; O.heart = h; O.target = null; O.face = O.vx >= 0 ? 1 : -1;
+        return;
+      }
+    }
     if (O.bigCool <= 0 && O.cool <= 0 && O.t % 6 === 0) {
       const big = forOwlBig(), p = big && forOwlBigPos(big);
       if (p) {
@@ -1167,6 +1389,16 @@ function forUpdateOwl(speed) {
       if (O.cling % 14 === 0) O.roar = 10;
       forOwlMaul(O);
     }
+  } else if (O.state === 'leap' && (O.give || (O.heart && !O.heart.carried))) {
+    O.x += O.vx; O.y += O.vy; O.vy += g;
+    const m = forOwlMouth(O), h = O.heart;
+    if (O.give && h) {
+      if (forOwlTouches(O)) { forTakeHeart(h); O.heart = null; O.give = false; O.roar = 14; }   // he hands it over
+    } else if (h && Math.hypot(m.x - (h.wx - F.scroll), m.y - h.y) < 34) {   // he snatches it out of the air
+      h.carried = true; O.roar = 10; sound.owlbearRoar(0.3);
+      forSayOnce('owlHeart', FOR_LINES.owlHeart, 200);
+    }
+    if (O.vy > 0 && O.y >= gY) { O.y = gY; O.state = 'run'; O.give = false; O.cool = 24; if (O.heart && !O.heart.carried) O.heart = null; }
   } else if (O.state === 'leap') {
     O.x += O.vx; O.y += O.vy; O.vy += g;
     const T = O.target;
@@ -1310,6 +1542,7 @@ function forDebugKey(code) {
   if (code === 'Digit3') { startForestLevel(1, false); return; }
   if (code === 'Digit4') { startForestLevel(2, false); return; }
   if (code === 'Digit5') { startForestLevel(1, false); forest.time = FOR_OWL_AT - 3; forest.said.start = true; return; }   // forest 1 just before the owlbear
+  if (code === 'Digit9') { startForestLevel(1, false); const W = forest.weather; W.next = 0.5; forest.nextLakeAt = 1; forest.said.start = true; return; }   // forest 1 with weather and a lake at once
   if (code === 'Digit8') { forOwlAlly = true; startForestLevel(2, false); forest.time = FOR_HULK_AT - 3; forest.said.start = true; return; }   // forest 2 just before the thorn hulk, with the owlbear
   if (code === 'Digit6') { forOwlAlly = true; startDryadBoss(true, false); return; }                              // the blighted dryad
   if (code === 'Digit7') { startForestLevel(2, false); forest.time = FOR_LEN[2] - 3; forest.said.start = true; return; }   // the end of forest 2
