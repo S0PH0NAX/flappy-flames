@@ -1284,11 +1284,12 @@ function forDrawWeather(F) {
   // banks of fog drifting through, and a pale haze over everything in thick fog
   if (Wt.fog > 0.01) {
     const spr = forFogPuff();
+    const nk = F.night ? 0.55 : 1;   // at night (the castle levels) the fog is dimmer and greyer
     ctx.save(); ctx.globalAlpha = Math.min(1, Wt.fog * 1.4);
-    ctx.fillStyle = 'rgba(220,230,224,' + 0.22 * Wt.fog + ')'; ctx.fillRect(0, 0, width, gY);
+    ctx.fillStyle = F.night ? 'rgba(120,130,150,' + 0.16 * Wt.fog + ')' : 'rgba(220,230,224,' + 0.22 * Wt.fog + ')'; ctx.fillRect(0, 0, width, gY);
     F.fogs.forEach(f => {
       const w = f.r * 2.6, h = f.r * 0.9 * (1 + 0.08 * Math.sin(f.ph));
-      ctx.globalAlpha = Math.min(1, Wt.fog * 1.4) * f.a;
+      ctx.globalAlpha = Math.min(1, Wt.fog * 1.4) * f.a * nk;
       ctx.drawImage(spr, f.x - w / 2, f.y - h / 2, w, h);
     });
     ctx.restore();

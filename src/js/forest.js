@@ -106,7 +106,28 @@ function forFloorAt(x) {
   if (F && F.lakes) for (const k of F.lakes) { const a = k.wx0 - F.scroll, b = k.wx1 - F.scroll; if (x > a + 30 && x < b - 30) return gY - FOR_LAKE_RISE; }
   return gY;
 }
-function forRainLevel() { return forest && forest.weather && (state === 'PLAYING' || state === 'FOREST') ? forest.weather.rain : 0; }
+function forRainLevel() {
+  if (castleSky && castleWeatherOn()) return castleSky.weather.rain;
+  return forest && forest.weather && (state === 'PLAYING' || state === 'FOREST') ? forest.weather.rain : 0;
+}
+// ---- the castle levels (1 to 5) borrow the forest's weather, rarely: a shower or a fog now and then, at night ----
+let castleSky = null;
+function castleWeatherOn() {
+  return state === 'PLAYING' && currentLevel >= 1 && currentLevel <= 5 && !forest && !caveLevel && !nave && !dungeon && !pool && !colossus && !reunion && !drow;
+}
+function castleSkyNew(soon) {
+  return { lvl: currentLevel, t: 0, rare: true, night: true, fogs: [],
+    weather: { clock: 0, rain: 0, rainT: 0, fog: 0, fogT: 0, next: soon ? 0.5 : 50 + Math.random() * 120, end: 0, flash: 0 } };
+}
+function updateCastleWeather() {
+  if (!castleWeatherOn()) { if (castleSky && state !== 'PAUSED' && state !== 'GAMEOVER' && castleSky.lvl !== currentLevel) castleSky = null; return; }
+  if (!castleSky || castleSky.lvl !== currentLevel) castleSky = castleSkyNew(false);
+  castleSky.t++;
+  forUpdateWeather(getLevelScrollSpeed(), castleSky);
+}
+function drawCastleWeather() {
+  if (castleSky && castleWeatherOn()) forDrawWeather(castleSky);
+}
 function forStep() { const S = forest && forest.scene; return S && S.steps ? S.steps[S.i] : null; }
 // the HUD hides in the cutscenes, except while the FIRE button sings or bites
 function forestCinematic() { return !!forest && state === 'FOREST' && !forCanSing() && !forCanBite(); }
@@ -843,15 +864,17 @@ function forUpdateLeaves(speed) {
 }
 
 // ---- weather: rain showers (now and then with lightning), drifting banks of fog, and lakes on the forest floor ----
-function forUpdateWeather(speed) {
-  const F = forest, W = F.weather;
+function forUpdateWeather(speed, F) {
+  F = F || forest;
+  const W = F.weather;
   W.clock += 1 / 60;
   if (F.phase !== 'boss' && W.clock >= W.next) {
-    const r = Math.random(), dur = 14 + Math.random() * 12;
+    // the forest: a spell every 10 to 26 s; the castle levels (F.rare): one now and then, a minute or more apart
+    const r = Math.random(), dur = F.rare ? 14 + Math.random() * 8 : 14 + Math.random() * 12;
     W.rainT = r < 0.5 || r >= 0.82 ? 0.6 + Math.random() * 0.4 : 0;   // rain, fog, or both
-    W.fogT = r >= 0.5 ? 0.6 + Math.random() * 0.4 : 0;
+    W.fogT = r >= 0.5 ? (F.rare ? 0.5 + Math.random() * 0.3 : 0.6 + Math.random() * 0.4) : 0;
     W.end = W.clock + dur;
-    W.next = W.end + 10 + Math.random() * 16;
+    W.next = W.end + (F.rare ? 70 + Math.random() * 110 : 10 + Math.random() * 16);
   }
   if (W.clock >= W.end) { W.rainT = 0; W.fogT = 0; }
   W.rain += (W.rainT - W.rain) * 0.008;
@@ -860,7 +883,7 @@ function forUpdateWeather(speed) {
   if (W.fog < 0.002 && !W.fogT) W.fog = 0;
   // lightning in a heavy shower, and thunder a moment later
   W.flash *= 0.88;
-  if (W.rain > 0.75 && Math.random() < 1 / 480) { W.flash = 1; setTimeout(() => { if (forest) sound.collapseBoom(); }, 300 + Math.random() * 700); }
+  if (W.rain > 0.75 && Math.random() < 1 / 480) { W.flash = 1; setTimeout(() => sound.collapseBoom(), 300 + Math.random() * 700); }
   // fog banks drift through at the height he flies
   const want = Math.round(W.fog * 6);
   if (F.fogs.length < want && (F.fogs.length < 2 || Math.random() < 0.02)) {

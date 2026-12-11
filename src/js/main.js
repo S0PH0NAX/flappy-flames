@@ -78,6 +78,7 @@
       sound.updateMusicState(state);
       sound.setRumble(currentRumbleLevel());
       sound.setRain(forRainLevel());
+      updateCastleWeather();
       updateFireButtonLock();
       updateSunnyAmbient();
 
@@ -712,6 +713,7 @@
         renderMountedKhaleesiHUD();
       } else {
         drawDragon(dragon.x, dragon.y);
+        drawCastleWeather();      // now and then rain or fog in levels 1 to 5 (forest.js)
         renderMountedKhaleesiHUD();
         drawDragonCarried();
         drawCathedralHUD();
