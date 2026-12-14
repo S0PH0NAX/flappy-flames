@@ -18,6 +18,11 @@
         'I am free, my love! Find me on',
         'the battlements, and we will burn',
         'their towers together.'] },
+      RESCUE_CLEAR: { px: 14, lineH: 21, lines: [
+        'The families are safe, my love.',
+        'But something wakes in Clement.',
+        'Wherever you are, Cyndraxx,',
+        'come back to me.'] },
       BANQUET_CLEAR: { px: 14, lineH: 21, lines: [
         'Their feast is ended, Cyndraxx.',
         'I wait for you on the high parapet.',
@@ -64,6 +69,9 @@
         buttonText = "START LEVEL 3";
       } else if (levelDialogueType === 'BOSS_CLEAR') {
         title = "SIEGE TOWER DESTROYED!";
+        buttonText = "CONTINUE";
+      } else if (levelDialogueType === 'RESCUE_CLEAR') {
+        title = "SARAI SAVED THE FAMILIES!";
         buttonText = "START LEVEL 4";
       } else if (levelDialogueType === 'LEVEL4_CLEAR') {
         title = "LEVEL 4 CONQUERED!";
@@ -73,7 +81,7 @@
         buttonText = "START LEVEL 5";
       } else if (levelDialogueType === 'CAVE_CLEAR') {
         title = "OUT OF THE DEPTHS!";
-        buttonText = "START LEVEL 4";
+        buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
         title = "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";

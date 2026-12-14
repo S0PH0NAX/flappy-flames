@@ -227,6 +227,18 @@
       box-shadow: 0 4px 0 #6a0e16, 0 0 14px rgba(255,60,60,0.8) !important;
       opacity: 1;
     }
+    /* the vigil (rescue.js): STAY / COME for the family she leads */
+    .family-btn {
+      background: #24305e !important;
+      box-shadow: 0 4px 0 #151d3d !important;
+      font-size: 11px !important;
+      opacity: 0.5;
+    }
+    .family-btn.family-ready {
+      background: #3b5bb8 !important;
+      box-shadow: 0 4px 0 #1f3270, 0 0 12px rgba(140,170,255,0.7) !important;
+      opacity: 1;
+    }
     #game-container.dungeon-mode .hearts-display {
       visibility: hidden;
     }

@@ -40,6 +40,7 @@ function dunWall() {
 // ---- the scene ----
 function drawDungeonScene() {
   if (dungeon.bq) { drawBanquetScene(); return; }     // the banquet hall (render-banquet.js)
+  if (dungeon.rc) { drawRescueScene(); return; }      // Clement's cathedral (render-rescue.js)     // the banquet hall (render-banquet.js)
   const D = dungeon, H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
   const W = width / Z;            // the visible width of the world
   const s = D.s;
@@ -320,16 +321,17 @@ function dunDrawBeams(D, cam, fY, t) {
   if (lc.width !== lw || lc.height !== lh) { lc.width = lw; lc.height = lh; }
   const g = lc.getContext('2d');
   const blockers = dunBlockers();
-  D.guards.forEach(gd => {
-    if (!gd.alive) return;
-    const cn = dunGuardCone(gd);
+  const lights = D.guards.filter(gd => gd.alive).map(gd => ({ cn: dunGuardCone(gd), alarm: gd.alarm > 0 }));
+  if (D.rc && D.angel) lights.push({ cn: rcAngelCone(D.angel), alarm: !!(D.caught && D.caught.kind === 'angel'), angel: true });   // the woken angel's beam (rescue.js)
+  lights.forEach(li => {
+    const cn = li.cn;
     if (!cn || cn.x - cam < -cn.len || cn.x - cam > vw + cn.len) return;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, lw, lh);
     g.setTransform(1, 0, 0, 1, -x0, -y0);
-    const alarm = gd.alarm > 0;
-    const col = alarm ? [255, 60, 50] : (cn.search ? [255, 214, 120] : [150, 200, 255]);
+    const alarm = li.alarm;
+    const col = alarm ? [255, 60, 50] : (li.angel ? [190, 225, 255] : (cn.search ? [255, 214, 120] : [150, 200, 255]));
     const a0 = alarm ? 0.55 : (cn.search ? 0.42 : 0.17);
     const gr = g.createRadialGradient(cn.x, cn.y, 4, cn.x, cn.y, cn.len);
     gr.addColorStop(0, 'rgba(' + col + ',' + a0 + ')'); gr.addColorStop(0.7, 'rgba(' + col + ',' + a0 * 0.45 + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
@@ -570,7 +572,7 @@ function dunDrawCaught(D) {
   ctx.shadowColor = 'rgba(255,0,0,0.7)'; ctx.shadowBlur = 16;
   ctx.fillText('SARAI WAS CAUGHT', W / 2, H * 0.38);
   ctx.shadowBlur = 0;
-  const cl = (D.bq ? BQ_LINES : DUN_LINES).caught;
+  const cl = D.caught.line || (D.rc ? RC_LINES : (D.bq ? BQ_LINES : DUN_LINES)).caught;
   fitFont(cl, 15, W - 30); ctx.fillStyle = '#f0b0b0';
   ctx.fillText(cl, W / 2, H * 0.38 + 32);
   if (D.caught.t > 70) {

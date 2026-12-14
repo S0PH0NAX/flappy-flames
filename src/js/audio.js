@@ -1068,7 +1068,7 @@ knightHit() {
         const fm = forestMusic();          // the forest after the colossus (forest.js)
         if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic() || bqMusic();
+        const dm = drowMusic() || reunionMusic() || bqMusic() || rcMusic();
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
         if (!sadMusic && saraiMusicOn()) return saraiMusicAudio;

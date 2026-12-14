@@ -78,7 +78,7 @@ let dungeon = null;
 function dungeonView() { return !!dungeon && (state === 'PLAYING' || state === 'PAUSED' || state === 'DUNGEON'); }
 function dungeonPlaying() { return !!dungeon && state === 'PLAYING' && dungeon.phase === 'play'; }
 function dungeonCinematic() { return !!dungeon && state === 'DUNGEON'; }
-function dungeonMusicOn() { return !!dungeon && !dungeon.bq && (state === 'PLAYING' || state === 'DUNGEON'); }
+function dungeonMusicOn() { return !!dungeon && !dungeon.bq && !dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON'); }
 function resetDungeon() { dungeon = null; }
 // the world is drawn a little larger on tall screens, anchored at the floor line
 function dunZoom() { return Math.max(1, Math.min(1.3, height / 620)) * (dungeon && dungeon.zoomK || 1); }   // (zoomK: the banquet hall pulls back for the chandelier)
@@ -138,8 +138,8 @@ function dunBuildGuards() {
 }
 
 // ---- start ----
-function startDungeon(withIntro, bq) {
-  dunUseMap(bq ? BQ_MAP : DUN_MAP_CELL);
+function startDungeon(withIntro, bq, rc) {
+  dunUseMap(rc ? RC_MAP : (bq ? BQ_MAP : DUN_MAP_CELL));
   clearLevelExtras();
   flames = []; particles = []; floatingTexts = [];
   isHoldingAction = false; holdTimer = 0;
@@ -158,6 +158,8 @@ function startDungeon(withIntro, bq) {
   };
   dungeon.bq = !!bq;
   if (bq) bqInit(dungeon, withIntro);                  // the banquet hall (banquet.js)
+  dungeon.rc = !!rc;
+  if (rc) rcInit(dungeon, withIntro);                  // Clement's cathedral: the vigil (rescue.js)
   if (withIntro) { state = 'DUNGEON'; dungeon.title = 230; }
   else { dungeon.s.x = 250; dungeon.s.inCell = false; dunBeginPlay(true); }
   updateLevelBadgeUI();
@@ -216,13 +218,14 @@ function dunBeginPlay(fresh) {
 function dunCheckpoint() {
   const D = dungeon, s = D.s;
   const killed = D.guards.filter(g => !g.alive).map(g => g.i);
-  const seen = s.stair >= 0 || D.guards.some(g => {
+  const seen = (D.rc && rcEscorting(D)) || s.stair >= 0 || D.guards.some(g => {
     if (!g.alive) return false;
     const cn = dunGuardCone({ x: g.servant ? g.x0 : g.x, y: g.y, face: 1, st: 'away', servant: g.servant });
     return dunInCone(cn, s.x, s.y - 46) || dunInCone(cn, s.x, s.y - 23) || dunInCone(cn, s.x, s.y - 26);
   });
   if (seen && D.cp) D.cp.killed = killed;
   else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed, disguise: !!D.disguise };
+  if (D.rc) D.cp.safe = rcSafeList(D);                // the families already out (rescue.js)
 }
 function dunRestart() {
   const D = dungeon, cp = D.cp;
@@ -234,6 +237,7 @@ function dunRestart() {
   s.mode = 'idle'; s.target = null; s.hidden = false; s.hideT = 0; s.killT = 0; s.victim = null;
   D.caught = null; D.hold = false; D.fade = 40; D.thought = null;
   D.grace = 100;                                       // a moment to reach cover before anyone can see her
+  if (D.rc) rcRestart(D);                              // the families back in their chapels (rescue.js)
   dunSeekCover();
 }
 
@@ -247,6 +251,7 @@ function updateDungeonScene() {
   if (s.say) D.typed = Math.min(s.text.length, D.typed + 0.9);
   dunUpdateGuardsIdle(D);
   if (D.bq) { bqTick(D); bqSceneAct(D, s); if (dungeon !== D) return; }   // the banquet hall's cutscenes (banquet.js)
+  if (D.rc) { rcSceneAct(D, s); if (dungeon !== D || !D.steps) return; }  // the vigil's cutscenes (rescue.js)
   D.pops.forEach(p => { p.y -= 0.6; p.life--; });
   D.pops = D.pops.filter(p => p.life > 0);
   if (s.act === 'leave') {
@@ -291,12 +296,14 @@ function dungeonTap() {
     if (s.act === 'unlock') { D.door = 1; D.s.inCell = false; D.s.x = 250; D.s.mode = 'idle'; }
     if (s.act === 'open') D.title = Math.min(D.title, 60);
     if (D.bq) bqSkipAct(D, s);
+    if (D.rc) rcSkipAct(D, s);
     dunNext();
   }
 }
 
 function dunFinish() {
-  if (dungeon && dungeon.bq) { bqFinish(); return; }   // the banquet hall leads to level 5 (banquet.js)
+  if (dungeon && dungeon.bq) { bqFinish(); return; }
+  if (dungeon && dungeon.rc) { rcFinish(); return; }   // the vigil leads to level 4 (rescue.js)   // the banquet hall leads to level 5 (banquet.js)
   dungeon = null;
   // level 3 starts fresh from the dialogue
   obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
@@ -321,6 +328,7 @@ function dunThink(key, text, dur) {
 function dunFindCover() {
   const D = dungeon, s = D.s;
   let best = null, bd = DUN_COVER_RANGE;
+  const fam = D.rc && rcEscorting(D);                 // with a family in tow she makes for cover big enough for them all (rescue.js)
   if (s.stair >= 0) return null;                       // nothing to hide behind on a stair
   D.cover.forEach(c => {
     if (Math.abs(c.y - s.y) > 3) return;
@@ -331,7 +339,8 @@ function dunFindCover() {
       for (let x = a; x <= b; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return;
     }
     const d = Math.max(0, Math.abs(c.x - s.x) - (c.kind === 'table' ? c.w / 2 - 18 : 0));   // anywhere under a long table
-    if (d < bd) { bd = d; best = c; }
+    const dd = fam && !RC_BIG[c.kind] ? d + 120 : d;
+    if (dd < bd) { bd = dd; best = c; }
   });
   return best;
 }
@@ -403,12 +412,12 @@ function dunAction() {
   if (!D || D.caught || D.phase !== 'play') return null;
   const g = dunKillTarget();
   if (g) return { id: 'kill', label: 'ASSASSINATE', sym: '🗡️', g: g };
-  return D.bq ? bqAction(D) : null;
+  return D.bq ? bqAction(D) : (D.rc ? rcAction(D) : null);
 }
 function dunAssassinate() {
   const D = dungeon, a = dunAction();
   if (!a) return;
-  if (a.id !== 'kill') { bqDoAction(D, a); return; }
+  if (a.id !== 'kill') { if (D.rc) rcDoAction(D, a); else bqDoAction(D, a); return; }
   const g = a.g, s = D.s;
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
   s.face = g.x >= s.x ? 1 : -1;
@@ -503,12 +512,14 @@ function updateDungeon() {
   }
   dunUpdateGuards(D);
   if (D.bq) { bqUpdate(D); if (D.phase !== 'play') return; }
+  if (D.rc) { rcUpdate(D); if (D.phase !== 'play' || D.caught) return; }   // Clement, the angel (rescue.js)
 
   // moving
   const prevY = s.y, x0 = s.x;
   if (s.mode === 'act' || s.mode === 'swing') {        // a scripted move in the banquet hall: no one sees her mid-move
-    bqActStep(D);
-    D.cam += (bqCamTarget(D, Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3))) - D.cam) * 0.12;
+    if (D.rc) rcActStep(D); else bqActStep(D);
+    const ct = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
+    D.cam += ((D.bq ? bqCamTarget(D, ct) : ct) - D.cam) * 0.12;
     return;
   }
   const tb = D.bq && s.ground && s.target && s.target.kind === 'table' && (s.mode === 'hide' || s.mode === 'crawl') ? s.target : null;
@@ -550,6 +561,7 @@ function updateDungeon() {
   }
   s.x = Math.max(60, Math.min(DUN_LEN - 40, s.x));
   if (D.bq) bqClamp(D);
+  if (D.rc) rcClamp(D);
   // gravity and landing (ledges only from above)
   if (!s.ground) {
     s.vy += DUN_GRAV; s.y += s.vy;
@@ -574,6 +586,7 @@ function updateDungeon() {
   let camT = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
   if (D.bq) camT = bqCamTarget(D, camT);              // the banquet hall: the view pulls back for the chandelier's fall
   D.cam += (camT - D.cam) * 0.12;
+  if (D.rc) rcAfterMove(D);                            // the family follows her (rescue.js)
 
   // being seen
   const crouch = s.mode === 'hide' || s.mode === 'exposed';
@@ -596,13 +609,14 @@ function updateDungeon() {
     // a hint when a beam is about to find her
     if (cn.search && Math.abs(g.x - s.x) < cn.len + 40) dunThink('seen', DUN_LINES.seen, 180);
   }
+  if (D.rc && rcSeen(D)) return;                       // the angel, Clement and the family (rescue.js)
   if (dunKillTarget()) dunThink('kill', DUN_LINES.kill, 160);
   // out
   if (s.x >= DUN_EXIT && s.ground && s.ledge < 0 && s.stair < 0) {
     const r = addScore(DUN_PTS_ESCAPE);
     D.pops.push({ x: s.x, y: s.y - 80, text: 'ESCAPED +' + r.totalPts, life: 120 });
     sound.powerup();
-    D.phase = 'end'; D.steps = D.bq ? bqEndSteps() : dunEndSteps(); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
+    D.phase = 'end'; D.steps = D.bq ? bqEndSteps() : (D.rc ? rcEndSteps() : dunEndSteps()); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
     state = 'DUNGEON';
   }
 }
@@ -637,6 +651,7 @@ function updateDungeonButtons() {
     const jl = dunUpstairs(dungeon) ? 'JUMP DOWN <span class="btn-symbol-large">⤵</span>' : 'JUMP <span class="btn-symbol-large">⤴</span>';
     if (jl !== dunJumpLabel) { dunJumpLabel = jl; toggleFireModeBtn.innerHTML = jl; }
   }
+  rcUpdateFamilyBtn();                                 // STAY / COME in the vigil (rescue.js)
 }
 
 // keyboard: Space held to move (input.js presses it), let go here; ArrowUp jumps

@@ -236,6 +236,18 @@
       box-shadow: 0 4px 0 #6a0e16, 0 0 14px rgba(255,60,60,0.8) !important;
       opacity: 1;
     }
+    /* the vigil (rescue.js): STAY / COME for the family she leads */
+    .family-btn {
+      background: #24305e !important;
+      box-shadow: 0 4px 0 #151d3d !important;
+      font-size: 11px !important;
+      opacity: 0.5;
+    }
+    .family-btn.family-ready {
+      background: #3b5bb8 !important;
+      box-shadow: 0 4px 0 #1f3270, 0 0 12px rgba(140,170,255,0.7) !important;
+      opacity: 1;
+    }
     #game-container.dungeon-mode .hearts-display {
       visibility: hidden;
     }
@@ -390,6 +402,7 @@
 
     <div id="bottomControlsBar" class="bottom-controls-bar">
       <button id="manualFireBtn" class="action-btn fire-btn">FIRE <span class="btn-symbol">🔥</span></button>
+      <button id="familyBtn" class="action-btn family-btn" style="display:none">STAY <span class="btn-symbol">✋</span></button>
       <button id="toggleFireModeBtn" class="action-btn active">MODE <span class="btn-symbol-large">🔄</span></button>
       <button id="pauseBtn" class="action-btn">PAUSE <span class="btn-symbol">⏸</span></button>
       <button id="soundBtn" class="action-btn sound-toggle-btn">🔊</button>
@@ -634,7 +647,7 @@
         return;
       }
       if (typeof dungeon !== 'undefined' && dungeon) {   // the dungeon escape (dungeon.js): how far along she is
-        levelBadge.innerText = dungeon.bq ? 'BANQUET HALL' : 'DUNGEON';
+        levelBadge.innerText = dungeon.bq ? 'BANQUET HALL' : (dungeon.rc ? 'CATHEDRAL' : 'DUNGEON');
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
@@ -1873,7 +1886,7 @@ knightHit() {
         const fm = forestMusic();          // the forest after the colossus (forest.js)
         if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic() || bqMusic();
+        const dm = drowMusic() || reunionMusic() || bqMusic() || rcMusic();
         const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
         // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
         if (!sadMusic && saraiMusicOn()) return saraiMusicAudio;
@@ -2719,6 +2732,8 @@ function shootFire() {
           startDungeon(true);                          // Sarai's escape from the dungeon comes before level 3 (dungeon.js)
         } else if (levelDialogueType === 'LEVEL4_CLEAR') {
           startBanquet(true);                          // Sarai's flight through the banquet hall comes before level 5 (banquet.js)
+        } else if (levelDialogueType === 'BOSS_CLEAR' || levelDialogueType === 'CAVE_CLEAR') {
+          startRescue(true);                           // Sarai's vigil in Clement's cathedral comes before level 4 (rescue.js)
         } else {
           state = 'PLAYING';
           dragon.velocity = dragon.jump;
@@ -3063,6 +3078,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && !e.repeat) startDrowCity(true);                 // debug: Sherazzendar, from the end of cave 2
   if (e.code === 'KeyW' && !e.repeat) { if (e.shiftKey) { poolCheckpoint = { duel: true, hp: SD_HP }; startPool(false, true); } else startPool(true); }   // debug: the breeding pool, from the spawn rising (Shift+W: the possessed queen's duel)
   if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
+  if (e.code === 'KeyD' && !e.repeat && e.shiftKey) { currentLevel = 4; startRescue(true); return; }    // debug: the vigil in Clement's cathedral, from outside
+  if (e.code === 'KeyT' && !e.repeat && e.shiftKey) { currentLevel = 4; startRescue(false); return; }   // debug: the vigil, straight to the stealth
   if (e.code === 'KeyD' && !e.repeat) { currentLevel = 3; startDungeon(true); }   // debug: the dungeon escape, from the cell
   if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth
   if (e.code === 'KeyX' && !e.repeat && !dungeon && state !== 'DROW') { currentLevel = 5; startBanquet(true); }   // debug: the banquet hall before level 5 (X is also NOT MY CONCERN at the drow queen's choice)
@@ -3143,6 +3160,8 @@ window.addEventListener('keydown', (e) => {
         callback(e);
       });
     }
+
+    isolateBtnTouch(document.getElementById('familyBtn'), () => { rcFamilyToggle(); });   // the vigil: STAY / COME (rescue.js)
 
     isolateBtnTouch(toggleFireModeBtn, () => {
       if (dungeonPlaying()) { dunJump(); return; }     // in the dungeon the MODE button is JUMP
@@ -7107,6 +7126,11 @@ function drawBattlementDecor(b, bY, charred) {
         'I am free, my love! Find me on',
         'the battlements, and we will burn',
         'their towers together.'] },
+      RESCUE_CLEAR: { px: 14, lineH: 21, lines: [
+        'The families are safe, my love.',
+        'But something wakes in Clement.',
+        'Wherever you are, Cyndraxx,',
+        'come back to me.'] },
       BANQUET_CLEAR: { px: 14, lineH: 21, lines: [
         'Their feast is ended, Cyndraxx.',
         'I wait for you on the high parapet.',
@@ -7153,6 +7177,9 @@ function drawBattlementDecor(b, bY, charred) {
         buttonText = "START LEVEL 3";
       } else if (levelDialogueType === 'BOSS_CLEAR') {
         title = "SIEGE TOWER DESTROYED!";
+        buttonText = "CONTINUE";
+      } else if (levelDialogueType === 'RESCUE_CLEAR') {
+        title = "SARAI SAVED THE FAMILIES!";
         buttonText = "START LEVEL 4";
       } else if (levelDialogueType === 'LEVEL4_CLEAR') {
         title = "LEVEL 4 CONQUERED!";
@@ -7162,7 +7189,7 @@ function drawBattlementDecor(b, bY, charred) {
         buttonText = "START LEVEL 5";
       } else if (levelDialogueType === 'CAVE_CLEAR') {
         title = "OUT OF THE DEPTHS!";
-        buttonText = "START LEVEL 4";
+        buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
         title = "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";
@@ -24135,7 +24162,7 @@ let dungeon = null;
 function dungeonView() { return !!dungeon && (state === 'PLAYING' || state === 'PAUSED' || state === 'DUNGEON'); }
 function dungeonPlaying() { return !!dungeon && state === 'PLAYING' && dungeon.phase === 'play'; }
 function dungeonCinematic() { return !!dungeon && state === 'DUNGEON'; }
-function dungeonMusicOn() { return !!dungeon && !dungeon.bq && (state === 'PLAYING' || state === 'DUNGEON'); }
+function dungeonMusicOn() { return !!dungeon && !dungeon.bq && !dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON'); }
 function resetDungeon() { dungeon = null; }
 // the world is drawn a little larger on tall screens, anchored at the floor line
 function dunZoom() { return Math.max(1, Math.min(1.3, height / 620)) * (dungeon && dungeon.zoomK || 1); }   // (zoomK: the banquet hall pulls back for the chandelier)
@@ -24195,8 +24222,8 @@ function dunBuildGuards() {
 }
 
 // ---- start ----
-function startDungeon(withIntro, bq) {
-  dunUseMap(bq ? BQ_MAP : DUN_MAP_CELL);
+function startDungeon(withIntro, bq, rc) {
+  dunUseMap(rc ? RC_MAP : (bq ? BQ_MAP : DUN_MAP_CELL));
   clearLevelExtras();
   flames = []; particles = []; floatingTexts = [];
   isHoldingAction = false; holdTimer = 0;
@@ -24215,6 +24242,8 @@ function startDungeon(withIntro, bq) {
   };
   dungeon.bq = !!bq;
   if (bq) bqInit(dungeon, withIntro);                  // the banquet hall (banquet.js)
+  dungeon.rc = !!rc;
+  if (rc) rcInit(dungeon, withIntro);                  // Clement's cathedral: the vigil (rescue.js)
   if (withIntro) { state = 'DUNGEON'; dungeon.title = 230; }
   else { dungeon.s.x = 250; dungeon.s.inCell = false; dunBeginPlay(true); }
   updateLevelBadgeUI();
@@ -24273,13 +24302,14 @@ function dunBeginPlay(fresh) {
 function dunCheckpoint() {
   const D = dungeon, s = D.s;
   const killed = D.guards.filter(g => !g.alive).map(g => g.i);
-  const seen = s.stair >= 0 || D.guards.some(g => {
+  const seen = (D.rc && rcEscorting(D)) || s.stair >= 0 || D.guards.some(g => {
     if (!g.alive) return false;
     const cn = dunGuardCone({ x: g.servant ? g.x0 : g.x, y: g.y, face: 1, st: 'away', servant: g.servant });
     return dunInCone(cn, s.x, s.y - 46) || dunInCone(cn, s.x, s.y - 23) || dunInCone(cn, s.x, s.y - 26);
   });
   if (seen && D.cp) D.cp.killed = killed;
   else D.cp = { x: s.x, y: s.y, ledge: s.ledge, killed: killed, disguise: !!D.disguise };
+  if (D.rc) D.cp.safe = rcSafeList(D);                // the families already out (rescue.js)
 }
 function dunRestart() {
   const D = dungeon, cp = D.cp;
@@ -24291,6 +24321,7 @@ function dunRestart() {
   s.mode = 'idle'; s.target = null; s.hidden = false; s.hideT = 0; s.killT = 0; s.victim = null;
   D.caught = null; D.hold = false; D.fade = 40; D.thought = null;
   D.grace = 100;                                       // a moment to reach cover before anyone can see her
+  if (D.rc) rcRestart(D);                              // the families back in their chapels (rescue.js)
   dunSeekCover();
 }
 
@@ -24304,6 +24335,7 @@ function updateDungeonScene() {
   if (s.say) D.typed = Math.min(s.text.length, D.typed + 0.9);
   dunUpdateGuardsIdle(D);
   if (D.bq) { bqTick(D); bqSceneAct(D, s); if (dungeon !== D) return; }   // the banquet hall's cutscenes (banquet.js)
+  if (D.rc) { rcSceneAct(D, s); if (dungeon !== D || !D.steps) return; }  // the vigil's cutscenes (rescue.js)
   D.pops.forEach(p => { p.y -= 0.6; p.life--; });
   D.pops = D.pops.filter(p => p.life > 0);
   if (s.act === 'leave') {
@@ -24348,12 +24380,14 @@ function dungeonTap() {
     if (s.act === 'unlock') { D.door = 1; D.s.inCell = false; D.s.x = 250; D.s.mode = 'idle'; }
     if (s.act === 'open') D.title = Math.min(D.title, 60);
     if (D.bq) bqSkipAct(D, s);
+    if (D.rc) rcSkipAct(D, s);
     dunNext();
   }
 }
 
 function dunFinish() {
-  if (dungeon && dungeon.bq) { bqFinish(); return; }   // the banquet hall leads to level 5 (banquet.js)
+  if (dungeon && dungeon.bq) { bqFinish(); return; }
+  if (dungeon && dungeon.rc) { rcFinish(); return; }   // the vigil leads to level 4 (rescue.js)   // the banquet hall leads to level 5 (banquet.js)
   dungeon = null;
   // level 3 starts fresh from the dialogue
   obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
@@ -24378,6 +24412,7 @@ function dunThink(key, text, dur) {
 function dunFindCover() {
   const D = dungeon, s = D.s;
   let best = null, bd = DUN_COVER_RANGE;
+  const fam = D.rc && rcEscorting(D);                 // with a family in tow she makes for cover big enough for them all (rescue.js)
   if (s.stair >= 0) return null;                       // nothing to hide behind on a stair
   D.cover.forEach(c => {
     if (Math.abs(c.y - s.y) > 3) return;
@@ -24388,7 +24423,8 @@ function dunFindCover() {
       for (let x = a; x <= b; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return;
     }
     const d = Math.max(0, Math.abs(c.x - s.x) - (c.kind === 'table' ? c.w / 2 - 18 : 0));   // anywhere under a long table
-    if (d < bd) { bd = d; best = c; }
+    const dd = fam && !RC_BIG[c.kind] ? d + 120 : d;
+    if (dd < bd) { bd = dd; best = c; }
   });
   return best;
 }
@@ -24460,12 +24496,12 @@ function dunAction() {
   if (!D || D.caught || D.phase !== 'play') return null;
   const g = dunKillTarget();
   if (g) return { id: 'kill', label: 'ASSASSINATE', sym: '🗡️', g: g };
-  return D.bq ? bqAction(D) : null;
+  return D.bq ? bqAction(D) : (D.rc ? rcAction(D) : null);
 }
 function dunAssassinate() {
   const D = dungeon, a = dunAction();
   if (!a) return;
-  if (a.id !== 'kill') { bqDoAction(D, a); return; }
+  if (a.id !== 'kill') { if (D.rc) rcDoAction(D, a); else bqDoAction(D, a); return; }
   const g = a.g, s = D.s;
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
   s.face = g.x >= s.x ? 1 : -1;
@@ -24560,12 +24596,14 @@ function updateDungeon() {
   }
   dunUpdateGuards(D);
   if (D.bq) { bqUpdate(D); if (D.phase !== 'play') return; }
+  if (D.rc) { rcUpdate(D); if (D.phase !== 'play' || D.caught) return; }   // Clement, the angel (rescue.js)
 
   // moving
   const prevY = s.y, x0 = s.x;
   if (s.mode === 'act' || s.mode === 'swing') {        // a scripted move in the banquet hall: no one sees her mid-move
-    bqActStep(D);
-    D.cam += (bqCamTarget(D, Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3))) - D.cam) * 0.12;
+    if (D.rc) rcActStep(D); else bqActStep(D);
+    const ct = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
+    D.cam += ((D.bq ? bqCamTarget(D, ct) : ct) - D.cam) * 0.12;
     return;
   }
   const tb = D.bq && s.ground && s.target && s.target.kind === 'table' && (s.mode === 'hide' || s.mode === 'crawl') ? s.target : null;
@@ -24607,6 +24645,7 @@ function updateDungeon() {
   }
   s.x = Math.max(60, Math.min(DUN_LEN - 40, s.x));
   if (D.bq) bqClamp(D);
+  if (D.rc) rcClamp(D);
   // gravity and landing (ledges only from above)
   if (!s.ground) {
     s.vy += DUN_GRAV; s.y += s.vy;
@@ -24631,6 +24670,7 @@ function updateDungeon() {
   let camT = Math.max(0, Math.min(DUN_LEN - dunViewW(), s.x - dunViewW() * 0.3));
   if (D.bq) camT = bqCamTarget(D, camT);              // the banquet hall: the view pulls back for the chandelier's fall
   D.cam += (camT - D.cam) * 0.12;
+  if (D.rc) rcAfterMove(D);                            // the family follows her (rescue.js)
 
   // being seen
   const crouch = s.mode === 'hide' || s.mode === 'exposed';
@@ -24653,13 +24693,14 @@ function updateDungeon() {
     // a hint when a beam is about to find her
     if (cn.search && Math.abs(g.x - s.x) < cn.len + 40) dunThink('seen', DUN_LINES.seen, 180);
   }
+  if (D.rc && rcSeen(D)) return;                       // the angel, Clement and the family (rescue.js)
   if (dunKillTarget()) dunThink('kill', DUN_LINES.kill, 160);
   // out
   if (s.x >= DUN_EXIT && s.ground && s.ledge < 0 && s.stair < 0) {
     const r = addScore(DUN_PTS_ESCAPE);
     D.pops.push({ x: s.x, y: s.y - 80, text: 'ESCAPED +' + r.totalPts, life: 120 });
     sound.powerup();
-    D.phase = 'end'; D.steps = D.bq ? bqEndSteps() : dunEndSteps(); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
+    D.phase = 'end'; D.steps = D.bq ? bqEndSteps() : (D.rc ? rcEndSteps() : dunEndSteps()); D.i = 0; D.st = 0; D.typed = 0; D.hold = false;
     state = 'DUNGEON';
   }
 }
@@ -24694,6 +24735,7 @@ function updateDungeonButtons() {
     const jl = dunUpstairs(dungeon) ? 'JUMP DOWN <span class="btn-symbol-large">⤵</span>' : 'JUMP <span class="btn-symbol-large">⤴</span>';
     if (jl !== dunJumpLabel) { dunJumpLabel = jl; toggleFireModeBtn.innerHTML = jl; }
   }
+  rcUpdateFamilyBtn();                                 // STAY / COME in the vigil (rescue.js)
 }
 
 // keyboard: Space held to move (input.js presses it), let go here; ArrowUp jumps
@@ -24747,6 +24789,7 @@ function dunWall() {
 // ---- the scene ----
 function drawDungeonScene() {
   if (dungeon.bq) { drawBanquetScene(); return; }     // the banquet hall (render-banquet.js)
+  if (dungeon.rc) { drawRescueScene(); return; }      // Clement's cathedral (render-rescue.js)     // the banquet hall (render-banquet.js)
   const D = dungeon, H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
   const W = width / Z;            // the visible width of the world
   const s = D.s;
@@ -25027,16 +25070,17 @@ function dunDrawBeams(D, cam, fY, t) {
   if (lc.width !== lw || lc.height !== lh) { lc.width = lw; lc.height = lh; }
   const g = lc.getContext('2d');
   const blockers = dunBlockers();
-  D.guards.forEach(gd => {
-    if (!gd.alive) return;
-    const cn = dunGuardCone(gd);
+  const lights = D.guards.filter(gd => gd.alive).map(gd => ({ cn: dunGuardCone(gd), alarm: gd.alarm > 0 }));
+  if (D.rc && D.angel) lights.push({ cn: rcAngelCone(D.angel), alarm: !!(D.caught && D.caught.kind === 'angel'), angel: true });   // the woken angel's beam (rescue.js)
+  lights.forEach(li => {
+    const cn = li.cn;
     if (!cn || cn.x - cam < -cn.len || cn.x - cam > vw + cn.len) return;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, lw, lh);
     g.setTransform(1, 0, 0, 1, -x0, -y0);
-    const alarm = gd.alarm > 0;
-    const col = alarm ? [255, 60, 50] : (cn.search ? [255, 214, 120] : [150, 200, 255]);
+    const alarm = li.alarm;
+    const col = alarm ? [255, 60, 50] : (li.angel ? [190, 225, 255] : (cn.search ? [255, 214, 120] : [150, 200, 255]));
     const a0 = alarm ? 0.55 : (cn.search ? 0.42 : 0.17);
     const gr = g.createRadialGradient(cn.x, cn.y, 4, cn.x, cn.y, cn.len);
     gr.addColorStop(0, 'rgba(' + col + ',' + a0 + ')'); gr.addColorStop(0.7, 'rgba(' + col + ',' + a0 * 0.45 + ')'); gr.addColorStop(1, 'rgba(' + col + ',0)');
@@ -25277,7 +25321,7 @@ function dunDrawCaught(D) {
   ctx.shadowColor = 'rgba(255,0,0,0.7)'; ctx.shadowBlur = 16;
   ctx.fillText('SARAI WAS CAUGHT', W / 2, H * 0.38);
   ctx.shadowBlur = 0;
-  const cl = (D.bq ? BQ_LINES : DUN_LINES).caught;
+  const cl = D.caught.line || (D.rc ? RC_LINES : (D.bq ? BQ_LINES : DUN_LINES)).caught;
   fitFont(cl, 15, W - 30); ctx.fillStyle = '#f0b0b0';
   ctx.fillText(cl, W / 2, H * 0.38 + 32);
   if (D.caught.t > 70) {
@@ -26776,6 +26820,1114 @@ function bqLordPortrait() {
   return c;
 }
 SPEAKERS.LORD = { name: 'A DRUNKEN LORD', border: '#c9a64a', frame: '#e8c55a', label: '#7a1f3d', portrait: bqLordPortrait };
+</script>
+<script>
+// rescue.js — the vigil: Sarai rescues the families from Clement's cathedral, between the boss ending and level 4
+// (render-rescue.js draws it). Classic script: shares global scope with the other src/js files. Load order matters.
+//
+// It runs on the dungeon's engine (dungeon.js: startDungeon(withIntro, false, true) loads RC_MAP and sets
+// dungeon.rc), so holding, hiding, jumping, the guards' cones of sight (here Clement's hooded acolytes),
+// ASSASSINATE, CAUGHT and TRY AGAIN all work the same. What the cathedral adds:
+//   families:   kneeling, entranced, in the side chapels (RC_FAMILIES). FREE THEM wakes one; then it follows her,
+//               one family at a time, to its side door, where it slips out into the night (safe).
+//   STAY/COME:  the family button (#familyBtn, ArrowDown): STAY and they wait where they are, crouching;
+//               COME and they follow again. Only big cover (pews, tombs, confessionals, RC_BIG) hides them;
+//               a pillar or a font hides Sarai alone. Left too long, a child cries and stands up (RC_CRY_*).
+//   Clement:    not yet changed. He walks between his lectern and his altar (RC_CLEM_X0 / X1). Every few seconds
+//               something in him senses outward (a pulse, RC_PULSE_*): cover does not stop it, only distance.
+//               Kneeling in prayer at the altar he senses nothing; now and then he shudders, the Angel moving
+//               under his skin, and senses nothing then either. Too close to him and he knows. He cannot be killed.
+//   the angel:  at RC_WAKE_AT Clement wakes one of the marble angels (a short cutscene, rcWakeSteps()); it flies
+//               up and down the last part of the nave, a searching beam from its weeping eyes.
+// Checkpoints: as in the dungeon after every kill, but not while a family is out of its chapel: a restart puts
+// every family that has not reached its door back in its chapel, entranced, and her back where she freed it.
+// At the north door (DUN_EXIT) she slips out (rcEndSteps()); then Clement finds his chapels empty and the Angel
+// that Weeps answers him; then the RESCUE_CLEAR dialogue and level 4.
+
+const RC_PTS_FREE = 100, RC_PTS_SAFE = 500;
+const RC_FOLLOW_GAP = 20;            // px between the family members in line behind her
+const RC_RUN = 3.6;                  // a family running to cover
+const RC_CRY_DIST = 360, RC_CRY_AT = 300, RC_CRY_LEN = 160;   // left this far away this long, the child cries for this long
+const RC_CLEM_X0 = 3480, RC_CLEM_X1 = 4060, RC_CLEM_SPEED = 0.55;
+const RC_PRAY = 400, RC_PREACH = 230, RC_SHUDDER = 110;
+const RC_PULSE_EVERY = 200, RC_PULSE_WARN = 60, RC_PULSE_R = 200, RC_PULSE_GROW = 7, RC_CLEM_NEAR = 44;
+const RC_WAKE_AT = 4380;             // walking past here, Clement wakes the angel
+const RC_ANGEL_X0 = 4700, RC_ANGEL_X1 = 6120, RC_ANGEL_SPEED = 0.85, RC_ANGEL_LIFT = 250;
+const RC_STATUES = [450, 1560, 2290, 3300, 4720, 5640, 6560];
+const RC_WAKE_STATUE = 4;            // the one at RC_ANGEL_X0
+const RC_BIG = { pew: 1, tomb: 1, confess: 1 };
+const RC_TITLE = ['THE VIGIL', 'Clement’s cathedral, by night'];
+const RC_FAM_COLS = [
+  { a: '#6b4a2e', b: '#3f6a8a', c: '#8a6a3a' },
+  { a: '#5a6a3a', b: '#7a3a4a', c: '#6a5a7a' },
+  { a: '#4a5a7a', b: '#8a5a2a', c: '#3a6a5a' }
+];
+// families: the chapel they kneel in, their door, and who they are
+const RC_FAMILIES = [
+  { x: 1300, door: 2420, who: ['man', 'woman', 'child'] },
+  { x: 3130, door: 4330, who: ['elder', 'woman'] },
+  { x: 4790, door: 6110, who: ['man', 'woman', 'child', 'child'] }
+];
+const RC_LINES = {
+  n0: 'While Cyndraxx is far away, Dragon Queen Sarai keeps watch over the city’s great cathedral. Night after night, whole families have walked into it as if in a dream, and none have come out.',
+  s0: 'There they go again, eyes open and seeing nothing. Clement the Simple calls this a vigil. I call it a snare.',
+  s1: 'They kneel in the side chapels. I must wake them and lead them out through the side doors, one family at a time.',
+  s2: 'Hold to move, let go to hide. STAY tells them to wait where they are, and COME brings them to me.',
+  s3: 'A pew, a tomb or a confessional will hide us all. A pillar will hide only me.',
+  sleepers: 'They kneel like sleepers. I must wake them.',
+  free: 'Wake up. Quietly now, and stay close to me.',
+  small: 'That will not hide them. We need a pew, a tomb or a confessional.',
+  leave: 'I will not leave them here.',
+  without: 'I will not go on without them.',
+  door: 'The side door. Out, quickly, and run home.',
+  safe0: 'One family safe. Clement will have to wake earlier than this.',
+  safe1: 'Two families safe. One more chapel.',
+  safe2: 'The last of them are out. Now for the north door.',
+  clem: 'Clement. Something in him feels me whenever I come near. I will wait until he kneels to pray.',
+  pray: 'He is lost in prayer. Now, while his eyes are closed.',
+  shudder: 'He clutches his head... something moves beneath his skin.',
+  cry: 'The little one is crying. I must go back to them.',
+  c1: 'Something stirs in my house tonight. Rise, my angel, and find it for me.',
+  what: 'What strange magic is this?',
+  angel: 'Its eyes are a searching light. Stay out of them.',
+  caught: 'A THIEF AMONG THE FAITHFUL!',
+  caughtClem: 'I KNOW YOU ARE THERE, CHILD.',
+  caughtAngel: 'THE ANGEL HAS SEEN YOU.',
+  caughtFam: 'A FAMILY WAS SEEN. THEY ARE TAKEN BACK.',
+  e1: 'Empty. Every chapel empty. My flock is stolen from me.',
+  e2: 'They are gone, my Angel. Every one of them. What would you have me do?',
+  e3: 'Open yourself to me, little priest. Let me weep through your eyes.',
+  e4: 'Yes... yes. I am yours.'
+};
+
+// ---- the nave: floor (x, width, height), no ledges, the cover, the acolytes ----
+const RC_MAP = {
+  len: 7050, exit: 6840,
+  cols: [[-200, 1000, 0], [800, 240, 62], [1040, 1460, 0], [2500, 180, 64], [2680, 150, 128], [2830, 200, 64],
+         [3030, 1420, 0], [4450, 220, 66], [4670, 1530, 0], [6200, 200, 64], [6400, 900, 0]],
+  ledges: [],
+  cover: [
+    [330, 'pew', -1], [560, 'pillar', -1], [700, 'pew', -1], [930, 'font', 62], [1160, 'confess', -1],
+    [1450, 'pew', -1], [1610, 'pillar', -1], [1860, 'tomb', -1], [2050, 'pew', -1], [2340, 'confess', -1],
+    [2455, 'pillar', -1], [2750, 'font', 128], [2880, 'pillar', 64],
+    [3260, 'pew', -1], [3620, 'pew', -1], [3800, 'pew', -1], [3950, 'tomb', -1], [4170, 'pew', -1],
+    [4395, 'pillar', -1], [4630, 'font', 66],
+    [4930, 'pew', -1], [5110, 'confess', -1], [5430, 'tomb', -1], [5580, 'pew', -1], [5700, 'pillar', -1],
+    [5930, 'pew', -1], [6040, 'confess', -1], [6290, 'font', 64], [6500, 'pew', -1], [6760, 'pillar', -1]
+  ],
+  // x, on, frames looking away, frames searching, start offset
+  guards: [
+    [600, -1, 280, 220, 0], [880, 62, 300, 240, 120],
+    [1720, -1, 300, 240, 60], [2220, -1, 280, 230, 160],
+    [2590, 64, 280, 230, 40], [2960, 64, 300, 220, 100],
+    [4540, 66, 280, 230, 0],
+    [5300, -1, 300, 240, 80], [5790, -1, 280, 230, 150],
+    [6330, 64, 280, 230, 60], [6640, -1, 300, 250, 120]
+  ]
+};
+// the cathedral's furniture: widths and heights (for hiding and for sight, dungeon.js)
+Object.assign(DUN_COVER_W, { pew: 130, tomb: 96, confess: 74, pillar: 34, font: 44 });
+Object.assign(DUN_COVER_H, { pew: 40, tomb: 44, confess: 100, pillar: 420, font: 46 });
+
+function startRescue(withIntro) { startDungeon(withIntro, false, true); }
+function rcMusic() { return dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON') ? 'sad' : null; }
+function rcAt(D) { return !!D && !!D.rc; }
+
+function rcInit(D, withIntro) {
+  const fY = dunFloorY();
+  D.s.inCell = false; D.s.dagger = true; D.door = 1; D.keys = 1;
+  D.drunk = { leave: 1, slump: 1, dead: 1 };
+  D.families = RC_FAMILIES.map((f, i) => rcMakeFamily(f, i));
+  D.clem = { x: RC_CLEM_X0 + 60, dir: 1, st: 'walk', t: 0, pulseT: RC_PULSE_EVERY, ring: -1, pulses: 0, cast: 0 };
+  D.statues = RC_STATUES.map((x, i) => ({ x: x, seed: 300 + i, glow: 0 }));
+  D.angel = null;            // the woken angel { x, y, face, t, ... } (drawn by drawNaveAngel)
+  D.woke = false;            // the wake cutscene has played
+  D.motes = [];              // Clement's spell drifting to the statue
+  D.ext = withIntro ? 0 : 1; // 1 once inside (the intro starts outside)
+  D.endView = false;
+  D.title = 0;
+  if (withIntro) D.steps = rcIntroSteps();
+}
+function rcMakeFamily(f, i) {
+  const fY = dunFloorY(), n = f.who.length;
+  return { i: i, x: f.x, door: f.door, st: 'held', cryT: 0, crying: 0, wake: 0,
+    members: f.who.map((k, j) => ({ kind: k, x: f.x - (n - 1) * 13 + j * 26, y: fY, face: 1, pose: 'kneel', anim: j, hidden: false, out: 0, pal: RC_FAM_COLS[i], seed: i * 10 + j })) };
+}
+function rcActiveFamily(D) { return D.families.find(f => f.st === 'follow' || f.st === 'stay') || null; }
+function rcEscorting(D) { return !!rcActiveFamily(D); }
+function rcSafeCount(D) { return D.families.filter(f => f.st === 'safe').length; }
+
+function rcIntroSteps() {
+  return [
+    { act: 'ext', frames: 330 },                       // outside: the cathedral by night, the families walking in
+    { say: 'NARR', text: RC_LINES.n0 },
+    { say: 'SARAI', text: RC_LINES.s0 },
+    { act: 'enter', frames: 70, noSkip: true },        // in through the west door
+    { say: 'SARAI', text: RC_LINES.s1 },
+    { say: 'SARAI', text: RC_LINES.s2 },
+    { say: 'SARAI', text: RC_LINES.s3 },
+    { act: 'go' }
+  ];
+}
+function rcWakeSteps() {
+  return [
+    { act: 'toClem', frames: 150 },                    // the view runs back to Clement, who raises his arms
+    { say: 'CLEM', text: RC_LINES.c1 },
+    { act: 'wake', frames: 220, noSkip: true },        // his spell drifts to a statue; it wakes and rises
+    { say: 'SARAI', text: RC_LINES.what },
+    { act: 'back', frames: 60 },
+    { act: 'resume' }
+  ];
+}
+function rcEndSteps() {
+  return [
+    { act: 'out', frames: 110 },                       // out through the north door into the night
+    { act: 'clemEnd', frames: 200 },                   // inside: Clement comes to an empty chapel
+    { say: 'CLEM', text: RC_LINES.e1 },
+    { say: 'CLEM', text: RC_LINES.e2 },
+    { say: 'WEEP', text: RC_LINES.e3 },
+    { say: 'CLEM', text: RC_LINES.e4 },
+    { act: 'weep', frames: 200, noSkip: true },        // his eyes weep; every statue's eyes kindle
+    { act: 'fin', frames: 60, noSkip: true }
+  ];
+}
+
+// ---- the cutscenes (called every frame from updateDungeonScene()) ----
+function rcSceneAct(D, s) {
+  const S = D.s, fY = dunFloorY(), vw = dunViewW(), C = D.clem;
+  rcUpdateMotes(D);
+  rcUpdateStatueGlow(D);
+  if (s.act === 'ext') {
+    D.ext = 0;
+    if (D.st === 1) D.title = 230;
+  } else if (s.act === 'enter') {
+    if (D.st === 1) { D.ext = 0; D.fade = 0; }
+    if (D.st >= 35 && !D.ext) { D.ext = 1; D.fade = 50; D.cam = 0; }
+  } else if (s.act === 'toClem') {
+    if (D.st === 1) { D.camFrom = D.cam; C.st = 'cast'; C.cast = 0; C.ring = -1; sound.magicShimmer(1.2, 0.2); }
+    const k = Math.min(1, D.st / 70), e = k * k * (3 - 2 * k);
+    D.cam = D.camFrom + (rcCamOn(C.x) - D.camFrom) * e;
+    C.cast = Math.min(1, D.st / 60);
+  } else if (s.act === 'wake') {
+    const st = D.statues[RC_WAKE_STATUE];
+    if (D.st === 1) { D.camFrom = D.cam; }
+    const k = Math.min(1, D.st / 80), e = k * k * (3 - 2 * k);
+    D.cam = D.camFrom + (rcCamOn(st.x) - D.camFrom) * e;
+    if (D.st < 70 && D.st % 2 === 0) D.motes.push({ x: C.x + (Math.random() - 0.5) * 20, y: fY - 80, tx: st.x, ty: fY - 150, t: 0, life: 110 + Math.random() * 30, hue: Math.random() * 360 });
+    if (D.st === 90) { D.angel = rcMakeAngel(st); sound.stoneGrind(); }
+    const A = D.angel;
+    if (A) {
+      A.t++;
+      if (A.state === 'wake') { A.wake = Math.min(1, A.t / 70); A.shake = (1 - A.wake) * 3; if (A.t >= 70) { A.state = 'search'; A.t = 0; sound.angelCry(); } }
+      else { A.y += (A.hy - A.y) * 0.05; A.flap += 0.2; }
+    }
+  } else if (s.act === 'back') {
+    if (D.st === 1) D.camFrom = D.cam;
+    const k = Math.min(1, D.st / 50), e = k * k * (3 - 2 * k);
+    D.cam = D.camFrom + (rcCamOn(S.x, 0.3) - D.camFrom) * e;
+    C.cast = Math.max(0, C.cast - 0.03);
+  } else if (s.act === 'resume') {
+    if (D.angel) { D.angel.state = 'search'; D.angel.wake = 1; D.angel.shake = 0; D.angel.y = D.angel.hy; }
+    C.st = 'walk'; C.cast = 0; C.t = 0; C.pulseT = RC_PULSE_EVERY;
+    D.steps = null; D.phase = 'play'; state = 'PLAYING';
+    dunThink('angel', RC_LINES.angel, 220);
+  } else if (s.act === 'out') {
+    S.face = 1; S.mode = 'walk'; S.anim += 0.18; S.hidden = false;
+    S.x += DUN_WALK;
+    D.cam += (Math.max(0, Math.min(DUN_LEN - vw, S.x - vw * 0.4)) - D.cam) * 0.1;
+    D.out = Math.max(0, Math.min(1, (D.st - 60) / 45));
+  } else if (s.act === 'clemEnd') {
+    if (D.st === 1) {
+      D.endView = true; D.out = 0; D.fade = 50;
+      C.x = RC_FAMILIES[1].x - 220; C.dir = 1; C.st = 'walk'; C.cast = 0; C.ring = -1;
+      D.cam = rcCamOn(RC_FAMILIES[1].x - 60);
+      D.angel = null;
+    }
+    if (C.x < RC_FAMILIES[1].x - 50) { C.x += 0.9; C.walkA = (C.walkA || 0) + 0.15; } else C.st = 'stand';
+  } else if (s.act === 'weep') {
+    if (D.st === 1) { C.st = 'weep'; sound.magicShimmer(2.5, 0.25); }
+    C.weep = Math.min(1, D.st / 120);
+  } else if (s.act === 'fin') {
+    C.weep = 1;
+  }
+  if (s.say === 'CLEM' && D.endView && s.text === RC_LINES.e4) C.cast = Math.min(1, C.cast + 0.04);
+}
+function rcSkipAct(D, s) {
+  if (s.act === 'ext') D.title = Math.min(D.title, 40);
+  if (s.act === 'toClem') { D.cam = rcCamOn(D.clem.x); D.clem.cast = 1; }
+  if (s.act === 'back') D.cam = rcCamOn(D.s.x, 0.3);
+  if (s.act === 'out') D.out = 1;
+  if (s.act === 'clemEnd') { D.clem.x = RC_FAMILIES[1].x - 50; D.clem.st = 'stand'; }
+}
+function rcCamOn(x, k) { const vw = dunViewW(); return Math.max(0, Math.min(DUN_LEN - vw, x - vw * (k === undefined ? 0.5 : k))); }
+
+function rcFinish() {
+  dungeon = null;
+  obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
+  flames = []; particles = []; floatingTexts = [];
+  currentLevel = 4; levelTimerSeconds = 0;
+  dragon.x = dragon.baseX || 80; dragon.y = height * 0.4; dragon.velocity = 0;
+  lives = maxLives; updateHeartsDisplay();
+  levelDialogueType = 'RESCUE_CLEAR';
+  state = 'LEVEL_DIALOGUE';
+  updateLevelBadgeUI();
+}
+
+// ---- the level (state PLAYING), from updateDungeon(): before she moves ----
+function rcUpdate(D) {
+  const s = D.s;
+  D.ext = 1;
+  rcUpdateClement(D);
+  rcUpdateAngel(D);
+  rcUpdateMotes(D);
+  rcUpdateStatueGlow(D);
+  // Clement wakes the angel
+  if (!D.woke && s.x >= RC_WAKE_AT && s.ground) {
+    D.woke = true;
+    D.hold = false; s.mode = 'idle'; s.target = null; s.hidden = false;
+    D.phase = 'scene'; D.steps = rcWakeSteps(); D.i = 0; D.st = 0; D.typed = 0; D.thought = null;
+    state = 'DUNGEON';
+    return;
+  }
+  // her thoughts
+  const held = D.families.find(f => f.st === 'held' && Math.abs(f.x - s.x) < 260);
+  if (held) dunThink('sleepers', RC_LINES.sleepers, 200);
+  if (s.x > RC_CLEM_X0 - 420 && s.x < RC_CLEM_X1 + 200 && Math.abs(D.clem.x - s.x) < RC_PULSE_R + 220) dunThink('clem', RC_LINES.clem, 300);
+}
+
+function rcUpdateClement(D) {
+  const C = D.clem;
+  C.t++;
+  if (C.ring >= 0) { C.ring += RC_PULSE_GROW; if (C.ring > RC_PULSE_R + 30) C.ring = -1; }
+  if (C.st === 'walk') {
+    C.x += C.dir * RC_CLEM_SPEED; C.walkA = (C.walkA || 0) + 0.08;
+    if (C.dir > 0 && C.x >= RC_CLEM_X1) { C.x = RC_CLEM_X1; C.st = 'pray'; C.t = 0; }
+    else if (C.dir < 0 && C.x <= RC_CLEM_X0) { C.x = RC_CLEM_X0; C.st = 'preach'; C.t = 0; }
+  } else if (C.st === 'pray') {
+    if (C.t === 30 && Math.abs(D.s.x - C.x) < 700) dunThink('pray', RC_LINES.pray, 220);
+    if (C.t >= RC_PRAY) { C.st = 'walk'; C.dir = -1; C.t = 0; C.pulseT = RC_PULSE_EVERY; }
+  } else if (C.st === 'preach') {
+    if (C.t >= RC_PREACH) { C.st = 'walk'; C.dir = 1; C.t = 0; }
+  } else if (C.st === 'shudder') {
+    if (C.t >= RC_SHUDDER) { C.st = C.prevSt || 'walk'; C.t = 0; C.pulseT = RC_PULSE_EVERY; }
+    return;
+  }
+  // the pulse: while he walks or preaches
+  if (C.st === 'walk' || C.st === 'preach') {
+    C.pulseT--;
+    if (C.pulseT === RC_PULSE_WARN && (C.pulses + 1) % 4 === 0) {   // every fourth: the Angel moves in him instead
+      C.prevSt = C.st; C.st = 'shudder'; C.t = 0; C.pulses++;
+      if (Math.abs(D.s.x - C.x) < 600) dunThink('shudder', RC_LINES.shudder, 220);
+      return;
+    }
+    if (C.pulseT <= 0) { C.ring = 0; C.pulseT = RC_PULSE_EVERY; C.pulses++; if (Math.abs(D.s.x - C.x) < 700) sound.magicShimmer(0.6, 0.1); }
+  }
+}
+function rcClemWarn(C) { return (C.st === 'walk' || C.st === 'preach') && C.pulseT <= RC_PULSE_WARN ? 1 - C.pulseT / RC_PULSE_WARN : 0; }
+
+function rcMakeAngel(st) {
+  const fY = dunFloorY(), h = NAVE_ANGEL_H;
+  return { x: st.x, y: fY - NAVE_PEDESTAL_H - h * 0.5, hy: fY - RC_ANGEL_LIFT, state: 'wake', t: 0, wake: 0, shake: 0, face: 1,
+    sword: -Math.PI / 2, prevSword: -Math.PI / 2, seed: st.seed, hitFlash: 0, burn: 0, hp: NAVE_ANGEL_HP, vx: 0, vy: 0, flap: 0, trail: null, pause: 0, sweep: 0 };
+}
+function rcUpdateAngel(D) {
+  const A = D.angel;
+  if (!A) return;
+  A.t++; A.flap += 0.16; A.sweep += 0.028;
+  A.y += (A.hy + Math.sin(A.t * 0.03) * 10 - A.y) * 0.05;
+  if (A.pause > 0) { A.pause--; if (A.pause === 0) A.face = -A.face; return; }
+  A.x += A.face * RC_ANGEL_SPEED; A.vx = A.face * RC_ANGEL_SPEED;
+  if ((A.face > 0 && A.x >= RC_ANGEL_X1) || (A.face < 0 && A.x <= RC_ANGEL_X0)) A.pause = 90;
+}
+// its searching beam: down and ahead from its weeping eyes
+function rcAngelCone(A) {
+  if (!A || A.state !== 'search') return null;
+  const h = NAVE_ANGEL_H;
+  const a = A.face > 0 ? 1.15 : Math.PI - 1.15;
+  return { x: A.x + A.face * 3, y: A.y - h * 0.31, a: a + Math.sin(A.sweep) * 0.38 * A.face, hw: 0.2, len: 360, search: true };
+}
+function rcUpdateMotes(D) {
+  D.motes.forEach(m => { m.t++; const k = Math.min(1, m.t / 90); m.cx = m.x + (m.tx - m.x) * k; m.cy = m.y + (m.ty - m.y) * k - Math.sin(k * Math.PI) * 120; });
+  D.motes = D.motes.filter(m => m.t < m.life);
+}
+function rcUpdateStatueGlow(D) {
+  const C = D.clem;
+  D.statues.forEach((st, i) => {
+    const near = Math.abs(st.x - C.x) < 170 || (C.st === 'weep');
+    st.glow += ((near ? 1 : 0) - st.glow) * 0.05;
+  });
+}
+
+// ---- after she moves: the family follows, hides, cries, leaves by its door ----
+function rcAfterMove(D) {
+  const s = D.s, fY = dunFloorY();
+  D.families.forEach(F => {
+    if (F.st === 'held') { F.members.forEach(m => { m.pose = 'kneel'; m.hidden = true; }); return; }
+    if (F.st === 'safe') return;
+    const live = F.members.filter(m => m.out < 1);
+    // where each goes
+    let spots = null;
+    const c = s.target;
+    const atCover = F.st === 'follow' && s.ground && s.ledge < 0 && (s.mode === 'seek' || s.mode === 'hide') && c && c.ledge < 0 && Math.abs(c.y - fY) < 3;
+    if (atCover && RC_BIG[c.kind]) spots = live.map((m, k) => c.x + (k % 2 ? 1 : -1) * (18 + Math.floor(k / 2) * 14));
+    live.forEach((m, k) => {
+      let tx = m.x, crouch = false;
+      if (F.st === 'follow') {
+        if (spots) { tx = spots[k]; crouch = s.mode === 'hide'; }
+        else {
+          tx = s.x - (24 + k * RC_FOLLOW_GAP);
+          crouch = s.mode === 'hide' || s.mode === 'exposed';
+        }
+        if (m.out > 0 || tx >= F.door - 4) tx = Math.max(tx, F.door);   // at the door: out they go
+      } else crouch = true;                            // STAY: they wait where they are, crouching
+      if (m.out > 0) { m.out = Math.min(1, m.out + 1 / 30); m.x += (F.door - m.x) * 0.2; m.pose = 'walk'; m.anim += 0.15; return; }
+      const dx = tx - m.x, far = Math.abs(dx);
+      const sp = far > 50 || s.mode === 'seek' ? RC_RUN : Math.min(DUN_WALK + 0.2, far);
+      if (far > 0.5) {
+        const nx = m.x + Math.sign(dx) * Math.min(far, sp);
+        if (dunColTop(nx + Math.sign(dx) * 6) >= fY - 2) m.x = nx;   // they cannot climb: a raised floor stops them
+        m.face = Math.sign(dx); m.anim += far > 50 || s.mode === 'seek' ? 0.3 : 0.16;
+        m.pose = far > 50 || s.mode === 'seek' ? 'run' : 'walk';
+      } else {
+        m.face = s.x >= m.x ? 1 : -1;
+        m.pose = crouch ? 'crouch' : 'stand';
+      }
+      m.y = fY;
+      if (F.st === 'follow' && m.x >= F.door - 6 && m.out === 0) { m.out = 0.01; if (!D.said['door' + F.i]) { D.said['door' + F.i] = true; D.thought = null; dunThink('door' + F.i, RC_LINES.door, 160); sound.knightHit(); } }
+      m.hidden = m.pose === 'crouch' && rcInBigCover(D, m.x);
+    });
+    // a small cover with the family in tow
+    if (F.st === 'follow' && s.mode === 'hide' && c && !RC_BIG[c.kind]) dunThink('small', RC_LINES.small, 220);
+    // a child left alone too long cries and stands up
+    const kid = live.find(m => m.kind === 'child');
+    if (kid && F.st === 'stay') {
+      const mx = live.reduce((a, m) => a + m.x, 0) / live.length;
+      if (Math.abs(mx - s.x) > RC_CRY_DIST) F.cryT++; else F.cryT = Math.max(0, F.cryT - 6);
+      if (F.cryT >= RC_CRY_AT && !F.crying) { F.crying = RC_CRY_LEN; dunThink('cry', RC_LINES.cry, 200); sound.hit(); }
+    } else F.cryT = 0;
+    if (F.crying > 0) {
+      F.crying--;
+      if (kid) { kid.pose = 'cry'; kid.hidden = false; }
+      if (F.crying === 0) F.cryT = RC_CRY_AT * 0.4;
+      if (F.st === 'follow' && Math.abs(kid ? kid.x - s.x : 0) < 120) F.crying = 0;
+    }
+    // all out: safe
+    if (F.members.every(m => m.out >= 1)) {
+      F.st = 'safe';
+      const r = addScore(RC_PTS_SAFE);
+      D.pops.push({ x: F.door, y: fY - 130, text: 'FAMILY SAFE +' + r.totalPts, life: 130 });
+      sound.powerup();
+      D.thought = null;
+      dunThink('safe' + F.i, RC_LINES['safe' + (rcSafeCount(D) - 1)], 240);
+      if (s.ground && !dunBusy(s) && s.mode !== 'kill') dunCheckpoint(); else D.cpPending = true;
+    }
+  });
+  if (D.cpPending && s.ground && !dunBusy(s) && s.mode !== 'kill' && !rcEscorting(D)) { D.cpPending = false; dunCheckpoint(); }
+}
+function rcInBigCover(D, x) {
+  const fY = dunFloorY();
+  return D.cover.some(c => RC_BIG[c.kind] && Math.abs(c.y - fY) < 3 && Math.abs(x - c.x) < c.w / 2 - 6);
+}
+
+// she cannot walk on past a family still kneeling, nor past its door while it is out of its chapel
+function rcClamp(D) {
+  const s = D.s;
+  D.families.forEach(F => {
+    if (F.st === 'held' && s.x > F.x + 50) { s.x = F.x + 50; if (D.hold) dunThink('leave', RC_LINES.leave, 200); }
+    if ((F.st === 'follow' || F.st === 'stay') && s.x > F.door + 60) { s.x = F.door + 60; if (D.hold) dunThink('without', RC_LINES.without, 200); }
+  });
+}
+
+// ---- seen: the acolytes' cones and the angel's beam (her, and the family members not hidden),
+// Clement's pulse (cover does not help, only distance) and Clement close by ----
+function rcSeen(D) {
+  const s = D.s, fY = dunFloorY();
+  if (D.grace > 0) return false;
+  const pts = [];                                      // [x, y head, y middle, who]
+  const crouchH = s.mode === 'hide' || s.mode === 'exposed' ? 26 : 46;
+  pts.push({ x: s.x, h: crouchH, sarai: true, hidden: s.hidden });
+  const F = rcActiveFamily(D);
+  if (F) F.members.forEach(m => { if (m.out === 0) pts.push({ x: m.x, h: rcHeadH(m), hidden: m.hidden, m: m }); });
+  // the woken angel's beam
+  const acn = rcAngelCone(D.angel);
+  if (acn) for (const p of pts) {
+    if (p.hidden) continue;
+    const py = p.sarai ? s.y : fY;
+    if (dunInCone(acn, p.x, py - p.h) || dunInCone(acn, p.x, py - p.h * 0.5)) {
+      rcCaught(D, { x: D.angel.x, y: D.angel.y + NAVE_ANGEL_H * 0.5 - 60, alarm: 1 }, p.sarai ? RC_LINES.caughtAngel : RC_LINES.caughtFam, 'angel');
+      return true;
+    }
+  }
+  // the acolytes see the family too (they see her in updateDungeon())
+  if (F) for (const g of D.guards) {
+    if (!g.alive) continue;
+    const cn = dunGuardCone(g);
+    if (!cn) continue;
+    for (const p of pts) {
+      if (p.sarai || p.hidden) continue;
+      if (dunInCone(cn, p.x, fY - p.h) || dunInCone(cn, p.x, fY - p.h * 0.5)) {
+        g.alarm = 1; g.face = p.x >= g.x ? 1 : -1;
+        rcCaught(D, g, RC_LINES.caughtFam, 'guard');
+        return true;
+      }
+    }
+  }
+  // Clement
+  const C = D.clem, cy = fY - 40;
+  if (C.st !== 'pray' && C.st !== 'shudder') {
+    for (const p of pts) {
+      const py = (p.sarai ? s.y : fY) - p.h * 0.5;
+      const d = Math.hypot(p.x - C.x, py - cy);
+      if (d < RC_CLEM_NEAR || (C.ring >= 0 && d <= C.ring && d <= RC_PULSE_R)) {
+        rcCaught(D, { x: C.x, y: fY + 6, alarm: 1 }, RC_LINES.caughtClem, 'clem');
+        return true;
+      }
+    }
+  }
+  return false;
+}
+function rcHeadH(m) {
+  const c = m.kind === 'child';
+  if (m.pose === 'crouch') return c ? 14 : 22;
+  return c ? 34 : (m.kind === 'elder' ? 42 : 50);
+}
+function rcCaught(D, by, line, kind) {
+  D.caught = { t: 0, by: by, line: line, kind: kind };
+  D.title = 0; D.hold = false; D.thought = null;
+  sound.hit(); if (kind === 'clem' || kind === 'angel') sound.magicShimmer(0.8, 0.2); else sound.knightHit();
+}
+
+// ---- checkpoints and TRY AGAIN ----
+function rcSafeList(D) { return D.families.filter(f => f.st === 'safe').map(f => f.i); }
+function rcRestart(D) {
+  const safe = (D.cp && D.cp.safe) || [];
+  D.families = RC_FAMILIES.map((f, i) => {
+    const F = rcMakeFamily(f, i);
+    if (safe.indexOf(i) >= 0) { F.st = 'safe'; F.members.forEach(m => { m.out = 1; }); }
+    return F;
+  });
+  const C = D.clem;
+  C.ring = -1; if (C.st === 'shudder' || C.st === 'cast') C.st = 'walk';
+  C.pulseT = Math.max(C.pulseT, RC_PULSE_WARN + 40);
+  D.cpPending = false;
+}
+
+// ---- the red button: FREE THEM (dunAction() asks for a kill first) ----
+function rcAction(D) {
+  const s = D.s;
+  if (!s.ground || dunBusy(s) || s.mode === 'kill' || s.ledge >= 0) return null;
+  if (rcEscorting(D)) return null;
+  const F = D.families.find(f => f.st === 'held' && Math.abs(f.x - s.x) < 70);
+  return F ? { id: 'free', label: 'FREE THEM', sym: '🕯️', F: F } : null;
+}
+function rcDoAction(D, a) {
+  const s = D.s;
+  if (a.id !== 'free') return;
+  dunCheckpoint();                                     // a restart puts her here, with this family kneeling again
+  s.mode = 'act'; s.act = 'free'; s.actT = 0; s.actF = a.F; s.hidden = false; s.target = null;
+  s.face = a.F.x >= s.x ? 1 : -1;
+  sound.magicShimmer(0.5, 0.12);
+}
+function rcActStep(D) {
+  const s = D.s, F = s.actF;
+  s.actT++;
+  F.wake = Math.min(1, s.actT / 40);
+  if (s.actT >= 44) {
+    F.st = 'follow'; F.wake = 1;
+    F.members.forEach(m => { m.pose = 'stand'; m.hidden = false; });
+    const r = addScore(RC_PTS_FREE);
+    D.pops.push({ x: F.x, y: dunFloorY() - 110, text: 'FAMILY FREED +' + r.totalPts, life: 110 });
+    D.thought = null; D.said.free = false;
+    dunThink('free', RC_LINES.free, 200);
+    s.mode = 'idle';
+    if (D.hold) s.mode = 'walk'; else dunSeekCover();
+  }
+}
+
+// ---- STAY / COME ----
+function rcFamilyToggle() {
+  const D = dungeon;
+  if (!dungeonPlaying() || !D.rc || D.caught) return;
+  const F = rcActiveFamily(D);
+  if (!F) return;
+  F.st = F.st === 'follow' ? 'stay' : 'follow';
+  const lead = F.members.find(m => m.out === 0) || F.members[0];
+  D.pops.push({ x: lead.x, y: dunFloorY() - 76, text: F.st === 'stay' ? 'STAY' : 'COME', life: 60 });
+  sound.flap();
+}
+let rcBtnShown = false, rcBtnLabel = null;
+function rcUpdateFamilyBtn() {
+  const btn = document.getElementById('familyBtn');
+  if (!btn) return;
+  const D = dungeon, on = !!D && D.rc && (dungeonPlaying() || state === 'PAUSED');
+  if (on !== rcBtnShown) { rcBtnShown = on; btn.style.display = on ? 'inline-block' : 'none'; rcBtnLabel = null; }
+  if (!on) return;
+  const F = rcActiveFamily(D);
+  const lab = !F ? 'STAY <span class="btn-symbol">✋</span>' : (F.st === 'follow' ? 'STAY <span class="btn-symbol">✋</span>' : 'COME <span class="btn-symbol">👋</span>');
+  if (lab !== rcBtnLabel) { rcBtnLabel = lab; btn.innerHTML = lab; }
+  btn.classList.toggle('family-ready', !!F);
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowDown' && !e.repeat && dungeonPlaying() && dungeon.rc) { e.preventDefault(); rcFamilyToggle(); }
+});
+</script>
+<script>
+// render-rescue.js — drawing for the vigil (rescue.js): the cathedral from outside by night (drawCathExterior(),
+// the same building as level 5's), then its nave inside (the angels' nave's own cached walls, naveLayers(), at
+// their parallax and darkened for the night), the side chapels and doors, the statues on their pedestals,
+// Clement (drawClement()) with his shadow of too many arms and his pulse, his lectern and altar, the hooded
+// acolytes and their sight (dunDrawBeams() in render-dungeon.js), the families, Sarai, the pews, tombs,
+// confessionals, pillars and fonts she hides behind, the woken angel (drawNaveAngel()) and the overlays.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+const RC_SKINS = ['#e0b08c', '#c98e66', '#8d5a3b', '#f0c8a6'];
+const RC_HAIRS = ['#3a2a1a', '#6b3a1a', '#1a1414', '#b08a4a'];
+
+function drawRescueScene() {
+  const D = dungeon;
+  if (!D.ext) { rcDrawExterior(D); return; }
+  const H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
+  const W = width / Z, s = D.s, step = dunStep() || {};
+  ctx.save();
+  if (D.caught && D.caught.t < 14) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+  // the nave's far wall and near pillars, darkened for the night
+  const L = naveLayers();
+  const bo = (cam * 0.55) % L.BW;
+  for (let x = -bo; x < width; x += L.BW) ctx.drawImage(L.back, Math.floor(x), 0);
+  const fo = (cam * 0.8) % L.FW;
+  for (let x = -fo; x < width; x += L.FW) ctx.drawImage(L.front, Math.floor(x), 0);
+  ctx.fillStyle = 'rgba(6,4,18,0.5)'; ctx.fillRect(0, 0, width, H);
+  for (let x = -fo; x < width; x += L.FW) L.candles.forEach((cd, i) => drawFlame(Math.floor(x) + cd.x, cd.y + 1, cd.s * 1.4, cd.s * 3, i * 1.7 + Math.floor((cam * 0.8 + x) / L.FW)));
+  // moonlight through the high windows
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let x = -bo; x < width; x += L.BW) {
+    const lc = L.lancet, gr = ctx.createLinearGradient(0, lc.y + lc.h * 0.3, 0, fY);
+    gr.addColorStop(0, 'rgba(140,160,230,0.1)'); gr.addColorStop(1, 'rgba(140,160,230,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(x + lc.x + lc.w * 0.2, lc.y + lc.h * 0.3); ctx.lineTo(x + lc.x + lc.w * 0.8, lc.y + lc.h * 0.3);
+    ctx.lineTo(x + lc.x + lc.w * 0.8 + L.BW * 0.3, fY); ctx.lineTo(x + lc.x + lc.w * 0.2 + L.BW * 0.3, fY); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.save(); ctx.translate(0, fY); ctx.scale(Z, Z); ctx.translate(-cam, -fY);
+  const vis = (x, m) => x - cam > -(m || 120) && x - cam < W + (m || 120);
+  // the back plane: chapels, doors, the north door, lectern, statues, Clement's shadow
+  D.families.forEach(F => { if (vis(F.x, 160)) rcDrawChapel(F, fY, t); if (vis(F.door, 120)) rcDrawSideDoor(D, F, fY, t); });
+  if (vis(DUN_EXIT, 200)) rcDrawNorthDoor(fY, t);
+  if (vis(RC_CLEM_X0, 100)) rcDrawLectern(RC_CLEM_X0 - 36, fY);
+  D.statues.forEach((st, i) => {
+    if (!vis(st.x, 120)) return;
+    drawNavePedestal(st.x, fY, st.seed);
+    if (i === RC_WAKE_STATUE && D.angel) return;      // its pedestal stands empty once it has flown
+    if (!st.a) st.a = { x: st.x, y: fY - NAVE_PEDESTAL_H - NAVE_ANGEL_H * 0.5, state: 'statue', t: 0, wake: 0, shake: 0, face: i % 2 ? 1 : -1,
+      sword: -Math.PI / 2, prevSword: -Math.PI / 2, seed: st.seed, hitFlash: 0, burn: 0, hp: NAVE_ANGEL_HP, vx: 0, flap: 0 };
+    st.a.y = fY - NAVE_PEDESTAL_H - NAVE_ANGEL_H * 0.5;
+    drawNaveAngel(st.a, t);
+    if (st.glow > 0.03) rcStatueEyes(st.a, st.glow, t);
+  });
+  if (vis(D.clem.x, 200)) rcDrawClemShadow(D.clem, fY, t);
+  rcDrawTerrain(cam, fY, W);
+  // sight
+  dunDrawBeams(D, cam, fY, t);
+  D.guards.forEach(g => { if (vis(g.x)) rcDrawAcolyte(g, t); });
+  // the families, then Sarai, then what they hide behind
+  D.families.forEach(F => { if (F.st !== 'safe') F.members.forEach(m => { if (vis(m.x) && m.out < 1) rcDrawMember(m, F, t); }); });
+  if (!D.endView && !(D.out > 0.95)) {
+    ctx.save();
+    if (D.grace > 0 && Math.floor(t / 5) % 2) ctx.globalAlpha = 0.45;
+    const free = s.mode === 'act' && s.act === 'free';
+    drawDunSarai(s.x, s.y, s.face, free ? 'reach' : dunSaraiPose(s), s.anim, s.dagger, s.killT, free ? Math.sin(Math.min(1, s.actT / 40) * Math.PI) * 0.6 : 0);
+    ctx.restore();
+  }
+  D.cover.forEach(c => { if (vis(c.x, 90)) rcDrawCover(c, fY); });
+  // Clement walks the aisle in front of the pews; kneeling, he is hidden behind his altar to the shoulders
+  if (vis(D.clem.x, 260)) rcDrawClem(D, fY, t);
+  if (vis(RC_CLEM_X1, 120)) rcDrawAltar(RC_CLEM_X1, fY, t);
+  if (s.hidden && !D.caught && !D.endView) {
+    ctx.save(); ctx.globalAlpha = 0.28 + Math.sin(t * 0.1) * 0.06;
+    drawDunSarai(s.x, s.y, s.face, 'hide', 0, true, 0, 0, true);
+    ctx.restore();
+  }
+  const F = rcActiveFamily(D);
+  if (F && !D.caught) F.members.forEach(m => {           // a faint outline of those hidden behind the cover
+    if (!m.hidden || m.out > 0) return;
+    ctx.save(); ctx.globalAlpha = 0.24 + Math.sin(t * 0.1 + m.seed) * 0.05;
+    rcDrawPerson(m.x, m.y, m.face, m.kind, 'crouch', 0, m.pal, 3, { ghost: true, seed: m.seed });
+    ctx.restore();
+  });
+  // the woken angel over everything, and Clement's spell on its way to it
+  if (D.angel) drawNaveAngel(D.angel, t);
+  rcDrawMotes(D, t);
+  particles.forEach(p => { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); });
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.font = 'bold 14px "Proxima Nova", sans-serif';
+  D.pops.forEach(p => { ctx.globalAlpha = Math.min(1, p.life / 30); ctx.fillStyle = '#f1c40f'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeText(p.text, p.x, p.y); ctx.fillText(p.text, p.x, p.y); });
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  if (D.caught) {
+    const g = D.caught.by;
+    ctx.save(); ctx.font = 'bold 30px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
+    const by = g.y - 74 - Math.abs(Math.sin(D.caught.t * 0.3)) * 6;
+    ctx.strokeText('!', g.x, by); ctx.fillText('!', g.x, by);
+    ctx.restore();
+  }
+  ctx.restore();   // camera
+  ctx.restore();
+
+  const W2 = width;
+  const vg = ctx.createRadialGradient(W2 / 2, H * 0.55, Math.min(W2, H) * 0.3, W2 / 2, H * 0.55, Math.max(W2, H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W2, H);
+  if (D.clem.st === 'weep' && D.endView) {               // the Angel's pale light spreading
+    ctx.fillStyle = 'rgba(150,200,255,' + 0.12 * (D.clem.weep || 0) + ')'; ctx.fillRect(0, 0, W2, H);
+  }
+  if (D.title > 0) rcDrawTitle(D);
+  if (state === 'PLAYING' && !D.endView && !D.thought) rcDrawCount(D);   // (her thoughts use the same corner)
+  if (D.thought && state === 'PLAYING') dunDrawThought(D.thought.text, Math.min(1, D.thought.t / 20, (D.thought.dur - D.thought.t) / 20));
+  if (state === 'DUNGEON' && step.say) drawCathDialogue(step, D);
+  if (D.caught && D.caught.t > 20) dunDrawCaught(D);
+  if (D.out > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.out + ')'; ctx.fillRect(0, 0, W2, H); }
+  if (D.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.fade / 50 + ')'; ctx.fillRect(0, 0, W2, H); }
+}
+
+function rcDrawTitle(D) {
+  const W2 = width, H = height, a = Math.min(1, D.title / 40, (230 - D.title) / 30);
+  ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
+  ctx.fillStyle = '#efe2c8';
+  fitFont(RC_TITLE[0], 28, W2 - 30);
+  ctx.shadowColor = 'rgba(160,190,255,0.7)'; ctx.shadowBlur = 14;
+  ctx.fillText(RC_TITLE[0], W2 / 2, H * 0.32);
+  ctx.shadowBlur = 0;
+  fitFont(RC_TITLE[1], 15, W2 - 30); ctx.fillStyle = '#cdbfa6';
+  ctx.fillText(RC_TITLE[1], W2 / 2, H * 0.32 + 28);
+  ctx.restore();
+}
+function rcDrawCount(D) {
+  const n = rcSafeCount(D), txt = 'FAMILIES SAFE ' + n + '/' + D.families.length;
+  ctx.save(); ctx.textAlign = 'right'; ctx.font = 'bold 13px "Proxima Nova", sans-serif';
+  ctx.fillStyle = '#e8e0cc'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.strokeText(txt, width - 12, 104); ctx.fillText(txt, width - 12, 104);
+  ctx.restore();
+}
+
+// ---- outside, by night: the cathedral of level 5, the families walking in as if asleep, Sarai watching ----
+function rcDrawExterior(D) {
+  const W = width, H = height, t = D.clock;
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.8);
+  sky.addColorStop(0, '#05071a'); sky.addColorStop(0.6, '#141436'); sky.addColorStop(1, '#2a2244');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {
+    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.03 + i * 1.7));
+    ctx.fillStyle = 'rgba(235,235,255,' + (0.25 + 0.5 * tw * hash2(i, 5)) + ')';
+    ctx.fillRect(hash2(i, 3) * W, hash2(i, 4) * H * 0.55, 1.5, 1.5);
+  }
+  const mx = W * 0.82, my = H * 0.13;
+  const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 90);
+  mg.addColorStop(0, 'rgba(220,225,255,0.35)'); mg.addColorStop(1, 'rgba(220,225,255,0)');
+  ctx.fillStyle = mg; ctx.fillRect(mx - 90, my - 90, 180, 180);
+  ctx.fillStyle = '#ecebf5'; ctx.beginPath(); ctx.arc(mx, my, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(150,150,175,0.35)'; ctx.beginPath(); ctx.arc(mx - 6, my - 4, 6, 0, Math.PI * 2); ctx.arc(mx + 7, my + 6, 4, 0, Math.PI * 2); ctx.fill();
+  const gY = Math.round(H * 0.78);
+  // the city's roofs either side
+  ctx.fillStyle = '#0b0b1c';
+  for (let i = 0; i < 14; i++) {
+    const rx = i * W / 10 - 30, rw = 40 + hash2(i, 9) * 50, rh = 40 + hash2(i, 10) * 60;
+    ctx.fillRect(rx, gY - rh, rw, rh);
+    ctx.beginPath(); ctx.moveTo(rx - 4, gY - rh); ctx.lineTo(rx + rw / 2, gY - rh - 24); ctx.lineTo(rx + rw + 4, gY - rh); ctx.fill();
+    if (hash2(i, 11) < 0.5) { ctx.fillStyle = 'rgba(255,190,110,0.6)'; ctx.fillRect(rx + rw * 0.4, gY - rh * 0.6, 4, 5); ctx.fillStyle = '#0b0b1c'; }
+  }
+  // the cathedral, as level 5 shows it, darkened by night with its windows lit from within
+  const s = Math.min(W * 0.94 / 740, H * 0.6 / 480);
+  const x0 = W / 2 - 195 * s;
+  drawCathExterior(x0, gY, s, { west: true, t: t, dim: 0.6 });
+  const dm = cathExtDims(s), wallTop = gY - dm.wallH;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const glow = (x, y, r, a) => { const g = ctx.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, 'rgba(255,200,120,' + a + ')'); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+  for (let i = 0; i < 5; i++) glow(x0 + dm.bay * (i + 0.5), wallTop + 80 * s, 40 * s, 0.32 + Math.sin(t * 0.05 + i) * 0.05);
+  glow(x0 - dm.westW / 2, gY - 170 * s, 34 * s, 0.4);
+  glow(x0 + dm.L * 0.66, gY - 250 * s, 26 * s, 0.3);
+  const doorX = x0 - dm.westW / 2;
+  glow(doorX, gY - 30 * s, 60 * s, 0.5);               // the open west door
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,190,110,0.55)';
+  gothicArchPath(ctx, doorX - 16 * s, gY - 70 * s, 32 * s, 70 * s); ctx.fill();
+  // the square
+  ctx.fillStyle = '#121220'; ctx.fillRect(0, gY, W, H - gY);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1;
+  for (let y = gY + 8; y < H; y += 10) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const lp = ctx.createLinearGradient(0, gY, 0, gY + 40);
+  lp.addColorStop(0, 'rgba(255,190,110,0.18)'); lp.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.fillStyle = lp; ctx.fillRect(doorX - 120 * s, gY, 240 * s, 40);
+  // the families, walking in one after another, eyes open and seeing nothing
+  const u = Math.max(0.9, 1.7 * s), kinds = ['man', 'woman', 'child', 'elder', 'woman', 'child'];
+  const path = W + 30 - doorX;                          // in from the right along the front of the nave, to the west door
+  for (let k = 0; k < 11; k++) {
+    const px = W + 20 - ((t * 0.45 + k * path / 11) % path);
+    if (px < doorX) continue;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, Math.max(0, (px - doorX) / 26));
+    rcDrawPerson(px, gY + 5, -1, kinds[k % kinds.length], 'walk', t * 0.1 + k, RC_FAM_COLS[k % 3], u, { seed: k, entranced: true, t: t });
+    ctx.restore();
+  }
+  // Sarai behind a low wall in the near corner, watching
+  const wy = Math.round(gY + (H - gY) * 0.62), ww = W * 0.42;
+  ctx.save(); ctx.translate(W * 0.2, wy); ctx.scale(1.4, 1.4);
+  drawDunSarai(0, 0, 1, 'stand', 0, true, 0, 0);
+  ctx.restore();
+  ctx.fillStyle = '#26232e'; ctx.fillRect(-4, wy - 36, ww, H - wy + 36);
+  ctx.fillStyle = '#3a3646'; ctx.fillRect(-8, wy - 40, ww + 8, 6);
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1;
+  for (let y = wy - 28; y < H; y += 12) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ww - 4, y); ctx.stroke(); for (let x = ((y / 12) % 2) * 18; x < ww; x += 36) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 12); ctx.stroke(); } }
+  // a lamp on the square
+  const lx = W * 0.86;
+  ctx.fillStyle = '#1a1a24'; ctx.fillRect(lx - 2, wy - 90, 4, 90 + H - wy);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const lg = ctx.createRadialGradient(lx, wy - 96, 2, lx, wy - 96, 70); lg.addColorStop(0, 'rgba(255,190,110,0.55)'); lg.addColorStop(1, 'rgba(255,170,90,0)');
+  ctx.fillStyle = lg; ctx.fillRect(lx - 70, wy - 166, 140, 140);
+  ctx.restore();
+  ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 4, wy - 100, 8, 8);
+  const step = dunStep() || {};
+  if (D.title > 0) rcDrawTitle(D);
+  if (state === 'DUNGEON' && step.say) drawCathDialogue(step, D);
+  if (step.act === 'enter') { const k = Math.min(1, D.st / 34); ctx.fillStyle = 'rgba(0,0,0,' + k + ')'; ctx.fillRect(0, 0, W, H); }
+  if (D.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.fade / 50 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- the floor: marble with a crimson runner; the raised choir steps and chapel daises in stone and gold ----
+function rcDrawTerrain(cam, fY, vw) {
+  const H = height;
+  DUN_COLS.forEach(c => {
+    const x0 = Math.max(c[0], cam - 20), x1 = Math.min(c[0] + c[1], cam + vw + 20);
+    if (x1 <= x0) return;
+    const top = fY - c[2];
+    ctx.fillStyle = c[2] > 0 ? '#4c4036' : '#3a2c22'; ctx.fillRect(x0, top, x1 - x0, H - top);
+    const tile = 44;
+    for (let x = Math.floor(x0 / tile) * tile; x < x1; x += tile) {
+      ctx.fillStyle = (Math.floor(x / tile) % 2) ? 'rgba(255,240,220,0.05)' : 'rgba(0,0,0,0.18)';
+      ctx.fillRect(Math.max(x, x0), top + 26, Math.min(tile, x1 - Math.max(x, x0)), H - top - 26);
+    }
+    if (c[2] === 0) {                                   // the runner
+      ctx.fillStyle = '#5a0c12'; ctx.fillRect(x0, top + 4, x1 - x0, 18);
+      ctx.fillStyle = '#7a1620'; ctx.fillRect(x0, top + 7, x1 - x0, 12);
+      ctx.fillStyle = '#b8862a'; ctx.fillRect(x0, top + 4, x1 - x0, 2); ctx.fillRect(x0, top + 20, x1 - x0, 2);
+    } else {                                            // stone courses
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+      for (let y = top + 16; y < fY; y += 16) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(c[0], top, 4, H - top);
+    }
+    ctx.fillStyle = '#d9a93a'; ctx.fillRect(x0, top, x1 - x0, 3);
+  });
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(cam - 20, fY + 26, vw + 40, height);
+}
+
+// a side chapel: a dark recess with an altar and candles where a family kneels
+function rcDrawChapel(F, fY, t) {
+  const x = F.x, w = 170, h = 180;
+  ctx.fillStyle = '#120a10';
+  gothicArchPath(ctx, x - w / 2, fY - h, w, h); ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#7a5a20'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#d9a93a'; ctx.stroke();
+  ctx.fillStyle = '#6e6252'; ctx.fillRect(x - 30, fY - 46, 60, 46);
+  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 32, fY - 48, 64, 6);
+  ctx.fillStyle = '#d9a93a'; ctx.fillRect(x - 2, fY - 78, 4, 30); ctx.fillRect(x - 10, fY - 70, 20, 4);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, fY - 60, 4, x, fY - 60, 110);
+  g.addColorStop(0, 'rgba(255,190,110,' + (F.st === 'safe' ? 0.12 : 0.3) + ')'); g.addColorStop(1, 'rgba(255,170,90,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 110, fY - 170, 220, 220);
+  ctx.restore();
+  [-24, 24].forEach((dx, i) => { ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + dx - 2, fY - 62, 4, 14); drawFlame(x + dx, fY - 62, 5, 11, F.i * 3 + i); });
+}
+// a side door, ajar with the night beyond when the family is near; a pale marker over it while they need it
+function rcDrawSideDoor(D, F, fY, t) {
+  const x = F.door, w = 58, h = 108;
+  const near = (F.st === 'follow' || F.st === 'stay') && F.members.some(m => Math.abs(m.x - x) < 170);
+  ctx.fillStyle = '#2a2018'; gothicArchPath(ctx, x - w / 2 - 6, fY - h - 6, w + 12, h + 6); ctx.fill();
+  if (near || F.members.some(m => m.out > 0 && m.out < 1)) {
+    ctx.fillStyle = '#1c2448'; gothicArchPath(ctx, x - w / 2, fY - h, w, h); ctx.fill();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(x, fY - h, x - 60, fY);
+    g.addColorStop(0, 'rgba(150,170,240,0.35)'); g.addColorStop(1, 'rgba(150,170,240,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w / 2, fY - h * 0.8); ctx.lineTo(x + w / 2, fY - h * 0.8); ctx.lineTo(x + w / 2 - 20, fY); ctx.lineTo(x - w / 2 - 70, fY); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(x + w / 2 - 12, fY - h + 10, 12, h - 10);    // the door swung open
+  } else {
+    ctx.fillStyle = '#4a3220'; gothicArchPath(ctx, x - w / 2, fY - h, w, h); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let k = 1; k < 4; k++) ctx.fillRect(x - w / 2 + k * w / 4, fY - h + 8, 2, h - 8);
+    ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - w / 2, fY - h * 0.7, w, 4); ctx.fillRect(x - w / 2, fY - h * 0.3, w, 4);
+    ctx.fillStyle = '#c9a64a'; ctx.fillRect(x + w / 2 - 12, fY - 56, 4, 6);
+  }
+  if (F.st === 'follow' || F.st === 'stay') {           // this is where they go
+    const by = fY - h - 26 + Math.sin(t * 0.08) * 4;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(190,210,255,0.7)';
+    ctx.beginPath(); ctx.moveTo(x - 10, by - 8); ctx.lineTo(x + 10, by - 8); ctx.lineTo(x, by + 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+function rcDrawNorthDoor(fY, t) {
+  const x = DUN_EXIT + 40, w = 120, h = 190;
+  ctx.fillStyle = '#2a2018'; gothicArchPath(ctx, x - w / 2 - 10, fY - h - 10, w + 20, h + 10); ctx.fill();
+  ctx.fillStyle = '#1c2448'; gothicArchPath(ctx, x - w / 2, fY - h, w, h); ctx.fill();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(0, fY - h, 0, fY);
+  g.addColorStop(0, 'rgba(160,180,255,0.3)'); g.addColorStop(1, 'rgba(160,180,255,0.05)');
+  ctx.fillStyle = g; gothicArchPath(ctx, x - w / 2, fY - h, w, h); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#4a3220'; ctx.fillRect(x - w / 2, fY - h * 0.75, 22, h * 0.75); ctx.fillRect(x + w / 2 - 22, fY - h * 0.75, 22, h * 0.75);
+  ctx.strokeStyle = '#d9a93a'; ctx.lineWidth = 3; gothicArchPath(ctx, x - w / 2 - 10, fY - h - 10, w + 20, h + 10); ctx.stroke();
+}
+function rcDrawLectern(x, fY) {
+  ctx.fillStyle = '#4a2e1c'; ctx.fillRect(x - 4, fY - 62, 8, 62); ctx.fillRect(x - 16, fY - 6, 32, 6);
+  ctx.save(); ctx.translate(x, fY - 64); ctx.rotate(-0.35);
+  ctx.fillStyle = '#5a381f'; ctx.fillRect(-20, -6, 40, 8);
+  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(-17, -10, 16, 5); ctx.fillRect(1, -10, 16, 5);
+  ctx.fillStyle = '#8a1a22'; ctx.fillRect(-1, -11, 2, 12);
+  ctx.restore();
+}
+function rcDrawAltar(x, fY, t) {
+  ctx.fillStyle = '#8d8371'; ctx.fillRect(x - 48, fY - 42, 96, 42);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) ctx.fillRect(x - 48 + k * 24, fY - 36, 2, 36);
+  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 50, fY - 46, 100, 8);
+  ctx.fillStyle = '#8a1a22'; ctx.fillRect(x - 6, fY - 46, 12, 30);
+  ctx.fillStyle = '#d9a93a'; ctx.fillRect(x - 6, fY - 18, 12, 3);
+  [-40, 40].forEach((dx, i) => { ctx.fillStyle = '#d9a93a'; ctx.fillRect(x + dx - 3, fY - 50, 6, 4); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + dx - 2, fY - 66, 4, 16); drawFlame(x + dx, fY - 66, 5, 11, 40 + i); });
+}
+
+// the statues' blank eyes kindling pale blue near Clement
+function rcStatueEyes(a, k, t) {
+  const h = NAVE_ANGEL_H, hy = a.y - h * 0.31 - 1, ex = a.face * h * 0.012;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  [-1, 1].forEach(sd => {
+    const x = a.x + ex + sd * h * 0.026;
+    const g = ctx.createRadialGradient(x, hy, 0, x, hy, 6);
+    g.addColorStop(0, 'rgba(170,220,255,' + 0.9 * k * (0.7 + Math.sin(t * 0.2 + sd) * 0.3) + ')'); g.addColorStop(1, 'rgba(120,190,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 6, hy - 6, 12, 12);
+  });
+  ctx.restore();
+}
+
+// ---- Clement: walking, preaching, praying behind his altar, shuddering; his shadow, his pulse ----
+function rcDrawClemShadow(C, fY, t) {
+  const bx = C.x + 34, by = fY - 4, sh = C.st === 'shudder' ? 1.6 : 1;
+  ctx.save(); ctx.globalAlpha = C.st === 'pray' ? 0.12 : 0.2; ctx.fillStyle = '#05030a'; ctx.strokeStyle = '#05030a'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(bx, by - 58, 17, 58, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(bx, by - 122, 12, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 6; i++) {                        // too many arms, and they move on their own
+    const sd = i % 2 ? 1 : -1, y0 = by - 100 + Math.floor(i / 2) * 14;
+    const w = Math.sin(t * 0.05 * sh + i * 1.9) * 14 * sh, len = 44 + i * 6;
+    ctx.lineWidth = 5 - i * 0.4;
+    ctx.beginPath(); ctx.moveTo(bx + sd * 10, y0);
+    ctx.quadraticCurveTo(bx + sd * len * 0.6, y0 - 20 + w, bx + sd * len, y0 - 34 + w * 1.6); ctx.stroke();
+  }
+  ctx.restore();
+}
+function rcDrawClem(D, fY, t) {
+  const C = D.clem;
+  let x = C.x, foot = fY;
+  const casting = (C.st === 'cast' && C.cast > 0.2) || C.st === 'shudder' || (D.endView && C.cast > 0.3);
+  if (C.st === 'walk') foot -= Math.abs(Math.sin((C.walkA || 0) * 2)) * 1.5;
+  if (C.st === 'pray') foot += 24;
+  if (C.st === 'shudder') x += (Math.random() - 0.5) * 3;
+  // the range of what he senses, faint until it is about to pulse
+  const cx = C.x, cy = fY - 40, warn = rcClemWarn(C);
+  if (!D.endView && C.st !== 'pray' && C.st !== 'shudder' && C.st !== 'cast') {
+    ctx.save();
+    ctx.strokeStyle = 'hsla(' + ((t * 2) % 360) + ',70%,80%,' + (0.12 + warn * 0.45) + ')';
+    ctx.lineWidth = 1.5 + warn * 2; ctx.setLineDash([6, 8]);
+    ctx.beginPath(); ctx.arc(cx, cy, RC_PULSE_R, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+  if (C.ring >= 0) {
+    const k = C.ring / RC_PULSE_R;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(cx, cy, Math.max(0, C.ring - 30), cx, cy, C.ring + 4);
+    g.addColorStop(0, 'hsla(' + ((t * 6) % 360) + ',90%,75%,0)'); g.addColorStop(0.8, 'hsla(' + ((t * 6 + 60) % 360) + ',90%,78%,' + 0.35 * (1 - k * 0.6) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, C.ring + 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x - 80, fY - 240, 160, 240); ctx.clip();   // kneeling, his knees sink behind the altar, not through the floor
+  const prev = cathScene; cathScene = { clock: t };     // (drawClement() reads the clock for the glint in his eyes)
+  drawClement(x, foot, 1, casting);
+  cathScene = prev;
+  ctx.restore();
+  const p = 3.3, hy = foot - 18 * p;
+  if (warn > 0 || C.st === 'cast') {                     // something gathering behind his eyes
+    const k = C.st === 'cast' ? C.cast : warn;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, hy, 2, x, hy, 30 + k * 30);
+    g.addColorStop(0, 'hsla(' + ((t * 6) % 360) + ',90%,80%,' + 0.5 * k + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 60, hy - 60, 120, 120);
+    ctx.restore();
+  }
+  if (C.st === 'shudder') {                              // something moving under his skin
+    ctx.save(); ctx.strokeStyle = 'rgba(40,20,50,0.75)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      const a0 = t * 0.2 + i * 1.6;
+      ctx.beginPath(); ctx.moveTo(x - 6 + i * 4, hy - 8);
+      ctx.quadraticCurveTo(x - 6 + i * 4 + Math.sin(a0) * 6, hy - 2, x - 5 + i * 4 + Math.cos(a0) * 5, hy + 8); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (C.st === 'weep') {                                 // he weeps the Angel's pale tears
+    const k = C.weep || 0;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    [-1.3, 0.8].forEach(ex => {
+      const tx = x + ex * p, ty = hy + 1;
+      ctx.fillStyle = 'rgba(190,230,255,' + 0.85 * k + ')'; ctx.fillRect(tx, ty, 2, 4 + k * 22);
+      const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, 10); g.addColorStop(0, 'rgba(160,210,255,' + 0.8 * k + ')'); g.addColorStop(1, 'rgba(160,210,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(tx - 10, ty - 10, 20, 20);
+    });
+    ctx.restore();
+  }
+}
+function rcDrawMotes(D, t) {
+  if (!D.motes.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  D.motes.forEach(m => {
+    if (m.cx === undefined) return;
+    const a = Math.min(1, (m.life - m.t) / 20);
+    const g = ctx.createRadialGradient(m.cx, m.cy, 0, m.cx, m.cy, 8);
+    g.addColorStop(0, 'hsla(' + ((m.hue + t * 4) % 360) + ',95%,82%,' + 0.9 * a + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(m.cx - 8, m.cy - 8, 16, 16);
+  });
+  ctx.restore();
+}
+
+// ---- Clement's acolytes: grey-violet hooded robes, a rope belt, a mace at the hip ----
+function rcDrawAcolyte(g, t) {
+  const p = DUN_P;
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  if (!g.alive && g.dying > 0) { const k = Math.min(1, g.dying / 22); ctx.rotate((g.killFace || g.face) * k * Math.PI / 2); }
+  ctx.scale(g.face * p, p);
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const robe = '#3d3450', robeD = '#29223a', rope = '#c9b27a';
+  R(-2, -1, 1.8, 1, '#1a1414'); R(0.4, -1, 1.8, 1, '#1a1414');
+  R(-3, -14, 6, 13, robe); R(-3.6, -6, 7.2, 5.4, robe); R(1.2, -14, 1.2, 13, robeD); R(-2.4, -6, 0.8, 5, robeD);
+  R(-3, -9, 6, 0.8, rope); R(-1.2, -8.4, 0.6, 3.4, rope);
+  R(-1.4, -8.2, 0.6, 5, '#5a4428'); R(-1.8, -4, 1.4, 1.8, '#7b8590');     // the mace at his hip
+  R(-2.8, -20.4, 5.6, 6.6, robeD); R(-2.2, -19.8, 4.6, 5.6, robe);
+  R(0.4, -18.6, 2.4, 3.8, '#120e16'); R(1.3, -17.8, 1.4, 3.2, '#c79a78');
+  R(1.9, -17.2, 0.7, 0.6, g.alarm ? '#ff4040' : '#111');
+  R(0.6, -13, 1.4, 5, robe); R(0.9, -8.2, 1.3, 1.3, '#c79a78');
+  ctx.restore();
+}
+
+// ---- a family member: man, woman, child or elder; kneeling entranced, standing, walking, running, crouching or crying ----
+function rcDrawMember(m, F, t) {
+  ctx.save();
+  if (m.out > 0) ctx.globalAlpha = Math.max(0, 1 - m.out);
+  const entranced = F.st === 'held' && F.wake < 0.5;
+  let pose = m.pose;
+  if (F.st === 'held' || (F.wake > 0 && F.wake < 1)) pose = F.wake > 0.6 ? 'stand' : 'kneel';
+  rcDrawPerson(m.x, m.y, m.face, m.kind, pose, m.anim, m.pal, DUN_P, { seed: m.seed, entranced: entranced, t: t, crying: pose === 'cry' });
+  ctx.restore();
+}
+function rcDrawPerson(x, y, face, kind, pose, anim, pal, u, o) {
+  o = o || {};
+  const seed = o.seed || 0, child = kind === 'child', elder = kind === 'elder', woman = kind === 'woman';
+  const sc = child ? 0.68 : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(face * u * sc, u * sc);
+  const ghost = o.ghost;
+  const R = (a, b, w, h, c) => { ctx.fillStyle = ghost ? '#f6e6c8' : c; ctx.fillRect(a, b, w, h); };
+  const skin = RC_SKINS[seed % 4], hair = elder ? '#cfcac2' : RC_HAIRS[(seed * 3 + 1) % 4];
+  const cloth = child ? pal.c : (woman ? pal.b : pal.a), clothD = 'rgba(0,0,0,0.25)';
+  const crouch = pose === 'crouch', kneel = pose === 'kneel';
+  const dy = crouch ? 7 : (kneel ? 6 : 0);
+  if (elder && !crouch && !kneel) ctx.rotate(0.12);       // a stoop
+  // legs (or a skirt)
+  const sw = pose === 'walk' ? Math.sin(anim) * 1.4 : (pose === 'run' ? Math.sin(anim) * 2.2 : 0);
+  if (kneel) { R(-3.4, -2, 4.4, 2, woman ? cloth : '#4a3a2a'); R(-0.6, -5, 2.4, 3, woman ? cloth : '#4a3a2a'); }
+  else if (crouch) { R(-2.5, -1, 2, 1, '#2a1d14'); R(1, -1, 2, 1, '#2a1d14'); R(-2.6, -5, 5, 4, woman ? cloth : '#4a3a2a'); }
+  else if (woman) { R(-3 - Math.abs(sw) * 0.3, -7, 6 + Math.abs(sw) * 0.6, 7, cloth); R(-3, -2, 6, 1, clothD); R(-1.4 + sw, -0.8, 1.6, 0.8, '#2a1d14'); }
+  else { R(-1.8 + sw, -7, 1.8, 6, '#4a3a2a'); R(0.2 - sw, -7, 1.8, 6, '#3e3022'); R(-2 + sw, -1, 2.2, 1, '#2a1d14'); R(0 - sw, -1, 2.2, 1, '#2a1d14'); }
+  // body
+  R(-2.5, -13 + dy, 5, 6.4, cloth);
+  R(1.2, -13 + dy, 1.3, 6.4, clothD);
+  if (woman) R(-0.8, -11 + dy, 2.8, 5.4, '#d8cfb8');      // an apron
+  R(-2.5, -8 + dy, 5, 0.7, '#3a2a18');
+  // arms
+  if (kneel) { R(0.8, -12.4 + dy, 1.4, 2.6, cloth); R(1.8, -12.8 + dy, 1.3, 1.3, skin); }   // hands clasped in prayer
+  else if (pose === 'cry') { R(0.8, -14.8 + dy, 1.3, 3.4, cloth); R(1.4, -16 + dy, 1.4, 1.4, skin); }
+  else if (crouch) { R(0.6, -12 + dy, 1.2, 3, cloth); R(0.8, -9.2 + dy, 1.3, 1.2, skin); }
+  else { R(0.2 + sw * 0.3, -12.6 + dy, 1.2, 4.4, cloth); R(0.4 + sw, -8.4 + dy, 1.2, 1.2, skin); }
+  if (elder && !kneel && !crouch) R(3, -9, 0.6, 9, '#5a4428');   // a cane
+  // head (bowed when kneeling)
+  const hb = kneel ? 0.8 : 0;
+  R(-1.2, -18 + dy + hb, 3.6, 4, skin);
+  if (woman) { R(-2, -18.8 + dy + hb, 4.6, 2, pal.c); R(-2.4, -17.2 + dy + hb, 1.6, 4, pal.c); }
+  else if (child) { R(-1.6, -18.8 + dy + hb, 4, 1.6, hair); R(-1.8, -17.6 + dy + hb, 1.2, 2, hair); }
+  else { R(-1.6, -18.8 + dy + hb, 3.8, 1.4, hair); R(-1.8, -17.6 + dy + hb, 1.2, 2.2, hair); if (seed % 2 || elder) R(0.4, -15.2 + dy + hb, 2.2, 1.4, hair); }
+  const eye = o.entranced ? 'hsl(' + (((o.t || 0) * 6 + seed * 40) % 360) + ',90%,85%)' : '#111';
+  R(1.6, -16.6 + dy + hb, 0.6, 0.6, eye);
+  if (o.crying) { R(2.1, -15.6 + dy, 0.4, 1.2 + Math.sin((o.t || 0) * 0.3) * 0.5, '#bfe2ff'); }
+  ctx.restore();
+}
+
+// ---- the cathedral's furniture (drawn in front of her) ----
+function rcDrawCover(c, fY) {
+  const x = c.x, y = c.y, R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+  if (c.kind === 'pew') {
+    const x0 = x - 65;
+    R(x0, y - 40, 130, 26, '#4a2e1c'); R(x0 - 2, y - 42, 134, 4, '#6b4428');
+    for (let i = 0; i < 5; i++) R(x0 + 6 + i * 25, y - 36, 19, 18, '#3e2616');
+    R(x0, y - 16, 130, 5, '#5a381f'); R(x0, y - 11, 130, 11, '#3a2414');
+    [x0 - 4, x0 + 126].forEach(px => {
+      R(px, y - 46, 8, 46, '#5a381f'); R(px + 6, y - 46, 2, 46, '#3a2414');
+      ctx.fillStyle = '#6b4428'; ctx.beginPath(); ctx.arc(px + 4, y - 49, 5, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (c.kind === 'tomb') {
+    R(x - 48, y - 40, 96, 40, '#7a7062'); R(x - 48, y - 40, 96, 3, '#968a74');
+    for (let i = 0; i < 3; i++) { R(x - 40 + i * 28, y - 32, 22, 24, '#6a6052'); R(x - 38 + i * 28, y - 30, 18, 20, '#827767'); }
+    R(x - 50, y - 46, 100, 7, '#8d8371');
+    R(x - 36, y - 53, 66, 7, '#b0a794'); R(x + 30, y - 52, 6, 6, '#a89f8d');   // the stone effigy lying on it, hands raised
+    ctx.fillStyle = '#b0a794'; ctx.beginPath(); ctx.arc(x - 38, y - 52, 5, 0, Math.PI * 2); ctx.fill();
+    R(x - 6, y - 58, 4, 6, '#b0a794');
+  } else if (c.kind === 'confess') {
+    R(x - 37, y - 100, 74, 100, '#3e2616'); R(x - 37, y - 100, 74, 5, '#6b4428');
+    ctx.fillStyle = '#5a381f'; ctx.beginPath(); ctx.moveTo(x - 40, y - 100); ctx.lineTo(x, y - 118); ctx.lineTo(x + 40, y - 100); ctx.closePath(); ctx.fill();
+    R(x - 2, y - 126, 4, 12, '#d9a93a'); R(x - 6, y - 122, 12, 3, '#d9a93a');
+    R(x - 31, y - 88, 26, 82, '#6a1420'); R(x + 5, y - 88, 26, 82, '#6a1420');
+    for (let i = 0; i < 4; i++) { R(x - 29 + i * 6, y - 88, 1.5, 82, 'rgba(0,0,0,0.25)'); R(x + 7 + i * 6, y - 88, 1.5, 82, 'rgba(0,0,0,0.25)'); }
+    R(x - 3, y - 92, 6, 90, '#4a2e1c');
+  } else if (c.kind === 'pillar') {
+    const top = y - 700;
+    const g = ctx.createLinearGradient(x - 17, 0, x + 17, 0);
+    g.addColorStop(0, '#3e322a'); g.addColorStop(0.35, '#8c7a66'); g.addColorStop(0.6, '#a8957e'); g.addColorStop(1, '#2e241e');
+    ctx.fillStyle = g; ctx.fillRect(x - 17, top, 34, y - top);
+    R(x - 17 + 11, top, 2, y - top, 'rgba(0,0,0,0.2)'); R(x - 17 + 22, top, 2, y - top, 'rgba(0,0,0,0.2)');
+    R(x - 23, y - 18, 46, 18, '#5a4a3c'); R(x - 23, y - 18, 46, 3, '#d9a93a');
+    R(x - 21, y - 170, 42, 6, '#d9a93a');
+  } else if (c.kind === 'font') {
+    R(x - 16, y - 6, 32, 6, '#7a7062'); R(x - 8, y - 32, 16, 26, '#8d8371'); R(x - 22, y - 46, 44, 16, '#a89f8d');
+    R(x - 22, y - 46, 44, 3, '#c4bba8'); R(x - 18, y - 44, 36, 3, '#3a4a6a'); R(x - 8, y - 44, 6, 1, '#cfe2ff');
+  }
+}
+
+// the voice in the glass: a cracked porcelain mask, weeping, with something moving behind it
+let rcWeepPortraitCanvas = null;
+function rcWeepPortrait() {
+  if (rcWeepPortraitCanvas) return rcWeepPortraitCanvas;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a0812'; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(120,150,120,0.6)'; g.lineWidth = 3;
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(32, 34); g.quadraticCurveTo(10 + i * 9, 10 + (i % 2) * 40, i * 13, i % 2 ? 64 : 0); g.stroke(); }
+  g.fillStyle = '#e8e4da'; g.beginPath(); g.ellipse(32, 33, 15, 20, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#c9c2b2'; g.beginPath(); g.ellipse(36, 36, 9, 15, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#9fd0ff'; g.fillRect(24, 28, 5, 3); g.fillRect(35, 28, 5, 3);
+  g.fillStyle = 'rgba(190,230,255,0.85)'; g.fillRect(25, 31, 2, 14); g.fillRect(37, 31, 2, 16);
+  g.strokeStyle = '#3a3640'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(40, 16); g.lineTo(36, 24); g.lineTo(39, 30); g.lineTo(34, 40); g.stroke();
+  g.fillStyle = '#5a5060'; g.fillRect(29, 45, 6, 1);
+  rcWeepPortraitCanvas = c;
+  return c;
+}
+SPEAKERS.WEEP = { name: 'THE ANGEL THAT WEEPS', border: '#8fb8e8', frame: '#cfe4ff', label: '#3d6a9a', portrait: rcWeepPortrait };   // the vigil's ending (rescue.js)
 </script>
 <script>
 // reunion.js — after level 5: Sarai and Cyndraxx reunite, then Phaeton makes the colossus (colossus.js).

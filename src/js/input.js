@@ -30,6 +30,8 @@
           startDungeon(true);                          // Sarai's escape from the dungeon comes before level 3 (dungeon.js)
         } else if (levelDialogueType === 'LEVEL4_CLEAR') {
           startBanquet(true);                          // Sarai's flight through the banquet hall comes before level 5 (banquet.js)
+        } else if (levelDialogueType === 'BOSS_CLEAR' || levelDialogueType === 'CAVE_CLEAR') {
+          startRescue(true);                           // Sarai's vigil in Clement's cathedral comes before level 4 (rescue.js)
         } else {
           state = 'PLAYING';
           dragon.velocity = dragon.jump;
@@ -374,6 +376,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyO' && !e.repeat) startDrowCity(true);                 // debug: Sherazzendar, from the end of cave 2
   if (e.code === 'KeyW' && !e.repeat) { if (e.shiftKey) { poolCheckpoint = { duel: true, hp: SD_HP }; startPool(false, true); } else startPool(true); }   // debug: the breeding pool, from the spawn rising (Shift+W: the possessed queen's duel)
   if (e.code === 'KeyZ' && !e.repeat) { startPool(false); pool.spawn.hp = 0; }   // debug: the breeding pool's ending
+  if (e.code === 'KeyD' && !e.repeat && e.shiftKey) { currentLevel = 4; startRescue(true); return; }    // debug: the vigil in Clement's cathedral, from outside
+  if (e.code === 'KeyT' && !e.repeat && e.shiftKey) { currentLevel = 4; startRescue(false); return; }   // debug: the vigil, straight to the stealth
   if (e.code === 'KeyD' && !e.repeat) { currentLevel = 3; startDungeon(true); }   // debug: the dungeon escape, from the cell
   if (e.code === 'KeyT' && !e.repeat) { currentLevel = 3; startDungeon(false); }  // debug: the dungeon escape, straight to the stealth
   if (e.code === 'KeyX' && !e.repeat && !dungeon && state !== 'DROW') { currentLevel = 5; startBanquet(true); }   // debug: the banquet hall before level 5 (X is also NOT MY CONCERN at the drow queen's choice)
@@ -454,6 +458,8 @@ window.addEventListener('keydown', (e) => {
         callback(e);
       });
     }
+
+    isolateBtnTouch(document.getElementById('familyBtn'), () => { rcFamilyToggle(); });   // the vigil: STAY / COME (rescue.js)
 
     isolateBtnTouch(toggleFireModeBtn, () => {
       if (dungeonPlaying()) { dunJump(); return; }     // in the dungeon the MODE button is JUMP
