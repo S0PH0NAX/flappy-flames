@@ -123,12 +123,11 @@ function wedBegin() {
     if (W.savedDancers) { W.e.pole.dancers = W.savedDancers; W.savedDancers = null; }
   }
   if (s.act === 'fireworks') {
-    W.fw = { t: 0, vy: 0 };
+    W.fw = { t: 0, a: -Math.PI / 2, from: { x: dragon.x, y: dragon.y } };   // he flies the loops on his own, like the level-clear celebration
     fwReset();   // the shared fireworks (fireworks.js)
-    dragon.velocity = dragon.jump * 1.2; W.fw.vy = dragon.velocity;
     dragon.wingState = 1; sound.flap();
     W.e.crowd.people.forEach(p => { if (p.act !== 'lute') p.act = 'wave'; });
-    showKhaleesiBanner('Higher, Cyndraxx! Tap to fly and press FIREWORK to light up the sky!', 260);
+    showKhaleesiBanner('Light up the sky, Cyndraxx! Press FIREWORK!', 260);
   }
   if (s.act === 'return') W.from = { x: dragon.x, y: dragon.y };
   if (s.act === 'leave') W.e.crowd.people.forEach(p => { if (p.act === 'dance' || p.act === 'wave') p.act = 'talk'; });
@@ -153,10 +152,7 @@ function wedEveningSetup() {
 function wedTap() {
   const W = pro.wed, s = wedStep();
   if (!s) return;
-  if (s.act === 'fireworks') {               // in the sky: a tap is a flap
-    W.fw.vy = dragon.jump; dragon.wingState = 1; sound.flap();
-    return;
-  }
+  if (s.act === 'fireworks') return;         // he flies on his own; only the FIREWORK button does anything
   if (s.say) {
     if (W.typed < s.text.length) { W.typed = s.text.length; return; }
     wedNext();
@@ -249,14 +245,17 @@ function wedFireworks() {
   const W = pro.wed, F = W.fw;
   F.t++;
   W.sky = 1 + 0.75 * Math.min(1, F.t / WED_FW_FRAMES);
-  // flight: up and down over the square; the ground only bounces him, the top of the screen stops him
-  F.vy += dragon.gravity;
-  dragon.y += F.vy;
-  dragon.velocity = F.vy;
-  dragon.x += (width * 0.4 + Math.sin(F.t * 0.012) * width * 0.12 - dragon.x) * 0.03;
-  if (dragon.y - dragon.size / 2 < 50) { dragon.y = 50 + dragon.size / 2; F.vy = Math.max(0, F.vy); }
-  const gy = proGroundY(dragon.x) - 30;
-  if (dragon.y + dragon.size / 2 > gy) { dragon.y = gy - dragon.size / 2; F.vy = dragon.jump * 0.8; dragon.wingState = 1; sound.flap(); }
+  // flight: he loops over the square on his own (as in the level-clear celebration), rising off the roof into it
+  F.a += 0.035;
+  const rx = Math.min(140, width * 0.3), ry = 80;
+  const lx = width * 0.45 + Math.cos(F.a) * rx, ly = height * 0.3 + Math.sin(F.a) * ry;
+  const k = Math.min(1, F.t / 90), q = k * k * (3 - 2 * k);
+  const oy = dragon.y;
+  dragon.x = F.from.x + (lx - F.from.x) * q;
+  dragon.y = F.from.y + (ly - F.from.y) * q;
+  dragon.velocity = (dragon.y - oy) * 2;
+  dragon.wingState = 0.9;
+  if (F.t % 24 === 0) sound.flap();
   if (F.t === 600) showKhaleesiBanner('Look at Gemma, Cyndraxx! She is laughing like a little girl!', 220);
   if (F.t === 1080) showKhaleesiBanner('One more, my love! Make it the brightest of all!', 200);
   fwUpdate();
