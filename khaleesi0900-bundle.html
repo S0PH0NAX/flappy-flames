@@ -20637,15 +20637,13 @@ const POOL_LINES = {
 // storybook pictures (drawStoryPicture() in render-prologue.js), shown as steps { act: 'story', pic }
 const POOL_STORY = {
   cast: { src: 'assets/images/seluna_cast.jpg', cap: 'Queen Seluna rose on the old magic of Sherazzendar, and rings of burning glyphs bore her up over the water.' },
-  grief: { src: 'assets/images/seluna_grief.webp', alt: 'assets/images/seluna_grief.jpg', cap: 'Seluna held Ilythra and wept, and would not be comforted.' },
+  grief: { src: 'assets/images/seluna_grief.jpg', cap: 'Seluna held Ilythra and wept, and would not be comforted.' },
   slime: { src: 'assets/images/seluna_slime.jpg', cap: 'The weeping slime rose out of the pool and poured over the queen, and the tears of the Angel sank into her skin.' }
 };
 const POOL_STORY_FRAMES = 540;     // 9 s each, long enough to read the caption (a tap moves on)
-// a WebP picture falls back to its JPEG on browsers that can't show WebP (iOS before 14)
 Object.keys(POOL_STORY).forEach(k => {
-  const pic = POOL_STORY[k], im = new Image();
-  if (pic.alt) im.onerror = () => { im.onerror = null; im.src = pic.alt; };
-  im.src = pic.src; pic.img = im;
+  const im = new Image();
+  im.src = POOL_STORY[k].src; POOL_STORY[k].img = im;
 });
 
 let pool = null;
