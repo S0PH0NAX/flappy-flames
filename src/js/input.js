@@ -340,7 +340,7 @@
     });
 
     container.addEventListener('mousedown', (e) => {
-      if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+      if (e.target.closest && e.target.closest('button, input')) return;   // a button (or the icon inside one) is not a tap on the game
       handleActionPress(e.clientX, e.clientY);
     });
 
