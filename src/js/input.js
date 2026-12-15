@@ -164,9 +164,9 @@
           const inCol = !!colossus;                             // ...and against the colossus, the fight
           const inReu = !!reunion;                              // ...and over the castle heights
           const forInfo = forest ? forRestartInfo() : null;     // ...and in the forest, that part of it (forest.js)
-          const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives;   // a checkpoint restart keeps Seluna's mirror and the heart containers
+          const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives, ref = jenkRefused;   // a checkpoint restart keeps Seluna's mirror and the heart containers
           resetGame();
-          if (cp) { seluMirror = mir; maxLives = ml; lives = ml; }
+          if (cp) { seluMirror = mir; jenkRefused = ref; maxLives = ml; lives = ml; }
           if (forInfo) forRestart(forInfo);
           else if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
@@ -350,7 +350,8 @@
 
 window.addEventListener('keydown', (e) => {
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
-  if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R = free the owlbear, L = leave him (forest.js)
+  if (e.shiftKey && (e.code === 'KeyA' || e.code === 'KeyE') && !e.repeat) { startFaerie(e.code === 'KeyE' ? 'choice' : undefined); return; }   // debug: the faerie theater (Shift+A), the choice at the gate (Shift+E)
+  if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R / L = the first / second button: the owlbear, the faerie gate (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
     debugWarpToLevel(1);
   }

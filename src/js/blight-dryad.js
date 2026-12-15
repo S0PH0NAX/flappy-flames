@@ -14,7 +14,7 @@
 // now and then (BD_HEART_EVERY). Checkpoint at BD_CHECKPOINTS (bdCheckpoint): RESTART resumes there.
 // The intro (scene kind 'bossIntro', bdIntroSteps()) and the ending (kind 'bossEnd', bdEndSteps()) run in state
 // 'FOREST' through forest.js's scene runner (forNext() → bdSceneEnter(), updateForestScene() → updateDryadScene()).
-// At the end Goldleaf comes to thank them and the VICTORY celebration plays.
+// At the end Goldleaf comes to thank them and invites them to the faerie theater (faerie.js).
 // Classic script: shares global scope with the other src/js/*.js files.
 
 const BD_HP_SORE = 25;
@@ -54,7 +54,11 @@ const BD_LINES = {
   d2: 'Forgive me, dragon. The blight spoke with my voice. It was never mine.',
   g1: 'You have healed our sister and cleansed the wood. The grove will remember Dragon Queen Sarai and her dragon.',
   s3: 'And we will remember you, King Goldleaf. Keep the sword well.',
-  g2: 'Its roots will hold it until the end of days. Go in peace, friends of the forest.'
+  g2: 'Its roots will hold it until the end of days.',
+  g3: 'But do not leave us yet. You have come on the one night of the year we love best: the night of the faerie theater.',
+  s4: 'A theater? Out here, in the deep of the wood?',
+  g4: 'In a hidden glade there is a gate to the Fey Realm. Once a year it opens, and King Oberon and Queen Titania bring all their people through it to put on a play. Come, be our guests.',
+  s5: 'Cyndraxx, when did we last see something beautiful? We would be honored, King Goldleaf.'
 };
 
 let bdCheckpoint = null;      // { hp }: RESTART after a game over resumes the fight there
@@ -138,6 +142,10 @@ function bdEndSteps() {
     { say: 'GOLD', text: BD_LINES.g1 },
     { say: 'SARAI', text: BD_LINES.s3 },
     { say: 'GOLD', text: BD_LINES.g2 },
+    { say: 'GOLD', text: BD_LINES.g3 },
+    { say: 'SARAI', text: BD_LINES.s4 },
+    { say: 'GOLD', text: BD_LINES.g4 },
+    { say: 'SARAI', text: BD_LINES.s5 },
     { act: 'end', frames: 80, noSkip: true }
   ];
 }
@@ -188,8 +196,7 @@ function updateDryadScene(S, s) {
       if (B.gold.x < tx) { B.gold.x = Math.min(tx, B.gold.x + 2.2); B.gold.walk += 0.12; } else B.gold.walk = 0;
     }
     if (s.act === 'end' && S.t >= s.frames) {
-      resetForest();
-      startLevelCelebration(FINAL_LEVEL + 1, 'VICTORY');
+      startFaerie();               // the faerie theater and the game's two endings (faerie.js)
       return 'done';
     }
   }

@@ -154,6 +154,8 @@
     const SAVE_HEART_STEP = 15552;   // 36^3 / 3
     // ...and whether he carries Queen Seluna's mirror (seluMirror): value += SAVE_MIRROR_STEP, villagers capped below it
     const SAVE_MIRROR_STEP = 7776;
+    // ...and whether he refused Brown Jenkins (jenkRefused, boss-fall.js): value += SAVE_REFUSED_STEP, villagers capped below it
+    const SAVE_REFUSED_STEP = 3888;
     //   score (5) · kings (1) · queens (1) · villagers (3) · level (1, "B" = boss) · check (1)
     // Old 6- and 7-character codes still load.
     function codeEncode(n, len) {
@@ -181,7 +183,7 @@
       const k = Math.min(gameStats.kingsBeheaded, 35);
       const q = Math.min(gameStats.queensBeheaded, 35);
       const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
-      const v = Math.min(gameStats.villagersKilled, SAVE_MIRROR_STEP - 1) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
+      const v = Math.min(gameStats.villagersKilled, SAVE_REFUSED_STEP - 1) + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
       if (inPrologue() || state === 'CAPTURE') lvl = currentLevel === PRO_MEADOW ? PRO_CODE_MEADOW : PRO_CODE_VILLAGE;
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
@@ -197,7 +199,7 @@
     function loadSaveCode(codeStr) {
       if (!codeStr) return false;
       const clean = codeStr.toUpperCase().replace(/[^0-9A-Z]/g, '');
-      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false;
+      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false;
 
       if (clean.length === 12) {
         const body = clean.slice(0, 11);
@@ -211,6 +213,8 @@
           savedVillagers = savedVillagers % SAVE_HEART_STEP;
           savedMirror = savedVillagers >= SAVE_MIRROR_STEP;
           savedVillagers = savedVillagers % SAVE_MIRROR_STEP;
+          savedRefused = savedVillagers >= SAVE_REFUSED_STEP;
+          savedVillagers = savedVillagers % SAVE_REFUSED_STEP;
         }
         lvlVal = codeDecode(body[10]);
       } else if (clean.length === 6 || clean.length === 7) {
@@ -255,6 +259,7 @@
       royalHeadNobles = royalHeadTypes.map(t => randomNoble(t));
       maxLives = 3 + savedHearts;     // heart containers from the cathedral and Brown Jenkins
       lives = maxLives;
+      jenkRefused = savedRefused;
       seluMirror = savedMirror;       // the dark mirror from Ilythra's funeral, for Clement
 
       updateLevelBadgeUI();
@@ -451,6 +456,8 @@
       saraiWithHim = false;
       metClement = false;
       seluMirror = false;
+      jenkRefused = false;
+      faeEnding = null;
       naveDone = false;
       naveReturnTrip = false;
       clearLevelExtras();

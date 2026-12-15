@@ -130,7 +130,7 @@ function drawCastleWeather() {
 }
 function forStep() { const S = forest && forest.scene; return S && S.steps ? S.steps[S.i] : null; }
 // the HUD hides in the cutscenes, except while the FIRE button sings or bites
-function forestCinematic() { return !!forest && state === 'FOREST' && !forCanSing() && !forCanBite(); }
+function forestCinematic() { return !!forest && state === 'FOREST' && !forCanSing() && !forCanBite() && !faeCanFire(); }
 function forNoFire() { return !!forest && (forest.phase === 'carry' || state === 'FOREST'); }
 function forCanDrop() { return !!forest && forest.phase === 'carry' && state === 'PLAYING' && forest.carrying; }
 function forCanSing() { const s = forStep(); return !!forest && state === 'FOREST' && !!s && s.act === 'sing'; }
@@ -139,6 +139,7 @@ function forCanBite() { const s = forStep(); return !!forest && state === 'FORES
 function forestMusic() {
   if (!forest || (state !== 'PLAYING' && state !== 'FOREST')) return null;
   const F = forest, k = F.scene && F.scene.kind;
+  if (F.phase === 'faerie') return faeMusic();        // the faerie theater (faerie.js)
   if (F.phase === 'carry' || k === 'grove') return saraiMusicAudio;
   // forest 2's music runs on into the blighted dryad, until she is healed
   if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : bgMusic2Audio;
@@ -146,10 +147,11 @@ function forestMusic() {
   if (k === 'owl') return 'keep';
   return F.lvl === 2 ? bgMusic2Audio : bgMusicAudio;
 }
-function forSaveChar() { const F = forest; return F.phase === 'boss' ? FOR_CODES.boss : F.phase === 'carry' ? FOR_CODES.carry : FOR_CODES[F.lvl]; }
-function forBadge() { const F = forest; return F.phase === 'boss' ? 'BOSS' : FOR_BADGE[F.lvl]; }
+function forSaveChar() { const F = forest; return F.phase === 'boss' || F.phase === 'faerie' ? FOR_CODES.boss : F.phase === 'carry' ? FOR_CODES.carry : FOR_CODES[F.lvl]; }
+function forBadge() { const F = forest; return F.phase === 'faerie' ? 'GLADE' : F.phase === 'boss' ? 'BOSS' : FOR_BADGE[F.lvl]; }
 function forProgress() {
   const F = forest;
+  if (F.phase === 'faerie') return 1;
   if (F.phase === 'boss') return F.boss ? (1 - F.boss.hp / (BD_HP_SORE * BD_SORES.length)) : 0;
   if (F.phase === 'carry') return Math.min(1, F.time / FOR_CARRY_LEN);
   return Math.min(1, F.time / FOR_LEN[F.lvl]);
@@ -1031,7 +1033,8 @@ function forNext() {
     if (s.act === 'grow') { sound.stoneGrind(); sound.magicShimmer(3.5, 0.35); }
   } else if (S.kind === 'owl') {
     if (s.act === 'free') { sound.knightHit(); }
-  } else bdSceneEnter(s);
+  } else if (S.kind === 'faerie') faeEnter(s);
+  else bdSceneEnter(s);
 }
 function updateForestScene() {
   const F = forest, S = F && F.scene, s = forStep();
@@ -1045,6 +1048,7 @@ function updateForestScene() {
   forUpdateLeaves(0);
   if (S.kind === 'grove') { if (updateGroveScene(S, s) === 'done') return; }
   else if (S.kind === 'owl') { if (updateOwlScene(S, s) === 'done') return; }
+  else if (S.kind === 'faerie') { if (updateFaerieScene(S, s) === 'done') return; }
   else if (updateDryadScene(S, s) === 'done') return;
   if (s.frames && S.t >= s.frames && forest === F && F.scene === S) forNext();
 }
@@ -1208,6 +1212,7 @@ function forOwlLeaveSteps() {
 // the owlbear's choice: FREE HIM (R key) or LEAVE HIM (L key)
 function forChoose(id) {
   const S = forest.scene;
+  if (S.kind === 'faerie') { faeChoose(id); return; }
   sound.score();
   S.steps = S.steps.slice(0, S.i + 1).concat(id === 'free' ? forOwlFreeSteps() : forOwlLeaveSteps());
   forNext();
@@ -1216,7 +1221,7 @@ function forestKey(code) {
   const S = forest && forest.scene, s = forStep();
   if (!S || !s || !s.choice || S.typed < s.text.length) return false;
   if (code !== 'KeyR' && code !== 'KeyL') return false;
-  forChoose(code === 'KeyR' ? 'free' : 'leave');
+  forChoose(s.choice[code === 'KeyR' ? 0 : 1].id);   // the first button, or the second
   return true;
 }
 function forOwlVineMid(g, v) {   // the middle of a vine (screen), where he bites it

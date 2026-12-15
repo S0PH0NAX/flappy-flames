@@ -109,6 +109,7 @@ function fireDisabled() {
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
 function khaleesiRidingNow() {
   if (khaleesiMounted) return false;
+  if (faeSaraiDown()) return false;       // she has stepped down beside him in the glade (faerie.js)
   if (saraiWithHim) return true;          // reunited after level 5: she rides him for good (reunion.js), with no invincibility
   if (state === 'START') return true;
   if (state === 'CAPTURE') return true;   // bound in the net together

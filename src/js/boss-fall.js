@@ -413,7 +413,7 @@ function bfNext() {
   F.i++; F.t = 0; F.typed = 0; F.buttons = null;
   const s = bfStep();
   if (!s) return;
-  if (s.act === 'heal') { sound.magicShimmer(2.4, 0.3); sound.teleportWhoosh(); }
+  if (s.act === 'heal') { jenkRefused = false; sound.magicShimmer(2.4, 0.3); sound.teleportWhoosh(); }
   else if (s.act === 'heart') {
     maxLives = Math.min(CATH_MAX_LIVES, maxLives + 1);
     lives = maxLives;
@@ -424,6 +424,7 @@ function bfNext() {
   else if (s.act === 'gameOver') {
     bossFall = null;
     jenkinsRejected = true;
+    jenkRefused = true;        // no oath to confess at the faerie gate (faerie.js)
     lives = 0;
     updateHeartsDisplay();
     state = 'GAMEOVER';

@@ -855,12 +855,15 @@ function forCrownSprite(kind, P, px) {
         g.beginPath(); g.moveTo(hx, top); g.quadraticCurveTo(hx * 1.08, top + len * 0.5, hx * 1.12, top + len); g.stroke();
       }
     }
-    if (P.crown) {   // Goldleaf: a few points of gold rising out of the top
+    if (P.crown) {   // Goldleaf: a gold crown resting on the leaves of his middle branches
+      const base = tips[tips.length - 1].y - 4;   // the last tip is the top of an inner branch
+      g.lineJoin = 'round'; g.strokeStyle = '#a87a10'; g.lineWidth = 0.9;
       for (let k = 0; k < 5; k++) {
-        const cx = -14 + k * 7, base = S.cy - S.ry * 0.75, cy = base - (k === 2 ? 14 : k % 2 ? 8 : 10);
+        const cx = -14 + k * 7, cy = base - (k === 2 ? 14 : k % 2 ? 8 : 10);
         g.fillStyle = P.leaves[k % 3];
-        g.beginPath(); g.moveTo(cx - 3.5, base); g.quadraticCurveTo(cx - 3, cy + 4, cx, cy); g.quadraticCurveTo(cx + 3, cy + 4, cx + 3.5, base); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(cx - 3.5, base); g.quadraticCurveTo(cx - 3, cy + 4, cx, cy); g.quadraticCurveTo(cx + 3, cy + 4, cx + 3.5, base); g.closePath(); g.fill(); g.stroke();
       }
+      g.fillStyle = P.leaves[0]; g.beginPath(); g.moveTo(-17.5, base - 1); g.quadraticCurveTo(0, base + 2, 17.5, base - 1); g.lineTo(17, base + 3); g.quadraticCurveTo(0, base + 6, -17, base + 3); g.closePath(); g.fill(); g.stroke();
     }
   }
   forCrownCache[key] = c;
@@ -1323,6 +1326,7 @@ function forDrawWeather(F) {
 function drawForestScene() {
   const F = forest, W = width, H = height, gY = forFloorY();
   if (F.phase === 'boss') { drawDryadBossScene(); return; }
+  if (F.phase === 'faerie') { drawFaerieScene(); return; }   // the faerie theater (render-faerie.js)
   const S = F.scene, s = forStep() || {};
   const key = 'L' + F.lvl;
   const shake = (F.shake || 0) + (S ? S.shake : 0);

@@ -29,7 +29,7 @@ function fwFresh() { return { rockets: [], sparks: [], cool: 0, lastBurst: -999,
 let fireworks = fwFresh();
 function fwReset() { fireworks = fwFresh(); }
 
-function fwCanLaunch() { return wedCanFire() || state === 'LEVEL_CELEBRATE'; }
+function fwCanLaunch() { return wedCanFire() || faeCanFire() || state === 'LEVEL_CELEBRATE'; }
 
 // the FIREWORK button: pressed (charging) and released (launch)
 function fwPress() { if (!fireworks.holdStart) fireworks.holdStart = performance.now(); }
