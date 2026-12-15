@@ -13,6 +13,9 @@
 
 const WED_FW_FRAMES = 1500;                 // the playable fireworks, 25 s
 const WED_TURN_FRAMES = 480;                // pleading with the guests at the drawbridge, before the net
+const WED_STORY_FRAMES = 540;               // the storybook picture, 9 s (a tap moves on)
+const WED_STORY_CAPTION = 'They let the ribbon fly into the sunset, and the whole village danced for Gren and Gemma.';
+const weddingImg = new Image(); weddingImg.src = 'assets/images/wedding.jpg';
 const WED_ROAD_H = 34;                      // the road at the castle is raised above the button strip, so the drawbridge shows
 const WED_POLE_DX = FEST_HALL_W + FEST_GAP + FEST_POLE_DX;   // the maypole, from the festival's left edge
 
@@ -44,6 +47,7 @@ function wedSteps() {
     { say: 'GREN', text: WED_LINES.vow2 },
     { say: 'NARR', text: WED_LINES.cord, cord: true },
     { act: 'dance', dur: 330 },
+    { act: 'story', dur: WED_STORY_FRAMES },         // the storybook picture, as the ribbon flies off
     { say: 'SARAI', text: WED_LINES.trick },
     { act: 'fireworks', noSkip: true, id: 'fireworks' },
     { act: 'return', dur: 90, noSkip: true },
@@ -71,11 +75,12 @@ function wedCanFire() { const s = wedStep(); return state === 'PLAYING' && !!s &
 // 0 day, 1 sunset, 2 night (render-wedding.js tints the whole prologue scene by it)
 function wedSky() { return pro && pro.wed ? pro.wed.sky : 0; }
 
+// dressed as in the storybook picture: he is bearded in an olive tunic, she is fair-haired in a blue gown
 function wedPerson(groom) {
   return proPerson(groom
-    ? { costume: { tunic: '#2f6b3a', pants: '#4a3424', hair: '#5a3417' }, dress: false, scale: 1.12, dir: -1,
-        look: { hat: 0, beard: false, skin: '#e2b48c', apron: false }, groom: true }
-    : { costume: { tunic: '#f6f1e4', pants: '#d8d0c0', hair: '#a8542a' }, dress: true, scale: 1.12, dir: -1,
+    ? { costume: { tunic: '#6a6430', pants: '#4a3020', hair: '#6a4522' }, dress: false, scale: 1.12, dir: -1,
+        look: { hat: 0, beard: true, skin: '#e2b48c', apron: false }, groom: true }
+    : { costume: { tunic: '#4a6f8c', pants: '#3a5a74', hair: '#e2b95a' }, dress: true, scale: 1.12, dir: -1,
         look: { hat: 0, beard: false, skin: '#f0c8a8', apron: false }, bride: true });
 }
 

@@ -8,9 +8,15 @@ SPEAKERS.GREN = { name: 'GREN THE GROOM', border: '#3f8a4a', frame: '#e8c55a', l
 SPEAKERS.GEMMA = { name: 'GEMMA THE BRIDE', border: '#d98aa8', frame: '#fff0f6', label: '#a8456a', portrait: () => wedPortrait('GEMMA') };
 SPEAKERS.GUEST = { name: 'A WEDDING GUEST', border: '#7f9ab8', frame: '#cfe4ff', label: '#3d5a7a', portrait: () => wedPortrait('GUEST') };
 
+// Gren and Gemma's portraits, cropped from the storybook picture (fallback while they load: the painted ones)
+const grenPortraitImg = new Image(); grenPortraitImg.src = 'assets/images/gren.jpg';
+const gemmaPortraitImg = new Image(); gemmaPortraitImg.src = 'assets/images/gemma.jpg';
+
 // ---- painted 64 px portraits, made once ----
 const wedPortraits = {};
 function wedPortrait(who) {
+  const img = who === 'GREN' ? grenPortraitImg : (who === 'GEMMA' ? gemmaPortraitImg : null);
+  if (img && img.complete && img.naturalWidth) return img;
   if (wedPortraits[who]) return wedPortraits[who];
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -319,6 +325,7 @@ function drawWedOverlay() {
       ctx.restore();
     }
   }
+  if (s && s.act === 'story') { drawStoryPicture(weddingImg, WED_STORY_CAPTION, W.t, s.dur); return; }
   if (s && s.say) drawCathDialogue(s, W);
   fwDrawCharge();          // the ember while FIREWORK is held (fireworks.js)
   if (s && s.act === 'fireworks' && W.fw.t < WED_FW_FRAMES) {
