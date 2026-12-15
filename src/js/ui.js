@@ -191,6 +191,7 @@
       if (typeof pool !== 'undefined' && pool) lvl = POOL_CODE;
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
+      if (typeof ret !== 'undefined' && ret) lvl = RET_CODES[ret.phase];   // the return to the castle: L N (return.js)
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -239,6 +240,8 @@
       const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES.boss]: 'boss' };
       const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
       if (forCode !== null) savedLvl = 5;
+      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : null;
+      if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
 
@@ -268,6 +271,7 @@
       saveCodeBoss = isBoss;
       saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
       saveCodeForest = forCode;
+      saveCodeRet = retCode;
       return true;
     }
 

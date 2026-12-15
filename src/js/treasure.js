@@ -50,6 +50,7 @@ function clearLevelExtras() {
   if (typeof resetDungeon === 'function') resetDungeon();
   if (typeof resetReunion === 'function') resetReunion();
   if (typeof resetColossus === 'function') resetColossus();
+  if (typeof resetReturn === 'function') resetReturn();
   if (typeof bossFall !== 'undefined') { bossFall = null; jenkinsRejected = false; }
 }
 

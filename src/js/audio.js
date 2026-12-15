@@ -1072,6 +1072,8 @@ knightHit() {
         }
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
+        const rm = retMusic();             // the return to the castle (return.js)
+        if (rm) return rm;
         const fm = forestMusic();          // the forest after the colossus (forest.js)
         if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5

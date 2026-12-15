@@ -83,7 +83,7 @@
         title = "OUT OF THE DEPTHS!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
-        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'castle' ? "THE FOREST IS HEALED!" : "SLAVERS DEFEATED! VICTORY!";
+        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'tower' ? "PHAETON'S TOWER IS CLIMBED!" : "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";
       }
 

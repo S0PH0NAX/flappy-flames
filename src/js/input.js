@@ -164,10 +164,12 @@
           const inCol = !!colossus;                             // ...and against the colossus, the fight
           const inReu = !!reunion;                              // ...and over the castle heights
           const forInfo = forest ? forRestartInfo() : null;     // ...and in the forest, that part of it (forest.js)
+          const retPh = ret ? ret.phase : null;                 // ...and back at the castle, that part of it (return.js)
           const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives, ref = jenkRefused;   // a checkpoint restart keeps Seluna's mirror and the heart containers
           resetGame();
           if (cp) { seluMirror = mir; jenkRefused = ref; maxLives = ml; lives = ml; }
-          if (forInfo) forRestart(forInfo);
+          if (retPh) retRestart(retPh);
+          else if (forInfo) forRestart(forInfo);
           else if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
           else if (inCol) startColossus(false, true);           // from the last checkpoint (colossus.js)
@@ -190,7 +192,7 @@
     // the game-over RESTART resumes this scene or battle (its checkpoint) rather than the whole game: the same
     // cases as the restart branch above, so its button reads RESTART CHECKPOINT (screens.js)
     function restartIsCheckpoint() {
-      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow || !!forest;
+      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow || !!forest || !!ret;
     }
 
     function handleActionPress(clientX, clientY) {
@@ -212,6 +214,7 @@
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
+      if (state === 'RETURN') { returnTap(); return; }              // the return to the castle (return.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
       if (state === 'FOREST') { forestTap(clickX, clickY); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
@@ -350,6 +353,7 @@
 
 window.addEventListener('keydown', (e) => {
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && (e.code === 'KeyA' || e.code === 'KeyE') && !e.repeat) { startFaerie(e.code === 'KeyE' ? 'choice' : undefined); return; }   // debug: the faerie theater (Shift+A), the choice at the gate (Shift+E)
   if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R / L = the first / second button: the owlbear, the faerie gate (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
@@ -598,6 +602,8 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
+        else if (saveCodeRet) startStrings(false);
         else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
         else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
         else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight

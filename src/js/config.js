@@ -179,6 +179,11 @@
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
+      if (typeof ret !== 'undefined' && ret) {   // the return to the castle (return.js): how far through the puppet castle, or up the tower
+        levelBadge.innerText = retBadge();
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, retProgress() * 100) + '%';
+        return;
+      }
       if (typeof forest !== 'undefined' && forest) {   // the forest after the colossus (forest.js): the bar is the way through, or the dryad's blight burned away
         levelBadge.innerText = forBadge();
         if (progressBarFill) progressBarFill.style.width = Math.min(100, forProgress() * 100) + '%';

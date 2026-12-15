@@ -647,6 +647,11 @@
         if (progressBarFill) progressBarFill.style.width = Math.min(100, Math.max(0, (dungeon.s.x - 250) / (DUN_EXIT - 250) * 100)) + '%';
         return;
       }
+      if (typeof ret !== 'undefined' && ret) {   // the return to the castle (return.js): how far through the puppet castle, or up the tower
+        levelBadge.innerText = retBadge();
+        if (progressBarFill) progressBarFill.style.width = Math.min(100, retProgress() * 100) + '%';
+        return;
+      }
       if (typeof forest !== 'undefined' && forest) {   // the forest after the colossus (forest.js): the bar is the way through, or the dryad's blight burned away
         levelBadge.innerText = forBadge();
         if (progressBarFill) progressBarFill.style.width = Math.min(100, forProgress() * 100) + '%';
@@ -1885,6 +1890,8 @@ knightHit() {
         }
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
+        const rm = retMusic();             // the return to the castle (return.js)
+        if (rm) return rm;
         const fm = forestMusic();          // the forest after the colossus (forest.js)
         if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
@@ -2168,6 +2175,7 @@ knightHit() {
       if (typeof pool !== 'undefined' && pool) lvl = POOL_CODE;
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
+      if (typeof ret !== 'undefined' && ret) lvl = RET_CODES[ret.phase];   // the return to the castle: L N (return.js)
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -2216,6 +2224,8 @@ knightHit() {
       const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES.boss]: 'boss' };
       const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
       if (forCode !== null) savedLvl = 5;
+      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : null;
+      if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
 
@@ -2245,6 +2255,7 @@ knightHit() {
       saveCodeBoss = isBoss;
       saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
       saveCodeForest = forCode;
+      saveCodeRet = retCode;
       return true;
     }
 
@@ -2894,10 +2905,12 @@ function shootFire() {
           const inCol = !!colossus;                             // ...and against the colossus, the fight
           const inReu = !!reunion;                              // ...and over the castle heights
           const forInfo = forest ? forRestartInfo() : null;     // ...and in the forest, that part of it (forest.js)
+          const retPh = ret ? ret.phase : null;                 // ...and back at the castle, that part of it (return.js)
           const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives, ref = jenkRefused;   // a checkpoint restart keeps Seluna's mirror and the heart containers
           resetGame();
           if (cp) { seluMirror = mir; jenkRefused = ref; maxLives = ml; lives = ml; }
-          if (forInfo) forRestart(forInfo);
+          if (retPh) retRestart(retPh);
+          else if (forInfo) forRestart(forInfo);
           else if (proLvl !== null) startPrologueLevel(proLvl);
           else if (caveLvl) startCaveLevel(caveLvl);
           else if (inCol) startColossus(false, true);           // from the last checkpoint (colossus.js)
@@ -2920,7 +2933,7 @@ function shootFire() {
     // the game-over RESTART resumes this scene or battle (its checkpoint) rather than the whole game: the same
     // cases as the restart branch above, so its button reads RESTART CHECKPOINT (screens.js)
     function restartIsCheckpoint() {
-      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow || !!forest;
+      return inPrologue() || caveLevel > 0 || !!colossus || !!reunion || !!nave || !!pool || !!drow || !!forest || !!ret;
     }
 
     function handleActionPress(clientX, clientY) {
@@ -2942,6 +2955,7 @@ function shootFire() {
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
+      if (state === 'RETURN') { returnTap(); return; }              // the return to the castle (return.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
       if (state === 'FOREST') { forestTap(clickX, clickY); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
@@ -3080,6 +3094,7 @@ function shootFire() {
 
 window.addEventListener('keydown', (e) => {
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
+  if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && (e.code === 'KeyA' || e.code === 'KeyE') && !e.repeat) { startFaerie(e.code === 'KeyE' ? 'choice' : undefined); return; }   // debug: the faerie theater (Shift+A), the choice at the gate (Shift+E)
   if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R / L = the first / second button: the owlbear, the faerie gate (forest.js)
   if (e.code === 'Digit1' || e.code === 'Numpad1') {
@@ -3328,6 +3343,8 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
+        else if (saveCodeRet) startStrings(false);
         else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
         else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
         else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
@@ -7225,7 +7242,7 @@ function drawBattlementDecor(b, bY, charred) {
         title = "OUT OF THE DEPTHS!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
-        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'castle' ? "THE FOREST IS HEALED!" : "SLAVERS DEFEATED! VICTORY!";
+        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'tower' ? "PHAETON'S TOWER IS CLIMBED!" : "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";
       }
 
@@ -10383,6 +10400,7 @@ function clearLevelExtras() {
   if (typeof resetDungeon === 'function') resetDungeon();
   if (typeof resetReunion === 'function') resetReunion();
   if (typeof resetColossus === 'function') resetColossus();
+  if (typeof resetReturn === 'function') resetReturn();
   if (typeof bossFall !== 'undefined') { bossFall = null; jenkinsRejected = false; }
 }
 
@@ -10894,7 +10912,7 @@ function khaleesiRidingNow() {
 }
 
 function updateFireButtonLock() {
-  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || forestCinematic() || state === 'SURFACE';
+  const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || forestCinematic() || retCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
@@ -34799,6 +34817,7 @@ function updateFaerieScene(S, s) {
   return null;
 }
 function faeFinish() {
+  if (faeEnding === 'castle') { startStrings(true); return; }   // TURN BACK: the return to the castle (return.js)
   resetForest();
   saraiWithHim = true;
   particles = []; floatingTexts = []; flames = [];
@@ -35462,6 +35481,1090 @@ function faePortrait(key) {
   }
   faePortraits[key] = c;
   return c;
+}
+</script>
+<script>
+// return.js — the return to the castle, after TURN BACK at the faerie gate (faerie.js).
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+//
+// `ret` holds the whole chapter; ret.phase is 'strings' or 'tower'. Play is state 'PLAYING', the scenes state 'RETURN'
+// (step lists like the reunion's: retSteps(), lines RET_LINES, drawn with drawCathDialogue()).
+// STRINGS (startStrings()): the garrison hangs on the Angel's threads. Fire burns a thread anywhere along its length
+//   and frees whoever hangs on it; fire on the person burns them. Threads are solid: flying into one costs a heart.
+//   Freed archers shoot a gold arrow at somebody else's thread. Twice the Angel's hand comes down (STR_HANDS).
+// TOWER (startTower()): a climb. The tower's rings of wall turn round it (TOW_RINGS) and he slips up through their
+//   gaps while Phaeton's witchfire rises from below. Some rings are sealed until he burns a green rune on the wall.
+
+const RET_CODES = { strings: 21, tower: 23 };   // save-code level characters "L" and "N"
+const STR_LEN = 80;                     // seconds of flight, not counting the hands
+const STR_HANDS = [30, 74];             // when the Angel's hand comes down
+const STR_SPEED = 2.5;
+const STR_THREAD_HP = 2;                // flames to burn one thread through
+const STR_BODY_HP = 4;                  // flames on a person before they burn
+const STR_PTS = { free: 40, hand: 500, burned: 50 };
+const STR_HEART_EVERY = 7;              // every so many people freed, one throws him a heart
+const STR_TITLE = ['THE PUPPET CASTLE', 'Burn the threads, not the people'];
+
+const TOW_TITLE = ['PHAETON\'S TOWER', 'Slip up through the gaps'];
+const TOW_GAP = 235;                    // height between two rings, px
+const TOW_TH = 26;                      // a ring's thickness, px
+const TOW_TIDE = [0.5, 0.85];           // the witchfire's climb, px per frame, at the bottom and the top
+const TOW_TIDE_MAX = 560;               // it is never further below him than this
+const TOW_PTS = { ring: 20, rune: 100, top: 1000 };
+// n gaps of gw radians, turning w radians a frame (negative: right to left); seal: shut until its rune is burned;
+// spike: iron thorns under it; cp: a checkpoint; heart: one floats above it
+const TOW_RINGS = [
+  { n: 3, gw: 1.15, w: -0.009 }, { n: 3, gw: 1.1, w: -0.010 }, { n: 3, gw: 1.05, w: 0.010 },
+  { n: 3, gw: 1.1, w: -0.010, seal: true }, { n: 2, gw: 1.1, w: -0.013 },
+  { n: 3, gw: 1.1, w: -0.010, cp: true },
+  { n: 3, gw: 1.15, w: -0.010 }, { n: 3, gw: 1.1, w: -0.010, spike: true }, { n: 3, gw: 1.15, w: -0.010, spike: true, seal: true },
+  { n: 2, gw: 1.05, w: 0.013, heart: true }, { n: 3, gw: 0.95, w: -0.013 },
+  { n: 2, gw: 1.05, w: -0.015, cp: true },
+  { n: 3, gw: 1.0, w: 0.012, spike: true }, { n: 2, gw: 1.1, w: -0.014, spike: true }, { n: 3, gw: 1.05, w: -0.012, spike: true, seal: true },
+  { n: 2, gw: 1.0, w: 0.015, heart: true },
+  { n: 3, gw: 1.0, w: -0.013, cp: true },
+  { n: 3, gw: 1.05, w: -0.012 }, { n: 3, gw: 1.05, w: 0.012 }, { n: 3, gw: 1.1, w: -0.012, seal: true },
+  { n: 2, gw: 1.05, w: 0.016, heart: true }, { n: 2, gw: 1.0, w: -0.018 }
+];
+
+const RET_LINES = {
+  a1: 'The castle is so quiet. Look at the walls, Cyndraxx. They move like dolls.',
+  a2: 'There are threads on them. Pale threads, going up into the clouds.',
+  a3: 'Come home, little flock. Let me hold you. Let me move you.',
+  a4: 'Clement has given them to the Angel. They are prisoners in their own bodies. Burn the threads, not the people!',
+  a5: 'I have burned men on these walls before. Today I cut them loose.',
+  b1: 'It let go! They are free, Cyndraxx. They are cheering for us!',
+  b2: 'A dragon who cuts strings. How charming. I made a giant out of a loyal man, and you unmade him.',
+  b3: 'Come up and see me, dragon. It is a long way to fall.',
+  b4: 'Phaeton\'s tower. The whole thing is turning!',
+  b5: 'Hold on to me, Sarai.',
+  c1: 'Impossible. That stair was never meant to be climbed. It was meant to be fallen from.',
+  c2: 'No more giants, Phaeton. No more spells. It ends here.',
+  c3: 'You think I serve the king? I serve the one who holds the threads. She has wept for this world so long.',
+  c4: 'Soon it will weep for her.',
+  c5: 'Then we start with you.',
+  burned: 'Not the people! Aim above their heads, at the threads!',
+  first: 'You freed him! Keep cutting the threads!',
+  help: 'The archers you free are shooting at the threads for us!',
+  swing: 'It is swinging the knights at us! Cut them down!',
+  hand: 'The hand of the Angel! Burn the thread on every finger!',
+  hand2: 'It is back, and it is angry. When it glows, it lunges!',
+  hook: 'Loose threads! They are fishing for us!',
+  tide: 'Witchfire below us! Climb, Cyndraxx! Slip through the gaps!',
+  seal: 'That ring is sealed. Burn the green rune on the wall!',
+  spike: 'Thorns under that ring! Wait below them until the gap comes round!'
+};
+
+let ret = null;
+let retCheckpoint = null;               // { phase, hand } in the castle, { phase, ring } on the tower
+let saveCodeRet = null;                 // 'strings' or 'tower' from a loaded save code
+
+function resetReturn() { ret = null; }
+function retView() { return !!ret && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'RETURN'); }
+function retCinematic() { return state === 'RETURN'; }
+function retMusic() {
+  if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
+  return ret.phase === 'tower' ? bgMusic2Audio : cutsceneMusicAudio;
+}
+function retFloorY() { return height - groundHeight; }
+function retBadge() { return ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+
+function retClear() {
+  resetForest(); resetReunion();
+  clearLevelExtras();
+  obstacles = []; battlements = []; archers = []; arrows = []; knights = []; khaleesis = [];
+  trebuchets = []; trebuchetBoulders = []; collectableHearts = []; groundFlames = []; flames = [];
+  particles = []; floatingTexts = []; blackDebris = [];
+  if (typeof goldKnights !== 'undefined') goldKnights = [];
+  if (bossState) bossState.active = false;
+  khaleesiMounted = false;
+  khaleesiBannerTimer = 0;
+  saraiWithHim = true;
+  currentLevel = 5;
+  levelTimerSeconds = 0;
+  lives = maxLives;
+  isHoldingAction = false;
+  holdTimer = 0;
+  invulnerableTimer = 60;
+  dragon.x = dragon.targetX = dragon.baseX; dragon.vx = 0; dragon.y = height * 0.38; dragon.velocity = 0; dragon.wingState = 1;
+}
+function retSayOnce(key, dur) {
+  if (ret.said[key]) return;
+  ret.said[key] = true;
+  showKhaleesiBanner(RET_LINES[key], dur || 260);
+}
+function retText(x, y, text, color) {
+  floatingTexts.push({ x: Math.max(8, Math.min(width - 130, x)), y: y, text: text, color: color || '#ffe08a', alpha: 1, vy: -0.9 });
+}
+function retHeart(x, y) {               // a heart taken
+  sound.powerup();
+  if (lives < maxLives) { lives++; updateHeartsDisplay(); retText(x - 20, y - 26, '+1 HEART', '#ff6b81'); }
+  else { const r = addScore(50); retText(x - 20, y - 26, '+' + r.totalPts, '#ff6b81'); }
+}
+
+// ---- the scenes (state 'RETURN') ----
+function retSteps(kind) {
+  const L = RET_LINES;
+  if (kind === 'arrive') return [
+    { act: 'fly', frames: 130 },
+    { say: 'SARAI', text: L.a1 }, { say: 'CYN', text: L.a2 }, { act: 'hands', frames: 130 }, { say: 'WEEP', text: L.a3 },
+    { say: 'SARAI', text: L.a4 }, { say: 'CYN', text: L.a5 }, { act: 'strings', frames: 2 }];
+  if (kind === 'totower') return [
+    { act: 'cheer', frames: 110 },
+    { say: 'SARAI', text: L.b1 }, { act: 'see', frames: 150 }, { say: 'PHAE', text: L.b2 }, { say: 'PHAE', text: L.b3 },
+    { say: 'SARAI', text: L.b4 }, { say: 'CYN', text: L.b5 }, { act: 'enter', frames: 90, noSkip: true }, { act: 'tower', frames: 2 }];
+  return [
+    { act: 'rise', frames: 120, noSkip: true },
+    { say: 'PHAE', text: L.c1 }, { say: 'SARAI', text: L.c2 }, { say: 'PHAE', text: L.c3 }, { say: 'PHAE', text: L.c4 },
+    { say: 'CYN', text: L.c5 }, { act: 'strike', frames: 150, noSkip: true }, { act: 'card', frames: 320 }, { act: 'finish', frames: 2 }];
+}
+function startRetScene(kind) {
+  state = 'RETURN';
+  isHoldingAction = false; holdTimer = 0; flames = []; invulnerableTimer = 0; khaleesiBannerTimer = 0;
+  ret.title = 0;
+  ret.scene = { kind: kind, steps: retSteps(kind), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: kind === 'top' ? 0 : 1 };
+}
+function retStep() { const S = ret && ret.scene; return S && S.steps[S.i]; }
+function retNext() {
+  const S = ret.scene;
+  S.i++; S.t = 0; S.typed = 0;
+  const s = retStep();
+  if (s.act === 'hands') sound.magicShimmer(2.2, 0.3);
+  else if (s.act === 'see') sound.stoneGrind();
+  else if (s.act === 'enter') sound.whoosh();
+  else if (s.act === 'strings') retBeginStrings();
+  else if (s.act === 'tower') startTower(false);
+  else if (s.act === 'finish') retFinish();
+}
+function updateReturnScene() {
+  const S = ret && ret.scene, s = retStep();
+  if (!S || !s) return;
+  S.t++; S.clock++; ret.t++;
+  if (S.fade > 0) S.fade = Math.max(0, S.fade - 1 / 40);
+  if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
+  if (ret.shake > 0) ret.shake *= 0.92;
+  // he keeps his place, beating his wings
+  const gx = S.kind === 'top' ? width * 0.24 : dragon.baseX + 20;
+  let gy = S.kind === 'top' ? height * 0.36 : retFloorY() * 0.52;
+  if (s.act === 'enter') gy = retFloorY() * 0.52 - S.t * S.t * 0.06;
+  dragon.x += (gx - dragon.x) * 0.06;
+  dragon.y += (gy + Math.sin(S.clock * 0.05) * 7 - dragon.y) * (s.act === 'enter' ? 0.5 : 0.08);
+  dragon.velocity = 0;
+  if (S.clock % 30 === 0) dragon.wingState = 1;
+  if (S.kind !== 'top') { ret.scroll += 1.1; backgroundParallaxX += 0.18; }
+  else { ret.rot -= 0.004; ret.cam += (towTopAlt() - retFloorY() + height * 0.52 - ret.cam) * 0.05; }   // the crown comes to the middle of the view
+  if (ret.phase === 'strings') { if (S.kind === 'arrive') strSpawn(); strMovePeople(); }
+  if (s.act === 'strike') {
+    if (S.t === 50) { sound.collapseBoom(); sound.arcaneBolt(0.6); ret.shake = 16; }
+    if (S.t > 50 && S.t % 22 === 0) ret.shake = Math.max(ret.shake, 6);
+  }
+  if (s.frames && S.t >= s.frames) retNext();
+}
+function returnTap() {
+  const S = ret && ret.scene, s = retStep();
+  if (!S || !s) return;
+  if (s.say) { if (S.typed < s.text.length) S.typed = s.text.length; else retNext(); return; }
+  if (!s.noSkip && S.t > 30) retNext();
+}
+function retFinish() {
+  resetReturn();
+  particles = []; floatingTexts = []; flames = [];
+  faeEnding = 'tower';                  // the title on the stats screen (screens.js)
+  currentLevel = FINAL_LEVEL + 1;
+  levelTimerSeconds = 0;
+  levelDialogueType = 'VICTORY';
+  state = 'LEVEL_DIALOGUE';
+  updateLevelBadgeUI();
+}
+// RESTART after a game over (input.js): the last checkpoint of this part
+function retRestart(phase) { if (phase === 'tower') startTower(true); else startStrings(false, true); }
+
+// shared flight: the same as the main game, he drifts back to x0
+function retFly(x0) {
+  dragon.velocity += dragon.gravity;
+  dragon.y += dragon.velocity;
+  if (isHoldingAction) {
+    holdTimer++;
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+  }
+  dragon.x += dragon.vx;
+  dragon.vx *= 0.90;
+  const far = width * 0.30;
+  if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
+  else dragon.x = Math.min(x0, dragon.x + 1.2);
+  dragon.x = Math.max(dragon.size / 2, Math.min(width - 20, dragon.x));
+}
+function retTick() {
+  ret.t++;
+  if (ret.title > 0) ret.title--;
+  if (ret.fade > 0) ret.fade--;
+  if (ret.cpFlash > 0) ret.cpFlash--;
+  if (ret.shake > 0) ret.shake *= 0.88;
+  if (ret.t % 20 === 0) updateLevelBadgeUI();
+}
+
+// ==========================================
+// THE STRINGS
+// ==========================================
+function strNew() {
+  return { phase: 'strings', t: 0, time: 0, scroll: 0, title: 0, fade: 30, cpFlash: 0, shake: 0, said: {}, scene: null,
+    walls: [], people: [], shots: [], golds: [], hooks: [], hearts: [], next: width + 260, n: 0, hand: null, handsDone: 0,
+    nextHook: 14, freed: 0, burned: 0 };
+}
+function startStrings(intro, resume) {
+  if (!resume) retCheckpoint = null;
+  retClear();
+  ret = strNew();
+  if (resume && retCheckpoint && retCheckpoint.phase === 'strings') {
+    ret.handsDone = retCheckpoint.hand; ret.time = STR_HANDS[retCheckpoint.hand - 1] + 0.5; ret.nextHook = ret.time + 6;
+    ret.said = { first: true, hand: true, swing: true, help: true, hook: true }; ret.cpFlash = 150;
+  }
+  if (intro) {
+    ret.next = width * 0.35;             // the walls are already there as they fly in
+    strSpawn();
+    startRetScene('arrive');
+  } else { state = 'PLAYING'; ret.title = 220; }
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+}
+function retBeginStrings() {
+  ret.scene = null; ret.title = 220; ret.fade = 0;
+  ret.walls = []; ret.people = []; ret.next = ret.scroll + width + 80;
+  state = 'PLAYING';
+  invulnerableTimer = 60;
+}
+
+// a person on threads: kind 'archer', 'knight' or 'gold'. wx, y: where the feet stand or hang. th: the threads,
+// { dx, hp, cut (0: whole, then 1 up as it burns away), cy (where it was cut) }
+function strPerson(kind, wx, y, o) {
+  const p = Object.assign({ kind: kind, wx: wx, y: y, x: 0, st: 'strung', t: Math.floor(Math.random() * 200), vy: 0, heat: 0, shoot: 60 + Math.random() * 120,
+    th: kind === 'gold' ? [{ dx: -9, hp: STR_THREAD_HP, cut: 0 }, { dx: 9, hp: STR_THREAD_HP, cut: 0 }] : [{ dx: 0, hp: STR_THREAD_HP, cut: 0 }] }, o || {});
+  ret.people.push(p);
+  return p;
+}
+const STR_HEAD = { archer: 38, knight: 50, gold: 56 };   // how far the head (the thread's end) is above the feet
+function strSpawn() {
+  const R = ret, gY = retFloorY(), k = Math.min(1, R.time / STR_LEN);
+  while (R.next < R.scroll + width + 120) {
+    const n = R.n++, r = hash2(n, 71), wx = R.next;
+    let w = 0;
+    if (n % 3 === 1 && R.time > 8) {               // a knight swung across the way like a pendulum
+      const len = gY * (0.42 + hash2(n, 5) * 0.2);
+      strPerson('knight', wx + 70, 0, { swing: { len: len, amp: 0.34 + 0.16 * k, sp: 0.030 + 0.008 * k, ph: hash2(n, 8) * 6 } });
+      w = 150;
+    } else if (n % 4 === 2 && R.time > 18) {       // a gold knight hung on two threads, bobbing up and down in the way
+      strPerson('gold', wx + 60, gY * (0.45 + 0.15 * r), { bob: { y: gY * (0.5 + 0.12 * r), a: 50 + 40 * k, ph: r * 6 } });
+      w = 130;
+    } else {                                        // a wall with archers on it
+      const c = 1 + Math.floor(hash2(n, 3) * (1.6 + k * 1.4));
+      w = 70 + c * 46;
+      const top = gY - gY * (0.18 + hash2(n, 9) * 0.26);
+      R.walls.push({ wx: wx, w: w, top: top, seed: n * 17 + 3, brickSeed: (n * 37 + 11) % 997, brickStyle: n % 4, hit: false });
+      for (let i = 0; i < c; i++) strPerson(R.time > 40 && i === c - 1 && hash2(n, 4) < 0.35 ? 'knight' : 'archer', wx + w / 2 + (i - (c - 1) / 2) * 46, top);
+    }
+    R.next += w + 250 - 70 * k + hash2(n, 2) * 60;
+  }
+}
+
+// where a thread runs at height y: from the sky (leaning a little) or a finger of the hand down to the head
+function strThreadTop(p, th) {
+  if (p.finger !== undefined && ret.hand) { const f = strFinger(p.finger); return { x: f.x, y: f.y }; }
+  if (p.swing) return { x: p.wx - ret.scroll, y: -20 };
+  return { x: p.x + th.dx + 26, y: -20 };
+}
+function strThreadX(p, th, y) {
+  const a = strThreadTop(p, th), hy = p.y - STR_HEAD[p.kind], k = Math.max(0, Math.min(1, (y - a.y) / Math.max(1, hy - a.y)));
+  return a.x + (p.x + th.dx - a.x) * k;
+}
+
+function strFree(p, how) {
+  const R = ret;
+  p.st = 'fall'; p.vy = p.wall ? 0 : -1;
+  R.freed++;
+  const r = addScore(STR_PTS.free);
+  retText(p.x - 24, p.y - STR_HEAD[p.kind] - 14, 'FREED +' + r.totalPts, '#bfe8ff');
+  sound.vineSnap();
+  if (how !== 'arrow' && p.kind === 'archer') p.aid = 45;       // an archer he freed himself returns the favor
+  if (R.freed === 1) retSayOnce('first');
+  if (R.freed % STR_HEART_EVERY === 0) R.hearts.push({ x: p.x, y: p.y - 50, vx: 0, t: 0 });
+}
+function strCut(p, th, y, how) {
+  if (th.cut) return;
+  th.cut = 0.01; th.cy = Math.max(0, Math.min(p.y - STR_HEAD[p.kind], y));
+  const x = strThreadX(p, th, th.cy);
+  for (let i = 0; i < 8; i++) particles.push({ x: x, y: th.cy, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, size: 2 + Math.random() * 2, life: 20, color: i % 2 ? '#dff2ff' : '#ffb347' });
+  if (p.th.every(q => q.cut)) strFree(p, how);
+}
+
+function strMovePeople() {
+  const R = ret, gY = retFloorY();
+  R.people.forEach(p => {
+    p.t++;
+    p.th.forEach(q => { if (q.cut && q.cut < 1) q.cut = Math.min(1, q.cut + 0.035); });
+    if (p.st === 'strung') {
+      p.x = p.wx - R.scroll;
+      if (p.swing) {
+        const a = Math.sin(p.t * p.swing.sp + p.swing.ph) * p.swing.amp;
+        p.lean = a;
+        p.x += Math.sin(a) * p.swing.len * 1.1;
+        p.y = -20 + Math.cos(a) * p.swing.len + STR_HEAD[p.kind];
+      } else if (p.bob) p.y = p.bob.y + Math.sin(p.t * 0.028 + p.bob.ph) * p.bob.a;
+      else if (p.finger !== undefined) {
+        const f = strFinger(p.finger);
+        p.x = f.x + Math.sin(p.t * 0.03 + p.finger) * 12; p.lean = Math.sin(p.t * 0.03 + p.finger) * 0.12;
+        p.y = f.y + p.hang + Math.sin(p.t * 0.045 + p.finger * 1.7) * 26;
+      }
+    } else if (p.st === 'fall' || p.st === 'burned') {
+      p.lean = (p.lean || 0) * 0.9;
+      if (p.x0 === undefined) p.x0 = p.x + R.scroll;             // from now on they belong to the ground
+      p.x = p.x0 - R.scroll;
+      const wall = R.walls.find(w => p.x0 > w.wx - 4 && p.x0 < w.wx + w.w + 4 && p.y <= w.top + 12);
+      const land = wall ? wall.top : gY;
+      p.vy = Math.min(7, p.vy + 0.22); p.y += p.vy;
+      if (p.y >= land) { p.y = land; p.vy = 0; if (p.st === 'fall') { p.st = 'free'; p.t = 0; } }
+    } else p.x = p.x0 - R.scroll;
+    if (p.aid > 0 && --p.aid === 0) {                            // a gold arrow at the nearest thread ahead
+      const q = R.people.filter(o => o.st === 'strung' && o.x > p.x - 40 && o.x < width - 10).sort((a, b) => a.x - b.x)[0];
+      if (q) { sound.arrowLaunch(); R.golds.push({ x: p.x, y: p.y - 26, t: 0, to: q }); retSayOnce('help'); }
+    }
+  });
+  R.people = R.people.filter(p => (p.finger !== undefined && p.st === 'strung') || (p.st === 'strung' ? p.wx - R.scroll : p.x) > -120);
+}
+
+// the Angel's hand: five fingers, a thread on each. Its x eases toward hx; its second visit lunges
+function strHandX() { return ret.hand.x - ret.hand.lunge * width * 0.30; }
+function strFinger(i) {
+  const H = ret.hand, sp = Math.min(62, width * 0.14);
+  return { x: strHandX() + (i - 2) * sp, y: H.y + 92 - Math.abs(i - 2.2) * 11 + Math.sin(ret.t * 0.045 + i * 1.7) * 9 };
+}
+function strStartHand() {
+  const R = ret, gY = retFloorY();
+  R.hand = { x: width * 0.66, y: -160, t: 0, lunge: 0, atk: 0, n: R.handsDone, out: 0 };
+  const kinds = R.handsDone ? ['knight', 'archer', 'gold', 'archer', 'knight'] : ['archer', 'knight', 'archer', 'knight', 'archer'];
+  kinds.forEach((k, i) => strPerson(k, 0, 0, { finger: i, hang: gY * (0.30 + 0.07 * ((i * 2) % 5)) }).th.forEach(th => { th.hp = 4; }));
+  retSayOnce(R.handsDone ? 'hand2' : 'hand', 300);
+  sound.angelCry();
+}
+function strUpdateHand() {
+  const R = ret, H = R.hand;
+  H.t++;
+  if (!H.out) {
+    H.y += (66 - H.y) * 0.03;
+    if (H.n && H.t > 200) {               // the lunge: it glows, then swoops toward him and back
+      const c = (H.t - 200) % 330;
+      H.glow = c > 120 && c < 190 ? (c - 120) / 70 : 0;
+      if (c === 190) sound.whoosh();
+      H.lunge = c < 190 ? 0 : c < 225 ? Math.sin((c - 190) / 35 * Math.PI / 2) : c < 255 ? 1 : Math.max(0, 1 - (c - 255) / 60);
+    }
+    if (!R.people.some(p => p.finger !== undefined && p.st === 'strung')) {
+      H.out = 1; H.glow = 0; R.shake = 12;
+      sound.clementScream(0.5); sound.angelShatter();
+      const r = addScore(STR_PTS.hand);
+      retText(width * 0.5 - 70, 210, 'THE HAND LETS GO +' + r.totalPts, '#ffe08a');
+    }
+  } else {
+    H.out++; H.lunge *= 0.93; H.y -= H.out * 0.09;
+    if (H.out > 90) {
+      R.hand = null; R.handsDone++;
+      R.next = R.scroll + width + 120; R.nextHook = R.time + 8;
+      if (R.handsDone < STR_HANDS.length) { retCheckpoint = { phase: 'strings', hand: R.handsDone }; R.cpFlash = 150; }
+    }
+  }
+}
+
+function updateStrings() {
+  const R = ret, gY = retFloorY(), half = dragon.size / 2 - 8;
+  retTick();
+  R.scroll += STR_SPEED;
+  backgroundParallaxX += 0.4;
+  if (!R.hand) R.time += 1 / 60;
+  levelTimerSeconds = R.time;
+  retFly(dragon.baseX);
+  if (dragon.y - dragon.size / 2 <= 0) { dragon.y = dragon.size / 2 + 1; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y + dragon.size / 2 >= gY) {
+    if (invulnerableTimer <= 0) { triggerHit(); if (lives > 0) { dragon.y = height * 0.4; dragon.velocity = 0; } }
+    else { dragon.y = gY - dragon.size / 2 - 1; if (dragon.velocity > 0) dragon.velocity = 0; }
+  }
+  if (state !== 'PLAYING') return;
+
+  if (R.hand) strUpdateHand();
+  else if (R.handsDone < STR_HANDS.length && R.time >= STR_HANDS[R.handsDone] - 4) {   // clear the way, then the hand
+    if (R.time >= STR_HANDS[R.handsDone]) strStartHand();
+  } else if (R.time >= STR_LEN) { if (!R.people.some(p => p.st === 'strung')) { startRetScene('totower'); return; } }
+  else if (R.time < STR_LEN - 4) strSpawn();
+
+  strMovePeople();
+  R.walls = R.walls.filter(w => w.wx + w.w - R.scroll > -40);
+  R.walls.forEach(w => {
+    const x = w.wx - R.scroll;
+    if (!w.hit && dragon.x + half > x && dragon.x - half < x + w.w && dragon.y + half > w.top - 8) { w.hit = true; triggerHit(); dragon.velocity = -4; }
+  });
+
+  // his fire: a thread burns through anywhere along its length; a person hit too often burns
+  flames.forEach(f => {
+    if (f.life <= 0 || f.used) return;
+    const x0 = f.x - f.vx - 4, x1 = f.x + 4;
+    for (const p of R.people) {
+      if (p.st !== 'strung') continue;
+      const hy = p.y - STR_HEAD[p.kind];
+      if (f.y < hy + 2) {
+        const th = p.th.find(q => { if (q.cut) return false; const tx = strThreadX(p, q, f.y); return tx >= x0 && tx <= x1 && f.y > strThreadTop(p, q).y - 4; });
+        if (th) { f.used = true; f.life = Math.min(f.life, 6); if (--th.hp <= 0) strCut(p, th, f.y); return; }
+      } else if (f.y < p.y && p.x > x0 - 8 && p.x < x1 + 8) {
+        f.used = true; f.life = Math.min(f.life, 4);
+        if (++p.heat >= STR_BODY_HP) {
+          p.st = 'burned'; p.vy = 0; p.th.forEach(q => { if (!q.cut) { q.cut = 0.01; q.cy = hy; } });
+          R.burned++;
+          score = Math.max(0, score - STR_PTS.burned); scoreDisplay.innerText = score;
+          retText(p.x - 30, hy - 14, 'BURNED -' + STR_PTS.burned, '#ff6a4a');
+          sound.hit();
+          if (R.burned === 1 || R.burned % 4 === 0) showKhaleesiBanner(RET_LINES.burned, 240);
+        }
+        return;
+      }
+    }
+    for (const h of R.hooks) if (!h.cut && f.y < h.len && h.x >= x0 && h.x <= x1) { h.cut = f.y; f.used = true; sound.vineSnap(); addScore(10); return; }
+  });
+
+  // threads and bodies in his way
+  R.people.forEach(p => {
+    if (p.st !== 'strung' || invulnerableTimer > 0) return;
+    const hy = p.y - STR_HEAD[p.kind];
+    const th = p.th.find(q => !q.cut && dragon.y > strThreadTop(p, q).y - half && dragon.y - half < hy && Math.abs(strThreadX(p, q, Math.min(hy, dragon.y)) - dragon.x) < half);
+    if (th) { strCut(p, th, dragon.y, 'arrow'); triggerHit(); return; }
+    if (p.kind !== 'archer' && Math.abs(p.x - dragon.x) < half + 13 && dragon.y + half > hy && dragon.y - half < p.y) triggerHit();
+  });
+  if (state !== 'PLAYING') return;
+  if (R.people.some(p => p.swing && p.x < width - 30 && p.st === 'strung')) retSayOnce('swing');
+
+  // the archers, pulled like puppets
+  R.people.forEach(p => {
+    if (p.kind !== 'archer' || p.st !== 'strung' || p.x > width - 6 || p.x < dragon.x + 50) return;
+    if (--p.shoot <= 0) {
+      p.shoot = 150 + Math.random() * 90;
+      const dx = dragon.x - p.x, dy = dragon.y - (p.y - 26), L = Math.hypot(dx, dy) || 1, v = 3.6;
+      R.shots.push({ x: p.x - 12, y: p.y - 26, vx: dx / L * v - 0.6, vy: dy / L * v });
+      sound.arrowLaunch();
+    }
+  });
+  R.shots.forEach(a => { a.x += a.vx; a.y += a.vy; a.vy += 0.008; if (Math.hypot(a.x - dragon.x, a.y - dragon.y) < half + 3) { a.dead = true; triggerHit(); } });
+  R.shots = R.shots.filter(a => !a.dead && a.x > -30 && a.y > -30 && a.y < gY);
+  if (state !== 'PLAYING') return;
+  R.golds.forEach(a => {
+    const p = a.to, th = p.st === 'strung' && p.th.find(q => !q.cut);
+    if (!th || ++a.t > 120) { a.dead = true; return; }
+    const ty = Math.max(60, p.y - STR_HEAD[p.kind] - 34), tx = strThreadX(p, th, ty), L = Math.hypot(tx - a.x, ty - a.y) || 1;
+    a.a = Math.atan2(ty - a.y, tx - a.x);
+    if (L < 12) { strCut(p, th, ty, 'arrow'); a.dead = true; } else { a.x += (tx - a.x) / L * 9; a.y += (ty - a.y) / L * 9; }
+  });
+  R.golds = R.golds.filter(a => !a.dead);
+
+  // loose hooked threads let down ahead of him
+  if (!R.hand && R.time > R.nextHook && R.time < STR_LEN - 4) {
+    R.nextHook = R.time + 9 - 4 * (R.time / STR_LEN) + Math.random() * 3;
+    R.hooks.push({ x: width + 30, t: 0, len: -10, max: gY * (0.45 + Math.random() * 0.35) });
+    retSayOnce('hook');
+  }
+  R.hooks.forEach(h => {
+    h.t++; h.x -= STR_SPEED;
+    if (!h.cut) {
+      h.len += (h.max - h.len) * 0.035;
+      if (invulnerableTimer <= 0 && Math.abs(h.x - dragon.x) < half && dragon.y - half < h.len + 8) { h.cut = dragon.y; triggerHit(); }
+    } else h.gone = (h.gone || 0) + 1;
+  });
+  R.hooks = R.hooks.filter(h => h.x > -30 && !(h.gone > 40));
+
+  // hearts thrown up by the people he has freed drift toward him
+  R.hearts.forEach(h => {
+    h.t++;
+    h.x += (dragon.x + 60 - h.x) * 0.012; h.y += (gY * 0.45 + Math.sin(h.t * 0.05) * 26 - h.y) * 0.03;
+    if (Math.hypot(h.x - dragon.x, h.y - dragon.y) < 34) { h.got = true; retHeart(h.x, h.y); }
+    else if (h.t > 150) h.x -= 1.6;
+  });
+  R.hearts = R.hearts.filter(h => !h.got && h.x > -30);
+}
+
+// ==========================================
+// PHAETON'S TOWER
+// ==========================================
+function towTopAlt() { return towRingAlt(TOW_RINGS.length - 1) + 320; }   // the crown of the tower
+function towCx() { return width / 2; }
+function towR() { return width * 0.44; }              // the tower's body
+function towRingR() { return width * 0.56; }          // its rings stand out from it
+function towX0() { return dragon.baseX; }            // where he keeps himself: at the left, like everywhere else, so a boost can use the whole width
+function towRingAlt(i) { return 330 + i * TOW_GAP; }
+function towY(alt) { return retFloorY() - (alt - ret.cam); }   // heights to screen
+function towAlt(y) { return ret.cam + retFloorY() - y; }
+
+function startTower(resume) {
+  if (!resume) retCheckpoint = null;
+  retClear();
+  const from = resume && retCheckpoint && retCheckpoint.phase === 'tower' ? retCheckpoint.ring : 0;
+  ret = { phase: 'tower', t: 0, title: from ? 0 : 220, fade: 30, cpFlash: from ? 150 : 0, shake: 0, said: {}, scene: null,
+    cam: 0, rot: 0, ringsPassed: from, tide: -260, orbs: [], nextOrb: 260, hearts: [], slip: 0, 
+    rings: TOW_RINGS.map((d, i) => ({ d: d, i: i, a: hash2(i, 3) * 6, open: d.seal ? 0 : 1,
+      rune: d.seal ? { a: hash2(i, 9) * 6, hp: 3, t: 0, dead: 0 } : null })) };
+  // resuming: just above the checkpoint's ring
+  if (from) {
+    ret.cam = towRingAlt(from - 1) - retFloorY() * 0.42; ret.tide = towRingAlt(from - 1) - 420; ret.said = { tide: true, seal: true };
+  }
+  TOW_RINGS.forEach((d, i) => { if (d.heart && i >= from) ret.hearts.push({ alt: towRingAlt(i) + TOW_GAP * 0.5, x: 0.48, t: 0 }); });
+  dragon.x = towX0(); dragon.y = from ? towY(towRingAlt(from - 1) + 70) : retFloorY() * 0.62; dragon.velocity = from ? 0 : -3;
+  state = 'PLAYING';
+  updateLevelBadgeUI();
+  updateHeartsDisplay();
+}
+
+// is the ring open at his place? (its gaps turn with it)
+function towInGap(r, x, pad) {
+  if (r.d.seal && r.open < 1) return false;
+  const phi = Math.asin(Math.max(-1, Math.min(1, (x - towCx()) / towRingR())));
+  const step = Math.PI * 2 / r.d.n;
+  let d = (phi - r.a) % step; if (d < 0) d += step; if (d > step / 2) d -= step;
+  return Math.abs(d) < r.d.gw / 2 - pad / towRingR();
+}
+function towBreakRune(r, x, y) {
+  const T = ret;
+  r.rune.dead = 1;
+  const p = addScore(TOW_PTS.rune);
+  retText(x - 30, y - 34, 'RUNE +' + p.totalPts, '#7dffb0');
+  sound.angelShatter();
+  for (let i = 0; i < 26; i++) particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, size: 2 + Math.random() * 4, life: 26 + Math.random() * 18, color: i % 3 ? '#7dffb0' : '#ffffff' });
+}
+
+function updateTower() {
+  const T = ret, half = 14;
+  retTick();
+  if (T.slip > 0) T.slip--;
+  T.rot -= 0.008;
+  if (T.t === 70) retSayOnce('tide', 200);
+
+  retFly(towX0());
+  dragon.velocity = Math.max(-8.5, Math.min(8.5, dragon.velocity));
+
+  // the rings: stone to bump against, or thorns; the gaps let him through
+  T.rings.forEach(r => {
+    r.a += r.d.w;
+    if (r.rune && r.rune.dead) { r.rune.dead++; r.open = Math.min(1, r.open + 0.04); }
+    const top = towY(towRingAlt(r.i) + TOW_TH), bot = top + TOW_TH;
+    if (top > height + 80 || bot < -80) return;
+    const inBand = dragon.y + half > top && dragon.y - half < bot;
+    if (!inBand) { r.through = false; return; }
+    if (towInGap(r, dragon.x, 9)) { r.through = true; return; }
+    const below = dragon.y > (top + bot) / 2;
+    const slipped = r.through; r.through = false;         // the gap closed on him: pushed out, no thorns
+    const v = dragon.velocity;
+    dragon.y = below ? bot + half : top - half;
+    if (below && v < 0 || !below && v > 0) {
+      // resting on stone is quiet; a hard knock bonks
+      if (Math.abs(v) > 2.6) sound.bonk();
+      dragon.velocity = below ? -v * 0.25 : 0;
+    }
+    if (below && r.d.spike && !slipped && invulnerableTimer <= 0) { triggerHit(); dragon.velocity = 4; }
+  });
+  if (state !== 'PLAYING') return;
+
+  // past a ring: its spell, its checkpoint
+  const alt = towAlt(dragon.y);
+  while (T.ringsPassed < T.rings.length && alt > towRingAlt(T.ringsPassed) + TOW_TH + half) {
+    const r = T.rings[T.ringsPassed++];
+    addScore(TOW_PTS.ring);
+    if (r.d.cp) { retCheckpoint = { phase: 'tower', ring: T.ringsPassed }; T.cpFlash = 150; }
+    const nx = T.rings[T.ringsPassed];
+    if (nx && nx.d.seal) retSayOnce('seal', 220);
+    if (nx && nx.d.spike) retSayOnce('spike', 220);
+  }
+  if (T.ringsPassed >= T.rings.length && alt > towRingAlt(T.rings.length - 1) + 130) {
+    const p = addScore(TOW_PTS.top);
+    startRetScene('top');
+    retText(width / 2 - 60, height * 0.3, 'THE TOP +' + p.totalPts);
+    sound.powerup();
+    return;
+  }
+
+  // the view follows him; everything on screen moves with it
+  const want = alt - (retFloorY() - retFloorY() * 0.52);
+  const dc = Math.max(-9, Math.min(9, (Math.max(0, want) - T.cam) * 0.09));
+  T.cam += dc; dragon.y += dc;
+  flames.forEach(f => { f.y += dc; }); particles.forEach(p => { p.y += dc; }); floatingTexts.forEach(p => { p.y += dc; });
+  T.orbs.forEach(o => { o.y += dc; });
+
+  // Phaeton's witchfire climbing the tower
+  const k = T.ringsPassed / T.rings.length;
+  T.tide = Math.max(T.tide + TOW_TIDE[0] + (TOW_TIDE[1] - TOW_TIDE[0]) * k, alt - TOW_TIDE_MAX);
+  if (alt - half < T.tide) {
+    if (invulnerableTimer <= 0) { triggerHit(); T.tide -= 190; }
+    dragon.velocity = -7;
+    if (state !== 'PLAYING') return;
+  }
+
+  // his fire on the runes
+  flames.forEach(f => {
+    if (f.life <= 0) return;
+    T.rings.forEach(r => {
+      if (!r.rune || r.rune.dead || f.used) return;
+      for (let i = 0; i < 2; i++) {
+        const q = towRunePos(r, i);
+        if (q.c > 0.25 && Math.hypot(f.x - q.x, f.y - q.y) < 34) {
+          f.used = true; f.life = Math.min(f.life, 5); r.rune.t = 12;
+          if (--r.rune.hp <= 0) { towBreakRune(r, q.x, q.y); return; }
+        }
+      }
+    });
+  });
+  T.rings.forEach(r => { if (r.rune && r.rune.t > 0) r.rune.t--; });
+
+  // balls of witchfire hurled along the wall, falling from above
+  if (T.ringsPassed >= 2 && --T.nextOrb <= 0) {
+    T.nextOrb = 260 - 90 * k + Math.random() * 90;
+    T.orbs.push({ x: dragon.x + (Math.random() - 0.3) * 70, warn: 62, y: 0, v: 0, r: 13 });
+    sound.magicShimmer(0.3, 0.12);
+  }
+  T.orbs.forEach(o => {
+    if (o.warn > 0) { if (--o.warn === 0) { o.y = -20; o.v = 2; } else return; }
+    o.v += 0.13; o.y += o.v;
+    if (Math.hypot(o.x - dragon.x, o.y - dragon.y) < o.r + half) { o.dead = true; triggerHit(); }
+  });
+  T.orbs = T.orbs.filter(o => !o.dead && (o.warn > 0 || (o.y > -60 && o.y < height + 60)));
+  if (state !== 'PLAYING') return;
+
+  T.hearts.forEach(h => {
+    h.t++;
+    if (Math.hypot(h.x * width + Math.sin(h.t * 0.02) * width * 0.16 - dragon.x, towY(h.alt) - dragon.y) < 34) { h.got = true; retHeart(dragon.x, dragon.y); }
+  });
+  T.hearts = T.hearts.filter(h => !h.got);
+}
+// a sealed ring's rune is cut twice into the wall below it, on opposite sides
+function towRunePos(r, i) {
+  const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
+  return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
+}
+function updateReturn() { if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+
+// debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
+function retDebugKey(code) {
+  resetGame();
+  if (code === 'KeyF') startStrings(true);
+  else if (code === 'KeyP') startStrings(false);
+  else if (code === 'KeyJ') startTower(false);
+  else { retCheckpoint = { phase: 'tower', ring: 6 }; startTower(true); }
+}
+</script>
+<script>
+// render-return.js — the return to the castle (return.js): the puppet castle and Phaeton's turning tower.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+function drawReturnScene() {
+  const R = ret, W = width, H = height, S = state === 'RETURN' ? R.scene : null, s = S ? retStep() : null;
+  ctx.save();
+  if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
+  if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
+  ctx.restore();
+  if (S) {
+    if (s.say) drawCathDialogue(s, S);
+    if (s.act === 'enter') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, (S.t - 40) / 45)) + ')'; ctx.fillRect(0, 0, W, H); }
+    if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
+    if (s.act === 'card' || s.act === 'finish') {
+      const k = s.act === 'finish' ? 1 : Math.min(1, S.t / 60);
+      ctx.save(); ctx.fillStyle = 'rgba(4,8,10,' + 0.92 * k + ')'; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = '#b8ffd8'; fitFont('THE WIZARD\'S CROWN', 32, W - 40); ctx.fillText('THE WIZARD\'S CROWN', W / 2, H * 0.44);
+      ctx.fillStyle = '#e8eef0'; fitFont('Phaeton waits at the top of the broken world.', 16, W - 40); ctx.fillText('Phaeton waits at the top of the broken world.', W / 2, H * 0.44 + 32);
+      ctx.restore();
+    }
+    return;
+  }
+  if (R.title > 0) {
+    const T = R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
+    ctx.fillStyle = R.phase === 'tower' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
+    ctx.shadowColor = R.phase === 'tower' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
+    ctx.fillText(T[0], W / 2, H * 0.3); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff'; fitFont(T[1], 16, W - 30); ctx.fillText(T[1], W / 2, H * 0.3 + 28);
+    ctx.restore();
+  }
+  if (R.cpFlash > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, R.cpFlash / 30); ctx.textAlign = 'center'; ctx.fillStyle = '#ffe08a';
+    ctx.font = 'bold 18px "Proxima Nova", sans-serif'; ctx.fillText('CHECKPOINT', W / 2, H * 0.24); ctx.restore();
+  }
+  if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
+  if (R.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + R.fade / 30 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+function retGlow(x, y, r, col, a) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, 'rgba(' + col + ',' + a + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
+}
+function retDrawHeart(x, y, t) {
+  const p = 1 + Math.sin(t * 0.1) * 0.08;
+  retGlow(x, y, 34, '255,80,120', 0.5);
+  heartPath(x, y, 24 * p); ctx.fillStyle = '#ff2052'; ctx.fill();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = '#a40021'; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 7, y - 5, 3, 3);
+}
+
+// ==========================================
+// THE PUPPET CASTLE
+// ==========================================
+function drawStrings(R, S, s) {
+  const W = width, gY = retFloorY();
+  drawNightSky(); drawMoon(); drawGiantClouds(); drawParallaxCastleBackground();
+  // a cold pale light over everything, and the far threads going up into the clouds
+  ctx.fillStyle = 'rgba(120,150,200,0.13)'; ctx.fillRect(0, 0, W, gY);
+  const calm = S && S.kind === 'totower';
+  if (!calm) {
+    for (let i = 0; i < 16; i++) {
+      const x = ((i * 67 + hash2(i, 4) * 40 - R.scroll * 0.35) % (W + 80) + W + 80) % (W + 80) - 40, b = gY - 40 - hash2(i, 6) * gY * 0.3;
+      ctx.strokeStyle = 'rgba(215,232,255,' + (0.10 + 0.07 * Math.sin(R.t * 0.03 + i)) + ')'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + 16, 0); ctx.quadraticCurveTo(x + 4 + Math.sin(R.t * 0.02 + i) * 4, b * 0.5, x, b); ctx.stroke();
+    }
+  }
+  // the arrival: a hand in the clouds, far off; the way to the tower: Phaeton's tower comes in
+  if (S && S.kind === 'arrive') {
+    const i = S.steps.findIndex(q => q.act === 'hands');
+    const k = S.i < i ? 0 : S.i === i ? Math.min(1, S.t / 90) : 1;
+    if (k > 0) { ctx.save(); ctx.globalAlpha = 0.6 * k; ctx.translate(W * 0.62, -60 + 240 * k); ctx.scale(0.8, 0.8); strDrawHand(0, 0, 0, R.t, 62, null); ctx.restore(); }
+  }
+  if (calm) {
+    const i = S.steps.findIndex(q => q.act === 'see');
+    const k = S.i < i ? 0 : S.i === i ? Math.min(1, S.t / 120) : 1;
+    if (k > 0) retFarTower(W * (1.25 - 0.5 * k * (2 - k)), gY, R.t);
+  }
+  R.walls.forEach(w => strDrawWall(w, w.wx - R.scroll, gY));
+  drawGround();
+
+  R.people.forEach(p => p.th.forEach(th => strDrawThread(p, th, R.t)));
+  if (R.hand) { strDrawHand(strHandX(), R.hand.y, R.hand.glow || 0, R.t, Math.min(62, W * 0.14), R.hand); }
+  R.people.forEach(p => strDrawPerson(p, R.t));
+
+  R.hooks.forEach(h => {
+    const cut = h.cut, a = cut ? Math.max(0, 1 - (h.gone || 0) / 40) : 1;
+    strLine(h.x + 10, -10, h.x, cut ? Math.min(h.cut, h.len) : h.len, a, R.t + h.x);
+    if (!cut || h.gone < 40) {
+      const hy = h.len + (cut ? h.gone * h.gone * 0.15 : 0);
+      ctx.strokeStyle = 'rgba(235,243,255,' + a + ')'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(h.x, hy - 8); ctx.lineTo(h.x, hy); ctx.arc(h.x - 7, hy, 7, 0, Math.PI * 0.95); ctx.stroke();
+      retGlow(h.x - 5, hy, 20, '170,205,255', 0.45 * a);
+    }
+    if (!cut && h.t < 60 && h.x > W - 14) { ctx.fillStyle = 'rgba(215,232,255,0.8)'; ctx.beginPath(); ctx.moveTo(W - 18, 10); ctx.lineTo(W - 4, 10); ctx.lineTo(W - 11, 22); ctx.fill(); }
+  });
+  R.shots.forEach(a => strDrawArrow(a.x, a.y, Math.atan2(a.vy, a.vx), '#cfd8e2', '#e74c3c'));
+  R.golds.forEach(a => { retGlow(a.x, a.y, 18, '255,210,90', 0.6); strDrawArrow(a.x, a.y, a.a || 0, '#ffe9a0', '#f4c430'); });
+  R.hearts.forEach(h => retDrawHeart(h.x, h.y, h.t));
+  drawDragon(dragon.x, dragon.y);
+  drawParticles();
+  if (!S && R.hand && !R.hand.out) {                    // how many fingers still hold
+    const n = R.people.filter(p => p.finger !== undefined && p.st === 'strung').length;
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 14px "Proxima Nova", sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.fillStyle = '#e6f2ff';
+    ctx.strokeText('THREADS LEFT ' + n, W / 2, gY - 12); ctx.fillText('THREADS LEFT ' + n, W / 2, gY - 12); ctx.restore();
+  }
+}
+
+function strDrawArrow(x, y, a, shaft, fl) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = shaft; ctx.fillRect(-12, -1, 22, 2); ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(8, -4); ctx.lineTo(8, 4); ctx.fill();
+  ctx.fillStyle = fl; ctx.fillRect(-13, -3, 5, 2); ctx.fillRect(-13, 1, 5, 2); ctx.restore();
+}
+// a glowing thread: a dark edge so it reads on any sky, a pale core and a bead of light sliding down it
+function strLine(x0, y0, x1, y1, a, t, hot) {
+  const mx = (x0 + x1) / 2 + Math.sin(t * 0.07) * 3, my = (y0 + y1) / 2;
+  const L = (w, c) => { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); };
+  L(7, 'rgba(150,190,255,' + 0.20 * a + ')'); L(4, 'rgba(20,28,50,' + 0.45 * a + ')');
+  L(2, hot ? 'rgba(255,190,110,' + a + ')' : 'rgba(238,246,255,' + 0.95 * a + ')');
+  const k = (t * 0.012) % 1, u = 1 - k;
+  ctx.fillStyle = 'rgba(255,255,255,' + a + ')';
+  ctx.beginPath(); ctx.arc(u * u * x0 + 2 * u * k * mx + k * k * x1, u * u * y0 + 2 * u * k * my + k * k * y1, 2.4, 0, Math.PI * 2); ctx.fill();
+}
+function strDrawThread(p, th, t) {
+  if (th.cut >= 1 || p.x < -90 || p.x > width + 90) return;
+  const hy = p.y - STR_HEAD[p.kind], a = strThreadTop(p, th);
+  if (!th.cut) { strLine(a.x, a.y, p.x + th.dx, hy, 1, t + p.t, th.hp < STR_THREAD_HP); return; }
+  // burning away up and down from the cut
+  const up = a.y + (th.cy - a.y) * (1 - th.cut), x = strThreadX(p, th, up);
+  strLine(a.x, a.y, x, up, 1 - th.cut * 0.5, t, true);
+  drawFlame(x, up + 6, 10, 18, p.t, 1 - th.cut);
+}
+
+function strDrawWall(w, x, gY) {
+  if (x > width + 20 || x + w.w < -20) return;
+  drawMasonry(x, w.top, w.w, gY - w.top, stonePalette, w);
+  ctx.fillStyle = '#1a252f'; ctx.fillRect(x - 5, w.top - 2, w.w + 10, 8);
+  ctx.fillStyle = '#3e5871'; ctx.fillRect(x - 5, w.top - 2, w.w + 10, 2);
+  // a torn banner with a weeping eye, where the king's arms used to hang
+  const bx = x + w.w / 2, by = w.top + 22, sw = Math.sin(ret.t * 0.04 + w.seed) * 2;
+  if (gY - w.top > 100) {
+    ctx.fillStyle = '#c9d4e6'; ctx.beginPath(); ctx.moveTo(bx - 15, by); ctx.lineTo(bx + 15, by); ctx.lineTo(bx + 15 + sw, by + 52); ctx.lineTo(bx + 6 + sw, by + 44); ctx.lineTo(bx + sw, by + 58); ctx.lineTo(bx - 7 + sw, by + 46); ctx.lineTo(bx - 15 + sw, by + 54); ctx.fill();
+    ctx.strokeStyle = '#4a5f8c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(bx, by + 20, 9, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#4a5f8c'; ctx.beginPath(); ctx.arc(bx, by + 20, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(bx - 1, by + 26, 2, 9);
+    ctx.fillStyle = '#10161c'; ctx.fillRect(bx - 18, by - 3, 36, 3);
+  }
+}
+// merlons in front of the people's feet would hide them, so the parapet is only a low lip
+function strDrawPerson(p, t) {
+  if (p.x < -60 || p.x > width + 60) return;
+  ctx.save(); ctx.translate(p.x, p.y);
+  const strung = p.st === 'strung';
+  const jerk = strung ? Math.round(Math.sin(p.t * 0.21) * 1.4) : 0;
+  const hang = strung && p.y < retFloorY() - 4 && p.kind !== 'archer';
+  // swinging puppets tilt about the end of their thread
+  if (p.lean) { ctx.translate(0, -STR_HEAD[p.kind]); ctx.rotate(-p.lean); ctx.translate(0, STR_HEAD[p.kind]); }
+  if (p.st === 'burned') ctx.globalAlpha = 0.9;
+  const free = p.st === 'free', hop = free && p.t < 90 ? -Math.abs(Math.sin(p.t * 0.16)) * 7 : 0;
+  ctx.translate(0, hop + (strung ? jerk * 0.6 : 0));
+  if (p.kind === 'archer') {
+    ctx.save(); ctx.scale(1.7, 1.7); ctx.translate(0, -11);
+    if (free) ctx.scale(-1, 1);                          // turned round, on his side now
+    drawArcherDetail(p.st === 'burned' ? 'alert' : strung && p.shoot < 45 ? 'draw' : free ? 'ready' : 'alert', p.t, true);
+    ctx.restore();
+  } else {
+    ctx.save(); ctx.scale(1.5, 1.5);
+    if (p.kind === 'gold') { ctx.translate(-11, -26); drawGoldKnightFigure({ mode: 'WALK', state: 'X', relX: 0, heat: 0 }, !hang); }
+    else { ctx.translate(-11, 0); drawSmallKnight({ obsRef: { x: 0, bottomY: 0 }, relX: 0, heat: 0, direction: free ? 1 : -1, aim: free ? -1.2 : Math.PI + 0.3 + Math.sin(p.t * 0.08) * 0.3, thrustT: 0, deflectT: 0, state: 'X' }); }
+    ctx.restore();
+  }
+  const h = STR_HEAD[p.kind];
+  if (strung) {
+    // the thread's knot at the crown of the head, pale blank eyes
+    retGlow(0, -h, 14, '170,205,255', 0.55);
+    ctx.fillStyle = '#eef6ff'; ctx.beginPath(); ctx.arc(p.th.length > 1 ? p.th[0].dx : 0, -h, 2.6, 0, Math.PI * 2); ctx.fill();
+    if (p.th.length > 1) { ctx.beginPath(); ctx.arc(p.th[1].dx, -h, 2.6, 0, Math.PI * 2); ctx.fill(); }
+    if (p.kind === 'archer') { ctx.fillStyle = '#eaf4ff'; ctx.fillRect(-6, -28, 4, 3); }
+  } else if (free && p.t < 120) {
+    ctx.globalAlpha = Math.min(1, (120 - p.t) / 30); ctx.fillStyle = '#ffe08a'; ctx.textAlign = 'center'; ctx.font = 'bold 16px "Proxima Nova", sans-serif';
+    ctx.fillText('!', 0, -h - 8);
+  }
+  if (p.st === 'burned') { drawFlame(0, 0, 34, 54, p.t, 0.9); }
+  ctx.restore();
+}
+
+// the Angel's hand reaching down: cracked porcelain, gold in the cracks, a weeping eye in the palm
+function strDrawHand(x, y, glow, t, sp, H) {
+  ctx.save(); ctx.translate(x, y);
+  retGlow(0, 10, 150, glow > 0 ? '255,130,140' : '150,190,255', 0.28 + glow * 0.5);
+  const pal = ['#8e9bb8', '#e9edf6', '#ffffff'];
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // the wrist, and robes of cloud above it
+  ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.moveTo(-34, -20); ctx.quadraticCurveTo(-26, -90, -42, -200); ctx.lineTo(42, -200); ctx.quadraticCurveTo(26, -90, 34, -20); ctx.fill();
+  ctx.fillStyle = pal[1]; ctx.beginPath(); ctx.moveTo(-30, -20); ctx.quadraticCurveTo(-22, -90, -36, -200); ctx.lineTo(28, -200); ctx.quadraticCurveTo(16, -90, 24, -20); ctx.fill();
+  // fingers: three joints each, spread and curling down
+  for (let i = 0; i < 5; i++) {
+    const fx = (i - 2) * sp, fy = 92 - Math.abs(i - 2.2) * 11 + (H ? Math.sin(t * 0.045 + i * 1.7) * 9 : Math.sin(t * 0.03 + i) * 5);
+    const bx = (i - 2) * 19, by = 14 - Math.abs(i - 2) * 5, kx = bx + (fx - bx) * 0.62, ky = by + (fy - by) * 0.30;
+    const seg = (w0, w1, c, o) => { ctx.strokeStyle = c; ctx.lineWidth = w0; ctx.beginPath(); ctx.moveTo(bx + o, by); ctx.quadraticCurveTo(bx + (kx - bx) * 0.5 + o, by + (ky - by) * 0.2, kx + o, ky); ctx.stroke(); ctx.lineWidth = w1; ctx.beginPath(); ctx.moveTo(kx + o, ky); ctx.quadraticCurveTo(fx + o, ky + (fy - ky) * 0.3, fx + o, fy); ctx.stroke(); };
+    seg(22, 16, pal[0], 0); seg(17, 11, pal[1], -1); seg(5, 3, pal[2], -5);
+    ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(kx, ky, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d8b45a'; ctx.beginPath(); ctx.arc(kx, ky, 2, 0, Math.PI * 2); ctx.fill();
+    retGlow(fx, fy, 14, '190,215,255', 0.7);
+  }
+  ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.ellipse(0, 0, 52, 36, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = pal[1]; ctx.beginPath(); ctx.ellipse(-3, -3, 47, 31, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-44, -8); ctx.lineTo(-30, -14); ctx.lineTo(-24, -26); ctx.moveTo(-30, -14); ctx.lineTo(-22, -6); ctx.moveTo(40, 8); ctx.lineTo(28, 12); ctx.lineTo(24, 24); ctx.stroke();
+  const bl = t % 190 < 8 ? 0.15 : 1;
+  ctx.fillStyle = '#2a3350'; ctx.beginPath(); ctx.ellipse(0, 2, 19, 10 * bl + 1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = glow > 0.1 ? '#ff8a9a' : '#a8d0ff'; ctx.beginPath(); ctx.arc(-2, 2, 8 * bl, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0c1020'; ctx.beginPath(); ctx.arc(-3, 2, 3.4 * bl, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(190,220,255,0.9)';
+  for (let i = 0; i < 3; i++) { const d = (t * 1.3 + i * 40) % 120; ctx.globalAlpha = 1 - d / 120; ctx.beginPath(); ctx.ellipse((i - 1) * 9, 14 + d, 2, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
+// the wizard's tower from a distance, its rings turning
+function retFarTower(x, gY, t) {
+  const h = gY * 1.15, w = 62;
+  retGlow(x, gY * 0.35, 230, '90,255,170', 0.22);
+  const g = ctx.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, '#0c1418'); g.addColorStop(0.45, '#4a5c62'); g.addColorStop(1, '#0a1013');
+  ctx.fillStyle = g; ctx.fillRect(x - w, gY - h, w * 2, h);
+  for (let i = 0; i < 12; i++) {
+    const y = gY - 40 - i * 62;
+    for (let j = 0; j < 4; j++) { const a = j * Math.PI / 2 + t * 0.01 * (i % 2 ? 1 : -1) + i; if (Math.cos(a) > 0) { ctx.fillStyle = 'rgba(125,255,176,' + 0.8 * Math.cos(a) + ')'; ctx.fillRect(x + Math.sin(a) * w - 4 * Math.cos(a), y - 34, 8 * Math.cos(a), 16); } }
+    for (let j = 0; j < 3; j++) {
+      const a0 = j * Math.PI * 2 / 3 + t * 0.012 * (i % 2 ? 1 : -1) + i;
+      ctx.fillStyle = '#26343a';
+      for (let q = 0; q < 8; q++) { const a = a0 + q * 0.17; if (Math.cos(a) > 0) ctx.fillRect(x + Math.sin(a) * w * 1.25 - 8, y, 16, 12); }
+    }
+  }
+}
+
+// ==========================================
+// PHAETON'S TOWER
+// ==========================================
+function drawTower(T, S, s) {
+  const W = width, H = height, cx = towCx(), R = towR(), RR = towRingR(), t = T.t;
+  // the sky wheels by on both sides
+  ctx.fillStyle = '#05090d'; ctx.fillRect(0, 0, W, H);
+  drawNightSky();
+  ctx.fillStyle = 'rgba(6,26,24,0.5)'; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 9; i++) {
+    const y = ((i * 131 + T.cam * 0.5) % (H + 120)) - 60, x = (i * 97 + t * 0.2) % (W + 200) - 100;
+    ctx.fillStyle = 'rgba(160,220,200,0.10)'; ctx.beginPath(); ctx.ellipse(x, y, 90, 13, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const yTop = Math.max(-10, towY(towTopAlt()));
+
+  // the body: a round wall, the joints crowding together toward its edges as it turns
+  ctx.save();
+  ctx.beginPath(); ctx.rect(cx - R, yTop, R * 2, H - yTop); ctx.clip();
+  const g = ctx.createLinearGradient(cx - R, 0, cx + R, 0);
+  g.addColorStop(0, '#0d1619'); g.addColorStop(0.16, '#2a3a3f'); g.addColorStop(0.42, '#56686c'); g.addColorStop(0.62, '#43545a'); g.addColorStop(0.88, '#1b272c'); g.addColorStop(1, '#080d10');
+  ctx.fillStyle = g; ctx.fillRect(cx - R, yTop, R * 2, H - yTop);
+  const CH = 30, N = 22, c0 = Math.floor((T.cam + retFloorY() - H) / CH) - 1, c1 = Math.floor((T.cam + retFloorY() - yTop) / CH) + 1;
+  for (let c = c0; c <= c1; c++) {                                       // odd stones, darker or mossy
+    const y = towY(c * CH) - CH;
+    for (let j = 0; j < N; j++) {
+      const v = hash2(c, j + 40); if (v > 0.24) continue;
+      const a = (j + (c & 1) * 0.5) * Math.PI * 2 / N + T.rot, b = a + Math.PI * 2 / N;
+      if (Math.cos((a + b) / 2) < 0.1) continue;
+      ctx.fillStyle = v < 0.08 ? 'rgba(60,140,90,0.28)' : v < 0.16 ? 'rgba(0,0,0,0.20)' : 'rgba(210,235,230,0.10)';
+      ctx.fillRect(cx + R * Math.sin(a), y, R * (Math.sin(b) - Math.sin(a)), CH);
+    }
+  }
+  ctx.strokeStyle = 'rgba(5,10,12,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let c = c0; c <= c1; c++) {
+    const y = Math.round(towY(c * CH)) + 0.5;
+    ctx.moveTo(cx - R, y); ctx.lineTo(cx + R, y);
+    for (let j = 0; j < N; j++) { const a = (j + (c & 1) * 0.5) * Math.PI * 2 / N + T.rot; if (Math.cos(a) > 0) { const x = cx + R * Math.sin(a); ctx.moveTo(x, y - CH); ctx.lineTo(x, y); } }
+  }
+  ctx.stroke();
+  // windows lit with witchfire
+  T.rings.forEach((r, i) => {
+    const y = towY(towRingAlt(i) - TOW_GAP * 0.5); if (y < -60 || y > H + 60) return;
+    for (let j = 0; j < 5; j++) {
+      const a = j * Math.PI * 2 / 5 + i * 0.8 + T.rot, c = Math.cos(a); if (c < 0.08) continue;
+      const x = cx + R * Math.sin(a), w = 12 * c, f = 0.55 + 0.2 * Math.sin(t * 0.08 + j * 2 + i);
+      ctx.fillStyle = '#0a1012'; ctx.beginPath(); ctx.moveTo(x - w - 3 * c, y + 26); ctx.lineTo(x - w - 3 * c, y - 10); ctx.quadraticCurveTo(x, y - 34, x + w + 3 * c, y - 10); ctx.lineTo(x + w + 3 * c, y + 26); ctx.fill();
+      ctx.fillStyle = 'rgba(70,190,120,' + f * 0.7 + ')'; ctx.beginPath(); ctx.moveTo(x - w, y + 23); ctx.lineTo(x - w, y - 9); ctx.quadraticCurveTo(x, y - 29, x + w, y - 9); ctx.lineTo(x + w, y + 23); ctx.fill();
+      ctx.fillStyle = '#0a1012'; ctx.fillRect(x - 1, y - 24, 2, 47); ctx.fillRect(x - w, y + 2, w * 2, 2);
+    }
+  });
+  ctx.restore();
+
+  T.rings.forEach(r => { if (r.rune && r.rune.dead < 30) { towDrawRune(T, r, 0); towDrawRune(T, r, 1); } });
+  T.rings.forEach(r => towDrawRing(T, r, cx, RR, W, H));
+
+  T.hearts.forEach(h => { const y = towY(h.alt); if (y > -40 && y < H + 40) retDrawHeart(h.x * W + Math.sin(h.t * 0.02) * W * 0.16, y, h.t); });
+  T.orbs.forEach(o => towDrawOrb(T, o, H));
+
+  if (S) towDrawTop(T, S, s, yTop, cx, R, W);
+
+  drawDragon(dragon.x, dragon.y);
+  towDrawTide(T, W, H);
+  drawParticles();
+}
+
+function towDrawRune(T, r, i) {
+  const q = towRunePos(r, i); if (q.c < 0.06 || q.y < -60 || q.y > height + 60) return;
+  const dead = r.rune.dead, a = dead ? Math.max(0, 1 - dead / 30) : 1, p = 1 + Math.sin(T.t * 0.12) * 0.07 + (r.rune.t > 0 ? 0.2 : 0) + dead * 0.04;
+  retGlow(q.x, q.y, 58, '90,255,170', (0.5 + 0.15 * Math.sin(T.t * 0.1)) * a * q.c);
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(q.x, q.y); ctx.scale(q.c * p, p);
+  ctx.fillStyle = '#0a1a14'; ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = r.rune.t > 0 ? '#ffffff' : '#7dffb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke();
+  ctx.rotate(T.t * 0.015);
+  ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 8; k++) { const b = k * Math.PI / 4; ctx.moveTo(Math.cos(b) * 19, Math.sin(b) * 19); ctx.lineTo(Math.cos(b) * 23, Math.sin(b) * 23); } ctx.stroke();
+  ctx.rotate(-T.t * 0.015);
+  // a keyhole: this is what opens the ring
+  ctx.fillStyle = r.rune.t > 0 ? '#ffffff' : '#7dffb0'; ctx.beginPath(); ctx.arc(0, -5, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(-7, 13); ctx.lineTo(7, 13); ctx.lineTo(3, -3); ctx.fill();
+  ctx.restore();
+}
+
+// a ring of wall: solid stretches between its gaps, seen from the front half of the turn
+function towDrawRing(T, r, cx, RR, W, H) {
+  const y = towY(towRingAlt(r.i) + TOW_TH); if (y > H + 40 || y < -70) return;
+  const step = Math.PI * 2 / r.d.n, gw = r.d.gw;
+  const X = a => cx + RR * Math.sin(a);
+  for (let j = -1; j <= r.d.n + 1; j++) {
+    const base = r.a % (Math.PI * 2);
+    for (let turn = -1; turn <= 1; turn++) {
+      const c = base + j * step + turn * Math.PI * 2;
+      if (j < 0 || j >= r.d.n) continue;
+      const a0 = Math.max(-Math.PI / 2, c + gw / 2), a1 = Math.min(Math.PI / 2, c + step - gw / 2);
+      if (a1 > a0) {
+        const x0 = X(a0), x1 = X(a1);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x0, y + TOW_TH, x1 - x0, 12);      // its shadow on the wall
+        if (r.d.spike) {
+          for (let a = Math.ceil(a0 / 0.07) * 0.07; a < a1 - 0.02; a += 0.07) {
+            const sx = X(a), sw = 8 * Math.cos(a) + 1;
+            ctx.fillStyle = '#11181b'; ctx.beginPath(); ctx.moveTo(sx - sw, y + TOW_TH - 1); ctx.lineTo(sx, y + TOW_TH + 18); ctx.lineTo(sx + sw, y + TOW_TH - 1); ctx.fill();
+            ctx.fillStyle = '#c7d3d6'; ctx.beginPath(); ctx.moveTo(sx - sw * 0.5, y + TOW_TH); ctx.lineTo(sx, y + TOW_TH + 15); ctx.lineTo(sx, y + TOW_TH); ctx.fill();
+          }
+        }
+        const g = ctx.createLinearGradient(0, y, 0, y + TOW_TH);
+        g.addColorStop(0, '#b9c6c8'); g.addColorStop(0.18, '#7f9094'); g.addColorStop(1, '#2b383d');
+        ctx.fillStyle = '#0a0f12'; ctx.fillRect(x0 - 1, y - 2, x1 - x0 + 2, TOW_TH + 4);
+        ctx.fillStyle = g; ctx.fillRect(x0, y, x1 - x0, TOW_TH);
+        ctx.fillStyle = 'rgba(8,14,16,0.6)';
+        for (let a = Math.ceil((a0 - r.a) / 0.16) * 0.16 + r.a; a < a1; a += 0.16) ctx.fillRect(X(a), y + 5, 1.6, TOW_TH - 5);
+        ctx.fillRect(x0, y + 5, x1 - x0, 1.5);
+        // the gap's edges: a lantern on each end, so the way through is easy to see coming
+        [[a0, c + gw / 2], [a1, c + step - gw / 2]].forEach(([a, e]) => {
+          if (Math.abs(a - e) > 0.001) return;
+          const ex = X(a), w = 7 * Math.cos(a) + 1;
+          ctx.fillStyle = '#0a0f12'; ctx.fillRect(ex - w - 1, y - 6, w * 2 + 2, TOW_TH + 12);
+          ctx.fillStyle = '#8ea1a5'; ctx.fillRect(ex - w, y - 5, w * 2, TOW_TH + 10);
+          ctx.fillStyle = '#ffcf6a'; ctx.fillRect(ex - w * 0.5, y + 6, w, TOW_TH - 12);
+          retGlow(ex, y + TOW_TH / 2, 26, '255,190,90', 0.5);
+        });
+      }
+      // a sealed gap: a sheet of witchfire across it until the rune breaks
+      if (r.d.seal && r.open < 1) {
+        const g0 = Math.max(-Math.PI / 2, c - gw / 2), g1 = Math.min(Math.PI / 2, c + gw / 2);
+        if (g1 > g0) {
+          const x0 = X(g0), w = X(g1) - x0, a = 1 - r.open;
+          ctx.fillStyle = 'rgba(60,220,130,' + (0.45 + 0.12 * Math.sin(T.t * 0.15)) * a + ')'; ctx.fillRect(x0, y + 2, w, TOW_TH - 4);
+          ctx.strokeStyle = 'rgba(200,255,225,' + 0.9 * a + ')'; ctx.lineWidth = 2; ctx.beginPath();
+          for (let k = 0; k <= 14; k++) { const px = x0 + w * k / 14, py = y + TOW_TH / 2 + Math.sin(k * 1.7 + T.t * 0.3) * 7; if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+          ctx.stroke();
+        }
+      }
+    }
+  }
+}
+
+function towDrawOrb(T, o, H) {
+  if (o.warn > 0) {
+    const f = 0.10 + 0.14 * (1 - o.warn / 62);
+    ctx.fillStyle = 'rgba(125,255,176,' + f + ')'; ctx.fillRect(o.x - o.r, 0, o.r * 2, H);
+    if (Math.floor(o.warn / 6) % 2) {
+      const y = 70, d = 18;
+      ctx.fillStyle = '#d8ffe8'; ctx.strokeStyle = '#0a2018'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x - 13, y); ctx.lineTo(o.x + 13, y); ctx.lineTo(o.x, y + d); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    return;
+  }
+  retGlow(o.x, o.y, 46, '90,255,170', 0.7);
+  ctx.save(); ctx.translate(o.x, o.y);
+  drawFlame(0, 12, 26, 62, o.x, 0.9, FLAME_PAL_GREEN); ctx.restore();
+  ctx.fillStyle = '#eafff2'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * 0.6, 0, Math.PI * 2); ctx.fill();
+}
+
+// the witchfire climbing after him
+function towDrawTide(T, W, H) {
+  const y = towY(T.tide);
+  if (y > H + 70) return;
+  const g = ctx.createLinearGradient(0, y - 40, 0, y + 160);
+  g.addColorStop(0, 'rgba(90,255,170,0)'); g.addColorStop(0.2, 'rgba(70,230,140,0.55)'); g.addColorStop(1, 'rgba(8,60,40,0.96)');
+  ctx.fillStyle = g; ctx.fillRect(0, y - 40, W, H - y + 40);
+  for (let i = 0; i < 9; i++) drawFlame(W * (i + 0.5) / 9 + Math.sin(T.t * 0.05 + i) * 8, y + 16, 62, 52 + 22 * Math.sin(T.t * 0.11 + i * 1.9), i * 2.3, 0.75, FLAME_PAL_GREEN);
+}
+
+// the crown of the tower, where Phaeton stands
+function towDrawTop(T, S, s, yTop, cx, R, W) {
+  const i = S.steps.findIndex(q => q.act === 'strike');
+  const k = S.i < i ? 0 : S.i === i ? Math.max(0, (S.t - 50) / 100) : 1, lift = k * k * 46;
+  const px = W * 0.70, y = yTop;
+  for (let m = -5; m <= 5; m++) {                        // the battlement: at the strike its stones come loose and float
+    const f = (hash2(m + 9, 3) * 60 + 14) * k, x = cx + m * R / 5.2, ro = k * (hash2(m + 9, 5) - 0.5) * 0.9;
+    ctx.save(); ctx.translate(x, y - 10 - f); ctx.rotate(ro);
+    ctx.fillStyle = '#0a0f12'; ctx.fillRect(-13, -16, 26, 28); ctx.fillStyle = '#7f9094'; ctx.fillRect(-11, -14, 22, 24); ctx.fillStyle = '#b9c6c8'; ctx.fillRect(-11, -14, 22, 4);
+    ctx.restore();
+  }
+  ctx.save(); ctx.translate(0, -lift);
+  ctx.fillStyle = '#0a0f12'; ctx.fillRect(px - 62, y - 34, 124, 30); ctx.fillStyle = '#56686c'; ctx.fillRect(px - 60, y - 32, 120, 26); ctx.fillStyle = '#b9c6c8'; ctx.fillRect(px - 60, y - 32, 120, 4);
+  retGlow(px, y - 80, 120, '90,255,170', 0.25 + 0.4 * k);
+  drawPhaeton(px, y - 34, 2.1, s.act === 'strike' ? Math.min(1, S.t / 50) : k, T.t, -1);
+  if (k > 0 && k < 1) { ctx.strokeStyle = 'rgba(190,255,220,' + (1 - k) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(px, y - 60, k * W, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
 }
 </script>
 <script>
@@ -36281,6 +37384,7 @@ function drawWedOverlay() {
       if (state === 'POOL') { updatePoolScene(); return; }            // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { updateReunionScene(); return; }      // the reunion and the throne room (reunion.js)
       if (state === 'COLOSSUS') { updateColossusEnd(); return; }     // the colossus falls (colossus.js)
+      if (state === 'RETURN') { updateReturnScene(); return; }       // the return to the castle's scenes (return.js)
       if (state === 'FOREST') { updateForestScene(); return; }       // the grove, the owlbear, the blighted dryad's scenes (forest.js)
       if (state === 'DUNGEON') { updateDungeonScene(); return; }      // Sarai's cell and the stair out (dungeon.js)
       if (state === 'BOSS_FALL') { updateBossFall(); return; }
@@ -36336,6 +37440,7 @@ function drawWedOverlay() {
 
       if (state === 'PLAYING' && dungeon) { updateDungeon(); return; }   // Sarai's escape from the dungeon (dungeon.js)
       if (state === 'PLAYING' && colossus) { updateColossus(); return; }   // Threnody the colossus (colossus.js)
+      if (state === 'PLAYING' && ret) { updateReturn(); return; }          // the puppet castle and Phaeton's tower (return.js)
       if (state === 'PLAYING' && forest) { updateForest(); return; }       // the forest after the colossus (forest.js, blight-dryad.js)
       if (state === 'PLAYING' && reunion) { updateReunion(); return; }     // the castle heights after level 5 (reunion.js)
       if (state === 'PLAYING' && pool) { updatePool(); return; }   // the breeding pool fight (pool.js)
@@ -36762,6 +37867,14 @@ function drawWedOverlay() {
       if (dungeonView()) {        // Sarai's escape from the dungeon (render-dungeon.js)
         drawDungeonScene();
         if (state === 'PAUSED') renderPauseScreen();
+        ctx.restore();
+        ctx.textAlign = 'left';
+        return;
+      }
+      if (retView()) {            // the return to the castle (render-return.js)
+        drawReturnScene();
+        if (state === 'PAUSED') renderPauseScreen();
+        else if (state === 'GAMEOVER') renderGameOverScreen();
         ctx.restore();
         ctx.textAlign = 'left';
         return;

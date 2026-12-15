@@ -327,6 +327,7 @@ function updateFaerieScene(S, s) {
   return null;
 }
 function faeFinish() {
+  if (faeEnding === 'castle') { startStrings(true); return; }   // TURN BACK: the return to the castle (return.js)
   resetForest();
   saraiWithHim = true;
   particles = []; floatingTexts = []; flames = [];
