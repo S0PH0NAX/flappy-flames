@@ -74,7 +74,7 @@
   function checkPauseScreenClick(clickX, clickY) {
       if (state !== 'PAUSED') return false;
 
-      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY } = pauseBtnLayout();
+      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY, halfW, soundBtnX } = pauseBtnLayout();
 
       if (clickX >= btnX && clickX <= btnX + btnW) {
         if (clickY >= resumeBtnY && clickY <= resumeBtnY + btnH) {
@@ -93,7 +93,12 @@
           return true;
         }
 
-        if (clickY >= flipBtnY && clickY <= flipBtnY + btnH) {
+        if (clickY >= flipBtnY && clickY <= flipBtnY + btnH && clickX >= soundBtnX) {   // SOUND ON / MUTED, beside CONTROL FLIP
+          toggleMute();
+          return true;
+        }
+
+        if (clickY >= flipBtnY && clickY <= flipBtnY + btnH && clickX <= btnX + halfW) {
           isControlFlipped = !isControlFlipped;
           bottomControlsBar.classList.toggle('flipped', isControlFlipped);
           return true;
@@ -111,6 +116,11 @@
         }
       }
       return false;
+    }
+    // sound on or off (the pause menu's SOUND button; there is no sound button on the HUD)
+    function toggleMute() {
+      sound.muted = !sound.muted;
+      sound.updateMusicState(state);
     }
     function checkGameOverClick(clickX, clickY) {
       if (state !== 'GAMEOVER') return false;
@@ -579,11 +589,6 @@ window.addEventListener('keydown', (e) => {
       }, 'image/png');
     });
 
-    isolateBtnTouch(soundBtn, () => {
-      sound.muted = !sound.muted;
-      soundBtn.innerText = sound.muted ? '🔇' : '🔊';
-      sound.updateMusicState(state);
-    });
 
     isolateBtnTouch(confirmLoadBtn, () => {
       const code = loadCodeInput.value.trim();

@@ -130,7 +130,7 @@
       box-shadow: 0 4px 0 #8e44ad;
       touch-action: manipulation;
       white-space: nowrap;
-      flex: 1;
+      flex: 1 1 0;   /* equal widths, whatever the label */
       text-align: center;
       display: flex;
       justify-content: center;
@@ -188,9 +188,7 @@
       box-shadow: 0 4px 0 #990000 !important;
       color: #ffffff !important;
       text-shadow: 1px 1px 2px #000;
-      flex: 0 0 28% !important;
-      max-width: 28% !important;
-      width: 28% !important;
+      flex: 1 1 0 !important;   /* the same width as MODE */
     }
     .fire-btn:active {
       box-shadow: 0 2px 0 #990000 !important;
@@ -259,16 +257,15 @@
       opacity: 0.35;
       filter: grayscale(1);
     }
-    .sound-toggle-btn {
-      max-width: 48px;
-      min-width: 44px;
-      height: 52px;
-      padding: 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      font-size: 18px;
+    /* the pause button: small and square (sound is in the pause menu) */
+    .pause-square-btn {
       flex: 0 0 auto;
+      width: 46px;
+      height: 46px;
+      min-height: 46px;
+      padding: 0;
+      font-size: 20px;
+      line-height: 1;
     }
     .modal-overlay {
       position: absolute;

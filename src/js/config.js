@@ -233,7 +233,6 @@
     const toggleFireModeBtn = document.getElementById('toggleFireModeBtn');
     const manualFireBtn = document.getElementById('manualFireBtn');
     const pauseBtn = document.getElementById('pauseBtn');
-    const soundBtn = document.getElementById('soundBtn');
 
     const pauseModal = document.getElementById('pauseModal');
     const saveCodeDisplay = document.getElementById('saveCodeDisplay');

@@ -274,7 +274,7 @@
       }
 
       // Enlarged Canvas Buttons (layout shared with checkPauseScreenClick() in input.js)
-      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY } = pauseBtnLayout();
+      const { btnW, btnH, btnX, resumeBtnY, saveBtnY, loadBtnY, flipBtnY, shareBtnY, creditsBtnY, halfW, soundBtnX } = pauseBtnLayout();
       const tY = btnH / 2 + 6;
 
       // RESUME
@@ -307,15 +307,21 @@
       ctx.font = 'bold 18px "Proxima Nova", sans-serif';
       ctx.fillText('LOAD GAME', width / 2, loadBtnY + tY);
 
-      // FLIP
+      // FLIP and SOUND, side by side
       ctx.fillStyle = '#8e44ad';
-      ctx.fillRect(btnX, flipBtnY, btnW, btnH);
+      ctx.fillRect(btnX, flipBtnY, halfW, btnH);
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(btnX, flipBtnY, btnW, btnH);
+      ctx.strokeRect(btnX, flipBtnY, halfW, btnH);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('CONTROL FLIP', width / 2, flipBtnY + tY);
+      fitFont('CONTROL FLIP', 15, halfW - 10);
+      ctx.fillText('CONTROL FLIP', btnX + halfW / 2, flipBtnY + tY - 1);
+      ctx.fillStyle = sound.muted ? '#7f8c8d' : '#16a085';
+      ctx.fillRect(soundBtnX, flipBtnY, halfW, btnH);
+      ctx.strokeRect(soundBtnX, flipBtnY, halfW, btnH);
+      ctx.fillStyle = '#ffffff';
+      fitFont(sound.muted ? 'MUTED 🔇' : 'SOUND 🔊', 15, halfW - 10);
+      ctx.fillText(sound.muted ? 'MUTED 🔇' : 'SOUND 🔊', soundBtnX + halfW / 2, flipBtnY + tY - 1);
 
       // SHARE
       ctx.fillStyle = '#e67e22';
@@ -345,7 +351,8 @@
       const btnX = (width - btnW) / 2;
       const resumeBtnY = height / 2 - 100;
       const y = i => resumeBtnY + i * (btnH + btnGap);
-      return { btnW, btnH, btnX, resumeBtnY, saveBtnY: y(1), loadBtnY: y(2), flipBtnY: y(3), shareBtnY: y(4), creditsBtnY: y(5) };
+      const halfW = (btnW - btnGap) / 2, soundBtnX = btnX + halfW + btnGap;   // CONTROL FLIP and SOUND share a row
+      return { btnW, btnH, btnX, resumeBtnY, saveBtnY: y(1), loadBtnY: y(2), flipBtnY: y(3), shareBtnY: y(4), creditsBtnY: y(5), halfW, soundBtnX };
     }
 
     function renderGameOverScreen() {
