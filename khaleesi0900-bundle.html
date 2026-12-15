@@ -24329,7 +24329,7 @@ function dunRestart() {
   if (D.bq) { D.disguise = !!cp.disguise; s.stair = -1; }
   s.x = cp.x; s.y = cp.y !== undefined ? cp.y : dunFloorY(); s.ledge = cp.ledge !== undefined ? cp.ledge : -1; s.vy = 0; s.ground = true;
   s.mode = 'idle'; s.target = null; s.hidden = false; s.hideT = 0; s.killT = 0; s.victim = null;
-  D.caught = null; D.hold = false; D.fade = 40; D.thought = null;
+  D.caught = null; D.hold = false; D.fade = 40; D.thought = null; D.killBuf = 0;
   D.grace = 100;                                       // a moment to reach cover before anyone can see her
   if (D.rc) rcRestart(D);                              // the families back in their chapels (rescue.js)
   dunSeekCover();
@@ -24487,10 +24487,12 @@ function dunJump() {
 // the guard she can kill now, if any: close, on her level, and not looking at her (or she is hidden beside him)
 function dunKillTarget() {
   const D = dungeon, s = D && D.s;
-  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return null;
+  if (!s || D.caught || D.phase !== 'play' || s.mode === 'kill' || dunBusy(s)) return null;
   let best = null, bd = DUN_KILL_RANGE;
   D.guards.forEach(g => {
-    if (!g.alive || Math.abs(g.y - s.y) > 12) return;
+    if (!g.alive) return;
+    // on his level, or in the air above it (mid-jump she strikes as she comes down on him)
+    if (s.ground ? Math.abs(g.y - s.y) > 12 : (s.y > g.y + 6 || g.y - s.y > 130)) return;
     const d = Math.abs(g.x - s.x);
     if (d > bd) return;
     const behind = Math.sign(s.x - g.x) !== g.face || g.st === 'turn' || g.st === 'back';
@@ -24513,7 +24515,8 @@ function dunAssassinate() {
   const D = dungeon;
   if (D.choice) return;
   const a = dunAction();
-  if (!a) return;
+  if (!a) { if (D.phase === 'play' && !D.caught) D.killBuf = 18; return; }   // a moment too early (mid-jump): it strikes when he comes in reach
+  D.killBuf = 0;
   if (a.id !== 'kill') { if (D.rc) rcDoAction(D, a); else bqDoAction(D, a); return; }
   const g = a.g, s = D.s;
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
@@ -24612,6 +24615,8 @@ function updateDungeon() {
   if (D.bq) { bqUpdate(D); if (D.phase !== 'play') return; }
   if (D.rc) { rcUpdate(D); if (D.phase !== 'play' || D.caught) return; }   // Clement, the angel (rescue.js)
 
+  // ASSASSINATE pressed a moment too early: try again while the press is fresh
+  if (D.killBuf > 0) { D.killBuf--; if (dunKillTarget()) dunAssassinate(); }
   // moving
   const prevY = s.y, x0 = s.x;
   if (s.mode === 'act' || s.mode === 'swing') {        // a scripted move in the banquet hall: no one sees her mid-move
@@ -24628,6 +24633,16 @@ function updateDungeon() {
     s.x += BQ_CRAWL; s.anim += 0.12;
   } else if (s.mode === 'kill') {
     s.killT++;
+    if (!s.ground) {                                   // an air kill: she dives down onto his back
+      const v = s.victim;
+      s.x += (v.x - s.face * 16 - s.x) * 0.3;
+      if (s.y >= v.y - 10) {                           // level with him (up on a ledge or a wall): she lands on his footing
+        s.y = v.y; s.vy = 0; s.ground = true; s.stair = -1; s.airVx = 0;
+        s.ledge = DUN_LEDGES.findIndex((l, i) => { const L = dunLedge(i); return Math.abs(L.y - v.y) < 2 && s.x >= L.x - 2 && s.x <= L.x + L.w + 2; });
+        if (s.ledge >= 0) { const L = dunLedge(s.ledge); s.x = Math.max(L.x + 2, Math.min(L.x + L.w - 2, s.x)); }
+        if (s.killDone === undefined) s.killDone = false;
+      } else s.vy = Math.max(s.vy, 6);
+    }
     if (s.killT === 8) {
       sound.pierceHit();
       const g = s.victim;
@@ -24635,7 +24650,10 @@ function updateDungeon() {
       const r = addScore(DUN_PTS_KILL);
       D.pops.push({ x: g.x, y: g.y - 70, text: 'SILENT KILL +' + r.totalPts, life: 90 });
     }
-    if (s.killT >= 24) { s.mode = 'idle'; dunCheckpoint(); if (!D.hold) dunSeekCover(); else s.mode = 'walk'; }
+    if (s.killT >= 24) {
+      if (!s.ground) { s.mode = 'jump'; s.killDone = true; }   // an air kill: she finishes the fall, then the checkpoint
+      else { s.mode = 'idle'; dunCheckpoint(); if (!D.hold) dunSeekCover(); else s.mode = 'walk'; }
+    }
   } else if (!s.ground) {
     s.x += s.airVx;
   } else if (D.hold) {
@@ -24670,7 +24688,9 @@ function updateDungeon() {
     if (!(s.dropT > 0)) DUN_STAIRS.forEach((st, k) => { if (s.x >= st[0] && s.x <= st[1]) { const y = dunStairY(k, s.x); if (prevY <= y + 4 && s.y >= y && y < land) { land = y; lg = -1; sg = k; } } });
     if (s.y >= land) {
       s.y = land; s.vy = 0; s.ground = true; s.ledge = lg; s.stair = sg; s.airVx = 0;
-      if (D.hold) s.mode = 'walk'; else dunSeekCover();
+      if (s.mode === 'kill') { /* landing mid-strike: the kill plays out on the ground */ }
+      else if (s.killDone) { s.killDone = false; s.mode = 'idle'; dunCheckpoint(); if (D.hold) s.mode = 'walk'; else dunSeekCover(); }
+      else if (D.hold) s.mode = 'walk'; else dunSeekCover();
     }
   } else {
     // walking off an edge
