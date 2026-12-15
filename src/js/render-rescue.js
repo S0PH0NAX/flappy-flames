@@ -81,6 +81,7 @@ function drawRescueScene() {
     rcDrawPerson(m.x, m.y, m.face, m.kind, 'crouch', 0, m.pal, 3, { ghost: true, seed: m.seed });
     ctx.restore();
   });
+  if (F && F.exposed && !D.caught && !D.choice) rcDrawExposed(F, t);   // NOT HIDDEN over those the cover is too small for
   // the woken angel over everything, and Clement's spell on its way to it
   if (D.angel) drawNaveAngel(D.angel, t);
   rcDrawMotes(D, t);
@@ -108,9 +109,10 @@ function drawRescueScene() {
     ctx.fillStyle = 'rgba(150,200,255,' + 0.12 * (D.clem.weep || 0) + ')'; ctx.fillRect(0, 0, W2, H);
   }
   if (D.title > 0) rcDrawTitle(D);
-  if (state === 'PLAYING' && !D.endView && !D.thought) rcDrawCount(D);   // (her thoughts use the same corner)
+  if (state === 'PLAYING' && !D.endView && !D.thought && !D.choice) rcDrawCount(D);   // (her thoughts use the same corner)
   if (D.thought && state === 'PLAYING') dunDrawThought(D.thought.text, Math.min(1, D.thought.t / 20, (D.thought.dur - D.thought.t) / 20));
   if (state === 'DUNGEON' && step.say) drawCathDialogue(step, D);
+  if (D.choice && state === 'PLAYING') drawCathDialogue(D.choice.step, D.choice);   // FREE THEM or MOVE ON
   if (D.caught && D.caught.t > 20) dunDrawCaught(D);
   if (D.out > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.out + ')'; ctx.fillRect(0, 0, W2, H); }
   if (D.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + D.fade / 50 + ')'; ctx.fillRect(0, 0, W2, H); }
@@ -441,6 +443,22 @@ function rcDrawAcolyte(g, t) {
   ctx.restore();
 }
 
+// a red mark over each family member left in the open while she hides, and NOT HIDDEN over the group
+function rcDrawExposed(F, t) {
+  const ms = F.members.filter(m => m.out === 0 && !m.hidden);
+  if (!ms.length) return;
+  const a = 0.7 + Math.sin(t * 0.25) * 0.3;
+  ctx.save();
+  ctx.globalAlpha = a; ctx.textAlign = 'center';
+  ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.font = 'bold 16px "Proxima Nova", sans-serif';
+  let top = Infinity;
+  ms.forEach(m => { const y = m.y - rcHeadH(m) - 14; top = Math.min(top, y); ctx.strokeText('!', m.x, y); ctx.fillText('!', m.x, y); });
+  const cx = ms.reduce((s, m) => s + m.x, 0) / ms.length;
+  ctx.font = 'bold 11px "Proxima Nova", sans-serif';
+  ctx.strokeText('NOT HIDDEN', cx, top - 16); ctx.fillText('NOT HIDDEN', cx, top - 16);
+  ctx.restore();
+}
 // ---- a family member: man, woman, child or elder; kneeling entranced, standing, walking, running, crouching or crying ----
 function rcDrawMember(m, F, t) {
   ctx.save();

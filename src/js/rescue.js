@@ -53,6 +53,8 @@ const RC_LINES = {
   sleepers: 'They kneel like sleepers. I must wake them.',
   free: 'Wake up. Quietly now, and stay close to me.',
   small: 'That will not hide them. We need a pew, a tomb or a confessional.',
+  room: 'There is not room for all of us here. We need something bigger.',
+  ask: 'A family kneels here, lost in the vigil. Shall I wake them now, or go on and come back for them?',
   leave: 'I will not leave them here.',
   without: 'I will not go on without them.',
   door: 'The side door. Out, quickly, and run home.',
@@ -71,6 +73,7 @@ const RC_LINES = {
   caughtAngel: 'THE ANGEL HAS SEEN YOU.',
   caughtFam: 'A FAMILY WAS SEEN. THEY ARE TAKEN BACK.',
   e1: 'Empty. Every chapel empty. My flock is stolen from me.',
+  e1b: 'Gone. Some of my flock are gone, stolen from me in the night.',
   e2: 'They are gone, my Angel. Every one of them. What would you have me do?',
   e3: 'Open yourself to me, little priest. Let me weep through your eyes.',
   e4: 'Yes... yes. I am yours.'
@@ -122,6 +125,7 @@ function rcInit(D, withIntro) {
   D.ext = withIntro ? 0 : 1; // 1 once inside (the intro starts outside)
   D.endView = false;
   D.title = 0;
+  D.choice = null;          // FREE THEM or MOVE ON at a chapel (rcOpenChoice)
   if (withIntro) D.steps = rcIntroSteps();
 }
 function rcMakeFamily(f, i) {
@@ -159,7 +163,7 @@ function rcEndSteps() {
   return [
     { act: 'out', frames: 110 },                       // out through the north door into the night
     { act: 'clemEnd', frames: 200 },                   // inside: Clement comes to an empty chapel
-    { say: 'CLEM', text: RC_LINES.e1 },
+    { say: 'CLEM', text: dungeon && rcSafeCount(dungeon) < RC_FAMILIES.length ? RC_LINES.e1b : RC_LINES.e1 },
     { say: 'CLEM', text: RC_LINES.e2 },
     { say: 'WEEP', text: RC_LINES.e3 },
     { say: 'CLEM', text: RC_LINES.e4 },
@@ -345,7 +349,13 @@ function rcAfterMove(D) {
     let spots = null;
     const c = s.target;
     const atCover = F.st === 'follow' && s.ground && s.ledge < 0 && (s.mode === 'seek' || s.mode === 'hide') && c && c.ledge < 0 && Math.abs(c.y - fY) < 3;
-    if (atCover && RC_BIG[c.kind]) spots = live.map((m, k) => c.x + (k % 2 ? 1 : -1) * (18 + Math.floor(k / 2) * 14));
+    let room = 0;
+    if (atCover && RC_BIG[c.kind]) {
+      const slots = rcCoverSlots(c);
+      room = slots.length;
+      // those who fit go behind it; the rest wait beside it, standing and in plain sight
+      spots = live.map((m, k) => k < room ? slots[k] : c.x - c.w / 2 - 16 - (k - room) * RC_FOLLOW_GAP);
+    }
     live.forEach((m, k) => {
       let tx = m.x, crouch = false;
       if (F.st === 'follow') {
@@ -366,14 +376,24 @@ function rcAfterMove(D) {
         m.pose = far > 50 || s.mode === 'seek' ? 'run' : 'walk';
       } else {
         m.face = s.x >= m.x ? 1 : -1;
-        m.pose = crouch ? 'crouch' : 'stand';
+        m.pose = crouch && rcInBigCover(D, m.x) ? 'crouch' : 'stand';   // in the open they stand: only cover hides them
       }
       m.y = fY;
       if (F.st === 'follow' && m.x >= F.door - 6 && m.out === 0) { m.out = 0.01; if (!D.said['door' + F.i]) { D.said['door' + F.i] = true; D.thought = null; dunThink('door' + F.i, RC_LINES.door, 160); sound.knightHit(); } }
       m.hidden = m.pose === 'crouch' && rcInBigCover(D, m.x);
     });
-    // a small cover with the family in tow
-    if (F.st === 'follow' && s.mode === 'hide' && c && !RC_BIG[c.kind]) dunThink('small', RC_LINES.small, 220);
+    // she has hidden but some of them are still in the open: warn the player, every time (rcDrawExposed() marks them)
+    const settled = F.st === 'follow' && (s.mode === 'hide' || s.mode === 'exposed');
+    F.settleT = settled ? (F.settleT || 0) + 1 : 0;
+    F.exposed = settled && live.some(m => m.out === 0 && !m.hidden && (m.pose === 'stand' || m.pose === 'cry' || F.settleT > 50));   // once they have stopped (or not got there in time)
+    if (F.exposed && !F.warned) {
+      F.warned = true;
+      const key = c && RC_BIG[c.kind] && spots && live.length > room ? 'room' : 'small';
+      D.said[key] = false; D.thought = null;
+      dunThink(key, RC_LINES[key], 220);
+      sound.knightHit();
+    }
+    if (!settled) F.warned = false;
     // a child left alone too long cries and stands up
     const kid = live.find(m => m.kind === 'child');
     if (kid && F.st === 'stay') {
@@ -400,6 +420,12 @@ function rcAfterMove(D) {
   });
   if (D.cpPending && s.ground && !dunBusy(s) && s.mode !== 'kill' && !rcEscorting(D)) { D.cpPending = false; dunCheckpoint(); }
 }
+// the places behind a big cover where a family member fits, nearest her first (a pew 6, a tomb 4, a confessional 2)
+function rcCoverSlots(c) {
+  const out = [], half = c.w / 2 - 8;
+  for (let d = 20; d <= half; d += 15) out.push(c.x - d, c.x + d);
+  return out;
+}
 function rcInBigCover(D, x) {
   const fY = dunFloorY();
   return D.cover.some(c => RC_BIG[c.kind] && Math.abs(c.y - fY) < 3 && Math.abs(x - c.x) < c.w / 2 - 6);
@@ -409,7 +435,10 @@ function rcInBigCover(D, x) {
 function rcClamp(D) {
   const s = D.s;
   D.families.forEach(F => {
-    if (F.st === 'held' && s.x > F.x + 50) { s.x = F.x + 50; if (D.hold) dunThink('leave', RC_LINES.leave, 200); }
+    if (F.st === 'held') {
+      if (F.passed && Math.abs(s.x - F.x) > 160) F.passed = false;   // gone on and come back: she is asked again
+      if (!F.passed && !rcEscorting(D) && s.ground && s.ledge < 0 && s.x > F.x - (F.members.length - 1) * 13 - 30 && s.x < F.x + 50 && s.mode !== 'act') rcOpenChoice(D, F);
+    }
     if ((F.st === 'follow' || F.st === 'stay') && s.x > F.door + 60) { s.x = F.door + 60; if (D.hold) dunThink('without', RC_LINES.without, 200); }
   });
 }
@@ -423,7 +452,9 @@ function rcSeen(D) {
   const crouchH = s.mode === 'hide' || s.mode === 'exposed' ? 26 : 46;
   pts.push({ x: s.x, h: crouchH, sarai: true, hidden: s.hidden });
   const F = rcActiveFamily(D);
-  if (F) F.members.forEach(m => { if (m.out === 0) pts.push({ x: m.x, h: rcHeadH(m), hidden: m.hidden, m: m }); });
+  // family members off screen pass every check: no one is caught where the player cannot see it
+  const vw = dunViewW(), onScreen = x => x > D.cam - 8 && x < D.cam + vw + 8;
+  if (F) F.members.forEach(m => { if (m.out === 0 && onScreen(m.x)) pts.push({ x: m.x, h: rcHeadH(m), hidden: m.hidden, m: m }); });
   // the woken angel's beam
   const acn = rcAngelCone(D.angel);
   if (acn) for (const p of pts) {
@@ -476,6 +507,7 @@ function rcCaught(D, by, line, kind) {
 // ---- checkpoints and TRY AGAIN ----
 function rcSafeList(D) { return D.families.filter(f => f.st === 'safe').map(f => f.i); }
 function rcRestart(D) {
+  D.choice = null;
   const safe = (D.cp && D.cp.safe) || [];
   D.families = RC_FAMILIES.map((f, i) => {
     const F = rcMakeFamily(f, i);
@@ -488,13 +520,32 @@ function rcRestart(D) {
   D.cpPending = false;
 }
 
-// ---- the red button: FREE THEM (dunAction() asks for a kill first) ----
-function rcAction(D) {
+// ---- at a chapel the action stops and she chooses: FREE THEM or MOVE ON (the red button only assassinates) ----
+function rcAction(D) { return null; }
+function rcOpenChoice(D, F) {
   const s = D.s;
-  if (!s.ground || dunBusy(s) || s.mode === 'kill' || s.ledge >= 0) return null;
-  if (rcEscorting(D)) return null;
-  const F = D.families.find(f => f.st === 'held' && Math.abs(f.x - s.x) < 70);
-  return F ? { id: 'free', label: 'FREE THEM', sym: '🕯️', F: F } : null;
+  D.hold = false; s.mode = 'idle'; s.target = null; s.vx = 0; D.thought = null;
+  s.x = Math.min(s.x, F.x - (F.members.length - 1) * 13 - 28);   // she stops just short of them
+  s.face = 1;
+  D.choice = { F: F, typed: 0, clock: 0, buttons: null,
+    step: { say: 'SARAI', text: RC_LINES.ask, choice: [
+      { id: 'free', label: 'FREE THEM', col: '#d4a017', edge: '#8a6a0c' },
+      { id: 'move', label: 'MOVE ON', col: '#5d6d7e', edge: '#34404c' } ] } };
+  sound.magicShimmer(0.3, 0.08);
+}
+function rcChoose(id) {
+  const D = dungeon, C = D && D.choice;
+  if (!C) return;
+  D.choice = null;
+  if (id === 'free') rcDoAction(D, { id: 'free', F: C.F });
+  else { C.F.passed = true; sound.flap(); }
+}
+function rcChoiceTap(x, y) {
+  const C = dungeon.choice;
+  if (C.typed < C.step.text.length) { C.typed = C.step.text.length; return; }
+  if (x === undefined || !C.buttons) return;
+  const hit = C.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  if (hit) rcChoose(hit.id);
 }
 function rcDoAction(D, a) {
   const s = D.s;
@@ -523,7 +574,7 @@ function rcActStep(D) {
 // ---- STAY / COME ----
 function rcFamilyToggle() {
   const D = dungeon;
-  if (!dungeonPlaying() || !D.rc || D.caught) return;
+  if (!dungeonPlaying() || !D.rc || D.caught || D.choice) return;
   const F = rcActiveFamily(D);
   if (!F) return;
   F.st = F.st === 'follow' ? 'stay' : 'follow';
@@ -544,5 +595,12 @@ function rcUpdateFamilyBtn() {
   btn.classList.toggle('family-ready', !!F);
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'ArrowDown' && !e.repeat && dungeonPlaying() && dungeon.rc) { e.preventDefault(); rcFamilyToggle(); }
+  if (e.repeat || !dungeonPlaying() || !dungeon.rc) return;
+  if (dungeon.choice) {                                 // the chapel choice: F (or Enter) frees them, M (or the right arrow) moves on
+    if (dungeon.choice.typed < dungeon.choice.step.text.length) { if (e.code === 'KeyF' || e.code === 'KeyM' || e.code === 'Enter') dungeon.choice.typed = 999; return; }
+    if (e.code === 'KeyF' || e.code === 'Enter') { e.preventDefault(); rcChoose('free'); }
+    else if (e.code === 'KeyM' || e.code === 'ArrowRight' || e.code === 'ArrowUp') { e.preventDefault(); rcChoose('move'); }
+    return;
+  }
+  if (e.code === 'ArrowDown') { e.preventDefault(); rcFamilyToggle(); }
 });

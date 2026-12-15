@@ -77,7 +77,7 @@ function dunUseMap(m) {
 let dungeon = null;
 function dungeonView() { return !!dungeon && (state === 'PLAYING' || state === 'PAUSED' || state === 'DUNGEON'); }
 function dungeonPlaying() { return !!dungeon && state === 'PLAYING' && dungeon.phase === 'play'; }
-function dungeonCinematic() { return !!dungeon && state === 'DUNGEON'; }
+function dungeonCinematic() { return !!dungeon && (state === 'DUNGEON' || (state === 'PLAYING' && !!dungeon.choice)); }   // also the vigil's chapel choice
 function dungeonMusicOn() { return !!dungeon && !dungeon.bq && !dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON'); }
 function resetDungeon() { dungeon = null; }
 // the world is drawn a little larger on tall screens, anchored at the floor line
@@ -358,6 +358,7 @@ function dunSeekCover() {
 
 function dunPress(x, y) {
   const D = dungeon;
+  if (D.rc && D.choice) { rcChoiceTap(x, y); return; }   // the vigil: FREE THEM or MOVE ON at a chapel
   if (D.caught) { if (D.caught.t > 70) dunRestart(); return; }
   if (D.phase !== 'play') return;
   D.hold = true;
@@ -375,7 +376,7 @@ function dunUpstairs(D) {
 }
 function dunJump() {
   const D = dungeon, s = D && D.s;
-  if (!s || D.caught || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return;
+  if (!s || D.caught || D.choice || D.phase !== 'play' || !s.ground || s.mode === 'kill' || dunBusy(s)) return;
   if (dunUpstairs(D)) {                               // the banquet hall: JUMP DOWN off the gallery or stair
     s.vy = -2; s.ground = false; s.ledge = -1; s.stair = -1; s.dropT = 16;
     s.airVx = 0.8; s.face = 1;
@@ -415,7 +416,9 @@ function dunAction() {
   return D.bq ? bqAction(D) : (D.rc ? rcAction(D) : null);
 }
 function dunAssassinate() {
-  const D = dungeon, a = dunAction();
+  const D = dungeon;
+  if (D.choice) return;
+  const a = dunAction();
   if (!a) return;
   if (a.id !== 'kill') { if (D.rc) rcDoAction(D, a); else bqDoAction(D, a); return; }
   const g = a.g, s = D.s;
@@ -510,6 +513,7 @@ function updateDungeon() {
     D.guards.forEach(g => { if (g.dying > 0 && g.dying < 60) g.dying++; });
     return;
   }
+  if (D.choice) { D.choice.typed += 1.2; D.choice.clock++; return; }   // the vigil's chapel choice holds everything still
   dunUpdateGuards(D);
   if (D.bq) { bqUpdate(D); if (D.phase !== 'play') return; }
   if (D.rc) { rcUpdate(D); if (D.phase !== 'play' || D.caught) return; }   // Clement, the angel (rescue.js)
