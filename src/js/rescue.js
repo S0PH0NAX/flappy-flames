@@ -86,22 +86,24 @@ const RC_MAP = {
          [3030, 1420, 0], [4450, 220, 66], [4670, 1530, 0], [6200, 200, 64], [6400, 900, 0]],
   ledges: [],
   cover: [
-    [330, 'pew', -1], [560, 'pillar', -1], [700, 'pew', -1], [930, 'font', 62], [1160, 'confess', -1],
+    [330, 'pew', -1], [560, 'pillar', -1], [700, 'pew', -1], [875, 'font', 62], [1160, 'confess', -1],
     [1450, 'pew', -1], [1610, 'pillar', -1], [1860, 'tomb', -1], [2050, 'pew', -1], [2340, 'confess', -1],
-    [2455, 'pillar', -1], [2750, 'font', 128], [2880, 'pillar', 64],
+    [2455, 'pillar', -1], [2548, 'font', 64], [2750, 'font', 128], [2880, 'pillar', 64],
     [3260, 'pew', -1], [3620, 'pew', -1], [3800, 'pew', -1], [3950, 'tomb', -1], [4170, 'pew', -1],
-    [4395, 'pillar', -1], [4630, 'font', 66],
+    [4395, 'pillar', -1], [4520, 'font', 66],
     [4930, 'pew', -1], [5110, 'confess', -1], [5430, 'tomb', -1], [5580, 'pew', -1], [5700, 'pillar', -1],
-    [5930, 'pew', -1], [6040, 'confess', -1], [6290, 'font', 64], [6500, 'pew', -1], [6760, 'pillar', -1]
+    [5930, 'pew', -1], [6040, 'confess', -1], [6275, 'font', 64], [6500, 'pew', -1], [6760, 'pillar', -1]
   ],
+  // the acolytes up on raised floor stand toward its far end, with cover where her jump lands, so she can
+  // jump up, hide, and wait for his back (not strike him in the middle of the jump)
   // x, on, frames looking away, frames searching, start offset
   guards: [
-    [600, -1, 280, 220, 0], [880, 62, 300, 240, 120],
+    [600, -1, 280, 220, 0], [995, 62, 300, 240, 120],
     [1720, -1, 300, 240, 60], [2220, -1, 280, 230, 160],
-    [2590, 64, 280, 230, 40], [2960, 64, 300, 220, 100],
-    [4540, 66, 280, 230, 0],
+    [2645, 64, 280, 230, 40], [2960, 64, 300, 220, 100],
+    [4615, 66, 280, 230, 0],
     [5300, -1, 300, 240, 80], [5790, -1, 280, 230, 150],
-    [6330, 64, 280, 230, 60], [6640, -1, 300, 250, 120]
+    [6365, 64, 280, 230, 60], [6640, -1, 300, 250, 120]
   ]
 };
 // the cathedral's furniture: widths and heights (for hiding and for sight, dungeon.js)

@@ -820,6 +820,30 @@ function poolSeluChest(U) {
   const p = POOL_SELU_SC * 1.25;
   return { x: U.x + U.dir * 0.3 * p, y: U.y - (U.alt || 0) - U.lift * 40 - 12 * p };
 }
+// fills a tentacle along pts, w0 wide at the first point tapering to w1 at the last, in the current fillStyle;
+// (ex: how fast it thins, 1.4 by default); suckers: a row of pale spots along its underside
+function nyarTentacle(pts, w0, w1, suckers, ex) {
+  const n = pts.length - 1, L = [], R = [];
+  for (let i = 0; i <= n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
+    const dx = b.x - a.x, dy = b.y - a.y, dl = Math.hypot(dx, dy) || 1;
+    const v = i / n, w = (w1 + (w0 - w1) * Math.pow(1 - v, ex || 1.4)) / 2;
+    L.push({ x: pts[i].x - dy / dl * w, y: pts[i].y + dx / dl * w });
+    R.push({ x: pts[i].x + dy / dl * w, y: pts[i].y - dx / dl * w, nx: dy / dl, ny: -dx / dl, w });
+  }
+  ctx.beginPath(); ctx.moveTo(L[0].x, L[0].y);
+  for (let i = 1; i <= n; i++) ctx.lineTo(L[i].x, L[i].y);
+  for (let i = n; i >= 0; i--) ctx.lineTo(R[i].x, R[i].y);
+  ctx.closePath(); ctx.fill();
+  if (!suckers) return;
+  const fs = ctx.fillStyle;
+  ctx.fillStyle = 'rgba(170,120,255,0.55)';
+  for (let i = 2; i < n - 2; i += 2) {
+    const r = R[i], s = Math.max(1, r.w * 0.32);
+    ctx.beginPath(); ctx.arc(r.x - r.nx * s, r.y - r.ny * s, s, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = fs;
+}
 function drawNyarlathotepReach(P) {
   if (P.nyar <= 0 || P.purge <= 0) return;
   const U = P.selu, t = P.clock, NG = poolNyarGeom(P), cx = NG.cx, top = NG.top, bw = NG.bw;
@@ -830,14 +854,40 @@ function drawNyarlathotepReach(P) {
   ctx.globalAlpha = Math.min(1, P.nyar * 1.4);
   ctx.shadowColor = 'rgba(140,90,255,0.7)'; ctx.shadowBlur = 10;
   ctx.lineCap = 'round';
+  ctx.fillStyle = '#05020a';
   [-1, 1].forEach(sd => {
     const sx = cx + sd * bw * 0.6, sy = top + bw * 0.5;
     const ex = qx + sd * 6 * POOL_SELU_SC, ey = qy - 4;
     const mx = sx + (ex - sx) * ka, my = sy + (ey - sy) * ka;
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + mx) / 2 + sd * 40, Math.min(sy, my) - 30, mx, my); ctx.stroke();
-    ctx.lineWidth = 3;
-    for (let f = -1; f <= 1; f++) { ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - sd * 10 + f * 3, my + f * 6); ctx.stroke(); }
+    const kx = (sx + mx) / 2 + sd * 40, ky = Math.min(sy, my) - 30;
+    // a great tentacle, thick where it leaves him, writhing, thinning to a whip
+    const pts = [];
+    for (let i = 0; i <= 28; i++) {
+      const v = i / 28, w = 1 - v;
+      let x = w * w * sx + 2 * w * v * kx + v * v * mx, y = w * w * sy + 2 * w * v * ky + v * v * my;
+      const dx = 2 * w * (kx - sx) + 2 * v * (mx - kx), dy = 2 * w * (ky - sy) + 2 * v * (my - ky), dl = Math.hypot(dx, dy) || 1;
+      const wob = Math.sin(v * 8 - t * 0.11 + sd * 2) * 12 * Math.sin(v * Math.PI) * ka;
+      pts.push({ x: x - dy / dl * wob, y: y + dx / dl * wob });
+    }
+    nyarTentacle(pts, 34, 3, true, 0.85);
+    // a lesser one curling beside it, and the tip's coils wrapped round her
+    const p2 = [];
+    for (let i = 0; i <= 16; i++) {
+      const v = i / 16, a = sd > 0 ? Math.PI * 0.15 : Math.PI * 0.85;
+      const r = 70 * v * (0.4 + ka * 0.6), c = a - sd * v * v * 2.4 + Math.sin(t * 0.07 + sd) * 0.3 * v;
+      p2.push({ x: sx + Math.cos(c) * r * 1.2, y: sy + Math.sin(c) * r + 10 * v });
+    }
+    nyarTentacle(p2, 16, 1.5, true, 1);
+    if (ka >= 1) {
+      for (let f = 0; f < 3; f++) {
+        const p3 = [], a0 = (sd > 0 ? Math.PI : 0) + (f - 1) * 0.7;
+        for (let i = 0; i <= 10; i++) {
+          const v = i / 10, c = a0 + sd * v * 3.2 + Math.sin(t * 0.15 + f) * 0.25, r = 6 + v * (14 + f * 3);
+          p3.push({ x: mx + Math.cos(c) * r * 0.9, y: my + Math.sin(c) * r * 0.7 });
+        }
+        nyarTentacle(p3, 5, 1, false);
+      }
+    }
   });
   ctx.restore();
   // the ray and the threads, once the arms have her
@@ -857,13 +907,14 @@ function drawNyarlathotepReach(P) {
   ctx.restore();
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    for (let v = 0; v <= 1.001; v += 0.05) {
-      const x = qx + (hx - qx) * v, y = qy + (hy - qy) * v + Math.sin(v * 10 - t * 0.25 + i) * 16 * Math.sin(v * Math.PI);
-      v === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    // thick where they leave his head, thinning as they reach her
+    const pts = [];
+    for (let j = 0; j <= 24; j++) {
+      const v = j / 24, x = hx + (qx - hx) * v, y = hy + (qy - hy) * v + Math.sin(v * 9 - t * 0.2 + i * 1.3) * 16 * Math.sin(v * Math.PI);
+      pts.push({ x, y });
     }
-    ctx.strokeStyle = i % 2 ? 'rgba(160,90,255,' + 0.6 * k + ')' : 'rgba(80,255,160,' + 0.55 * k + ')';
-    ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = i % 2 ? 'rgba(160,90,255,' + 0.6 * k + ')' : 'rgba(80,255,160,' + 0.55 * k + ')';
+    nyarTentacle(pts, 7, 0.8, false);
   }
   // where it strikes her: a burst of light and a ring of marks round her
   const gl = ctx.createRadialGradient(qx, qy, 2, qx, qy, 46);
