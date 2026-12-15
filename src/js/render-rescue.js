@@ -445,7 +445,7 @@ function rcDrawAcolyte(g, t) {
 
 // a red mark over each family member left in the open while she hides, and NOT HIDDEN over the group
 function rcDrawExposed(F, t) {
-  const ms = F.members.filter(m => m.out === 0 && !m.hidden);
+  const ms = F.members.filter(m => m.exposed);
   if (!ms.length) return;
   const a = 0.7 + Math.sin(t * 0.25) * 0.3;
   ctx.save();

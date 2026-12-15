@@ -385,7 +385,15 @@ function rcAfterMove(D) {
     // she has hidden but some of them are still in the open: warn the player, every time (rcDrawExposed() marks them)
     const settled = F.st === 'follow' && (s.mode === 'hide' || s.mode === 'exposed');
     F.settleT = settled ? (F.settleT || 0) + 1 : 0;
-    F.exposed = settled && live.some(m => m.out === 0 && !m.hidden && (m.pose === 'stand' || m.pose === 'cry' || F.settleT > 50));   // once they have stopped (or not got there in time)
+    // only those with her at her hiding place count: on screen, beside her cover, and stopped there
+    // (someone still running to her, or off screen, is not warned about)
+    const reach = c && (s.mode === 'hide') ? c.w / 2 + 60 : 70;
+    const vw = dunViewW();
+    live.forEach(m => {
+      m.exposed = settled && m.out === 0 && !m.hidden && m.pose !== 'run' && m.pose !== 'walk'
+        && Math.abs(m.x - s.x) < reach && m.x > D.cam && m.x < D.cam + vw;
+    });
+    F.exposed = live.some(m => m.exposed);
     if (F.exposed && !F.warned) {
       F.warned = true;
       const key = c && RC_BIG[c.kind] && spots && live.length > room ? 'room' : 'small';
