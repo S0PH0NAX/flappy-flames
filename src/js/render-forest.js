@@ -1326,6 +1326,7 @@ function forDrawWeather(F) {
 function drawForestScene() {
   const F = forest, W = width, H = height, gY = forFloorY();
   if (F.phase === 'boss') { drawDryadBossScene(); return; }
+  if (F.phase === 'tree') { drawTreeScene(); return; }         // the Mother Tree (render-tree.js)
   if (F.phase === 'faerie') { drawFaerieScene(); return; }   // the faerie theater (render-faerie.js)
   const S = F.scene, s = forStep() || {};
   const key = 'L' + F.lvl;

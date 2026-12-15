@@ -47,7 +47,7 @@ const BD_LINES = {
   sore: 'Yes! It is burning out of her! Find the next one!',
   guard: 'She is covering that sore with her hands! Burn another one!',
   half: 'She is fighting it, Cyndraxx. Keep going!',
-  owl: 'Our owlbear is clawing at her sores! Help him, Cyndraxx!',
+  owl: 'Our owlbear is clawing at her sores! Help her, Cyndraxx!',
   weak: 'BURN THE GLOWING SORES',
   d1: 'The fire... it burned the rot out of me. I can hear the grove singing again.',
   s2: 'Welcome back, daughter of the grove. You are safe now.',

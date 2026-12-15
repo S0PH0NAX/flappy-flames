@@ -20,7 +20,8 @@
 //          comes in over an owlbear bound in blighted vines (F.owlSite); landing starts the owl scene (kind
 //          'owl'): Sarai says bite through the vines, the FIRE button is a BITE button (forCanBite()), he frees
 //          it and from then on the owlbear (F.owl, forUpdateOwl()) runs the forest floor and leaps up the limbs to
-//          maul blight creatures. Level 1 ends with a short clear (F.clear); level 2 with the boss intro.
+//          maul blight creatures. Level 1 ends with a short clear (F.clear); level 2 with
+//          the climb up the Mother Tree (forest 3, tree.js), and that with the boss intro.
 // Save-code level characters: FOR_CODES (H carry, I forest 1, J forest 2, K the boss). RESTART after a game over:
 // forRestart() (forest 2 resumes after the owlbear, forCheckpoint; the boss from bdCheckpoint).
 // Classic script: shares global scope with the other src/js/*.js files.
@@ -49,13 +50,13 @@ const FOR_KINDS = {
   brute: { r: 20, hp: 8, rot: 0.0026, pts: 80, heart: 0.5 },
   bloom: { r: 15, hp: 4, rot: 0.0007, pts: 50, heart: 0.2 }
 };
-const FOR_CODES = { carry: 17, 1: 18, 2: 19, boss: 20 };   // save-code level characters "H", "I", "J", "K"
+const FOR_CODES = { carry: 17, 1: 18, 2: 19, 3: 24, boss: 20 };   // save-code level characters "H", "I", "J", "O" (the Mother Tree, tree.js), "K"
 const FOR_TITLES = {
   0: ['INTO THE FOREST', 'The cursed sword'],
   1: ['THE ELDER WOOD', 'Burn the blight, spare the trees'],
   2: ['THE ROTTING HEART', 'The blight runs deeper']
 };
-const FOR_BADGE = { 0: 'FOREST', 1: 'FOREST 1', 2: 'FOREST 2' };
+const FOR_BADGE = { 0: 'FOREST', 1: 'FOREST 1', 2: 'FOREST 2', 3: 'FOREST 3' };
 const FOR_LINES = {
   sword1: 'That sword is the focus of Phaeton\'s spell. If he gets it back, he can make another colossus.',
   sword2: 'Take the sword, Cyndraxx.',
@@ -79,22 +80,22 @@ const FOR_LINES = {
   owlSee: 'Look below! Something is bound to that tree. Land on the branch!',
   owl1: 'Bite through the vines, Cyndraxx. Free that creature.',
   biteHint: 'BITE THROUGH THE VINES',
-  owl2: 'An owlbear! He hates the blight as much as we do. Hunt with him, Cyndraxx!',
+  owl2: 'An owlbear! She hates the blight as much as we do. Hunt with her, Cyndraxx!',
   owlMissed: 'We passed the branch! Come round again.',
-  owlAsk: 'An owlbear, bound in blighted vines! He could fight beside us, or turn on us. Shall we free him?',
-  owlLeave: 'Then we leave him to the forest. Fly on, Cyndraxx.',
+  owlAsk: 'An owlbear, bound in blighted vines! She could fight beside us, or turn on us. Shall we free her?',
+  owlLeave: 'Then we leave her to the forest. Fly on, Cyndraxx.',
   hulkSee: 'The trees are dead here. Something huge cleared this place...',
   hulk1: 'A thorn hulk! Keep your fire on it, Cyndraxx, and watch for its leap!',
   hulkLeap: 'It is crouching! It is going to leap!',
   owlHulk: 'Our owlbear is tearing into it!',
-  owlHeart: 'Look, he is bringing us a heart!',
+  owlHeart: 'Look, she is bringing us a heart!',
   hulkDead: 'It is down! Onward, into the rotting heart!',
   clear1: 'The elder wood breathes again. But the blight came from deeper in. Onward!'
 };
 
 let forest = null;
 let forCheckpoint = null;     // { lvl, time, hulk }: forest 1 after the owlbear, forest 2 at the thorn hulk; RESTART resumes there
-let forOwlAlly = false;       // they freed the owlbear in forest 1: he hunts with them in forest 2, the hulk and the dryad
+let forOwlAlly = false;       // they freed the owlbear in forest 1: she hunts with them in forest 2, the hulk and the dryad
 let saveCodeForest = null;    // set by loadSaveCode() (ui.js): 'carry', 1, 2 or 'boss'
 
 function forestView() { return !!forest && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'FOREST'); }
@@ -145,7 +146,8 @@ function forestMusic() {
   if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : bgMusic2Audio;
   if (F.phase === 'boss' || k === 'bossIntro') return bgMusic2Audio;
   if (k === 'owl') return 'keep';
-  return F.lvl === 2 ? bgMusic2Audio : bgMusicAudio;
+  if (k === 'tree' && F.scene.nest) return saraiMusicAudio;   // the owlbear's nest (tree.js)
+  return F.lvl >= 2 ? bgMusic2Audio : bgMusicAudio;
 }
 function forSaveChar() { const F = forest; return F.phase === 'boss' || F.phase === 'faerie' ? FOR_CODES.boss : F.phase === 'carry' ? FOR_CODES.carry : FOR_CODES[F.lvl]; }
 function forBadge() { const F = forest; return F.phase === 'faerie' ? 'GLADE' : F.phase === 'boss' ? 'BOSS' : FOR_BADGE[F.lvl]; }
@@ -153,6 +155,7 @@ function forProgress() {
   const F = forest;
   if (F.phase === 'faerie') return 1;
   if (F.phase === 'boss') return F.boss ? (1 - F.boss.hp / (BD_HP_SORE * BD_SORES.length)) : 0;
+  if (F.phase === 'tree') return treeProgress();
   if (F.phase === 'carry') return Math.min(1, F.time / FOR_CARRY_LEN);
   return Math.min(1, F.time / FOR_LEN[F.lvl]);
 }
@@ -228,9 +231,10 @@ function startForestLevel(lvl, resume) {
 }
 // a save code: carry, a forest level or the boss
 function startForestFromCode(which) {
-  forOwlAlly = which === 2 || which === 'boss';   // a code past forest 1 brings the owlbear with them
+  forOwlAlly = which === 2 || which === 3 || which === 'boss';   // a code past forest 1 brings the owlbear with them
   if (which === 'carry') startForestCarry();
   else if (which === 'boss') startDryadBoss(true, false);
+  else if (which === 3) startTree(false, false);
   else startForestLevel(which, false);
 }
 // RESTART after a game over (input.js): what to start again, read before resetGame()
@@ -238,6 +242,7 @@ function forRestartInfo() { const F = forest; return { phase: F.phase, lvl: F.lv
 function forRestart(info) {
   if (info.phase === 'carry') startForestCarry();
   else if (info.phase === 'boss') startDryadBoss(false, true);
+  else if (info.phase === 'tree') startTree(false, true);
   else startForestLevel(info.lvl, true);
 }
 
@@ -314,6 +319,7 @@ function updateForest() {
   if (F.shake > 0) F.shake *= 0.88;
   if (F.notYetCool > 0) F.notYetCool--;
   if (F.phase === 'boss') { updateDryadBoss(); return; }
+  if (F.phase === 'tree') { updateTree(); return; }      // forest 3, the climb (tree.js)
   const speed = forSpeed();
   F.scroll += speed;
   backgroundParallaxX += 0.4 * speed / FOR_SPEED;
@@ -716,13 +722,13 @@ function forLeap(c) {
 }
 function forShoot(c) {
   const F = forest;
-  const n = c.kind === 'brute' ? 3 : 1, sp = F.lvl === 2 ? 4.0 : 3.4;
+  const n = c.kind === 'brute' ? 3 : 1, sp = F.lvl >= 2 ? 4.0 : 3.4;
   const ang = Math.atan2(dragon.y - c.y, dragon.x - c.x);
   for (let k = 0; k < n; k++) {
     const a = ang + (k - (n - 1) / 2) * 0.24;
     F.thorns.push({ x: c.x, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 200 });
   }
-  c.shoot = (F.lvl === 2 ? 150 : 210) + Math.random() * 110;
+  c.shoot = (F.lvl >= 2 ? 150 : 210) + Math.random() * 110;
   c.flash = Math.max(c.flash, 3);
   sound.thornShot();
 }
@@ -758,7 +764,7 @@ function forKillCreature(c, burned, byOwl) {
   sound.spiderSquish();
   for (let i = 0; i < 14; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.7) * 5, size: 2 + Math.random() * 4, life: 24 + Math.random() * 18,
     color: burned ? ['#ff9f43', '#3a2440', '#ffd45e', '#2a1a20'][i % 4] : ['#3a2440', '#7fae4a', '#2a1a20'][i % 3], gravity: 0.12 });
-  if (F.phase === 'play' && Math.random() < K.heart) {
+  if ((F.phase === 'play' || F.phase === 'tree') && Math.random() < K.heart) {
     const ty = c.limb ? c.y + (c.limb.kind === 'hang' ? 46 : -46) : c.y;
     F.hearts.push({ wx: c.x + F.scroll, y: c.y, ty: Math.max(70, Math.min(forFloorY() - 70, ty)), bob: 0 });
   }
@@ -909,7 +915,7 @@ function forUpdateLakes() {
 // ---- the level ends ----
 function forLevelDone() {
   const F = forest;
-  if (F.lvl === 2) { startDryadIntro(); return; }
+  if (F.lvl === 2) { startTree(true, false); return; }   // forest 3 (tree.js), then the blighted dryad
   F.clear = 1;
   F.creatures.forEach(c => { if (!c.dead) { c.dead = true; for (let i = 0; i < 8; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2, size: 2 + Math.random() * 3, life: 30, color: '#3a2440' }); } });
   F.creatures = []; F.thorns = []; F.spores = [];
@@ -1034,6 +1040,7 @@ function forNext() {
   } else if (S.kind === 'owl') {
     if (s.act === 'free') { sound.knightHit(); }
   } else if (S.kind === 'faerie') faeEnter(s);
+  else if (S.kind === 'tree') treeEnter(s);
   else bdSceneEnter(s);
 }
 function updateForestScene() {
@@ -1049,6 +1056,7 @@ function updateForestScene() {
   if (S.kind === 'grove') { if (updateGroveScene(S, s) === 'done') return; }
   else if (S.kind === 'owl') { if (updateOwlScene(S, s) === 'done') return; }
   else if (S.kind === 'faerie') { if (updateFaerieScene(S, s) === 'done') return; }
+  else if (S.kind === 'tree') { if (updateTreeScene(S, s) === 'done') return; }
   else if (updateDryadScene(S, s) === 'done') return;
   if (s.frames && S.t >= s.frames && forest === F && F.scene === S) forNext();
 }
@@ -1189,8 +1197,8 @@ function startOwlScene() {
   F.scene = forNewScene('owl', [
     { act: 'land', frames: 80 },
     { say: 'SARAI', text: FOR_LINES.owlAsk, choice: [
-      { id: 'free', label: 'FREE HIM', col: '#27ae60', edge: '#1b7a43' },
-      { id: 'leave', label: 'LEAVE HIM', col: '#5a5566', edge: '#2e2b36' }
+      { id: 'free', label: 'FREE HER', col: '#27ae60', edge: '#1b7a43' },
+      { id: 'leave', label: 'LEAVE HER', col: '#5a5566', edge: '#2e2b36' }
     ] }
   ], { vines: vines, bitten: 0, biteT: 0, allCut: 0, rise: 0, roar: 0 });
 }
@@ -1209,7 +1217,7 @@ function forOwlLeaveSteps() {
     { act: 'leave', frames: 50, noSkip: true }
   ];
 }
-// the owlbear's choice: FREE HIM (R key) or LEAVE HIM (L key)
+// the owlbear's choice: FREE HER (R key) or LEAVE HER (L key)
 function forChoose(id) {
   const S = forest.scene;
   if (S.kind === 'faerie') { faeChoose(id); return; }
@@ -1323,8 +1331,8 @@ function forOwlMaul(O) {
   if (sr.hp <= 0) bdSoreBurned(big.i);
   if (B.hp <= 0.001) bdBeginEnd();
 }
-// the owlbear hunts on his own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
-// where his beak is (screen), for carrying a heart: drawOwlbear()'s head at (46, -66), the beak below it, at scale 0.85
+// the owlbear hunts on her own: runs the forest floor, leaps up the limbs at blight creatures and mauls them
+// where her beak is (screen), for carrying a heart: drawOwlbear()'s head at (46, -66), the beak below it, at scale 0.85
 function forOwlMouth(O) {
   const lift = O.state === 'leap' ? -6 : 0;
   return { x: O.x + (O.face < 0 ? -1 : 1) * 47, y: O.y - 47 + lift };
@@ -1342,7 +1350,7 @@ function forUpdateOwl(speed) {
   if (O.cool > 0) O.cool--;
   if (O.roar > 0) O.roar--;
   if (O.bigCool > 0) O.bigCool--;
-  // a heart in his beak rides with him; one far from Cyndraxx he goes and fetches
+  // a heart in her beak rides with him; one far from Cyndraxx he goes and fetches
   if (O.heart && (O.heart.taken || !F.hearts.includes(O.heart))) O.heart = null;
   if (O.heart && O.heart.carried) {
     const m = forOwlMouth(O); O.heart.wx = m.x + F.scroll; O.heart.y = m.y;
@@ -1422,7 +1430,7 @@ function forUpdateOwl(speed) {
     O.x += O.vx; O.y += O.vy; O.vy += g;
     const m = forOwlMouth(O), h = O.heart;
     if (O.give && h) {
-      if (forOwlTouches(O)) { forTakeHeart(h); O.heart = null; O.give = false; O.roar = 14; }   // he hands it over
+      if (forOwlTouches(O)) { forTakeHeart(h); O.heart = null; O.give = false; O.roar = 14; }   // she hands it over
     } else if (h && Math.hypot(m.x - (h.wx - F.scroll), m.y - h.y) < 34) {   // he snatches it out of the air
       h.carried = true; O.roar = 10; sound.owlbearRoar(0.3);
       forSayOnce('owlHeart', FOR_LINES.owlHeart, 200);
