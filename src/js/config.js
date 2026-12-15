@@ -42,7 +42,7 @@
     bgMusic2Audio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
-    seluMusicAudio.volume = 0.3;
+    seluMusicAudio.volume = 0.6;   // louder than the rest: her theme is a quiet recording
     saraiMusicAudio.volume = 0.3;
 
     const khaleesiFrame1 = new Image(); khaleesiFrame1.src = 'assets/images/sarai1.jpg';

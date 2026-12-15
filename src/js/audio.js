@@ -1063,6 +1063,13 @@ knightHit() {
       // playing alone: the level celebrations and level start screens carry on the music of the level before.
       musicWanted(gameState) {
         if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
+        // the beheading screen and the game-over screen have no music of their own: the scene's music runs on
+        if (gameState === 'GAMEOVER' || gameState === 'CUTSCENE') return 'resume';
+        // a level start screen starts the music of what comes after it
+        if (gameState === 'LEVEL_DIALOGUE' && levelDialogueType !== 'VICTORY') {
+          const next = levelStartMusic(levelDialogueType);
+          if (next) return next;
+        }
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
         const fm = forestMusic();          // the forest after the colossus (forest.js)
@@ -1080,14 +1087,21 @@ knightHit() {
         if (gameState === 'CATHEDRAL') return uiMusicAudio;               // the cathedral cutscene
         if (gameState === 'START' || gameState === 'CAPTURE' || (inPrologue() && (gameState === 'PLAYING' || gameState === 'GAMEOVER'))) return uiMusicAudio;
         if (gameState === 'PLAYING') return levelMusicAudio();
-        if (gameState === 'GAMEOVER' || gameState === 'SPLASH') return uiMusicAudio;
+        if (gameState === 'SPLASH') return uiMusicAudio;
         if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') return cutsceneMusicAudio;
         return 'keep';
       }
 
       updateMusicState(gameState) {
-        const want = this.musicWanted(gameState);
+        let want = this.musicWanted(gameState);
+        // 'resume': carry on the last track; if it was stopped (the app went to the background), start it again
+        if (want === 'resume') {
+          if (MUSIC_TRACKS.some(a => !a.paused)) return;
+          want = this.lastTrack || null;
+          if (!want) return;
+        }
         if (want === 'keep') return;
+        if (want) this.lastTrack = want;
         MUSIC_TRACKS.forEach(a => { if (a !== want && !a.paused) a.pause(); });
         if (want && want.paused) want.play().catch(() => {});
       }
@@ -1096,6 +1110,18 @@ knightHit() {
     // every music track (index.html); the level music rotates by level: levelMusicAudio()
     const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio];
     function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
+    // the music a level start screen begins: the music of the level (or stealth scene) its button starts
+    function levelStartMusic(type) {
+      switch (type) {
+        case 'INTRO': return bgMusicAudio;                              // level 1
+        case 'LEVEL2_CLEAR': return cutsceneMusicAudio;                 // the dungeon escape (dungeonMusicOn())
+        case 'BOSS_CLEAR': case 'CAVE_CLEAR': return cutsceneMusicAudio;   // the vigil (rcMusic())
+        case 'LEVEL4_CLEAR': return uiMusicAudio;                       // the banquet hall (bqMusic())
+        case 'LEVEL1_CLEAR': case 'DUNGEON_CLEAR': case 'RESCUE_CLEAR': case 'BANQUET_CLEAR':
+          return (currentLevel === 2 || currentLevel === 5) ? cutsceneMusicAudio : levelMusicAudio();
+      }
+      return null;
+    }
 
     const sound = new SoundEngine();
 
