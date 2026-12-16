@@ -5,7 +5,7 @@ function drawReturnScene() {
   const R = ret, W = width, H = height, S = state === 'RETURN' ? R.scene : null, s = S ? retStep() : null;
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
-  if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
+  if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
   ctx.restore();
   if (S) {
     if (s.say) drawCathDialogue(s, S);
@@ -14,17 +14,17 @@ function drawReturnScene() {
     if (s.act === 'card' || s.act === 'finish') {
       const k = s.act === 'finish' ? 1 : Math.min(1, S.t / 60);
       ctx.save(); ctx.fillStyle = 'rgba(4,8,10,' + 0.92 * k + ')'; ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = '#b8ffd8'; fitFont('THE WIZARD\'S CROWN', 32, W - 40); ctx.fillText('THE WIZARD\'S CROWN', W / 2, H * 0.44);
-      ctx.fillStyle = '#e8eef0'; fitFont('Phaeton waits at the top of the broken world.', 16, W - 40); ctx.fillText('Phaeton waits at the top of the broken world.', W / 2, H * 0.44 + 32);
+      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = '#b8ffd8'; fitFont('WHERE THE THREADS GO', 32, W - 40); ctx.fillText('WHERE THE THREADS GO', W / 2, H * 0.44);
+      ctx.fillStyle = '#e8eef0'; fitFont('Above the clouds, the Angel is waiting.', 16, W - 40); ctx.fillText('Above the clouds, the Angel is waiting.', W / 2, H * 0.44 + 32);
       ctx.restore();
     }
     return;
   }
   if (R.title > 0) {
-    const T = R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    const T = R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
-    ctx.fillStyle = R.phase === 'tower' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
-    ctx.shadowColor = R.phase === 'tower' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
+    ctx.fillStyle = R.phase !== 'strings' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
+    ctx.shadowColor = R.phase !== 'strings' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
     ctx.fillText(T[0], W / 2, H * 0.3); ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffffff'; fitFont(T[1], 16, W - 30); ctx.fillText(T[1], W / 2, H * 0.3 + 28);
     ctx.restore();
