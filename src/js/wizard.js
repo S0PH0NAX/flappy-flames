@@ -364,7 +364,7 @@ function wizSteps(kind) {
   if (kind === 'swell') return [{ act: 'crack', frames: 70, noSkip: true }, { say: 'PHAE', text: L.g1 }, { act: 'swell', frames: 190, noSkip: true }, { say: 'PHAE', text: L.g2 }, { say: 'CYN', text: L.g3 }, { act: 'part', n: 3, frames: 2, noSkip: true }];
   return [{ act: 'burst', frames: 160, noSkip: true }, { say: 'SARAI', text: L.e1 }, { say: 'PHAE', text: L.e2 }, { say: 'SARAI', text: L.e3 }, { say: 'PHAE', text: L.e4 },
     { act: 'thread', frames: 130, noSkip: true }, { say: 'CYN', text: L.e5 }, { say: 'PHAE', text: L.e6 }, { say: 'CYN', text: L.e7 }, { act: 'taken', frames: 230, noSkip: true },
-    { say: 'SARAI', text: L.e8 }, { say: 'CYN', text: L.e9 }, { say: 'WEEP', text: L.e10 }, { say: 'SARAI', text: L.e11 }, { say: 'CYN', text: L.e12 }, { act: 'card', frames: 320 }, { act: 'finish', frames: 2, noSkip: true }];
+    { say: 'SARAI', text: L.e8 }, { say: 'CYN', text: L.e9 }, { say: 'WEEP', text: L.e10 }, { say: 'SARAI', text: L.e11 }, { say: 'CYN', text: L.e12 }, { act: 'ascent', frames: 70, noSkip: true }];   // the climb (ascent.js)
 }
 function wizScene(kind) {
   state = 'RETURN';
@@ -380,9 +380,10 @@ function wizEnter(s) {
   else if (s.act === 'burst') { sound.glassShatter(); ret.wiz.flash = 1; }
   else if (s.act === 'thread') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'part') { ret.scene = null; state = 'PLAYING'; wizPart(s.n); }
-  else if (s.act === 'finish') retFinish('wizard');
+  else if (s.act === 'ascent') sound.teleportWhoosh();
 }
 function updateWizScene(S, s) {
+  if (s.act === 'ascent' && S.t >= 68) { startAscent(true); return; }
   const Z = ret.wiz, gY = retFloorY(), u = s.frames ? Math.min(1, S.t / s.frames) : 0, e = forEase(u), h = wizHome();
   Z.t++; ret.scroll += 0.6; ret.rot -= 0.008;
   if (Z.flash > 0) Z.flash = Math.max(0, Z.flash - 0.025);

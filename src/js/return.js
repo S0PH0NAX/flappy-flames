@@ -1,7 +1,7 @@
 // return.js — the return to the castle, after TURN BACK at the faerie gate (faerie.js).
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 //
-// `ret` holds the whole chapter; ret.phase is 'strings', 'tower' or 'wizard' (the fight at the top, wizard.js). Play is state 'PLAYING', the scenes state 'RETURN'
+// `ret` holds the whole chapter; ret.phase is 'strings', 'tower', 'wizard' (the fight at the top, wizard.js) or 'ascent' (the climb, ascent.js). Play is state 'PLAYING', the scenes state 'RETURN'
 // (step lists like the reunion's: retSteps(), lines RET_LINES, drawn with drawCathDialogue()).
 // STRINGS (startStrings()): the garrison hangs on the Angel's threads. Fire burns a thread anywhere along its length
 //   and frees whoever hangs on it; fire on the person burns them. Threads are solid: flying into one costs a heart.
@@ -79,11 +79,12 @@ function retCinematic() { return state === 'RETURN'; }
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
   if (ret.scene && ret.scene.kind === 'end') return cutsceneMusicAudio;   // Phaeton's end (wizard.js)
+  if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
-function retBadge() { return ret.phase === 'wizard' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
-function retProgress() { return ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+function retBadge() { return ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
 
 function retClear() {
   resetForest(); resetReunion();
@@ -146,6 +147,7 @@ function retNext() {
   S.i++; S.t = 0; S.typed = 0;
   const s = retStep();
   if (ret.phase === 'wizard') { wizEnter(s); return; }
+  if (ret.phase === 'ascent') { ascEnter(s); return; }
   if (s.act === 'hands') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'see') sound.stoneGrind();
   else if (s.act === 'enter') sound.whoosh();
@@ -161,6 +163,7 @@ function updateReturnScene() {
   if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
   if (ret.shake > 0) ret.shake *= 0.92;
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
+  if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   // he keeps his place, beating his wings
   const gx = S.kind === 'top' ? width * 0.24 : dragon.baseX + 20;
   let gy = S.kind === 'top' ? height * 0.36 : retFloorY() * 0.52;
@@ -195,7 +198,7 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'wizard') startWizard(retCheckpoint && retCheckpoint.part || 1); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') startWizard(retCheckpoint && retCheckpoint.part || 1); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game, he drifts back to x0
 function retFly(x0) {
@@ -657,7 +660,7 @@ function towRunePos(r, i) {
   const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
   return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
 }
-function updateReturn() { if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+function updateReturn() { if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
 
 // debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
 function retDebugKey(code) {

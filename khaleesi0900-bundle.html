@@ -2224,7 +2224,7 @@ knightHit() {
       const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES[3]]: 3, [FOR_CODES.boss]: 'boss' };
       const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
       if (forCode !== null) savedLvl = 5;
-      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : null;
+      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.ascent ? 'ascent' : null;
       if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
@@ -3095,6 +3095,7 @@ function shootFire() {
 window.addEventListener('keydown', (e) => {
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
+  if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
   if (e.shiftKey && ['KeyB', 'KeyH', 'KeyM', 'KeyX'].includes(e.code) && !e.repeat) { treeDebugKey(e.code); return; }   // debug: the Mother Tree (tree.js)
   if (e.shiftKey && (e.code === 'KeyA' || e.code === 'KeyE') && !e.repeat) { startFaerie(e.code === 'KeyE' ? 'choice' : undefined); return; }   // debug: the faerie theater (Shift+A), the choice at the gate (Shift+E)
@@ -3345,6 +3346,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
         else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
         else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
         else if (saveCodeRet) startStrings(false);
@@ -7245,7 +7247,7 @@ function drawBattlementDecor(b, bY, charred) {
         title = "OUT OF THE DEPTHS!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
-        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'wizard' ? "PHAETON IS DEFEATED!" : "SLAVERS DEFEATED! VICTORY!";
+        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'ascent' ? "AT THE TOP OF THE SKY!" : "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";
       }
 
@@ -35499,7 +35501,7 @@ function faePortrait(key) {
 // return.js — the return to the castle, after TURN BACK at the faerie gate (faerie.js).
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 //
-// `ret` holds the whole chapter; ret.phase is 'strings', 'tower' or 'wizard' (the fight at the top, wizard.js). Play is state 'PLAYING', the scenes state 'RETURN'
+// `ret` holds the whole chapter; ret.phase is 'strings', 'tower', 'wizard' (the fight at the top, wizard.js) or 'ascent' (the climb, ascent.js). Play is state 'PLAYING', the scenes state 'RETURN'
 // (step lists like the reunion's: retSteps(), lines RET_LINES, drawn with drawCathDialogue()).
 // STRINGS (startStrings()): the garrison hangs on the Angel's threads. Fire burns a thread anywhere along its length
 //   and frees whoever hangs on it; fire on the person burns them. Threads are solid: flying into one costs a heart.
@@ -35577,11 +35579,12 @@ function retCinematic() { return state === 'RETURN'; }
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
   if (ret.scene && ret.scene.kind === 'end') return cutsceneMusicAudio;   // Phaeton's end (wizard.js)
+  if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
-function retBadge() { return ret.phase === 'wizard' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
-function retProgress() { return ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+function retBadge() { return ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
 
 function retClear() {
   resetForest(); resetReunion();
@@ -35644,6 +35647,7 @@ function retNext() {
   S.i++; S.t = 0; S.typed = 0;
   const s = retStep();
   if (ret.phase === 'wizard') { wizEnter(s); return; }
+  if (ret.phase === 'ascent') { ascEnter(s); return; }
   if (s.act === 'hands') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'see') sound.stoneGrind();
   else if (s.act === 'enter') sound.whoosh();
@@ -35659,6 +35663,7 @@ function updateReturnScene() {
   if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
   if (ret.shake > 0) ret.shake *= 0.92;
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
+  if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   // he keeps his place, beating his wings
   const gx = S.kind === 'top' ? width * 0.24 : dragon.baseX + 20;
   let gy = S.kind === 'top' ? height * 0.36 : retFloorY() * 0.52;
@@ -35693,7 +35698,7 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'wizard') startWizard(retCheckpoint && retCheckpoint.part || 1); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') startWizard(retCheckpoint && retCheckpoint.part || 1); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game, he drifts back to x0
 function retFly(x0) {
@@ -36155,7 +36160,7 @@ function towRunePos(r, i) {
   const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
   return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
 }
-function updateReturn() { if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+function updateReturn() { if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
 
 // debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
 function retDebugKey(code) {
@@ -36174,26 +36179,27 @@ function drawReturnScene() {
   const R = ret, W = width, H = height, S = state === 'RETURN' ? R.scene : null, s = S ? retStep() : null;
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
-  if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
+  if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
   ctx.restore();
   if (S) {
     if (s.say) drawCathDialogue(s, S);
     if (s.act === 'enter') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, (S.t - 40) / 45)) + ')'; ctx.fillRect(0, 0, W, H); }
     if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
+    if (s.act === 'ascent') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, S.t / 60) + ')'; ctx.fillRect(0, 0, W, H); }
     if (s.act === 'card' || s.act === 'finish') {
       const k = s.act === 'finish' ? 1 : Math.min(1, S.t / 60);
       ctx.save(); ctx.fillStyle = 'rgba(4,8,10,' + 0.92 * k + ')'; ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = '#b8ffd8'; fitFont('WHERE THE THREADS GO', 32, W - 40); ctx.fillText('WHERE THE THREADS GO', W / 2, H * 0.44);
-      ctx.fillStyle = '#e8eef0'; fitFont('Above the clouds, the Angel is waiting.', 16, W - 40); ctx.fillText('Above the clouds, the Angel is waiting.', W / 2, H * 0.44 + 32);
+      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = '#cfe4ff'; fitFont('THE ANGEL THAT WEEPS', 32, W - 40); ctx.fillText('THE ANGEL THAT WEEPS', W / 2, H * 0.44);
+      ctx.fillStyle = '#e8eef0'; fitFont('One thread left to cut.', 16, W - 40); ctx.fillText('One thread left to cut.', W / 2, H * 0.44 + 32);
       ctx.restore();
     }
     return;
   }
   if (R.title > 0) {
-    const T = R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    const T = R.phase === 'ascent' ? ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
-    ctx.fillStyle = R.phase !== 'strings' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
-    ctx.shadowColor = R.phase !== 'strings' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
+    ctx.fillStyle = R.phase !== 'strings' && R.phase !== 'ascent' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
+    ctx.shadowColor = R.phase !== 'strings' && R.phase !== 'ascent' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
     ctx.fillText(T[0], W / 2, H * 0.3); ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffffff'; fitFont(T[1], 16, W - 30); ctx.fillText(T[1], W / 2, H * 0.3 + 28);
     ctx.restore();
@@ -36949,7 +36955,7 @@ function wizSteps(kind) {
   if (kind === 'swell') return [{ act: 'crack', frames: 70, noSkip: true }, { say: 'PHAE', text: L.g1 }, { act: 'swell', frames: 190, noSkip: true }, { say: 'PHAE', text: L.g2 }, { say: 'CYN', text: L.g3 }, { act: 'part', n: 3, frames: 2, noSkip: true }];
   return [{ act: 'burst', frames: 160, noSkip: true }, { say: 'SARAI', text: L.e1 }, { say: 'PHAE', text: L.e2 }, { say: 'SARAI', text: L.e3 }, { say: 'PHAE', text: L.e4 },
     { act: 'thread', frames: 130, noSkip: true }, { say: 'CYN', text: L.e5 }, { say: 'PHAE', text: L.e6 }, { say: 'CYN', text: L.e7 }, { act: 'taken', frames: 230, noSkip: true },
-    { say: 'SARAI', text: L.e8 }, { say: 'CYN', text: L.e9 }, { say: 'WEEP', text: L.e10 }, { say: 'SARAI', text: L.e11 }, { say: 'CYN', text: L.e12 }, { act: 'card', frames: 320 }, { act: 'finish', frames: 2, noSkip: true }];
+    { say: 'SARAI', text: L.e8 }, { say: 'CYN', text: L.e9 }, { say: 'WEEP', text: L.e10 }, { say: 'SARAI', text: L.e11 }, { say: 'CYN', text: L.e12 }, { act: 'ascent', frames: 70, noSkip: true }];   // the climb (ascent.js)
 }
 function wizScene(kind) {
   state = 'RETURN';
@@ -36965,9 +36971,10 @@ function wizEnter(s) {
   else if (s.act === 'burst') { sound.glassShatter(); ret.wiz.flash = 1; }
   else if (s.act === 'thread') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'part') { ret.scene = null; state = 'PLAYING'; wizPart(s.n); }
-  else if (s.act === 'finish') retFinish('wizard');
+  else if (s.act === 'ascent') sound.teleportWhoosh();
 }
 function updateWizScene(S, s) {
+  if (s.act === 'ascent' && S.t >= 68) { startAscent(true); return; }
   const Z = ret.wiz, gY = retFloorY(), u = s.frames ? Math.min(1, S.t / s.frames) : 0, e = forEase(u), h = wizHome();
   Z.t++; ret.scroll += 0.6; ret.rot -= 0.008;
   if (Z.flash > 0) Z.flash = Math.max(0, Z.flash - 0.025);
@@ -37318,6 +37325,585 @@ function wizDrawBar(Z, W, gY) {
   ctx.fillStyle = '#04100a'; ctx.fillRect(bx + k - 1.5, by, 3, bh); ctx.fillRect(bx + k * 2 - 1.5, by, 3, bh);
   ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = '#d8ffe8'; const n = ['', 'PHAETON THE WIZARD', 'PHAETON THE ENORMOUS', 'PHAETON THE VERY SMALL'][Z.part]; ctx.strokeText(n, W / 2, by - 7); ctx.fillText(n, W / 2, by - 7);
   ctx.restore();
+}
+</script>
+<script>
+// ascent.js — the climb through the clouds, after Phaeton (wizard.js): riding a piece of Clement's cathedral up to the Angel.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+//
+// Part of the return to the castle: ret.phase is 'ascent', its state in ret.asc (A). Play is state 'PLAYING', the scenes
+// state 'RETURN' (ascSteps(), lines ASC_LINES). The wind is too strong to fly through, but the Angel is pulling Clement's
+// ruined cathedral up into the sky, and the floor they stand on is only held down by its bells. Three lifts (ASC_LIFTS):
+// each begins moored (A.phase 'moor') until he burns the rope that holds a great bell; then the floor is hauled upward
+// ('ride') and everything comes down past it (A.obs, ascSpawn()):
+//   slant   a thread across the whole sky, its right end lower: burn it as that end comes level with him
+//   slab    a broken piece of the nave over the left side: boost out from under it
+//   cocoon  somebody wrapped in silk: burn it and they leap down onto the floor and ride along (A.riders)
+//   bell    a bell swinging on a thread: burn the thread, or keep clear
+//   tear    one of the Angel's tears, falling fast; a flame boils it away
+//   needle  tracks him, locks, and flies across
+// Every third person freed throws him a heart. Every mooring is a checkpoint (retCheckpoint { phase: 'ascent', lift }).
+
+RET_CODES.ascent = 26;                  // save-code level character "Q"
+const ASC_LIFTS = [
+  { v: 3.3, len: 5900, gap: 290, title: ['THE HANGING CATHEDRAL', 'Burn the rope that holds the bell'],
+    seq: ['slant', 'cocoon', 'slant', 'slab', 'cocoon', 'slant', 'cocoon', 'slab', 'heart', 'slant', 'cocoon'] },
+  { v: 3.7, len: 6700, gap: 262, title: ['THE WEAVING', 'She weeps as she pulls'],
+    seq: ['bell', 'cocoon', 'slant', 'tear', 'slab', 'cocoon', 'bell', 'tear', 'slant', 'cocoon', 'heart', 'slab'] },
+  { v: 4.1, len: 7700, gap: 246, title: ['ABOVE THE CLOUDS', 'She has seen you'],
+    seq: ['needle', 'cocoon', 'slant', 'tear', 'needle', 'slab', 'cocoon', 'bell', 'needle', 'slant', 'heart', 'cocoon', 'tear'] }
+];
+const ASC_ROPE_HP = 14;                 // flames to burn through the rope of a mooring bell
+const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500 };
+const ASC_PALS = [{ a: '#7a4a3a', b: '#4a6a8a', c: '#c8a04a' }, { a: '#4a6a4a', b: '#8a4a6a', c: '#d8d0c0' }, { a: '#5a5a8a', b: '#a86a3a', c: '#8ab0a0' }];
+const ASC_LINES = {
+  s1: 'The wind! It comes straight down! We cannot fly through that!',
+  s2: 'What is this we landed on?',
+  s3: 'A floor. With a red carpet, and pews. Cyndraxx, this is Clement\'s cathedral. What is left of it.',
+  s4: 'The Angel is pulling it up into the sky. Piece by piece.',
+  s5: 'Then she can pull us up with it.',
+  rope: 'That bell is all that holds us down! Burn the rope!',
+  rope2: 'We are caught on another bell. Burn the rope!',
+  rope3: 'One more! I can see light up there!',
+  slant: 'A thread, right across the sky! Burn the low end as it passes you!',
+  slab: 'Stone above us! Boost out from under it!',
+  cocoon: 'There is somebody in that cocoon! Burn it open!',
+  first: 'They jumped aboard! Hold on tight!',
+  bell: 'The bells are swinging! Burn the thread, or keep clear!',
+  tear: 'Her tears! Do not let them touch us!',
+  needle: 'A needle! She is trying to sew us into the sky!',
+  t1: 'Stay on the floor, all of you. Hold on to the pews.',
+  t2: 'Clement.',
+  t3: 'You came up. Nobody comes up. They are always carried.',
+  t4: 'Let her go, Clement. Let them all go.',
+  t5: 'Let her go? Oh, child. I am only the robe she wears.',
+  t6: 'I have held this world in my hands since before it had a name. And still it squirms.',
+  t7: 'Then we start cutting.'
+};
+
+function ascOn() { return !!ret && ret.phase === 'ascent'; }
+function ascDeckY() { return retFloorY() - 30; }
+function ascRope() { const gY = retFloorY(); return { x: width * 0.84, y0: gY * 0.13, y1: gY * 0.60 }; }
+function ascProgress() { const A = ret.asc, L = ASC_LIFTS[A.lift]; return Math.min(1, (A.lift + (A.phase === 'ride' ? A.dist / L.len : 0)) / ASC_LIFTS.length); }
+function ascSay(key, dur) { if (!ret.said[key]) { ret.said[key] = true; showKhaleesiBanner(ASC_LINES[key], dur || 230); } }
+function ascToll(vol, pitch) {           // a great bell
+  if (sound.muted || sound.hidden) return;
+  sound.init();
+  const c = sound.ctx; if (!c) return;
+  const now = c.currentTime;
+  [[0.5, 0.5, 3.2], [1, 0.6, 2.6], [1.19, 0.35, 2.0], [1.5, 0.25, 1.6], [2, 0.3, 1.2], [2.74, 0.15, 0.7]].forEach(q => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 196 * (pitch || 1) * q[0];
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.28 * q[1] * (vol || 1), now + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, now + q[2]);
+    o.connect(g).connect(c.destination); o.start(now); o.stop(now + q[2] + 0.05);
+  });
+}
+
+// ---- starting ----
+function startAscent(intro, resume) {
+  const cp = resume && retCheckpoint && retCheckpoint.phase === 'ascent' ? retCheckpoint : null;
+  retClear();
+  ret = { phase: 'ascent', t: 0, rot: 0, cam: 0, scroll: 0, title: 0, fade: 30, cpFlash: cp ? 150 : 0, shake: 0, said: {}, scene: null,
+    asc: { lift: 0, phase: 'moor', v: 0, dist: 0, alt: 0, next: 0, n: 0, obs: [], riders: [], saved: cp ? cp.saved : 0, rope: ASC_ROPE_HP, bellY: 0, bellV: 0, deckK: 1, flash: 0, top: 0, t: 0, pulse: 0 } };
+  const A = ret.asc;
+  if (cp) cp.riders.forEach((r, i) => A.riders.push(ascRider(r.kind, r.seed, i)));
+  if (intro) { A.deckK = 0; ascScene('start'); return; }
+  ascMoor(cp ? cp.lift : 0);
+  state = 'PLAYING';
+}
+function ascMoor(lift) {
+  const A = ret.asc;
+  A.lift = lift; A.phase = 'moor'; A.v = 0; A.dist = 0; A.n = 0; A.obs = []; A.rope = ASC_ROPE_HP; A.bellY = 0; A.bellV = 0; A.t = 0;
+  ret.title = 220;
+  lives = maxLives; updateHeartsDisplay();
+  retCheckpoint = { phase: 'ascent', lift: lift, saved: A.saved, riders: A.riders.map(r => ({ kind: r.kind, seed: r.seed })) };
+  if (lift > 0) { ret.cpFlash = 150; ascToll(0.6, 0.8); }
+  updateLevelBadgeUI();
+}
+// somebody on the floor: i is their place along it
+function ascRider(kind, seed, i) {
+  return { kind: kind, seed: seed, pal: ASC_PALS[seed % 3], x: width * (0.24 + ((i * 0.37) % 1) * 0.46), y: 0, row: i % 3, st: 'deck', t: i * 23 };
+}
+
+// ---- the ride ----
+function ascHit(fromX) {
+  if (invulnerableTimer > 0) return false;
+  triggerHit();
+  dragon.vx += fromX > dragon.x ? -3 : 3;
+  return true;
+}
+function updateAscent() {
+  const A = ret.asc, gY = retFloorY(), deck = ascDeckY(), L = ASC_LIFTS[A.lift], half = 14;
+  retTick(); A.t++;
+  if (A.pulse > 0) A.pulse--;
+  if (A.flash > 0) A.flash *= 0.9;
+  retFly(dragon.baseX);                   // the same flight as the castle levels
+  if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y > deck - half) { dragon.y = deck - half; if (dragon.velocity > 0) dragon.velocity = 0; }   // the floor is safe to stand on
+
+  if (A.phase === 'moor') {
+    if (A.t === 60) ascSay(['rope', 'rope2', 'rope3'][A.lift], 260);
+    const R = ascRope();
+    flames.forEach(f => {
+      if (f.life <= 0 || A.rope <= 0) return;
+      if (Math.abs(f.x - R.x) < 14 && f.y > R.y0 && f.y < R.y1 + 6) {
+        f.life = 0; A.rope--; A.cutY = f.y;
+        if (A.rope <= 0) { ascToll(1); sound.vineSnap(); ret.shake = 12; A.phase = 'ride'; A.dist = 0; A.next = 60; A.bellV = 1; invulnerableTimer = Math.max(invulnerableTimer, 30); }
+      }
+    });
+  } else {
+    const rem = L.len - A.dist;
+    A.v = rem < 240 ? Math.max(0.5, L.v * rem / 240) : Math.min(L.v, A.v + 0.045);
+    A.dist += A.v; A.alt += A.v;
+    if (A.bellV > 0) { A.bellV += 0.35; A.bellY += A.bellV; if (A.bellY > height + 80) A.bellV = 0; }
+    if (A.dist >= A.next && rem > gY + 320) { ascSpawn(L.seq[A.n++ % L.seq.length]); A.next = A.dist + L.gap * (0.9 + Math.random() * 0.2); }
+    if (A.dist >= L.len) {
+      const p = addScore(ASC_PTS.lift);
+      retText(width / 2 - 40, height * 0.36, '+' + p.totalPts);
+      if (A.lift === ASC_LIFTS.length - 1) { A.obs = []; ascScene('top'); return; }
+      ascMoor(A.lift + 1);
+    }
+  }
+  if (A.lift === 0 && A.t % 420 === 300) A.flash = 1;
+  if (A.lift === 0 && A.t % 420 === 330) sound.collapseBoom();   // the thunder after it
+  A.obs.forEach(o => ascMoveObs(o, A, deck));
+  if (state !== 'PLAYING') return;
+  ascFlames(A);
+  A.obs = A.obs.filter(o => !o.dead && o.y < height + 260);
+  A.riders.forEach(r => ascMoveRider(r, deck));
+}
+function ascSpawn(k) {
+  const A = ret.asc, W = width, gY = retFloorY(), o = { k: k, y: -60, t: 0, hp: 2, cut: 0, seed: Math.floor(Math.random() * 1000) };
+  if (k === 'slant') { o.drop = 170 + Math.random() * 70; o.y = -o.drop - 30; }
+  else if (k === 'slab') { o.w = dragon.baseX + 17; o.y = -40; }
+  else if (k === 'cocoon') { o.x = W * (0.50 + Math.random() * 0.34); o.y = -50; o.kind = ['man', 'woman', 'child', 'elder', 'woman', 'child'][o.seed % 6]; }
+  else if (k === 'bell') { o.len = 120; o.y = -170; o.ph = Math.random() * 6; o.bx = W * 0.5; o.by = -50; }
+  else if (k === 'tear') { o.x = dragon.baseX + (Math.random() - 0.35) * 50; o.warn = 44; o.y = -24; }
+  else if (k === 'needle') { o.ny = dragon.y; o.x = W + 60; o.y = 0; }
+  else if (k === 'heart') { o.x = W * 0.46; }
+  A.obs.push(o);
+  if (ASC_LINES[k]) ascSay(k);
+}
+// where a slanting thread is at x
+function ascSlantY(o, x) { return o.y + o.drop * x / width; }
+function ascMoveObs(o, A, deck) {
+  o.t++;
+  if (o.cut > 0) { o.cut += 0.05; if (o.cut >= 1 && o.k !== 'bell') o.dead = true; }
+  if (o.k === 'needle') {
+    if (o.t < 38) o.ny += (Math.min(deck - 16, dragon.y) - o.ny) * 0.16;
+    if (o.t === 58) sound.swordSwing();
+    if (o.t > 58) { o.x -= 16; if (Math.abs(o.ny - dragon.y) < 15 && o.x - 10 < dragon.x && o.x + 100 > dragon.x) ascHit(width); }
+    if (o.x < -width * 0.9) o.dead = true;
+    return;
+  }
+  if (o.k === 'tear') {
+    if (o.warn > 0) { o.warn--; return; }
+    o.y += A.v + 3.2;
+    if (Math.hypot(o.x - dragon.x, o.y - dragon.y) < 22) { ascHit(o.x); o.dead = true; }
+    if (o.y > deck) o.dead = true;
+    if (o.dead) for (let i = 0; i < 10; i++) particles.push({ x: o.x, y: o.y, vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 4, size: 2 + Math.random() * 2, life: 18, color: '#cfe4ff' });
+    return;
+  }
+  o.y += A.v;
+  if (o.k === 'slant') {
+    const s = Math.hypot(1, o.drop / width);
+    if (!o.cut && Math.abs(ascSlantY(o, dragon.x) - dragon.y) / s < 13) ascHit(dragon.x + 1);
+  } else if (o.k === 'slab') {
+    if (dragon.x < o.w + 6 && Math.abs(dragon.y - o.y) < 22) ascHit(0);
+  } else if (o.k === 'bell') {
+    if (o.cut) { o.vy = (o.vy || 0) + 0.4; o.by += o.vy + A.v; if (o.by > height + 40) o.dead = true; return; }
+    const a = Math.sin(o.t * 0.035 + o.ph) * 0.95;
+    o.bx = width * 0.46 + Math.sin(a) * o.len * 1.1; o.by = o.y + Math.cos(a) * o.len;
+    if (Math.hypot(o.bx - dragon.x, o.by - dragon.y) < 34 && ascHit(o.bx)) ascToll(0.4, 1.6);
+  } else if (o.k === 'heart') {
+    if (Math.hypot(o.x - dragon.x, o.y - dragon.y) < 34) { o.dead = true; retHeart(o.x, o.y); }
+  }
+}
+function ascSnap(o, x, y) {
+  o.cut = 0.05; o.cx = x; o.cy = y;
+  sound.vineSnap();
+  for (let i = 0; i < 12; i++) particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 5, size: 2 + Math.random() * 2, life: 22, color: i % 2 ? '#e6f2ff' : '#ffb45e' });
+}
+function ascFlames(A) {
+  flames.forEach(f => {
+    if (f.life <= 0) return;
+    for (const o of A.obs) {
+      if (o.cut || o.dead) continue;
+      if (o.k === 'slant' && Math.abs(f.y - ascSlantY(o, f.x)) < 15) {
+        f.life = 0;
+        if (--o.hp <= 0) { ascSnap(o, f.x, f.y); const p = addScore(ASC_PTS.cut); retText(f.x - 10, f.y - 16, 'SNAP +' + p.totalPts, '#e6f2ff'); }
+        return;
+      }
+      if (o.k === 'slab' && f.x < o.w && Math.abs(f.y - o.y) < 17) { f.life = 0; return; }
+      if (o.k === 'bell') {
+        // the thread, from its top down to the bell
+        const k = (f.y - o.y) / (o.by - o.y), tx = width * 0.46 + (o.bx - width * 0.46) * k;
+        if (k > 0 && k < 0.85 && Math.abs(f.x - tx) < 14) { f.life = 0; if (--o.hp <= 0) { ascSnap(o, f.x, f.y); ascToll(0.5, 1.4); const p = addScore(ASC_PTS.bell); retText(f.x - 10, f.y - 16, '+' + p.totalPts, '#ffe08a'); } return; }
+        if (Math.hypot(f.x - o.bx, f.y - o.by) < 26) { f.life = 0; if (Math.random() < 0.2) ascToll(0.12, 2); return; }
+      }
+      if (o.k === 'tear' && !(o.warn > 0) && Math.hypot(f.x - o.x, f.y - o.y) < 20) {
+        f.life = 0; o.dead = true; addScore(ASC_PTS.tear);
+        for (let i = 0; i < 10; i++) particles.push({ x: o.x, y: o.y, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random() * 2, size: 3 + Math.random() * 4, life: 24, color: 'rgba(225,235,245,0.7)' });
+        return;
+      }
+      if (o.k === 'cocoon' && Math.abs(f.x - o.x) < 24 && f.y > o.y - 60 && f.y < o.y + 34) { f.life = 0; if (--o.hp <= 0) ascFree(o); return; }
+    }
+  });
+}
+function ascFree(o) {
+  const A = ret.asc, p = addScore(ASC_PTS.free);
+  o.dead = true; A.saved++; A.pulse = 24;
+  const r = ascRider(o.kind, o.seed, A.riders.length);
+  r.st = 'jump'; r.t = 0; r.jx = o.x; r.jy = o.y + 20;
+  A.riders.push(r);
+  if (A.riders.length > 24) A.riders.shift();
+  sound.score(); sound.vineSnap();
+  retText(o.x - 30, o.y - 34, 'FREE! +' + p.totalPts, '#ffe08a');
+  for (let i = 0; i < 22; i++) particles.push({ x: o.x + (Math.random() - 0.5) * 24, y: o.y + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 4, size: 2 + Math.random() * 4, life: 34, color: i % 3 ? '#eef4ff' : '#ffb45e' });
+  ascSay('first');
+  if (A.saved % 3 === 0) A.obs.push({ k: 'heart', x: o.x, y: o.y, t: 0, hp: 1, cut: 0, gift: true });
+}
+function ascMoveRider(r, deck) {
+  r.t++;
+  const ty = deck + 6 + r.row * 5;
+  if (r.st === 'jump') {
+    const k = Math.min(1, r.t / 46), x1 = r.x1 === undefined ? (r.x1 = r.x) : r.x1;
+    r.dx = r.jx + (x1 - r.jx) * k; r.y = r.jy + (ty - r.jy) * k * k - Math.sin(k * Math.PI) * 26;
+    if (k >= 1) { r.st = 'deck'; r.joy = 110; }
+  } else { r.dx = r.x; r.y = ty; if (r.joy > 0) r.joy--; }
+}
+
+// ---- the scenes ----
+function ascSteps(kind) {
+  const L = ASC_LINES;
+  if (kind === 'start') return [{ act: 'fly', frames: 120, noSkip: true }, { act: 'gust', frames: 110, noSkip: true }, { say: 'SARAI', text: L.s1 }, { say: 'CYN', text: L.s2 }, { say: 'SARAI', text: L.s3 }, { say: 'SARAI', text: L.s4 }, { say: 'CYN', text: L.s5 }, { act: 'moor', frames: 2, noSkip: true }];
+  return [{ act: 'arrive', frames: 190, noSkip: true }].concat(ret.asc.saved ? [{ say: 'SARAI', text: L.t1 }] : [], [
+    { say: 'SARAI', text: L.t2 }, { say: 'CLEM', text: L.t3 }, { say: 'SARAI', text: L.t4 }, { say: 'CLEM', text: L.t5 }, { act: 'open', frames: 190, noSkip: true },
+    { say: 'WEEP', text: L.t6 }, { say: 'CYN', text: L.t7 }, { act: 'card', frames: 320 }, { act: 'finish', frames: 2, noSkip: true }]);
+}
+function ascScene(kind) {
+  state = 'RETURN';
+  isHoldingAction = false; holdTimer = 0; flames = []; invulnerableTimer = 0; khaleesiBannerTimer = 0;
+  ret.title = 0;
+  ret.scene = { kind: kind, steps: ascSteps(kind), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: kind === 'start' ? 1 : 0 };
+}
+function ascEnter(s) {
+  if (s.act === 'gust') { sound.whoosh(); sound.teleportWhoosh(); }
+  else if (s.act === 'open') { sound.angelCry(); ascToll(0.8, 0.5); }
+  else if (s.act === 'moor') { ret.scene = null; state = 'PLAYING'; ascMoor(0); }
+  else if (s.act === 'finish') retFinish('ascent');
+}
+function updateAscScene(S, s) {
+  const A = ret.asc, gY = retFloorY(), deck = ascDeckY();
+  A.t++;
+  if (A.flash > 0) A.flash *= 0.9;
+  dragon.velocity = 0; if (S.clock % 28 === 0) dragon.wingState = 1;
+  let gx = dragon.baseX + 20, gy = gY * 0.5 + Math.sin(S.clock * 0.05) * 7;
+  if (S.kind === 'start') {
+    if (s.act === 'fly') { A.alt += 4; gy = gY * 0.42; if (S.t % 14 === 0) { dragon.wingState = 1; sound.flap(); } }
+    else if (s.act === 'gust') {          // blown back down, onto something hard
+      const k = S.t / s.frames; A.alt -= 9 * (1 - k); A.gust = 1 - k;
+      A.deckK = forEase((S.t - 20) / 60); gy = deck - 14;
+      if (S.t === 72) { ret.shake = 10; sound.bonk(); ascToll(0.3, 1.3); }
+    } else { A.gust = 0; A.deckK = 1; gy = deck - 14; }
+  } else {
+    if (s.act === 'arrive') { A.v = 1.6 * (1 - S.t / s.frames); A.alt += A.v; A.top = forEase(S.t / 150); }
+    if (s.act === 'open') { A.open = forEase((S.t - 20) / 110); if (S.t === 40) ret.shake = 9; }
+    gx = width * 0.2; gy = gY * 0.6 + Math.sin(S.clock * 0.05) * 7;
+  }
+  dragon.x += (gx - dragon.x) * 0.06; dragon.y += (gy - dragon.y) * (s.act === 'gust' ? 0.14 : 0.07);
+  A.riders.forEach(r => ascMoveRider(r, deck));
+}
+
+// debug: Shift+C the opening, Shift+V the second lift, Shift+Z the third, Shift+I the top
+function ascDebugKey(code) {
+  resetGame();
+  if (code === 'KeyC') { startAscent(true); return; }
+  startAscent(false);
+  for (let i = 0; i < 5; i++) ret.asc.riders.push(ascRider(['man', 'woman', 'child', 'elder', 'woman'][i], i * 7 + 2, i));
+  ret.asc.saved = 5;
+  ascMoor(code === 'KeyV' ? 1 : 2);
+  if (code === 'KeyI') { ret.asc.dist = 1; ascScene('top'); }
+}
+</script>
+<script>
+// render-ascent.js — the climb through the clouds (ascent.js): the storm, the cathedral in pieces, the floor they ride and the Angel.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+const ASC_BLUE = '170,205,255';
+const ASC_SKY = [                       // top, middle, bottom of the sky, by how high they are
+  ['#0b1018', '#1d2733', '#3a4654'], ['#120f26', '#2c2850', '#62548a'], ['#04050f', '#14143a', '#4a4480'], ['#05040c', '#1c1838', '#8a7a9a']
+];
+
+function ascMix(a, b, k) {
+  const h = (s, i) => parseInt(s.substr(1 + i * 2, 2), 16), m = i => Math.round(h(a, i) + (h(b, i) - h(a, i)) * k);
+  return 'rgb(' + m(0) + ',' + m(1) + ',' + m(2) + ')';
+}
+function drawAscent(R, S, s) {
+  const A = R.asc, W = width, H = height, gY = retFloorY(), t = A.t, deck = ascDeckY() + (1 - A.deckK) * 260;
+  const p = S && S.kind === 'top' ? 3 : S ? 0 : ascProgress() * 3;
+  ascDrawSky(A, p, W, H, t);
+  if (A.top > 0) ascDrawAngel(A, W, gY, t);
+  A.obs.forEach(o => ascDrawObs(o, A, W, gY, t));
+  if (A.deckK > 0) ascDrawDeck(A, S, deck, W, H, t);
+  if (A.top > 0) ascDrawClement(A, s, W, gY, t);
+  drawDragon(dragon.x, dragon.y);
+  A.obs.forEach(o => { if (o.k === 'needle') ascDrawNeedle(o, W, t); });
+  drawParticles();
+  // cloud going by in front, and the wind
+  const wind = A.gust || 0;
+  if (wind > 0 || p < 1) {
+    ctx.save(); ctx.strokeStyle = 'rgba(210,225,240,' + (0.10 + 0.3 * wind) + ')'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i < 16 + wind * 30; i++) { const x = hash2(i, 41) * W, y = (hash2(i, 42) * H + t * (9 + hash2(i, 43) * 8 + wind * 16)) % (H + 80) - 40, l = 18 + hash2(i, 44) * 26 + wind * 40; ctx.moveTo(x, y); ctx.lineTo(x - 2, y - l); }
+    ctx.stroke(); ctx.restore();
+  }
+  for (let i = 0; i < 2; i++) ascPuff(i, 60, 1.25, 0.20 * Math.max(0, 1.6 - p), A, W, H);
+  if (A.flash > 0.03) { ctx.fillStyle = 'rgba(215,228,255,' + A.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// one cloud drifting down past them as they rise
+function ascPuff(i, seed, sp, a, A, W, H) {
+  if (a <= 0) return;
+  const span = H + 420, y0 = hash2(i, seed) * span + A.alt * sp, n = Math.floor(y0 / span), y = y0 % span - 210;
+  const w = (320 + hash2(i + n * 7, seed + 1) * 260) * (0.6 + sp * 0.5), x = hash2(i + n * 7, seed + 2) * W;
+  ctx.save(); ctx.globalAlpha *= Math.min(1, a); ctx.drawImage(forFogPuff(), x - w / 2, y - w * 0.22, w, w * 0.44); ctx.restore();
+}
+function ascDrawSky(A, p, W, H, t) {
+  const i = Math.min(2, Math.floor(p)), k = p - i, c = [0, 1, 2].map(j => ascMix(ASC_SKY[i][j], ASC_SKY[i + 1][j], k));
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c[0]); g.addColorStop(0.55, c[1]); g.addColorStop(1, c[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // stars, once the storm is below them
+  const sa = Math.min(1, Math.max(0, p - 0.7));
+  if (sa > 0) {
+    for (let n = 0; n < 90; n++) { const y = (hash2(n, 31) * H + A.alt * 0.03) % H, tw = 0.5 + 0.5 * Math.sin(t * 0.03 + n * 2.1); ctx.fillStyle = 'rgba(235,240,255,' + sa * (0.25 + 0.6 * tw * hash2(n, 33)) + ')'; const q = n % 11 ? 1.5 : 2.6; ctx.fillRect(hash2(n, 32) * W, y, q, q); }
+    // slow curtains of light
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 3; j++) {
+      const x = W * (0.2 + j * 0.32) + Math.sin(t * 0.004 + j * 2) * 60, h2 = ctx.createLinearGradient(x - 90, 0, x + 90, 0);
+      h2.addColorStop(0, 'rgba(120,110,255,0)'); h2.addColorStop(0.5, ['rgba(110,220,220,', 'rgba(170,120,255,', 'rgba(120,170,255,'][j] + 0.13 * sa + ')'); h2.addColorStop(1, 'rgba(120,110,255,0)');
+      ctx.fillStyle = h2; ctx.beginPath(); ctx.moveTo(x - 90, 0); ctx.lineTo(x + 90, 0); ctx.lineTo(x + 50 + Math.sin(t * 0.01 + j) * 40, H); ctx.lineTo(x - 120 + Math.sin(t * 0.013 + j) * 40, H); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // the light where all the threads go
+  const L = 0.12 + p * 0.10; retGlow(W * 0.62, -20, H * (0.35 + p * 0.1), '215,225,255', L);
+  for (let n = 0; n < 11; n++) { const x = (n + 0.5) / 11 * W * 1.5 - W * 0.25; ctx.strokeStyle = 'rgba(225,235,255,' + (0.10 + 0.06 * Math.sin(t * 0.02 + n * 1.7)) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W * 0.62 + (x - W * 0.62) * 0.12, -10); ctx.quadraticCurveTo(x + Math.sin(t * 0.008 + n) * 16, H * 0.5, x, H); ctx.stroke(); }
+  for (let n = 0; n < 4; n++) ascPuff(n, 50, 0.22, 0.30, A, W, H);
+  for (let n = 0; n < 5; n++) ascDrawRuin(n, A, W, H, t, c[1]);
+  for (let n = 0; n < 4; n++) ascPuff(n, 55, 0.5, 0.42 * Math.max(0.35, 1.3 - p * 0.45), A, W, H);
+}
+// pieces of the cathedral, hauled up on threads farther off: pillars, windows, arches, pews
+function ascDrawRuin(n, A, W, H, t, haze) {
+  const span = H + 560, y0 = hash2(n, 71) * span + A.alt * 0.34, c = Math.floor(y0 / span), y = y0 % span - 280, r = hash2(n + c * 5, 72);
+  const x = (0.08 + 0.84 * ((n * 0.23 + r * 0.4) % 1)) * W, k = Math.floor(hash2(n + c * 5, 73) * 4), sc = 0.7 + r * 0.5;
+  ctx.save(); ctx.globalAlpha *= 0.75;
+  ctx.strokeStyle = 'rgba(225,235,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 40 * sc); ctx.lineTo(x + 6, -10); ctx.stroke();
+  ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.008 + n * 2) * 0.12 + (r - 0.5) * 0.5); ctx.scale(sc, sc);
+  const D = '#232838', M = '#3d4458', L = '#5f6880';
+  if (k === 0) {                        // a fluted pillar, snapped at both ends
+    ctx.fillStyle = M; ctx.beginPath(); ctx.moveTo(-15, -80); ctx.lineTo(-4, -88); ctx.lineTo(6, -78); ctx.lineTo(15, -84); ctx.lineTo(15, 66); ctx.lineTo(4, 76); ctx.lineTo(-5, 68); ctx.lineTo(-15, 78); ctx.fill();
+    ctx.fillStyle = L; ctx.fillRect(-12, -76, 4, 142); ctx.fillStyle = D; ctx.fillRect(-2, -78, 3, 144); ctx.fillRect(7, -76, 8, 140);
+    ctx.fillStyle = L; ctx.fillRect(-19, 20, 38, 7);
+  } else if (k === 1) {                 // a lancet window, its glass still lit
+    ctx.fillStyle = M; ctx.beginPath(); ctx.moveTo(-38, 70); ctx.lineTo(-40, -30); ctx.lineTo(-24, -70); ctx.lineTo(4, -92); ctx.lineTo(32, -60); ctx.lineTo(40, -10); ctx.lineTo(30, 72); ctx.lineTo(0, 62); ctx.fill();
+    const a = (x0, w, y1, y2, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, y2); ctx.lineTo(x0, y1); ctx.quadraticCurveTo(x0, y1 - w, x0 + w / 2, y1 - w * 1.5); ctx.quadraticCurveTo(x0 + w, y1 - w, x0 + w, y1); ctx.lineTo(x0 + w, y2); ctx.fill(); };
+    a(-22, 44, -10, 52, '#151a2a'); a(-19, 17, -8, 48, '#7a4a8a'); a(2, 17, -8, 48, '#4a6a9a');
+    ctx.fillStyle = '#c8a860'; ctx.fillRect(-19, 14, 17, 10); ctx.fillRect(2, 26, 17, 9); ctx.fillStyle = '#151a2a'; ctx.fillRect(-19, 4, 38, 3); ctx.fillRect(-19, 30, 38, 2);
+  } else if (k === 2) {                 // half an arch
+    ctx.strokeStyle = M; ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(30, 40, 78, Math.PI, Math.PI * 1.52); ctx.stroke();
+    ctx.strokeStyle = L; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(30, 40, 86, Math.PI, Math.PI * 1.5); ctx.stroke();
+    ctx.strokeStyle = D; ctx.lineWidth = 2; for (let j = 0; j < 6; j++) { const q = Math.PI + j * 0.27 + 0.1; ctx.beginPath(); ctx.moveTo(30 + Math.cos(q) * 67, 40 + Math.sin(q) * 67); ctx.lineTo(30 + Math.cos(q) * 89, 40 + Math.sin(q) * 89); ctx.stroke(); }
+  } else {                              // a pew
+    ctx.fillStyle = '#3a2c2a'; ctx.fillRect(-44, -22, 88, 20); ctx.fillStyle = '#57423c'; ctx.fillRect(-46, -26, 92, 6); ctx.fillRect(-46, -2, 92, 6);
+    ctx.fillStyle = '#2a1f1e'; ctx.fillRect(-46, -26, 7, 46); ctx.fillRect(39, -26, 7, 46);
+  }
+  ctx.restore();
+}
+
+// the piece of the nave they stand on: marble, the crimson runner, two pews, threads at its corners, rubble beneath
+function ascDeckW() { return width * 0.78; }
+function ascDrawDeck(A, S, y, W, H, t) {
+  const R = ascDeckW(), moor = A.phase === 'moor' && !(S && S.kind === 'top'), sway = Math.sin(t * 0.03) * 1.2;
+  ctx.save(); ctx.translate(0, sway);
+  // the threads that pull it, straining while it is held
+  const strain = moor ? Math.sin(t * 0.9) * 1.5 : 0;
+  [[10, -10, 0.10], [R * 0.44, -6, 0.30], [R - 12, -8, 0.5]].forEach((q, i) => strLine(W * (0.35 + q[2] * 0.5) , -20, q[0] + strain * (i % 2 ? 1 : -1), y + 4, 0.5, t + i * 30, false));
+  // its torn underside, stones trailing off it
+  const g = ctx.createLinearGradient(0, y, 0, H); g.addColorStop(0, '#4b5064'); g.addColorStop(1, '#14161f');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-10, y + 20); ctx.lineTo(R + 4, y + 20);
+  for (let i = 0; i <= 10; i++) ctx.lineTo(R + 4 - (R + 14) * i / 10, y + 34 + hash2(i, 81) * 34 * (i % 2 ? 1 : 0.4) + Math.sin(i / 10 * Math.PI) * 44);
+  ctx.fill();
+  for (let i = 0; i < 6; i++) { const q = (t * 1.4 + i * 37) % 130; ctx.fillStyle = 'rgba(90,96,118,' + (1 - q / 130) + ')'; ctx.fillRect(hash2(i, 83) * R, y + 60 + q, 5 + i % 3 * 2, 5 + i % 3); }
+  // the marble floor
+  ctx.fillStyle = '#b9bccb'; ctx.fillRect(-10, y, R + 14, 22);
+  const tw = 34; for (let i = 0; i * tw < R; i++) { ctx.fillStyle = i % 2 ? '#d9dbe6' : '#8e93a8'; ctx.fillRect(i * tw, y + 3, tw, 13); }
+  ctx.fillStyle = '#8e1f30'; ctx.fillRect(-10, y + 6, R - 24, 7); ctx.fillStyle = '#d8b45a'; ctx.fillRect(-10, y + 5, R - 24, 1.5); ctx.fillRect(-10, y + 12.5, R - 24, 1.5);
+  ctx.fillStyle = '#eef0f8'; ctx.fillRect(-10, y, R + 14, 2.5); ctx.fillStyle = '#565b70'; ctx.fillRect(-10, y + 17, R + 14, 5);
+  ctx.fillStyle = '#14161f'; [0.3, 0.63, 0.9].forEach((q, i) => { ctx.beginPath(); ctx.moveTo(R * q, y); ctx.lineTo(R * q + 5, y + 9); ctx.lineTo(R * q + 1, y + 13); ctx.lineTo(R * q + 8, y + 22); ctx.lineTo(R * q + 4, y + 12); ctx.lineTo(R * q + 8, y + 8); ctx.lineTo(R * q + 3, y); ctx.fill(); });
+  // pews behind the people
+  [0.36, 0.66].forEach(q => { const x = W * q - 26; ctx.fillStyle = '#3a2618'; ctx.fillRect(x, y - 22, 5, 24); ctx.fillRect(x + 47, y - 22, 5, 24); ctx.fillStyle = '#6a452a'; ctx.fillRect(x + 2, y - 20, 48, 9); ctx.fillStyle = '#8a5f3a'; ctx.fillRect(x, y - 23, 52, 3.5); ctx.fillRect(x, y - 9, 52, 4); });
+  // the gallows of a beam that holds the bell out over the edge
+  ctx.save(); ctx.translate(0, (1 - A.deckK) * H);
+  const Q = ascRope(), gone = A.bellY > 0;
+  if ((moor && A.deckK > 0) || A.bellV > 0 || (gone && A.dist < 260)) {
+    const fall = gone ? Math.max(0, A.dist - 60) * 1.2 : 0, px = R - 16;
+    ctx.save(); ctx.translate(0, fall);
+    ctx.fillStyle = '#241811'; ctx.fillRect(px - 7, Q.y0 - 8, 14, y - Q.y0 + 10); ctx.fillRect(px - 14, Q.y0 - 8, Q.x - px + 30, 12);
+    ctx.fillStyle = '#5a3d26'; ctx.fillRect(px - 5, Q.y0 - 6, 5, y - Q.y0 + 6); ctx.fillRect(px - 12, Q.y0 - 6, Q.x - px + 26, 4);
+    ctx.strokeStyle = '#3a2618'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(px, Q.y0 + 34); ctx.lineTo(px + (Q.x - px) * 0.7, Q.y0); ctx.stroke();
+    ctx.restore();
+    if (!gone) ascDrawRope(Q.x, Q.y0, Q.y1, A, t);
+    else ascRopeSeg(Q.x, Q.y0 + fall, Math.max(Q.y0 + 6, A.cutY || Q.y0 + 40) + fall);
+    if (A.bellY < H) ascDrawBell(Q.x + (gone ? 0 : Math.sin(t * 0.04) * 1.5), Q.y1 + A.bellY, 1.5, gone ? A.bellY * 0.002 : Math.sin(t * 0.04) * 0.04);
+  }
+  ctx.restore(); ctx.restore();
+  // everyone aboard
+  const top = S && S.kind === 'top';
+  A.riders.slice().sort((a, b) => a.row - b.row).forEach(r => {
+    const x = r.dx === undefined ? r.x : r.dx, ry = r.y + sway + (A.deckK < 1 ? 260 * (1 - A.deckK) : 0), joy = r.joy > 0 ? -Math.abs(Math.sin(r.t * 0.2)) * 6 : 0;
+    const pose = r.st === 'jump' ? 'run' : top ? (r.seed % 2 ? 'crouch' : 'stand') : 'stand';
+    rcDrawPerson(x, ry + joy, r.seed % 3 || top ? 1 : -1, r.kind, pose, r.t * 0.2, r.pal, 1.9, { seed: r.seed, t: r.t });
+  });
+  if (A.pulse > 0) retGlow(R * 0.5, y, 140, '255,220,140', A.pulse / 24 * 0.35);
+}
+function ascRopeSeg(x, y0, y1) {
+  ctx.fillStyle = '#1c130c'; ctx.fillRect(x - 5, y0, 10, y1 - y0);
+  ctx.fillStyle = '#b08a52'; ctx.fillRect(x - 3.5, y0, 7, y1 - y0);
+  ctx.strokeStyle = '#6a4c28'; ctx.lineWidth = 2; ctx.beginPath(); for (let y = y0 + 2; y < y1 - 6; y += 8) { ctx.moveTo(x - 3.5, y + 5); ctx.lineTo(x + 3.5, y); } ctx.stroke();
+}
+function ascDrawRope(x, y0, y1, A, t) {
+  const k = 1 - A.rope / ASC_ROPE_HP;
+  ascRopeSeg(x, y0, y1);
+  if (k > 0) { const cy = A.cutY || (y0 + y1) / 2; retGlow(x, cy, 40, '255,150,60', 0.3 + k * 0.5); drawFlame(x, cy + 8, 12 + k * 14, 22 + k * 20, t, 0.9); }
+  else if (state !== 'RETURN') {        // arrows, until he starts burning it
+    const a = 0.55 + 0.45 * Math.sin(t * 0.12), cy = (y0 + y1) / 2;
+    ctx.strokeStyle = 'rgba(255,224,138,' + a + ')'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    [30, 44].forEach(d => { const q = x - d + Math.sin(t * 0.12) * 4; ctx.beginPath(); ctx.moveTo(q - 7, cy - 10); ctx.lineTo(q + 3, cy); ctx.lineTo(q - 7, cy + 10); ctx.stroke(); });
+  }
+}
+function ascDrawBell(x, y, sc, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(sc, sc);
+  const shape = o => { ctx.beginPath(); ctx.moveTo(-8 - o, -2 - o); ctx.quadraticCurveTo(-15 - o, 8, -15 - o, 22); ctx.quadraticCurveTo(-17 - o, 34, -25 - o, 40 + o); ctx.lineTo(25 + o, 40 + o); ctx.quadraticCurveTo(17 + o, 34, 15 + o, 22); ctx.quadraticCurveTo(15 + o, 8, 8 + o, -2 - o); ctx.fill(); };
+  ctx.fillStyle = '#1c140a'; ctx.beginPath(); ctx.arc(0, 43, 7, 0, Math.PI * 2); ctx.fill(); shape(2);
+  const g = ctx.createLinearGradient(-22, 0, 22, 0); g.addColorStop(0, '#6a4a1c'); g.addColorStop(0.3, '#e8c46a'); g.addColorStop(0.55, '#b0822e'); g.addColorStop(1, '#4a3212');
+  ctx.fillStyle = g; shape(0);
+  ctx.fillStyle = 'rgba(60,38,10,0.7)'; ctx.fillRect(-15, 20, 30, 2); ctx.fillRect(-18, 31, 36, 2);
+  ctx.strokeStyle = 'rgba(60,38,10,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(0, 12, 6, 3.4, 0, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = 'rgba(60,38,10,0.8)'; ctx.fillRect(-1, 10, 2, 8);   // the weeping eye
+  ctx.strokeStyle = '#4a3212'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -6, 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+// ---- what comes down past them ----
+function ascDrawObs(o, A, W, gY, t) {
+  if (o.k === 'slant') {
+    const y0 = ascSlantY(o, -10), y1 = ascSlantY(o, W + 10);
+    if (!o.cut) { strLine(-10, y0, W + 10, y1, 1, t + o.seed, o.hp < 2); retGlow(W - 12, ascSlantY(o, W - 12), 26, '255,210,130', 0.35 + 0.2 * Math.sin(t * 0.15)); return; }
+    const k = 1 - o.cut, xl = -10 + (o.cx + 10) * k, xr = W + 10 - (W + 10 - o.cx) * k;
+    strLine(-10, y0, xl, ascSlantY(o, xl) + o.cut * 40, k, t, true); strLine(xr, ascSlantY(o, xr) + o.cut * 40, W + 10, y1, k, t, true);
+  } else if (o.k === 'slab') {
+    const y = o.y, w = o.w;
+    ctx.save();
+    strLine(w * 0.35, -20, w * 0.35, y - 14, 0.5, t, false);
+    ctx.fillStyle = '#14161f'; ctx.beginPath(); ctx.moveTo(-10, y - 19); ctx.lineTo(w - 4, y - 19); ctx.lineTo(w + 3, y - 6); ctx.lineTo(w - 6, y + 8); ctx.lineTo(w - 16, y + 24); ctx.lineTo(w * 0.6, y + 17); ctx.lineTo(w * 0.36, y + 26); ctx.lineTo(-10, y + 18); ctx.fill();
+    ctx.fillStyle = '#6a7088'; ctx.beginPath(); ctx.moveTo(-10, y - 8); ctx.lineTo(w - 2, y - 8); ctx.lineTo(w - 9, y + 6); ctx.lineTo(w - 19, y + 20); ctx.lineTo(w * 0.6, y + 13); ctx.lineTo(w * 0.36, y + 22); ctx.lineTo(-10, y + 14); ctx.fill();
+    for (let i = 0; i * 34 < w - 6; i++) { ctx.fillStyle = i % 2 ? '#d9dbe6' : '#8e93a8'; ctx.fillRect(i * 34, y - 16, Math.min(34, w - 6 - i * 34), 8); }
+    // which way is out
+    if (y < dragon.y) {                 // gold arrows at his own height once it is time to boost
+      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 0.2); wizArrow(w + 26, y, 1, 0, true); wizArrow(w + 42, y, 1, 0, true);
+      if (dragon.y - y < 215) { ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 0.5); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; [0, 18, 36].forEach(d => { const q = dragon.x + 48 + d + Math.sin(t * 0.3) * 4; ctx.beginPath(); ctx.moveTo(q - 6, dragon.y - 11); ctx.lineTo(q + 5, dragon.y); ctx.lineTo(q - 6, dragon.y + 11); ctx.stroke(); }); }
+    }
+    ctx.restore();
+  } else if (o.k === 'cocoon') {
+    const sw = Math.sin(t * 0.05 + o.seed) * 0.08, sc = o.kind === 'child' ? 0.8 : 1;
+    strLine(o.x, -20, o.x, o.y - 30, 0.8, t + o.seed, o.hp < 2);
+    ctx.save(); ctx.translate(o.x, o.y - 30); ctx.rotate(sw); ctx.scale(sc, sc);
+    retGlow(0, 30, 50, '255,220,160', 0.30 + 0.12 * Math.sin(t * 0.1));
+    ctx.fillStyle = '#2a3044'; ctx.beginPath(); ctx.ellipse(0, 30, 19, 35, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#dfe5f2'; ctx.beginPath(); ctx.ellipse(0, 30, 16.5, 32.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a9b2cc'; ctx.beginPath(); ctx.ellipse(6, 33, 10, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#c8d0e2'; ctx.beginPath(); ctx.ellipse(1, 32, 12, 29, 0, 0, Math.PI * 2); ctx.fill();
+    // somebody's sleeping face in the silk
+    ctx.fillStyle = ['#e0b08c', '#c68a62', '#8a5a3c', '#f0cba8'][o.seed % 4]; ctx.fillRect(-7, 11, 14, 13); ctx.fillStyle = ['#3a2a1a', '#7a4a22', '#cfcac2', '#20180f'][o.seed % 4]; ctx.fillRect(-7, 9, 14, 4);
+    ctx.fillStyle = '#2a2030'; ctx.fillRect(-4.5, 17, 3, 1.4); ctx.fillRect(1.8, 17, 3, 1.4); ctx.fillRect(-1.5, 21, 3, 1);
+    ctx.strokeStyle = '#f6f9ff'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let i = 0; i < 6; i++) { const y = 26 + i * 6, w = 15.5 - Math.max(0, i - 2) * 2.2; ctx.moveTo(-w, y); ctx.quadraticCurveTo(0, y + 7, w, y - 3); } ctx.moveTo(-14, 13); ctx.lineTo(13, 6); ctx.stroke();
+    ctx.restore();
+  } else if (o.k === 'bell') {
+    const tx = W * 0.46;
+    if (!o.cut) { strLine(tx, Math.min(-20, o.y), tx, o.y, 0.7, t, false); strLine(tx, o.y, o.bx, o.by - 16, 1, t, o.hp < 2); }
+    else if (o.cut < 1) strLine(tx, -20, o.cx, o.cy, 1 - o.cut, t, true);
+    ascDrawBell(o.bx, o.by - 18, 1, o.cut ? o.cut * 0.2 : Math.atan2(tx - o.bx, o.by - o.y));
+  } else if (o.k === 'tear') {
+    if (o.warn > 0) {                   // where it will fall
+      const k = 1 - o.warn / 44, g = ctx.createLinearGradient(o.x - 16, 0, o.x + 16, 0); g.addColorStop(0, 'rgba(170,210,255,0)'); g.addColorStop(0.5, 'rgba(170,210,255,' + (0.15 + 0.25 * k) + ')'); g.addColorStop(1, 'rgba(170,210,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(o.x - 16, 0, 32, gY - 30); retGlow(o.x, 6, 30, ASC_BLUE, 0.5 + 0.4 * k); return;
+    }
+    retGlow(o.x, o.y, 34, ASC_BLUE, 0.6);
+    const drop = (r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(o.x, o.y, r, 0, Math.PI); ctx.quadraticCurveTo(o.x - r, o.y - r * 1.1, o.x, o.y - r * 2.5); ctx.quadraticCurveTo(o.x + r, o.y - r * 1.1, o.x + r, o.y); ctx.fill(); };
+    drop(13, '#2a4a7a'); drop(10.5, '#9cc8ff'); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(o.x - 4, o.y - 2, 2.4, 4.4, 0.3, 0, Math.PI * 2); ctx.fill();
+  } else if (o.k === 'heart') retDrawHeart(o.x, o.y, o.t);
+}
+function ascDrawNeedle(o, W, t) {
+  if (o.t <= 58) {                      // its line: it follows him, then holds still
+    const lock = o.t >= 38; ctx.save(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = t * 2; ctx.lineWidth = lock ? 3 : 1.6; ctx.strokeStyle = lock ? 'rgba(255,140,150,' + (0.6 + 0.4 * Math.sin(t * 0.8)) + ')' : 'rgba(200,220,255,0.6)';
+    ctx.beginPath(); ctx.moveTo(0, o.ny); ctx.lineTo(W, o.ny); ctx.stroke(); ctx.restore();
+    retGlow(W - 4, o.ny, 26, lock ? '255,140,150' : ASC_BLUE, 0.7);
+  }
+  const x = o.t < 58 ? W - 24 + (o.t < 38 ? 30 - o.t * 0.6 : 8 + (o.t - 38) * 0.6) : o.x;
+  ctx.save(); ctx.strokeStyle = 'rgba(238,246,255,0.8)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + 104, o.ny); ctx.quadraticCurveTo(x + 170, o.ny + Math.sin(t * 0.3) * 16, W + 160, o.ny - 40); ctx.stroke();
+  ctx.fillStyle = '#1a2238'; ctx.beginPath(); ctx.moveTo(x - 14, o.ny); ctx.lineTo(x + 84, o.ny - 6); ctx.quadraticCurveTo(x + 112, o.ny - 8, x + 112, o.ny); ctx.quadraticCurveTo(x + 112, o.ny + 8, x + 84, o.ny + 6); ctx.fill();
+  ctx.fillStyle = '#cfd9ea'; ctx.beginPath(); ctx.moveTo(x - 9, o.ny); ctx.lineTo(x + 84, o.ny - 4); ctx.quadraticCurveTo(x + 109, o.ny - 5.5, x + 109, o.ny); ctx.quadraticCurveTo(x + 109, o.ny + 5.5, x + 84, o.ny + 4); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 14, o.ny - 1.6, 66, 1.4); ctx.fillStyle = '#1a2238'; ctx.beginPath(); ctx.ellipse(x + 97, o.ny, 7, 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// ---- the top: the Angel herself, vast, behind Clement ----
+function ascDrawAngel(A, W, gY, t) {
+  const k = A.top, op = A.open || 0, x = W * 0.62, y = gY * 0.30 + (1 - k) * -gY * 0.5 + Math.sin(t * 0.018) * 5, u = Math.min(W / 390, gY / 620) * 1.05;
+  ctx.save(); ctx.globalAlpha = k;
+  retGlow(x, y, 330 * u, '190,205,255', 0.35 + op * 0.25);
+  ctx.translate(x, y); ctx.scale(u, u);
+  // wings of long pale feathers that open across the whole sky
+  for (let sd = -1; sd <= 1; sd += 2) for (let i = 10; i >= 0; i--) {
+    const a = (-0.95 + i * 0.17 + (1 - op) * (0.75 - i * 0.02)) + Math.sin(t * 0.02 + i * 0.35) * 0.03, l = (215 + Math.sin(i * 0.33) * 85) * (0.72 + 0.28 * op);
+    ctx.save(); ctx.scale(sd, 1); ctx.translate(26, 34); ctx.rotate(a);
+    ctx.fillStyle = '#39415e'; ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(l * 0.6, -24, l, 2); ctx.quadraticCurveTo(l * 0.6, 22, 0, 12); ctx.fill();
+    ctx.fillStyle = ['#b7c0da', '#cdd5ea', '#a6b0ce'][i % 3]; ctx.beginPath(); ctx.moveTo(0, -8); ctx.quadraticCurveTo(l * 0.6, -21, l - 5, 2); ctx.quadraticCurveTo(l * 0.6, 17, 0, 9); ctx.fill();
+    ctx.strokeStyle = 'rgba(70,80,115,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(8, 0); ctx.quadraticCurveTo(l * 0.6, -6, l - 12, 2); ctx.stroke();
+    if (op > 0.2 && i % 2 === 0) {      // eyes that open along them
+      const ex = l * 0.66, o2 = Math.min(1, (op - 0.2) / 0.5) * (Math.sin(t * 0.03 + i * 2 + sd) > -0.93 ? 1 : 0.1);
+      ctx.fillStyle = '#1c2340'; ctx.beginPath(); ctx.ellipse(ex, -2, 11, 6.5 * o2 + 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#a8d0ff'; ctx.beginPath(); ctx.arc(ex, -2, 5 * o2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#0c1020'; ctx.beginPath(); ctx.arc(ex, -2, 2.2 * o2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // the veil and robe, falling away into threads
+  const g = ctx.createLinearGradient(0, -90, 0, 330); g.addColorStop(0, '#e9edf8'); g.addColorStop(0.35, '#97a2c4'); g.addColorStop(1, 'rgba(60,66,100,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -98); ctx.bezierCurveTo(-64, -96, -66, -20, -62, 30); ctx.bezierCurveTo(-72, 90, -100, 200, -122, 330); ctx.lineTo(122, 330); ctx.bezierCurveTo(100, 200, 72, 90, 62, 30); ctx.bezierCurveTo(66, -20, 64, -96, 0, -98); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,80,120,0.4)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = -3; i <= 3; i++) { ctx.moveTo(i * 15, 50); ctx.quadraticCurveTo(i * 22 + Math.sin(t * 0.02 + i) * 5, 150, i * 34, 280); } ctx.stroke();
+  // what is under the mask
+  if (op > 0) { ctx.save(); ctx.strokeStyle = '#3c5a50'; ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + i * 0.1125), l = 74 * op; ctx.lineWidth = 8 - Math.abs(i - 4) * 0.6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 30, 10 + Math.sin(a) * 38); ctx.quadraticCurveTo(Math.cos(a) * (40 + l * 0.5) + Math.sin(t * 0.05 + i) * 12, 24 + Math.sin(a) * (40 + l * 0.6), Math.cos(a + Math.sin(t * 0.04 + i * 1.3) * 0.35) * (30 + l), 18 + Math.sin(a) * (40 + l)); ctx.stroke(); } ctx.restore(); }
+  // the mask: cracked porcelain, gold in the cracks
+  ctx.fillStyle = '#59617f'; ctx.beginPath(); ctx.ellipse(0, 0, 46, 62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f4f1ea'; ctx.beginPath(); ctx.ellipse(-1, -1, 43, 59, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(150,155,185,0.45)'; ctx.beginPath(); ctx.ellipse(13, 5, 28, 49, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#f4f1ea'; ctx.beginPath(); ctx.ellipse(-6, -1, 31, 52, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d8a83e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(20, -52); ctx.lineTo(12, -36); ctx.lineTo(20, -24); ctx.lineTo(13, -12); ctx.moveTo(12, -36); ctx.lineTo(2, -30); ctx.moveTo(-40, 18); ctx.lineTo(-28, 22); ctx.lineTo(-24, 36); ctx.stroke();
+  for (let sd = -1; sd <= 1; sd += 2) {
+    const ex = sd * 17, eo = 2 + op * 8;
+    ctx.fillStyle = '#20263e'; ctx.beginPath(); ctx.ellipse(ex, -6, 12, eo, sd * 0.14, 0, Math.PI * 2); ctx.fill();
+    if (op > 0.1) { retGlow(ex, -6, 30 * op, '170,215,255', 0.9); ctx.fillStyle = '#d8ecff'; ctx.beginPath(); ctx.arc(ex, -6, 6 * op, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#0c1020'; ctx.fillRect(ex - 1.2, -6 - 5 * op, 2.4, 10 * op); }
+    ctx.strokeStyle = '#6f7796'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ex - 12, -20 - sd * 3); ctx.quadraticCurveTo(ex, -25, ex + 12, -20 + sd * 3); ctx.stroke();
+    ctx.fillStyle = 'rgba(140,195,255,0.85)'; ctx.fillRect(ex - 2, 0, 4, 34); const d = (t * 0.9 + (sd + 1) * 35) % 120; ctx.globalAlpha = k * (1 - d / 120); ctx.beginPath(); ctx.ellipse(ex, 36 + d * 1.6, 3.5, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = k;
+  }
+  ctx.strokeStyle = '#a9a8b4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-1, 2); ctx.lineTo(-5, 18); ctx.lineTo(2, 19); ctx.stroke();
+  ctx.fillStyle = '#8a5a68'; ctx.beginPath(); ctx.ellipse(0, 33, 10, 2.6 + op * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  // a halo of needles
+  ctx.strokeStyle = 'rgba(232,206,130,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -30, 78, 78, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+  for (let i = 0; i < 11; i++) { const a = Math.PI * (1.1 + i * 0.08); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 78, -30 + Math.sin(a) * 78); ctx.lineTo(Math.cos(a) * (96 + (i % 2) * 14), -30 + Math.sin(a) * (96 + (i % 2) * 14)); ctx.stroke(); }
+  ctx.restore();
+}
+function ascDrawClement(A, s, W, gY, t) {
+  const k = A.top, op = A.open || 0, x = W * 0.66, y = gY * 0.80 + (1 - k) * -gY * 0.6 + Math.sin(t * 0.04) * 4, sc = 0.95;
+  [[-25, -70], [25, -70], [0, -74]].forEach((q, i) => strLine(W * 0.62 + (i - 1) * 60, gY * 0.30 * k - 20, x + q[0] * sc, y + q[1] * sc, 0.85 * k, t + i * 40, false));
+  drawClemTentacles(x, y - 66, 50 + 40 * op, 0.35 + 0.65 * op, t, 0.8, 7);
+  drawClement(x, y, k, true);
 }
 </script>
 <script>
