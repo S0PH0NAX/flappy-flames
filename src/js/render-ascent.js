@@ -144,8 +144,8 @@ function ascDrawSky(A, p, W, H, t) {
     ctx.restore();
   }
   // the light where all the threads go
-  const L = 0.12 + p * 0.10; retGlow(W * 0.62, -20, H * (0.35 + p * 0.1), '215,225,255', L);
-  for (let n = 0; n < 11; n++) { const x = (n + 0.5) / 11 * W * 1.5 - W * 0.25; ctx.strokeStyle = 'rgba(225,235,255,' + (0.10 + 0.06 * Math.sin(t * 0.02 + n * 1.7)) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W * 0.62 + (x - W * 0.62) * 0.12, -10); ctx.quadraticCurveTo(x + Math.sin(t * 0.008 + n) * 16, H * 0.5, x, H); ctx.stroke(); }
+  const gone = A.threadsGone || 0, L = (0.12 + p * 0.10) * (1 - gone); retGlow(W * 0.62, -20, H * (0.35 + p * 0.1), '215,225,255', L);   // threadsGone: the Angel is gone (angel.js)
+  if (gone < 1) for (let n = 0; n < 11; n++) { const x = (n + 0.5) / 11 * W * 1.5 - W * 0.25; ctx.strokeStyle = 'rgba(225,235,255,' + (0.10 + 0.06 * Math.sin(t * 0.02 + n * 1.7)) * (1 - gone) + ')'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W * 0.62 + (x - W * 0.62) * 0.12, -10); ctx.quadraticCurveTo(x + Math.sin(t * 0.008 + n) * 16, H * 0.5, x, H); ctx.stroke(); }
   for (let n = 0; n < 4; n++) ascPuff(n, 50, 0.22, 0.30, A, W, H);
   for (let n = 0; n < 5; n++) ascDrawRuin(n, A, W, H, t, c[1]);
   for (let n = 0; n < 4; n++) ascPuff(n, 55, 0.5, 0.42 * Math.max(0.35, 1.3 - p * 0.45), A, W, H);
@@ -185,7 +185,7 @@ function ascDrawDeck(A, S, y, W, H, t) {
   ctx.save(); ctx.translate(0, sway);
   // the threads that pull it, straining while it is held
   const strain = moor ? Math.sin(t * 0.9) * 1.5 : 0;
-  [[10, -10, 0.10], [R * 0.44, -6, 0.30], [R - 12, -8, 0.5]].forEach((q, i) => strLine(W * (0.35 + q[2] * 0.5) , -20, q[0] + strain * (i % 2 ? 1 : -1), y + 4, 0.5, t + i * 30, false));
+  if ((A.threadsGone || 0) < 1) [[10, -10, 0.10], [R * 0.44, -6, 0.30], [R - 12, -8, 0.5]].forEach((q, i) => strLine(W * (0.35 + q[2] * 0.5) , -20, q[0] + strain * (i % 2 ? 1 : -1), y + 4, 0.5 * (1 - (A.threadsGone || 0)), t + i * 30, false));
   // its torn underside, stones trailing off it
   const g = ctx.createLinearGradient(0, y, 0, H); g.addColorStop(0, '#4b5064'); g.addColorStop(1, '#14161f');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-10, y + 20); ctx.lineTo(R + 4, y + 20);
@@ -314,8 +314,9 @@ function ascDrawNeedle(o, W, t) {
 }
 
 // ---- the top: the Angel herself, vast, behind Clement ----
-function ascDrawAngel(A, W, gY, t) {
-  const k = A.top, op = A.open || 0, x = W * 0.62, y = gY * 0.30 + (1 - k) * -gY * 0.5 + Math.sin(t * 0.018) * 5, u = Math.min(W / 390, gY / 620) * 1.05;
+function ascDrawAngel(A, W, gY, t, o) {   // o (the last fight, render-angel.js): x, y, u, crack, broke, hit
+  o = o || {};
+  const k = A.top, op = A.open || 0, x = o.x !== undefined ? o.x : W * 0.62, y = (o.y !== undefined ? o.y : gY * 0.30 + Math.sin(t * 0.018) * 5) + (1 - k) * -gY * 0.5, u = o.u || Math.min(W / 390, gY / 620) * 1.05;
   ctx.save(); ctx.globalAlpha = k;
   retGlow(x, y, 330 * u, '190,205,255', 0.35 + op * 0.25);
   ctx.translate(x, y); ctx.scale(u, u);
@@ -352,6 +353,7 @@ function ascDrawAngel(A, W, gY, t) {
   }
   ctx.strokeStyle = '#a9a8b4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-1, 2); ctx.lineTo(-5, 18); ctx.lineTo(2, 19); ctx.stroke();
   ctx.fillStyle = '#8a5a68'; ctx.beginPath(); ctx.ellipse(0, 33, 10, 2.6 + op * 1.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (o.crack || o.hit || o.broke) angDrawMaskCracks(o, t);    // render-angel.js
   // a halo of needles
   ctx.strokeStyle = 'rgba(232,206,130,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -30, 78, 78, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
   for (let i = 0; i < 11; i++) { const a = Math.PI * (1.1 + i * 0.08); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 78, -30 + Math.sin(a) * 78); ctx.lineTo(Math.cos(a) * (96 + (i % 2) * 14), -30 + Math.sin(a) * (96 + (i % 2) * 14)); ctx.stroke(); }

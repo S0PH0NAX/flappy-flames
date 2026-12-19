@@ -177,5 +177,5 @@
     // In the climb through the clouds he flies nose up, so his fire goes up and to the right
     // and he can burn what comes down at him from above (ASC_TILT, ascent.js).
     function fireTilt() {
-      return (typeof ret !== 'undefined' && ret && ret.phase === 'ascent' && ret.asc && state === 'PLAYING') ? ASC_TILT : 0;
+      return (typeof ret !== 'undefined' && ret && (ret.phase === 'ascent' || ret.phase === 'angel') && ret.asc && state === 'PLAYING') ? ASC_TILT : 0;
     }

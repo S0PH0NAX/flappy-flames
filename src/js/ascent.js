@@ -484,7 +484,7 @@ function ascSteps(kind) {
   if (kind === 'start') return [{ act: 'fly', frames: 120, noSkip: true }, { act: 'gust', frames: 110, noSkip: true }, { say: 'SARAI', text: L.s1 }, { say: 'CYN', text: L.s2 }, { say: 'SARAI', text: L.s3 }, { say: 'SARAI', text: L.s4 }, { say: 'CYN', text: L.s5 }, { act: 'moor', frames: 2, noSkip: true }];
   return [{ act: 'arrive', frames: 190, noSkip: true }].concat(ret.asc.saved ? [{ say: 'SARAI', text: L.t1 }] : [], [
     { say: 'SARAI', text: L.t2 }, { say: 'CLEM', text: L.t3 }, { say: 'SARAI', text: L.t4 }, { say: 'CLEM', text: L.t5 }, { act: 'open', frames: 190, noSkip: true },
-    { say: 'WEEP', text: L.t6 }, { say: 'CYN', text: L.t7 }, { act: 'card', frames: 320 }, { act: 'finish', frames: 2, noSkip: true }]);
+    { say: 'WEEP', text: L.t6 }, { say: 'CYN', text: L.t7 }, { act: 'angel', frames: 2, noSkip: true }]);   // the last fight (angel.js)
 }
 function ascScene(kind) {
   state = 'RETURN';
@@ -497,6 +497,7 @@ function ascEnter(s) {
   else if (s.act === 'open') { sound.angelCry(); ascToll(0.8, 0.5); }
   else if (s.act === 'moor') { ret.scene = null; state = 'PLAYING'; ascMoor(0); }
   else if (s.act === 'finish') retFinish('ascent');
+  else if (s.act === 'angel') startAngel(1);
 }
 function updateAscScene(S, s) {
   const A = ret.asc, gY = retFloorY(), deck = ascDeckY();
