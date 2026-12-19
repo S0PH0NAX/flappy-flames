@@ -140,7 +140,7 @@ function updateWizard() {
   else { ret.scroll += 0.6; ret.rot -= 0.008; }
   if (Z.hit > 0) Z.hit--;
   if (Z.flash > 0) Z.flash -= 0.04;
-  retFly(dragon.baseX, Z.part === 2 ? { on: Z.mon } : null);   // the same flight as the castle levels; in the chase the mirror boost is quicker
+  retFly(dragon.baseX);                    // the same flight as the castle levels
   if (dragon.y < r) { dragon.y = r; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > gY - r) { dragon.y = gY - r; wizHit(dragon.x); dragon.velocity = -7.5; }
   if (state !== 'PLAYING') return;

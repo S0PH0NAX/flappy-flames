@@ -346,3 +346,12 @@
       { tunic: '#1abc9c', pants: '#34495e', hair: '#d35400' }
     ];
 
+
+// The boost, the same everywhere: BOOST_ACCEL a frame while it is held (frames 5 to 44), and the pull back to his
+// spot x0: as before while the boost is held, and stronger once it is let go, so he never sticks on the right.
+const BOOST_ACCEL = 1.45;
+function boostPullBack(x0) {
+  if (!isHoldingAction) return 2.4 + (dragon.x - x0) / Math.max(1, width - x0) * 16;
+  const thirty = width * 0.30;
+  return dragon.x > thirty ? 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0 : 1.2;
+}

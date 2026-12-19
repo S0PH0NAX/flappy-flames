@@ -112,8 +112,8 @@ function retMusic() {
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
-function retBadge() { return ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
-function retProgress() { return ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+function retBadge() { return ret.phase === 'epi' ? 'HOME' : ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'epi' ? epiFlyProgress() : ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
 
 function retClear() {
   resetForest(); resetReunion();
@@ -245,24 +245,19 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'epi') epiRestart(); else if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
-// shared flight: the same as the main game, he drifts back to x0
-// mirror: in the fights where the boost raises Seluna's mirror (Phaeton's chase, the climb, the Angel): `on` while it is up,
-// which makes the boost quicker (RET_MIRROR_BOOST), and once the boost is let go the snap back is stronger, so he never sticks on the right
-const RET_BOOST = 0.95, RET_MIRROR_BOOST = 1.45;
-function retFly(x0, mirror) {
+// shared flight: the same as the main game (BOOST_ACCEL and boostPullBack() in config.js), he drifts back to x0
+function retFly(x0) {
   dragon.velocity += dragon.gravity;
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += mirror && mirror.on ? RET_MIRROR_BOOST : RET_BOOST; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
-  const far = width * 0.30;
-  if (mirror && !isHoldingAction && dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (2.4 + (dragon.x - x0) / Math.max(1, width - x0) * 16));
-  else if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
+  if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - boostPullBack(x0));
   else dragon.x = Math.min(x0, dragon.x + 1.2);
   dragon.x = Math.max(dragon.size / 2, Math.min(width - 20, dragon.x));
 }
@@ -729,7 +724,7 @@ function towRunePos(r, i) {
   const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
   return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
 }
-function updateReturn() { if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+function updateReturn() { if (ret.phase === 'epi') updateEpiFlight(); else if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
 
 // debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
 function retDebugKey(code) {

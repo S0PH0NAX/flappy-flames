@@ -14,7 +14,8 @@ function epiMix(a, b, k) {
 }
 function drawEpilogue(R, S, s) {
   const E = R.epi, A = R.asc, W = width, H = height, gY = retFloorY(), t = E.t;
-  if (E.view === 'sky') epiDrawSkyView(E, A, S, s, W, H, gY, t);
+  if (E.view === 'fly' && E.fly) epiDrawFlight(E, E.fly, W, H, gY, t);
+  else if (E.view === 'sky') epiDrawSkyView(E, A, S, s, W, H, gY, t);
   else epiDrawRuinsView(E, A, S, s, W, H, gY, t);
   if (E.white > 0) { ctx.fillStyle = 'rgba(255,248,236,' + Math.min(1, E.white) + ')'; ctx.fillRect(0, 0, W, H); }
 }
@@ -392,4 +393,151 @@ function epiPortrait(who) {
   }
   epiPortraits[who] = c;
   return c;
+}
+
+// ---- the flight over the renewed kingdom (epilogue.js, epiStartFlight()) ----
+function epiDrawFlight(E, F, W, H, gY, t) {
+  drawSunnyBackdrop();
+  ctx.drawImage(epiFlyFar(W, gY), -((F.sx * 0.3) % 900), 0); ctx.drawImage(epiFlyFar(W, gY), 900 - ((F.sx * 0.3) % 900), 0);
+  // his broodmates, flying with them high up, and their riders waving
+  const bk = Math.min(1, Math.max(0, (F.time - 7) / 3));
+  if (bk > 0) EPI_BROOD.forEach((B, i) => {
+    const x = W * (0.3 + i * 0.14) + Math.sin(F.t * 0.011 + i * 1.7) * 26 - (1 - forEase(bk)) * W * 0.9, y = 46 + (i % 3) * 30 + Math.sin(F.t * 0.03 + i) * 8;
+    drawBroodDragon(x, y, 0.5, B.pal, (F.t + i * 11) % 34 === 0, 1, 0, B.rider, 20 + i);
+  });
+  // the things in the world, far ones first
+  F.ents.forEach(e => {
+    const x = e.wx - F.sx; if (x > W + 60 || x + e.w < -60) return;
+    const base = epiFlyGround(x + e.w / 2);
+    if (e.k === 'ruin') epiFlyDrawRuin(x, base, e.w, e.h, e.seed, t);
+    else if (e.k === 'arch') epiFlyDrawArch(x, base, e.w, e.h, e.seed, t);
+    else if (e.k === 'cottage') { epiDrawCottage(x, base + 2, e.sc, e.roof, 1, t, e.seed); }
+    else if (e.k === 'garden') epiFlyDrawGarden(x, base, e.w);
+    else if (e.k === 'gold') drawDryad(x + 30, base + 4, gY * 0.3, 'aspen', { t: t, ph: 1, raise: 0.5 + 0.3 * Math.sin(t * 0.08) });
+    else if (e.k === 'fest') epiFlyDrawFest(E, F, x, base, e, t);
+  });
+  // the ground
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, epiFlyGround(x));
+  ctx.lineTo(W, H); ctx.closePath();
+  const gg = ctx.createLinearGradient(0, gY - 60, 0, H); gg.addColorStop(0, '#5fb446'); gg.addColorStop(0.35, '#4a9a38'); gg.addColorStop(1, '#2e6a24');
+  ctx.fillStyle = gg; ctx.fill();
+  ctx.fillStyle = '#7fd05a'; for (let x = 0; x <= W; x += 8) ctx.fillRect(x, epiFlyGround(x) - 1, 8, 2);
+  const cols = ['#ff7fbf', '#ffe14d', '#ffffff', '#c77dff', '#ff9a5a'];
+  for (let i = -2; i < W / 14 + 2; i++) {
+    const wx = Math.floor(F.sx / 14) + i, x = wx * 14 - F.sx + hash2(wx, 31) * 10, y = epiFlyGround(x) + 4 + hash2(wx, 32) * 18;
+    ctx.fillStyle = cols[Math.floor(hash2(wx, 33) * 5)]; ctx.fillRect(x, y, 2.5, 2.5);
+  }
+  // people and sheep on the ground
+  F.ents.forEach(e => {
+    const x = e.wx - F.sx; if (x > W + 60 || x + e.w < -60) return;
+    if (e.k === 'crowd') e.people.forEach((p, i) => {
+      const px = x + i * 17, fy = epiFlyGround(px) + 4, wave = Math.abs(dragon.x - px) < 120 || e.jump > 0;
+      const hop = e.jump > 0 ? Math.abs(Math.sin(e.jump * 0.25 + i)) * 7 : 0;
+      p.dir = dragon.x < px ? -1 : 1;
+      drawProPerson(p, px, fy - hop, 0, wave ? Math.sin(t * 0.3 + i) * 1 + 1 : 0);
+    });
+    if (e.k === 'sheep') e.flock.forEach(s => { s.x = x + s.dx; drawSheep(s, epiFlyGround(s.x) + 3); });
+  });
+  if (F.owl) drawOwlbear(F.owl.x, epiFlyGround(F.owl.x) + 14, 0.55, { pose: 'run', run: F.t * 0.3, t: t, face: 1, roar: 0 });
+  // petal rings round him: the far half behind, the near half in front
+  const keep = pro; pro = { rings: F.rings, petalBits: F.petals };
+  drawProRings(false); drawDragon(dragon.x, dragon.y); drawProRings(true);
+  pro = keep;
+  drawParticles();
+}
+// distant ruins on the hills, grown over: painted once
+let epiFlyFarCache = null;
+function epiFlyFar(W, gY) {
+  if (epiFlyFarCache && epiFlyFarCache.h === gY) return epiFlyFarCache.c;
+  const c = document.createElement('canvas'); c.width = 900; c.height = gY;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 9; i++) {
+    const x = i * 100 + hash2(i, 51) * 40, h = 50 + hash2(i, 52) * 90, w = 22 + hash2(i, 53) * 20, b = gY - 60 - hash2(i, 54) * 20;
+    g.fillStyle = '#9cb8b4'; g.fillRect(x, b - h, w, h);
+    g.fillStyle = '#9cb8b4'; for (let j = 0; j < 3; j++) g.fillRect(x + j * w / 3, b - h - 6 - hash2(i * 3 + j, 55) * 10, w / 3 - 2, 10);
+    g.fillStyle = '#82ae90'; for (let j = 0; j < 5; j++) { const vy = b - h + 8 + hash2(i, 60 + j) * h * 0.8; g.beginPath(); g.ellipse(x + hash2(i, 70 + j) * w, vy, 5, 3, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#86b48e'; g.beginPath(); g.arc(x + w * 0.6, b - h - 12, 8, 0, Math.PI * 2); g.arc(x + w * 0.6 - 7, b - h - 7, 6, 0, Math.PI * 2); g.fill();
+  }
+  epiFlyFarCache = { c: c, h: gY };
+  return c;
+}
+// a ruined tower of the castle, broken off at the top, with ivy, flowers and a young tree on it
+function epiFlyDrawRuin(x, base, w, h, seed, t) {
+  const top = base - h;
+  ctx.fillStyle = '#9a96a0'; ctx.fillRect(x, top, w, h + 8);
+  ctx.fillStyle = '#86828c';
+  for (let y = top + 6, r = 0; y < base; y += 12, r++) for (let bx = x + (r % 2 ? -8 : 0); bx < x + w; bx += 18) ctx.fillRect(Math.max(x, bx), y, Math.min(16, x + w - Math.max(x, bx)), 1.5);
+  ctx.fillStyle = '#b4b0ba'; ctx.fillRect(x, top, 4, h + 8);
+  // the broken top
+  ctx.fillStyle = '#9a96a0'; ctx.beginPath(); ctx.moveTo(x, top);
+  for (let i = 0; i <= 5; i++) ctx.lineTo(x + w * i / 5, top - 6 - hash2(seed, i) * 18);
+  ctx.lineTo(x + w, top); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a2630'; ctx.fillRect(x + w * 0.42, top + h * 0.28, 6, 16); ctx.beginPath(); ctx.arc(x + w * 0.42 + 3, top + h * 0.28, 3, Math.PI, 0); ctx.fill();
+  // ivy down its face
+  ctx.strokeStyle = '#3a7a30'; ctx.lineWidth = 2;
+  for (let v = 0; v < 3; v++) {
+    const vx = x + 6 + hash2(seed, 10 + v) * (w - 12), len = h * (0.4 + hash2(seed, 20 + v) * 0.55);
+    ctx.beginPath(); ctx.moveTo(vx, top - 4); for (let y = 0; y < len; y += 10) ctx.lineTo(vx + Math.sin((y + v * 30) * 0.08) * 4, top + y); ctx.stroke();
+    ctx.fillStyle = '#4e9a3a'; for (let y = 6; y < len; y += 9) { ctx.beginPath(); ctx.ellipse(vx + Math.sin((y + v * 30) * 0.08) * 4 + (y % 18 ? 4 : -4), top + y, 4, 2.6, 0.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = v % 2 ? '#ff8fc8' : '#ffe14d'; for (let y = 14; y < len; y += 27) ctx.fillRect(vx + 3, top + y, 3, 3);
+  }
+  // a young tree in blossom on the broken top
+  const tx = x + w * (0.3 + hash2(seed, 40) * 0.4), ty = top - 10;
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(tx - 2, ty - 18, 4, 18);
+  ctx.fillStyle = '#5aa844'; ctx.beginPath(); ctx.arc(tx, ty - 24, 14, 0, Math.PI * 2); ctx.arc(tx - 10, ty - 16, 10, 0, Math.PI * 2); ctx.arc(tx + 10, ty - 17, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffc0dc'; for (let i = 0; i < 8; i++) ctx.fillRect(tx - 14 + hash2(seed, 50 + i) * 28, ty - 34 + hash2(seed, 60 + i) * 22, 3, 3);
+}
+// an archway of the old walls: two piers and a round arch, grown over
+function epiFlyDrawArch(x, base, w, h, seed, t) {
+  const top = base - h, ix = x + 30, iw = w - 60, spring = top + 34 + iw / 2;
+  ctx.fillStyle = '#a29ea8';
+  ctx.beginPath(); ctx.moveTo(x, base + 8); ctx.lineTo(x, top); ctx.lineTo(x + w, top); ctx.lineTo(x + w, base + 8); ctx.lineTo(ix + iw, base + 8);
+  ctx.lineTo(ix + iw, spring); ctx.arc(ix + iw / 2, spring, iw / 2, 0, Math.PI, true); ctx.lineTo(ix, base + 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#7e7a86'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ix + iw / 2, spring, iw / 2 + 6, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = '#88848e'; for (let i = 0; i < 9; i++) { const a = Math.PI + i / 8 * Math.PI; ctx.fillRect(ix + iw / 2 + Math.cos(a) * (iw / 2 + 3) - 1, spring + Math.sin(a) * (iw / 2 + 3) - 3, 2, 6); }
+  ctx.fillStyle = '#a29ea8'; for (let i = 0; i < 6; i++) ctx.fillRect(x + i * w / 6, top - 8, w / 6 - 5, 9);   // its battlements
+  // ivy and flowers hanging from the arch
+  for (let i = 0; i < 7; i++) {
+    const vx = ix + 6 + i * (iw - 12) / 6, a = Math.acos(Math.max(-1, Math.min(1, (vx - ix - iw / 2) / (iw / 2)))), vy = spring - Math.sin(a) * iw / 2, len = 18 + hash2(seed, i) * 30;
+    ctx.strokeStyle = '#3a7a30'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(vx, vy); ctx.quadraticCurveTo(vx + Math.sin(t * 0.03 + i) * 4, vy + len / 2, vx, vy + len); ctx.stroke();
+    ctx.fillStyle = i % 2 ? '#ff8fc8' : '#fff2a0'; ctx.beginPath(); ctx.arc(vx, vy + len, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#4e9a3a'; [x + 8, x + w - 10].forEach(px => { for (let y = top + 20; y < base; y += 14) { ctx.beginPath(); ctx.ellipse(px + Math.sin(y * 0.1) * 4, y, 6, 3.2, 0.4, 0, Math.PI * 2); ctx.fill(); } });
+}
+function epiFlyDrawGarden(x, base, w) {
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x, base - 3, w, 3);
+  for (let i = 3; i < w - 2; i += 6) { ctx.fillStyle = i % 12 ? '#6ab848' : '#d8c060'; ctx.fillRect(x + i, base - 9 - (i % 4), 2, 7 + (i % 4)); }
+  ctx.fillStyle = '#8a6a40'; for (let i = 0; i <= w; i += 10) ctx.fillRect(x + i, base - 13, 1.6, 11); ctx.fillRect(x, base - 11, w, 1.4);
+}
+// the festival courtyard: an old paved court among the ruins, a maypole, bunting, the dancers; LAND HERE
+function epiFlyDrawFest(E, F, x, base, e, t) {
+  const top = base - e.h, cx = x + e.w / 2;
+  ctx.fillStyle = '#b8b2a6'; ctx.fillRect(x, top, e.w, e.h + 8);
+  ctx.fillStyle = '#d4cec2'; ctx.fillRect(x - 4, top - 6, e.w + 8, 8);
+  ctx.fillStyle = '#9e988c'; for (let i = 0; i < e.w; i += 22) ctx.fillRect(x + i, top + 6, 1.5, e.h);
+  ctx.fillStyle = '#4e9a3a'; for (let i = 0; i < e.w; i += 9) { ctx.beginPath(); ctx.ellipse(x + i, top - 5, 5, 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+  // broken pillars at its corners, with bunting between them and the pole
+  [x + 6, x + e.w - 20].forEach(px => { ctx.fillStyle = '#a29ea8'; ctx.fillRect(px, top - 70, 14, 70); ctx.fillStyle = '#4e9a3a'; ctx.fillRect(px - 2, top - 74, 18, 6); });
+  const bc = ['#ff6fae', '#ffd23f', '#7fd0ff', '#b8ff9a', '#d8b8ff'];
+  [[x + 13, top - 70, cx, top - 110], [cx, top - 110, x + e.w - 13, top - 70]].forEach(q => {
+    ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.quadraticCurveTo((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 + 16, q[2], q[3]); ctx.stroke();
+    for (let i = 1; i < 8; i++) { const k = i / 8, bx = q[0] + (q[2] - q[0]) * k, by = q[1] + (q[3] - q[1]) * k + Math.sin(k * Math.PI) * 8; ctx.fillStyle = bc[i % 5]; ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx + 4, by); ctx.lineTo(bx, by + 8); ctx.fill(); }
+  });
+  ctx.fillStyle = '#e8d8b8'; ctx.fillRect(cx - 3, top - 112, 6, 112);
+  ctx.fillStyle = '#ff8fc8'; ctx.beginPath(); ctx.arc(cx, top - 114, 7, 0, Math.PI * 2); ctx.fill();
+  // ribbons and dancers going round it
+  for (let i = 0; i < 6; i++) {
+    const a = t * 0.04 + i / 6 * Math.PI * 2, dx = cx + Math.cos(a) * e.w * 0.3, depth = Math.sin(a);
+    ctx.strokeStyle = bc[i % 5]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, top - 108); ctx.lineTo(dx, top - 26); ctx.stroke();
+    if (!e.dancers) e.dancers = Array.from({ length: 6 }, () => { const p = proPerson({ dir: 1 }); p.scale = 1.15; return p; });
+    const p = e.dancers[i]; p.dir = Math.cos(a + Math.PI / 2) > 0 ? 1 : -1;
+    drawProPerson(p, dx, top - 2 + depth * 2, Math.sin(t * 0.3 + i), 1);
+  }
+  // LAND HERE
+  const ax = cx, ay = top - 160 - Math.abs(Math.sin(t / 13)) * 10;
+  ctx.save(); ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax - 12, ay); ctx.lineTo(ax + 12, ay); ctx.lineTo(ax + 12, ay + 10); ctx.lineTo(ax + 20, ay + 10); ctx.lineTo(ax, ay + 28); ctx.lineTo(ax - 20, ay + 10); ctx.lineTo(ax - 12, ay + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeText('LAND HERE', ax, ay - 6); ctx.fillText('LAND HERE', ax, ay - 6);
+  ctx.restore();
 }

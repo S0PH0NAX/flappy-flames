@@ -104,7 +104,7 @@ function updateBossLogic() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -141,11 +141,7 @@ function updateBossLogic() {
 
   const thirtyPercentWidth = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let returnSpeed = 1.2;
-    if (dragon.x > thirtyPercentWidth) {
-      const extraRatio = (dragon.x - thirtyPercentWidth) / (width - thirtyPercentWidth);
-      returnSpeed = 3.5 + extraRatio * 9.0;
-    }
+    const returnSpeed = boostPullBack(dragon.baseX);   // config.js
     dragon.x -= returnSpeed;
     if (dragon.x < dragon.baseX) dragon.x = dragon.baseX;
   }

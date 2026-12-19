@@ -102,7 +102,7 @@ function epiKeepSteps() {
     { say: 'SARAI', text: L.r1 }, { act: 'villagers', frames: 240 }, { say: 'GREN', text: L.r2 }, { say: 'GEMMA', text: L.r3 }, { say: 'SARAI', text: L.r4 },
     { act: 'kneel', frames: 110 }, { say: 'VILL', text: L.r5 }, { act: 'crown', frames: 160 }, { say: 'GEMMA', text: L.r6 }, { say: 'SARAI', text: L.r7 },
     { act: 'nocrown', frames: 110 }, { act: 'goldleaf', frames: 170 }, { say: 'GOLD', text: L.r8 }, { act: 'grow', frames: 330, noSkip: true },
-    { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
+    { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'fly', id: 'flight', noSkip: true }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
     { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
 }
 function epiGoSteps() {
@@ -125,6 +125,7 @@ function epiSkipTo(at) {
   E.happy = true; E.v = 0; E.dawn = 1; E.hold = 1;
   E.brood.forEach(b => { b.k = 1; });
   if (at !== 'lower') E.view = 'ruins';
+  if (at === 'flight') { E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); }
   if (at === 'fest') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
 }
 function epiTap(x, y) {
@@ -178,6 +179,7 @@ function epiEnter(s) {
   else if (s.act === 'goldleaf') { if (typeof treeHoot === 'function') treeHoot(0.5, 1); }
   else if (s.act === 'grow') sound.magicShimmer(3.5, 0.3);
   else if (s.act === 'card' && !E.keptScored && E.happy) { E.keptScored = true; addScore(EPI_PTS.keep); }
+  else if (s.act === 'fly') epiStartFlight();
   else if (s.act === 'finish') retFinish(s.fell ? 'fell' : 'angel');
 }
 
@@ -223,6 +225,7 @@ function updateEpiScene(S, s) {
   }
   if (E.view === 'ruins') {
     if (s.act === 'land') { E.white = Math.max(0, 1 - u * 2.5); if (S.t === 60) { ret.shake = 6; } }
+    else if (E.landWhite > 0) { E.landWhite = Math.max(0, E.landWhite - 0.025); E.white = E.landWhite; }   // after the landing from the flight
     else E.white = 0;
     if (s.act === 'step') E.down = e;
     // Cyndraxx stands on the ground at the left; at the festival he sits on a fallen block by the maypole
@@ -264,12 +267,189 @@ function epiBroodSpots() {
   return [{ x: W * 0.08, y: gY - 168, f: 1 }, { x: W * 0.42, y: gY - 196, f: -1 }, { x: W * 0.62, y: gY - 150, f: 1 }, { x: W * 0.9, y: gY - 210, f: -1 }, { x: W * 0.28, y: gY - 132, f: 1 }];
 }
 
-// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival
+// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival, Alt+5 the flight over the renewed kingdom
 function epiDebugKey(code) {
+  if (code === 'Digit5') { resetGame(); epiRestart(); return; }
   resetGame();
   saraiWithHim = true; seluMirror = true;
   startAngel(2);
   if (code === 'Digit1') { ret.ang.hp = 0; angScene('end'); return; }
   ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
   startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : null);
+}
+
+// ---- the renewed kingdom: a flight over the ruins grown into a village, like the meadow and the village ----
+// State PLAYING with ret.phase 'epi' and ret.epi.fly (F). Sarai rides him; fire is held (epiNoFire()). The world
+// scrolls at EPI_FLY_SPEED over rolling ground (epiFlyGround(), it costs a heart like the prologue's): overgrown
+// ruined towers and archways and cottages are solid (a heart each), villagers wave from the lanes and cheer when he
+// flies low over them, sheep graze, petal rings drift in the gaps, his broodmates and their riders fly with him,
+// the owlbear runs along below for a while, Goldleaf waves from a grove. After EPI_FLY_LEN the festival courtyard
+// comes in with LAND HERE and the scroll eases to EPI_FLY_SLOW; touching it lands him (epiLand()) and the scene
+// goes on at the festival (step 'fest'); missing it brings it round again. RESTART goes back to the start of the flight.
+const EPI_FLY_LEN = 70;                  // seconds of flight before the festival courtyard comes in
+const EPI_FLY_SPEED = 2.5, EPI_FLY_SLOW = 1.1;
+const EPI_FLY_PTS = { ring: 50, arch: 60, cheer: 25, land: 500 };
+const EPI_FLY_LINES = [
+  [1, 'Fly with me, Cyndraxx! Let us see our home before the festival. Tap to fly, hold to boost.'],
+  [9, 'Look! Your brood is flying with us, and their riders are waving!'],
+  [20, 'The villagers! Fly low over them, they want to cheer for you!'],
+  [31, 'Fly through the old archways, Cyndraxx! Mind the stones.'],
+  [41, 'There she is! Our owlbear, running beside us!'],
+  [53, 'Goldleaf! The whole wood came home with her.'],
+  [63, 'I can hear the music already. Not far now!']
+];
+const EPI_FLY_FEST_LINE = 'The festival! Land in the old courtyard, Cyndraxx!';
+const EPI_FLY_MISS_LINE = 'We flew past it! Round again, Cyndraxx!';
+function epiNoFire() { return epiOn() && !!ret.epi.fly && state === 'PLAYING'; }
+function epiFlyGround(sx) {               // the ground under screen x
+  const wx = ret.epi.fly.sx + sx;
+  return retFloorY() - 26 - Math.sin(wx * 0.0042) * 14 - Math.sin(wx * 0.011 + 1.3) * 7;
+}
+function epiStartFlight() {
+  const E = ret.epi;
+  E.view = 'fly'; E.down = 0; E.white = 0;
+  E.fly = { sx: 0, v: EPI_FLY_SPEED, time: 0, t: 0, ents: [], nextWX: width + 120, rings: [], petals: [], ringGap: 260, fest: null, festPasses: 0,
+    said: {}, owl: null, owlDone: false, n: 0, landed: false };
+  state = 'PLAYING';
+  isHoldingAction = false; holdTimer = 0; flames = [];
+  dragon.x = dragon.baseX; dragon.y = retFloorY() * 0.45; dragon.velocity = 0; dragon.vx = 0;
+  lives = maxLives; updateHeartsDisplay();
+  retCheckpoint = { phase: 'epi' };
+  ret.title = 200; ret.cpFlash = 0; ret.titleText = ['THE RENEWED KINGDOM', 'Fly over your home'];
+  updateLevelBadgeUI();
+}
+// RESTART after a game over: the flight again from its start
+function epiRestart() {
+  saraiWithHim = true;
+  startAngel(2);
+  ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
+  startEpilogue('flight');
+}
+function epiFlyProgress() { const F = ret.epi.fly; return F ? Math.min(1, F.time / EPI_FLY_LEN) : 1; }
+function epiFlyAdd(e) { ret.epi.fly.ents.push(e); return e; }
+function epiFlySpawn() {
+  const F = ret.epi.fly, W = width, gY = retFloorY();
+  while (F.nextWX < F.sx + W + 260 && F.time < EPI_FLY_LEN) {
+    const r = Math.random(), x = F.nextWX;
+    const maxH = Math.min(gY * 0.44, gY - 220);
+    let w;
+    if (F.n < 1 || r < 0.38) {           // a ruined tower, grown over
+      w = 54 + Math.random() * 26;
+      epiFlyAdd({ k: 'ruin', wx: x, w: w, h: Math.max(80, maxH * (0.45 + Math.random() * 0.55)), seed: Math.floor(Math.random() * 999) });
+    } else if (r < 0.68 || F.time < 25) {   // cottages, one to three
+      const n = 1 + Math.floor(Math.random() * 3), sc = 1.25; w = 0;
+      for (let i = 0; i < n; i++) { epiFlyAdd({ k: 'cottage', wx: x + w + 30, w: 66, h: 60, sc: sc, roof: ['#c9a24a', '#b8902f', '#d4ae5a'][i % 3], seed: F.n * 3 + i }); w += 78; }
+      if (Math.random() < 0.6) epiFlyAdd({ k: 'garden', wx: x + w + 4, w: 70, h: 0 });
+    } else {                             // an archway of the old walls
+      w = 150;
+      epiFlyAdd({ k: 'arch', wx: x, w: w, h: Math.max(170, maxH * (0.7 + Math.random() * 0.3)), seed: Math.floor(Math.random() * 999), through: false });
+    }
+    // the gap after it: villagers, sheep, a petal ring
+    const gap = 250 + Math.random() * 130, mid = x + w + gap / 2;
+    const d = Math.random();
+    if (d < 0.45) epiFlyAdd({ k: 'crowd', wx: mid - 40, w: 80, h: 0, people: Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () => { const p = proPerson({ dir: -1 }); p.scale = 1.25; return p; }), cheered: false, jump: 0 });
+    else if (d < 0.75) epiFlyAdd({ k: 'sheep', wx: mid - 30, w: 60, h: 0, flock: Array.from({ length: 2 + Math.floor(Math.random() * 3) }, (q, i) => ({ dx: i * 18 + Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * 99, walk: false, scared: 0, lamb: Math.random() < 0.3 })) });
+    if (F.time > 50 && !F.gold) F.gold = epiFlyAdd({ k: 'gold', wx: mid + 10, w: 60, h: 0 });
+    if (Math.random() < 0.65) {
+      const top = 110 + PRO_RING_R, bot = Math.max(top + 20, Math.min(gY * 0.62, gY - 170 - PRO_RING_R));
+      const c1 = proPick(PRO_RING_COLORS); let c2 = proPick(PRO_RING_COLORS); while (c2 === c1) c2 = proPick(PRO_RING_COLORS);
+      F.rings.push({ wx: mid, x: 0, baseY: top + Math.random() * (bot - top), y: 0, t: 0, phase: Math.random() * 6, spin: Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1, colors: [c1, c2], side: 1, got: 0, missed: false });
+    }
+    F.nextWX = x + w + gap; F.n++;
+  }
+}
+// solid rectangles of a thing, in screen x
+function epiFlyRects(e, x, base) {
+  if (e.k === 'ruin') return [[x, base - e.h, e.w, e.h]];
+  if (e.k === 'cottage') return [[x - 33 * e.sc / 1.25, base - 40 * e.sc, 66 * e.sc / 1.25, 40 * e.sc], [x - 18 * e.sc, base - 58 * e.sc, 36 * e.sc, 18 * e.sc]];
+  if (e.k === 'arch') return [[x + 24, base - e.h - 8, e.w - 48, 46]];   // the arch faces him: he flies through its opening, so only the stone over it is solid
+  if (e.k === 'fest') return [[x, base - e.h, e.w, e.h], [x + e.w * 0.5 - 6, base - e.h - 110, 12, 110]];
+  return [];
+}
+function epiFlyHits(rs, r) { return rs.some(q => dragon.x + r > q[0] && dragon.x - r < q[0] + q[2] && dragon.y + r > q[1] && dragon.y - r < q[1] + q[3]); }
+function updateEpiFlight() {
+  const E = ret.epi, F = E.fly, W = width, gY = retFloorY();
+  retTick(); E.t++; F.t++;
+  if (F.landed) return;
+  // the festival courtyard: the scroll eases as it comes in, and it comes round again if he misses it
+  if (F.time >= EPI_FLY_LEN && !F.fest) {
+    F.fest = epiFlyAdd({ k: 'fest', wx: Math.max(F.nextWX, F.sx + W + 140) + 120, w: Math.min(260, W * 0.62), h: 40 });
+    showKhaleesiBanner(EPI_FLY_FEST_LINE, 260);
+  }
+  let want = EPI_FLY_SPEED;
+  if (F.fest) { const fx = F.fest.wx - F.sx; if (fx < W * 1.1 && fx + F.fest.w > dragon.x - 30) want = EPI_FLY_SLOW; }
+  F.v += (want - F.v) * 0.03;
+  F.sx += F.v; sunnyScroll = F.sx; backgroundParallaxX += F.v * 0.4;
+  if (!F.fest) F.time += 1 / 60;
+  // the flight: as the castle levels, drifting back to his spot
+  retFly(dragon.baseX);
+  if (dragon.y < 14) { dragon.y = 14; if (dragon.velocity < 0) dragon.velocity = 0; }
+  const gnd = epiFlyGround(dragon.x);
+  if (dragon.y > gnd - 14) { dragon.y = gnd - 14; dragon.velocity = -7; triggerHit(); }
+  // Sarai's lines
+  EPI_FLY_LINES.forEach((q, i) => { if (!F.said[i] && F.time >= q[0]) { F.said[i] = true; showKhaleesiBanner(q[1], 260); } });
+  epiFlySpawn();
+  // the things in the world
+  F.ents.forEach(e => {
+    const x = e.wx - F.sx, base = epiFlyGround(x + e.w / 2);
+    if (x > W + 40 || x + e.w < -40) return;
+    if (e.k === 'crowd') {
+      if (e.jump > 0) e.jump--;
+      if (!e.cheered && dragon.x > x && dragon.x < x + e.w && dragon.y > base - 150) {
+        e.cheered = true; e.jump = 60;
+        const p = addScore(EPI_FLY_PTS.cheer); retText(x, base - 90, 'THEY CHEER +' + p.totalPts, '#ffe08a'); sound.score();
+      }
+      return;
+    }
+    if (e.k === 'sheep') { e.flock.forEach(s => { s.phase++; s.scared = Math.abs(dragon.x - (x + s.dx)) < 50 && dragon.y > base - 110 ? 20 : Math.max(0, s.scared - 1); }); return; }
+    const rs = epiFlyRects(e, x, base);
+    if (!rs.length) return;
+    if (e.k === 'fest') { if (epiFlyHits(rs, 14)) epiLand(); return; }
+    if (epiFlyHits(rs, 11)) { if (invulnerableTimer <= 0) { triggerHit(); dragon.vx = -4; dragon.velocity = Math.min(dragon.velocity, -3); } }
+    if (e.k === 'arch' && !e.through && dragon.x > x + e.w / 2 && dragon.y > base - e.h + 34 && dragon.y < base) {
+      e.through = true; const p = addScore(EPI_FLY_PTS.arch); retText(x + 20, base - e.h - 10, 'THROUGH THE ARCH +' + p.totalPts, '#bfe6ff'); playSingChime();
+    }
+  });
+  if (state !== 'PLAYING' || F.landed) return;
+  if (F.fest && F.fest.wx - F.sx + F.fest.w < dragon.x - 60) {    // missed it: round again
+    F.fest.wx = F.sx + W + 520; F.festPasses++; showKhaleesiBanner(EPI_FLY_MISS_LINE, 220);
+  }
+  F.ents = F.ents.filter(e => e.wx - F.sx + e.w > -120);
+  // petal rings
+  F.rings.forEach(r => {
+    r.t++; r.x = r.wx - F.sx; r.spin += 0.012 * r.dir; r.y = r.baseY + Math.sin(r.t * 0.018 + r.phase) * 16;
+    if (r.got > 0) { r.got++; return; }
+    const side = r.x > dragon.x ? 1 : -1;
+    if (side < 0 && r.side > 0 && !r.missed) {
+      if (Math.abs(dragon.y - r.y) < PRO_RING_R * 0.8) {
+        r.got = 1; const p = addScore(EPI_FLY_PTS.ring); retText(r.x - 20, r.y - PRO_RING_R - 10, 'PETALS +' + p.totalPts, '#ff9ecf'); playSingChime();
+        for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.6; F.petals.push({ x: r.x + Math.cos(a) * PRO_RING_R * PRO_RING_SQUASH, y: r.y + Math.sin(a) * PRO_RING_R, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8, rot: a, vr: (Math.random() - 0.5) * 0.3, color: proPick(PRO_RING_COLORS), life: 45 + Math.floor(Math.random() * 35), max: 80 }); }
+      } else r.missed = true;
+    }
+    r.side = side;
+  });
+  F.rings = F.rings.filter(r => r.x > -90 && r.got < 40);
+  F.petals.forEach(b => { b.x += b.vx - F.v * 0.6; b.y += b.vy; b.vx *= 0.97; b.vy = b.vy * 0.97 + 0.035; b.rot += b.vr; b.life--; });
+  F.petals = F.petals.filter(b => b.life > 0);
+  // the owlbear runs along below them for a while
+  if (!F.owl && !F.owlDone && F.time >= 40) F.owl = { x: -60, t: 0 };
+  if (F.owl) {
+    const O = F.owl; O.t++;
+    const tx = O.t < 600 ? dragon.x + 30 + Math.sin(O.t * 0.02) * 40 : W + 120;
+    O.x += Math.max(-3, Math.min(4, (tx - O.x) * 0.03));
+    if (O.t > 600 && O.x > W + 80) { F.owl = null; F.owlDone = true; }
+  }
+}
+function epiLand() {
+  const E = ret.epi, F = E.fly, S = ret.scene;
+  F.landed = true;
+  const p = addScore(EPI_FLY_PTS.land); retText(dragon.x, dragon.y - 40, 'HOME +' + p.totalPts, '#ffe08a');
+  sound.score(); playSingChime();
+  E.view = 'ruins'; E.fly = null; E.down = 1; E.fest = 1; E.white = 1; E.landWhite = 1;
+  sunnyScroll = 0;
+  khaleesiBannerTimer = 0;
+  dragon.x = width * 0.16; dragon.y = retFloorY() - 25; dragon.velocity = 0; dragon.vx = 0;
+  S.i = S.steps.findIndex(q => q.id === 'fest'); S.t = 0; S.typed = 0;
+  state = 'RETURN';
+  epiEnter(retStep());
 }

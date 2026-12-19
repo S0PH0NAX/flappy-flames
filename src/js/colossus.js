@@ -254,7 +254,7 @@ function updateColossus() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -263,8 +263,7 @@ function updateColossus() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    const back = boostPullBack(dragon.baseX);
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);

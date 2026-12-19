@@ -211,7 +211,7 @@ function updateAngel() {
   if (ret.shake > 0) ret.shake *= 0.9;
   G.shownHp += (G.hp - G.shownHp) * 0.06;
   A.alt += 0.3;                           // the sky still turns slowly past
-  retFly(dragon.baseX, { on: G.mon });
+  retFly(dragon.baseX);
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }
   ascMirror(G);

@@ -103,7 +103,7 @@ function sunnyScene() {
 }
 
 function fireDisabled() {
-  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire() || forNoFire();
+  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire() || forNoFire() || (typeof epiNoFire === 'function' && epiNoFire());
 }
 
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
@@ -319,7 +319,7 @@ function updatePrologue() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -328,8 +328,7 @@ function updatePrologue() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    let back = boostPullBack(dragon.baseX);
     if (!stopped) back *= shift / PRO_SPEED;   // eases off with the scroll, so the slowed festival approach doesn't drag Cyndraxx backward; with the world stopped at the castle the full pull holds
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }

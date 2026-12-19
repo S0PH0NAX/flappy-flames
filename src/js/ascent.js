@@ -139,7 +139,7 @@ function updateAscent() {
   retTick(); A.t++;
   if (A.pulse > 0) A.pulse--;
   if (A.flash > 0) A.flash *= 0.9;
-  retFly(dragon.baseX, { on: A.mon });   // the same flight as the castle levels, quicker with the mirror up
+  retFly(dragon.baseX);                   // the same flight as the castle levels
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }   // the floor is safe to stand on (a little higher: he flies nose up, ASC_TILT)
 

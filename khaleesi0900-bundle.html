@@ -814,6 +814,15 @@
       { tunic: '#1abc9c', pants: '#34495e', hair: '#d35400' }
     ];
 
+
+// The boost, the same everywhere: BOOST_ACCEL a frame while it is held (frames 5 to 44), and the pull back to his
+// spot x0: as before while the boost is held, and stronger once it is let go, so he never sticks on the right.
+const BOOST_ACCEL = 1.45;
+function boostPullBack(x0) {
+  if (!isHoldingAction) return 2.4 + (dragon.x - x0) / Math.max(1, width - x0) * 16;
+  const thirty = width * 0.30;
+  return dragon.x > thirty ? 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0 : 1.2;
+}
 </script>
 <script>
 // audio.js — SoundEngine (Web Audio synth + <audio> element playback)
@@ -3100,7 +3109,7 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI', 'KeyU'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
   if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }
-  if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
+  if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
   if (state === 'RETURN' && !e.repeat && epiKey(e.code)) return;   // R / L: KEEP TRYING / LET IT GO (epilogue.js)   // debug: the last fight (angel.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
   if (e.shiftKey && ['KeyB', 'KeyH', 'KeyM', 'KeyX'].includes(e.code) && !e.repeat) { treeDebugKey(e.code); return; }   // debug: the Mother Tree (tree.js)
@@ -8128,7 +8137,7 @@ function updateBossLogic() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -8165,11 +8174,7 @@ function updateBossLogic() {
 
   const thirtyPercentWidth = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let returnSpeed = 1.2;
-    if (dragon.x > thirtyPercentWidth) {
-      const extraRatio = (dragon.x - thirtyPercentWidth) / (width - thirtyPercentWidth);
-      returnSpeed = 3.5 + extraRatio * 9.0;
-    }
+    const returnSpeed = boostPullBack(dragon.baseX);   // config.js
     dragon.x -= returnSpeed;
     if (dragon.x < dragon.baseX) dragon.x = dragon.baseX;
   }
@@ -10920,7 +10925,7 @@ function sunnyScene() {
 }
 
 function fireDisabled() {
-  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire() || forNoFire();
+  return state === 'SPLASH' || state === 'START' || state === 'CAPTURE' || state === 'CAPTURED_MSG' || inPrologue() || drowNoFire() || reuNoFire() || forNoFire() || (typeof epiNoFire === 'function' && epiNoFire());
 }
 
 // Khaleesi sits on Cyndraxx's back (drawn by drawDragon) without the invincible rainbow mode.
@@ -11136,7 +11141,7 @@ function updatePrologue() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -11145,8 +11150,7 @@ function updatePrologue() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    let back = boostPullBack(dragon.baseX);
     if (!stopped) back *= shift / PRO_SPEED;   // eases off with the scroll, so the slowed festival approach doesn't drag Cyndraxx backward; with the world stopped at the castle the full pull holds
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
@@ -16686,7 +16690,7 @@ function updateCave() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -16695,8 +16699,7 @@ function updateCave() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    const back = boostPullBack(dragon.baseX);
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
 
@@ -18185,7 +18188,7 @@ function updateNave() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -18194,8 +18197,7 @@ function updateNave() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    const back = boostPullBack(dragon.baseX);
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
@@ -19595,7 +19597,7 @@ function updateDrow() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -19604,8 +19606,7 @@ function updateDrow() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2 * speed / DROW_SPEED;
-    if (dragon.x > thirty) back = (3.5 + (dragon.x - thirty) / (width - thirty) * 9.0) * speed / DROW_SPEED;
+    const back = boostPullBack(dragon.baseX) * speed / DROW_SPEED;
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
@@ -21137,7 +21138,7 @@ function updatePool() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -21146,8 +21147,7 @@ function updatePool() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    const back = boostPullBack(dragon.baseX);
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, Math.min(S.x - S.R * 0.5, dragon.x));
@@ -23491,14 +23491,13 @@ function sdDragonPhysics(P, D) {
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    const back = boostPullBack(dragon.baseX);
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, Math.min(width * 0.62, dragon.x));
@@ -28440,7 +28439,7 @@ function updateReunion() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -28449,8 +28448,7 @@ function updateReunion() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2 * speed / REU_SPEED;
-    if (dragon.x > thirty) back = (3.5 + (dragon.x - thirty) / (width - thirty) * 9.0) * speed / REU_SPEED;
+    const back = boostPullBack(dragon.baseX) * speed / REU_SPEED;
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
@@ -29505,7 +29503,7 @@ function updateColossus() {
   if (isHoldingAction) {
     holdTimer++;
     if (holdTimer > 4 && holdTimer < 45) {
-      dragon.vx += 0.95;
+      dragon.vx += BOOST_ACCEL;
       dragon.wingState = 0.8;
       sound.whoosh();
     }
@@ -29514,8 +29512,7 @@ function updateColossus() {
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2;
-    if (dragon.x > thirty) back = 3.5 + (dragon.x - thirty) / (width - thirty) * 9.0;
+    const back = boostPullBack(dragon.baseX);
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
@@ -30739,14 +30736,13 @@ function forFly(speed, drift) {
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.6 : F.hulk ? 0.6 : 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.9 : F.hulk ? 0.9 : BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
   const thirty = width * 0.30;
   if (dragon.x > dragon.baseX) {
-    let back = 1.2 * k;
-    if (dragon.x > thirty) back = (3.5 + (dragon.x - thirty) / (width - thirty) * 9.0) * k;
+    const back = boostPullBack(dragon.baseX) * k;
     dragon.x = Math.max(dragon.baseX, dragon.x - back);
   }
   dragon.x = Math.max(dragon.size / 2, dragon.x);
@@ -35639,8 +35635,8 @@ function retMusic() {
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
-function retBadge() { return ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
-function retProgress() { return ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+function retBadge() { return ret.phase === 'epi' ? 'HOME' : ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'epi' ? epiFlyProgress() : ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
 
 function retClear() {
   resetForest(); resetReunion();
@@ -35772,24 +35768,19 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'epi') epiRestart(); else if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
-// shared flight: the same as the main game, he drifts back to x0
-// mirror: in the fights where the boost raises Seluna's mirror (Phaeton's chase, the climb, the Angel): `on` while it is up,
-// which makes the boost quicker (RET_MIRROR_BOOST), and once the boost is let go the snap back is stronger, so he never sticks on the right
-const RET_BOOST = 0.95, RET_MIRROR_BOOST = 1.45;
-function retFly(x0, mirror) {
+// shared flight: the same as the main game (BOOST_ACCEL and boostPullBack() in config.js), he drifts back to x0
+function retFly(x0) {
   dragon.velocity += dragon.gravity;
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += mirror && mirror.on ? RET_MIRROR_BOOST : RET_BOOST; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
-  const far = width * 0.30;
-  if (mirror && !isHoldingAction && dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (2.4 + (dragon.x - x0) / Math.max(1, width - x0) * 16));
-  else if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
+  if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - boostPullBack(x0));
   else dragon.x = Math.min(x0, dragon.x + 1.2);
   dragon.x = Math.max(dragon.size / 2, Math.min(width - 20, dragon.x));
 }
@@ -36256,7 +36247,7 @@ function towRunePos(r, i) {
   const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
   return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
 }
-function updateReturn() { if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+function updateReturn() { if (ret.phase === 'epi') updateEpiFlight(); else if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
 
 // debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
 function retDebugKey(code) {
@@ -36302,10 +36293,10 @@ function drawReturnScene() {
     return;
   }
   if (R.title > 0) {
-    const T = R.phase === 'angel' ? ANG_TITLES[R.ang.part] : R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    const T = R.phase === 'epi' ? R.titleText || ['', ''] : R.phase === 'angel' ? ANG_TITLES[R.ang.part] : R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
-    ctx.fillStyle = R.phase !== 'strings' && R.phase !== 'ascent' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
-    ctx.shadowColor = R.phase !== 'strings' && R.phase !== 'ascent' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
+    ctx.fillStyle = R.phase === 'epi' ? '#fff2b8' : R.phase !== 'strings' && R.phase !== 'ascent' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
+    ctx.shadowColor = R.phase === 'epi' ? 'rgba(255,170,80,0.9)' : R.phase !== 'strings' && R.phase !== 'ascent' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
     ctx.fillText(T[0], W / 2, H * 0.3); ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffffff'; fitFont(T[1], 16, W - 30); ctx.fillText(T[1], W / 2, H * 0.3 + 28);
     ctx.restore();
@@ -36922,7 +36913,7 @@ function updateWizard() {
   else { ret.scroll += 0.6; ret.rot -= 0.008; }
   if (Z.hit > 0) Z.hit--;
   if (Z.flash > 0) Z.flash -= 0.04;
-  retFly(dragon.baseX, Z.part === 2 ? { on: Z.mon } : null);   // the same flight as the castle levels; in the chase the mirror boost is quicker
+  retFly(dragon.baseX);                    // the same flight as the castle levels
   if (dragon.y < r) { dragon.y = r; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > gY - r) { dragon.y = gY - r; wizHit(dragon.x); dragon.velocity = -7.5; }
   if (state !== 'PLAYING') return;
@@ -37829,7 +37820,7 @@ function updateAscent() {
   retTick(); A.t++;
   if (A.pulse > 0) A.pulse--;
   if (A.flash > 0) A.flash *= 0.9;
-  retFly(dragon.baseX, { on: A.mon });   // the same flight as the castle levels, quicker with the mirror up
+  retFly(dragon.baseX);                   // the same flight as the castle levels
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }   // the floor is safe to stand on (a little higher: he flies nose up, ASC_TILT)
 
@@ -39021,7 +39012,7 @@ function updateAngel() {
   if (ret.shake > 0) ret.shake *= 0.9;
   G.shownHp += (G.hp - G.shownHp) * 0.06;
   A.alt += 0.3;                           // the sky still turns slowly past
-  retFly(dragon.baseX, { on: G.mon });
+  retFly(dragon.baseX);
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }
   ascMirror(G);
@@ -39861,7 +39852,7 @@ function epiKeepSteps() {
     { say: 'SARAI', text: L.r1 }, { act: 'villagers', frames: 240 }, { say: 'GREN', text: L.r2 }, { say: 'GEMMA', text: L.r3 }, { say: 'SARAI', text: L.r4 },
     { act: 'kneel', frames: 110 }, { say: 'VILL', text: L.r5 }, { act: 'crown', frames: 160 }, { say: 'GEMMA', text: L.r6 }, { say: 'SARAI', text: L.r7 },
     { act: 'nocrown', frames: 110 }, { act: 'goldleaf', frames: 170 }, { say: 'GOLD', text: L.r8 }, { act: 'grow', frames: 330, noSkip: true },
-    { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
+    { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'fly', id: 'flight', noSkip: true }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
     { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
 }
 function epiGoSteps() {
@@ -39884,6 +39875,7 @@ function epiSkipTo(at) {
   E.happy = true; E.v = 0; E.dawn = 1; E.hold = 1;
   E.brood.forEach(b => { b.k = 1; });
   if (at !== 'lower') E.view = 'ruins';
+  if (at === 'flight') { E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); }
   if (at === 'fest') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
 }
 function epiTap(x, y) {
@@ -39937,6 +39929,7 @@ function epiEnter(s) {
   else if (s.act === 'goldleaf') { if (typeof treeHoot === 'function') treeHoot(0.5, 1); }
   else if (s.act === 'grow') sound.magicShimmer(3.5, 0.3);
   else if (s.act === 'card' && !E.keptScored && E.happy) { E.keptScored = true; addScore(EPI_PTS.keep); }
+  else if (s.act === 'fly') epiStartFlight();
   else if (s.act === 'finish') retFinish(s.fell ? 'fell' : 'angel');
 }
 
@@ -39982,6 +39975,7 @@ function updateEpiScene(S, s) {
   }
   if (E.view === 'ruins') {
     if (s.act === 'land') { E.white = Math.max(0, 1 - u * 2.5); if (S.t === 60) { ret.shake = 6; } }
+    else if (E.landWhite > 0) { E.landWhite = Math.max(0, E.landWhite - 0.025); E.white = E.landWhite; }   // after the landing from the flight
     else E.white = 0;
     if (s.act === 'step') E.down = e;
     // Cyndraxx stands on the ground at the left; at the festival he sits on a fallen block by the maypole
@@ -40023,14 +40017,191 @@ function epiBroodSpots() {
   return [{ x: W * 0.08, y: gY - 168, f: 1 }, { x: W * 0.42, y: gY - 196, f: -1 }, { x: W * 0.62, y: gY - 150, f: 1 }, { x: W * 0.9, y: gY - 210, f: -1 }, { x: W * 0.28, y: gY - 132, f: 1 }];
 }
 
-// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival
+// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival, Alt+5 the flight over the renewed kingdom
 function epiDebugKey(code) {
+  if (code === 'Digit5') { resetGame(); epiRestart(); return; }
   resetGame();
   saraiWithHim = true; seluMirror = true;
   startAngel(2);
   if (code === 'Digit1') { ret.ang.hp = 0; angScene('end'); return; }
   ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
   startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : null);
+}
+
+// ---- the renewed kingdom: a flight over the ruins grown into a village, like the meadow and the village ----
+// State PLAYING with ret.phase 'epi' and ret.epi.fly (F). Sarai rides him; fire is held (epiNoFire()). The world
+// scrolls at EPI_FLY_SPEED over rolling ground (epiFlyGround(), it costs a heart like the prologue's): overgrown
+// ruined towers and archways and cottages are solid (a heart each), villagers wave from the lanes and cheer when he
+// flies low over them, sheep graze, petal rings drift in the gaps, his broodmates and their riders fly with him,
+// the owlbear runs along below for a while, Goldleaf waves from a grove. After EPI_FLY_LEN the festival courtyard
+// comes in with LAND HERE and the scroll eases to EPI_FLY_SLOW; touching it lands him (epiLand()) and the scene
+// goes on at the festival (step 'fest'); missing it brings it round again. RESTART goes back to the start of the flight.
+const EPI_FLY_LEN = 70;                  // seconds of flight before the festival courtyard comes in
+const EPI_FLY_SPEED = 2.5, EPI_FLY_SLOW = 1.1;
+const EPI_FLY_PTS = { ring: 50, arch: 60, cheer: 25, land: 500 };
+const EPI_FLY_LINES = [
+  [1, 'Fly with me, Cyndraxx! Let us see our home before the festival. Tap to fly, hold to boost.'],
+  [9, 'Look! Your brood is flying with us, and their riders are waving!'],
+  [20, 'The villagers! Fly low over them, they want to cheer for you!'],
+  [31, 'Fly through the old archways, Cyndraxx! Mind the stones.'],
+  [41, 'There she is! Our owlbear, running beside us!'],
+  [53, 'Goldleaf! The whole wood came home with her.'],
+  [63, 'I can hear the music already. Not far now!']
+];
+const EPI_FLY_FEST_LINE = 'The festival! Land in the old courtyard, Cyndraxx!';
+const EPI_FLY_MISS_LINE = 'We flew past it! Round again, Cyndraxx!';
+function epiNoFire() { return epiOn() && !!ret.epi.fly && state === 'PLAYING'; }
+function epiFlyGround(sx) {               // the ground under screen x
+  const wx = ret.epi.fly.sx + sx;
+  return retFloorY() - 26 - Math.sin(wx * 0.0042) * 14 - Math.sin(wx * 0.011 + 1.3) * 7;
+}
+function epiStartFlight() {
+  const E = ret.epi;
+  E.view = 'fly'; E.down = 0; E.white = 0;
+  E.fly = { sx: 0, v: EPI_FLY_SPEED, time: 0, t: 0, ents: [], nextWX: width + 120, rings: [], petals: [], ringGap: 260, fest: null, festPasses: 0,
+    said: {}, owl: null, owlDone: false, n: 0, landed: false };
+  state = 'PLAYING';
+  isHoldingAction = false; holdTimer = 0; flames = [];
+  dragon.x = dragon.baseX; dragon.y = retFloorY() * 0.45; dragon.velocity = 0; dragon.vx = 0;
+  lives = maxLives; updateHeartsDisplay();
+  retCheckpoint = { phase: 'epi' };
+  ret.title = 200; ret.cpFlash = 0; ret.titleText = ['THE RENEWED KINGDOM', 'Fly over your home'];
+  updateLevelBadgeUI();
+}
+// RESTART after a game over: the flight again from its start
+function epiRestart() {
+  saraiWithHim = true;
+  startAngel(2);
+  ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
+  startEpilogue('flight');
+}
+function epiFlyProgress() { const F = ret.epi.fly; return F ? Math.min(1, F.time / EPI_FLY_LEN) : 1; }
+function epiFlyAdd(e) { ret.epi.fly.ents.push(e); return e; }
+function epiFlySpawn() {
+  const F = ret.epi.fly, W = width, gY = retFloorY();
+  while (F.nextWX < F.sx + W + 260 && F.time < EPI_FLY_LEN) {
+    const r = Math.random(), x = F.nextWX;
+    const maxH = Math.min(gY * 0.44, gY - 220);
+    let w;
+    if (F.n < 1 || r < 0.38) {           // a ruined tower, grown over
+      w = 54 + Math.random() * 26;
+      epiFlyAdd({ k: 'ruin', wx: x, w: w, h: Math.max(80, maxH * (0.45 + Math.random() * 0.55)), seed: Math.floor(Math.random() * 999) });
+    } else if (r < 0.68 || F.time < 25) {   // cottages, one to three
+      const n = 1 + Math.floor(Math.random() * 3), sc = 1.25; w = 0;
+      for (let i = 0; i < n; i++) { epiFlyAdd({ k: 'cottage', wx: x + w + 30, w: 66, h: 60, sc: sc, roof: ['#c9a24a', '#b8902f', '#d4ae5a'][i % 3], seed: F.n * 3 + i }); w += 78; }
+      if (Math.random() < 0.6) epiFlyAdd({ k: 'garden', wx: x + w + 4, w: 70, h: 0 });
+    } else {                             // an archway of the old walls
+      w = 150;
+      epiFlyAdd({ k: 'arch', wx: x, w: w, h: Math.max(170, maxH * (0.7 + Math.random() * 0.3)), seed: Math.floor(Math.random() * 999), through: false });
+    }
+    // the gap after it: villagers, sheep, a petal ring
+    const gap = 250 + Math.random() * 130, mid = x + w + gap / 2;
+    const d = Math.random();
+    if (d < 0.45) epiFlyAdd({ k: 'crowd', wx: mid - 40, w: 80, h: 0, people: Array.from({ length: 3 + Math.floor(Math.random() * 3) }, () => { const p = proPerson({ dir: -1 }); p.scale = 1.25; return p; }), cheered: false, jump: 0 });
+    else if (d < 0.75) epiFlyAdd({ k: 'sheep', wx: mid - 30, w: 60, h: 0, flock: Array.from({ length: 2 + Math.floor(Math.random() * 3) }, (q, i) => ({ dx: i * 18 + Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * 99, walk: false, scared: 0, lamb: Math.random() < 0.3 })) });
+    if (F.time > 50 && !F.gold) F.gold = epiFlyAdd({ k: 'gold', wx: mid + 10, w: 60, h: 0 });
+    if (Math.random() < 0.65) {
+      const top = 110 + PRO_RING_R, bot = Math.max(top + 20, Math.min(gY * 0.62, gY - 170 - PRO_RING_R));
+      const c1 = proPick(PRO_RING_COLORS); let c2 = proPick(PRO_RING_COLORS); while (c2 === c1) c2 = proPick(PRO_RING_COLORS);
+      F.rings.push({ wx: mid, x: 0, baseY: top + Math.random() * (bot - top), y: 0, t: 0, phase: Math.random() * 6, spin: Math.random() * 6, dir: Math.random() < 0.5 ? 1 : -1, colors: [c1, c2], side: 1, got: 0, missed: false });
+    }
+    F.nextWX = x + w + gap; F.n++;
+  }
+}
+// solid rectangles of a thing, in screen x
+function epiFlyRects(e, x, base) {
+  if (e.k === 'ruin') return [[x, base - e.h, e.w, e.h]];
+  if (e.k === 'cottage') return [[x - 33 * e.sc / 1.25, base - 40 * e.sc, 66 * e.sc / 1.25, 40 * e.sc], [x - 18 * e.sc, base - 58 * e.sc, 36 * e.sc, 18 * e.sc]];
+  if (e.k === 'arch') return [[x + 24, base - e.h - 8, e.w - 48, 46]];   // the arch faces him: he flies through its opening, so only the stone over it is solid
+  if (e.k === 'fest') return [[x, base - e.h, e.w, e.h], [x + e.w * 0.5 - 6, base - e.h - 110, 12, 110]];
+  return [];
+}
+function epiFlyHits(rs, r) { return rs.some(q => dragon.x + r > q[0] && dragon.x - r < q[0] + q[2] && dragon.y + r > q[1] && dragon.y - r < q[1] + q[3]); }
+function updateEpiFlight() {
+  const E = ret.epi, F = E.fly, W = width, gY = retFloorY();
+  retTick(); E.t++; F.t++;
+  if (F.landed) return;
+  // the festival courtyard: the scroll eases as it comes in, and it comes round again if he misses it
+  if (F.time >= EPI_FLY_LEN && !F.fest) {
+    F.fest = epiFlyAdd({ k: 'fest', wx: Math.max(F.nextWX, F.sx + W + 140) + 120, w: Math.min(260, W * 0.62), h: 40 });
+    showKhaleesiBanner(EPI_FLY_FEST_LINE, 260);
+  }
+  let want = EPI_FLY_SPEED;
+  if (F.fest) { const fx = F.fest.wx - F.sx; if (fx < W * 1.1 && fx + F.fest.w > dragon.x - 30) want = EPI_FLY_SLOW; }
+  F.v += (want - F.v) * 0.03;
+  F.sx += F.v; sunnyScroll = F.sx; backgroundParallaxX += F.v * 0.4;
+  if (!F.fest) F.time += 1 / 60;
+  // the flight: as the castle levels, drifting back to his spot
+  retFly(dragon.baseX);
+  if (dragon.y < 14) { dragon.y = 14; if (dragon.velocity < 0) dragon.velocity = 0; }
+  const gnd = epiFlyGround(dragon.x);
+  if (dragon.y > gnd - 14) { dragon.y = gnd - 14; dragon.velocity = -7; triggerHit(); }
+  // Sarai's lines
+  EPI_FLY_LINES.forEach((q, i) => { if (!F.said[i] && F.time >= q[0]) { F.said[i] = true; showKhaleesiBanner(q[1], 260); } });
+  epiFlySpawn();
+  // the things in the world
+  F.ents.forEach(e => {
+    const x = e.wx - F.sx, base = epiFlyGround(x + e.w / 2);
+    if (x > W + 40 || x + e.w < -40) return;
+    if (e.k === 'crowd') {
+      if (e.jump > 0) e.jump--;
+      if (!e.cheered && dragon.x > x && dragon.x < x + e.w && dragon.y > base - 150) {
+        e.cheered = true; e.jump = 60;
+        const p = addScore(EPI_FLY_PTS.cheer); retText(x, base - 90, 'THEY CHEER +' + p.totalPts, '#ffe08a'); sound.score();
+      }
+      return;
+    }
+    if (e.k === 'sheep') { e.flock.forEach(s => { s.phase++; s.scared = Math.abs(dragon.x - (x + s.dx)) < 50 && dragon.y > base - 110 ? 20 : Math.max(0, s.scared - 1); }); return; }
+    const rs = epiFlyRects(e, x, base);
+    if (!rs.length) return;
+    if (e.k === 'fest') { if (epiFlyHits(rs, 14)) epiLand(); return; }
+    if (epiFlyHits(rs, 11)) { if (invulnerableTimer <= 0) { triggerHit(); dragon.vx = -4; dragon.velocity = Math.min(dragon.velocity, -3); } }
+    if (e.k === 'arch' && !e.through && dragon.x > x + e.w / 2 && dragon.y > base - e.h + 34 && dragon.y < base) {
+      e.through = true; const p = addScore(EPI_FLY_PTS.arch); retText(x + 20, base - e.h - 10, 'THROUGH THE ARCH +' + p.totalPts, '#bfe6ff'); playSingChime();
+    }
+  });
+  if (state !== 'PLAYING' || F.landed) return;
+  if (F.fest && F.fest.wx - F.sx + F.fest.w < dragon.x - 60) {    // missed it: round again
+    F.fest.wx = F.sx + W + 520; F.festPasses++; showKhaleesiBanner(EPI_FLY_MISS_LINE, 220);
+  }
+  F.ents = F.ents.filter(e => e.wx - F.sx + e.w > -120);
+  // petal rings
+  F.rings.forEach(r => {
+    r.t++; r.x = r.wx - F.sx; r.spin += 0.012 * r.dir; r.y = r.baseY + Math.sin(r.t * 0.018 + r.phase) * 16;
+    if (r.got > 0) { r.got++; return; }
+    const side = r.x > dragon.x ? 1 : -1;
+    if (side < 0 && r.side > 0 && !r.missed) {
+      if (Math.abs(dragon.y - r.y) < PRO_RING_R * 0.8) {
+        r.got = 1; const p = addScore(EPI_FLY_PTS.ring); retText(r.x - 20, r.y - PRO_RING_R - 10, 'PETALS +' + p.totalPts, '#ff9ecf'); playSingChime();
+        for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.6; F.petals.push({ x: r.x + Math.cos(a) * PRO_RING_R * PRO_RING_SQUASH, y: r.y + Math.sin(a) * PRO_RING_R, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.8, rot: a, vr: (Math.random() - 0.5) * 0.3, color: proPick(PRO_RING_COLORS), life: 45 + Math.floor(Math.random() * 35), max: 80 }); }
+      } else r.missed = true;
+    }
+    r.side = side;
+  });
+  F.rings = F.rings.filter(r => r.x > -90 && r.got < 40);
+  F.petals.forEach(b => { b.x += b.vx - F.v * 0.6; b.y += b.vy; b.vx *= 0.97; b.vy = b.vy * 0.97 + 0.035; b.rot += b.vr; b.life--; });
+  F.petals = F.petals.filter(b => b.life > 0);
+  // the owlbear runs along below them for a while
+  if (!F.owl && !F.owlDone && F.time >= 40) F.owl = { x: -60, t: 0 };
+  if (F.owl) {
+    const O = F.owl; O.t++;
+    const tx = O.t < 600 ? dragon.x + 30 + Math.sin(O.t * 0.02) * 40 : W + 120;
+    O.x += Math.max(-3, Math.min(4, (tx - O.x) * 0.03));
+    if (O.t > 600 && O.x > W + 80) { F.owl = null; F.owlDone = true; }
+  }
+}
+function epiLand() {
+  const E = ret.epi, F = E.fly, S = ret.scene;
+  F.landed = true;
+  const p = addScore(EPI_FLY_PTS.land); retText(dragon.x, dragon.y - 40, 'HOME +' + p.totalPts, '#ffe08a');
+  sound.score(); playSingChime();
+  E.view = 'ruins'; E.fly = null; E.down = 1; E.fest = 1; E.white = 1; E.landWhite = 1;
+  sunnyScroll = 0;
+  khaleesiBannerTimer = 0;
+  dragon.x = width * 0.16; dragon.y = retFloorY() - 25; dragon.velocity = 0; dragon.vx = 0;
+  S.i = S.steps.findIndex(q => q.id === 'fest'); S.t = 0; S.typed = 0;
+  state = 'RETURN';
+  epiEnter(retStep());
 }
 </script>
 <script>
@@ -40050,7 +40221,8 @@ function epiMix(a, b, k) {
 }
 function drawEpilogue(R, S, s) {
   const E = R.epi, A = R.asc, W = width, H = height, gY = retFloorY(), t = E.t;
-  if (E.view === 'sky') epiDrawSkyView(E, A, S, s, W, H, gY, t);
+  if (E.view === 'fly' && E.fly) epiDrawFlight(E, E.fly, W, H, gY, t);
+  else if (E.view === 'sky') epiDrawSkyView(E, A, S, s, W, H, gY, t);
   else epiDrawRuinsView(E, A, S, s, W, H, gY, t);
   if (E.white > 0) { ctx.fillStyle = 'rgba(255,248,236,' + Math.min(1, E.white) + ')'; ctx.fillRect(0, 0, W, H); }
 }
@@ -40428,6 +40600,153 @@ function epiPortrait(who) {
   }
   epiPortraits[who] = c;
   return c;
+}
+
+// ---- the flight over the renewed kingdom (epilogue.js, epiStartFlight()) ----
+function epiDrawFlight(E, F, W, H, gY, t) {
+  drawSunnyBackdrop();
+  ctx.drawImage(epiFlyFar(W, gY), -((F.sx * 0.3) % 900), 0); ctx.drawImage(epiFlyFar(W, gY), 900 - ((F.sx * 0.3) % 900), 0);
+  // his broodmates, flying with them high up, and their riders waving
+  const bk = Math.min(1, Math.max(0, (F.time - 7) / 3));
+  if (bk > 0) EPI_BROOD.forEach((B, i) => {
+    const x = W * (0.3 + i * 0.14) + Math.sin(F.t * 0.011 + i * 1.7) * 26 - (1 - forEase(bk)) * W * 0.9, y = 46 + (i % 3) * 30 + Math.sin(F.t * 0.03 + i) * 8;
+    drawBroodDragon(x, y, 0.5, B.pal, (F.t + i * 11) % 34 === 0, 1, 0, B.rider, 20 + i);
+  });
+  // the things in the world, far ones first
+  F.ents.forEach(e => {
+    const x = e.wx - F.sx; if (x > W + 60 || x + e.w < -60) return;
+    const base = epiFlyGround(x + e.w / 2);
+    if (e.k === 'ruin') epiFlyDrawRuin(x, base, e.w, e.h, e.seed, t);
+    else if (e.k === 'arch') epiFlyDrawArch(x, base, e.w, e.h, e.seed, t);
+    else if (e.k === 'cottage') { epiDrawCottage(x, base + 2, e.sc, e.roof, 1, t, e.seed); }
+    else if (e.k === 'garden') epiFlyDrawGarden(x, base, e.w);
+    else if (e.k === 'gold') drawDryad(x + 30, base + 4, gY * 0.3, 'aspen', { t: t, ph: 1, raise: 0.5 + 0.3 * Math.sin(t * 0.08) });
+    else if (e.k === 'fest') epiFlyDrawFest(E, F, x, base, e, t);
+  });
+  // the ground
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, epiFlyGround(x));
+  ctx.lineTo(W, H); ctx.closePath();
+  const gg = ctx.createLinearGradient(0, gY - 60, 0, H); gg.addColorStop(0, '#5fb446'); gg.addColorStop(0.35, '#4a9a38'); gg.addColorStop(1, '#2e6a24');
+  ctx.fillStyle = gg; ctx.fill();
+  ctx.fillStyle = '#7fd05a'; for (let x = 0; x <= W; x += 8) ctx.fillRect(x, epiFlyGround(x) - 1, 8, 2);
+  const cols = ['#ff7fbf', '#ffe14d', '#ffffff', '#c77dff', '#ff9a5a'];
+  for (let i = -2; i < W / 14 + 2; i++) {
+    const wx = Math.floor(F.sx / 14) + i, x = wx * 14 - F.sx + hash2(wx, 31) * 10, y = epiFlyGround(x) + 4 + hash2(wx, 32) * 18;
+    ctx.fillStyle = cols[Math.floor(hash2(wx, 33) * 5)]; ctx.fillRect(x, y, 2.5, 2.5);
+  }
+  // people and sheep on the ground
+  F.ents.forEach(e => {
+    const x = e.wx - F.sx; if (x > W + 60 || x + e.w < -60) return;
+    if (e.k === 'crowd') e.people.forEach((p, i) => {
+      const px = x + i * 17, fy = epiFlyGround(px) + 4, wave = Math.abs(dragon.x - px) < 120 || e.jump > 0;
+      const hop = e.jump > 0 ? Math.abs(Math.sin(e.jump * 0.25 + i)) * 7 : 0;
+      p.dir = dragon.x < px ? -1 : 1;
+      drawProPerson(p, px, fy - hop, 0, wave ? Math.sin(t * 0.3 + i) * 1 + 1 : 0);
+    });
+    if (e.k === 'sheep') e.flock.forEach(s => { s.x = x + s.dx; drawSheep(s, epiFlyGround(s.x) + 3); });
+  });
+  if (F.owl) drawOwlbear(F.owl.x, epiFlyGround(F.owl.x) + 14, 0.55, { pose: 'run', run: F.t * 0.3, t: t, face: 1, roar: 0 });
+  // petal rings round him: the far half behind, the near half in front
+  const keep = pro; pro = { rings: F.rings, petalBits: F.petals };
+  drawProRings(false); drawDragon(dragon.x, dragon.y); drawProRings(true);
+  pro = keep;
+  drawParticles();
+}
+// distant ruins on the hills, grown over: painted once
+let epiFlyFarCache = null;
+function epiFlyFar(W, gY) {
+  if (epiFlyFarCache && epiFlyFarCache.h === gY) return epiFlyFarCache.c;
+  const c = document.createElement('canvas'); c.width = 900; c.height = gY;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 9; i++) {
+    const x = i * 100 + hash2(i, 51) * 40, h = 50 + hash2(i, 52) * 90, w = 22 + hash2(i, 53) * 20, b = gY - 60 - hash2(i, 54) * 20;
+    g.fillStyle = '#9cb8b4'; g.fillRect(x, b - h, w, h);
+    g.fillStyle = '#9cb8b4'; for (let j = 0; j < 3; j++) g.fillRect(x + j * w / 3, b - h - 6 - hash2(i * 3 + j, 55) * 10, w / 3 - 2, 10);
+    g.fillStyle = '#82ae90'; for (let j = 0; j < 5; j++) { const vy = b - h + 8 + hash2(i, 60 + j) * h * 0.8; g.beginPath(); g.ellipse(x + hash2(i, 70 + j) * w, vy, 5, 3, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#86b48e'; g.beginPath(); g.arc(x + w * 0.6, b - h - 12, 8, 0, Math.PI * 2); g.arc(x + w * 0.6 - 7, b - h - 7, 6, 0, Math.PI * 2); g.fill();
+  }
+  epiFlyFarCache = { c: c, h: gY };
+  return c;
+}
+// a ruined tower of the castle, broken off at the top, with ivy, flowers and a young tree on it
+function epiFlyDrawRuin(x, base, w, h, seed, t) {
+  const top = base - h;
+  ctx.fillStyle = '#9a96a0'; ctx.fillRect(x, top, w, h + 8);
+  ctx.fillStyle = '#86828c';
+  for (let y = top + 6, r = 0; y < base; y += 12, r++) for (let bx = x + (r % 2 ? -8 : 0); bx < x + w; bx += 18) ctx.fillRect(Math.max(x, bx), y, Math.min(16, x + w - Math.max(x, bx)), 1.5);
+  ctx.fillStyle = '#b4b0ba'; ctx.fillRect(x, top, 4, h + 8);
+  // the broken top
+  ctx.fillStyle = '#9a96a0'; ctx.beginPath(); ctx.moveTo(x, top);
+  for (let i = 0; i <= 5; i++) ctx.lineTo(x + w * i / 5, top - 6 - hash2(seed, i) * 18);
+  ctx.lineTo(x + w, top); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2a2630'; ctx.fillRect(x + w * 0.42, top + h * 0.28, 6, 16); ctx.beginPath(); ctx.arc(x + w * 0.42 + 3, top + h * 0.28, 3, Math.PI, 0); ctx.fill();
+  // ivy down its face
+  ctx.strokeStyle = '#3a7a30'; ctx.lineWidth = 2;
+  for (let v = 0; v < 3; v++) {
+    const vx = x + 6 + hash2(seed, 10 + v) * (w - 12), len = h * (0.4 + hash2(seed, 20 + v) * 0.55);
+    ctx.beginPath(); ctx.moveTo(vx, top - 4); for (let y = 0; y < len; y += 10) ctx.lineTo(vx + Math.sin((y + v * 30) * 0.08) * 4, top + y); ctx.stroke();
+    ctx.fillStyle = '#4e9a3a'; for (let y = 6; y < len; y += 9) { ctx.beginPath(); ctx.ellipse(vx + Math.sin((y + v * 30) * 0.08) * 4 + (y % 18 ? 4 : -4), top + y, 4, 2.6, 0.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = v % 2 ? '#ff8fc8' : '#ffe14d'; for (let y = 14; y < len; y += 27) ctx.fillRect(vx + 3, top + y, 3, 3);
+  }
+  // a young tree in blossom on the broken top
+  const tx = x + w * (0.3 + hash2(seed, 40) * 0.4), ty = top - 10;
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(tx - 2, ty - 18, 4, 18);
+  ctx.fillStyle = '#5aa844'; ctx.beginPath(); ctx.arc(tx, ty - 24, 14, 0, Math.PI * 2); ctx.arc(tx - 10, ty - 16, 10, 0, Math.PI * 2); ctx.arc(tx + 10, ty - 17, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffc0dc'; for (let i = 0; i < 8; i++) ctx.fillRect(tx - 14 + hash2(seed, 50 + i) * 28, ty - 34 + hash2(seed, 60 + i) * 22, 3, 3);
+}
+// an archway of the old walls: two piers and a round arch, grown over
+function epiFlyDrawArch(x, base, w, h, seed, t) {
+  const top = base - h, ix = x + 30, iw = w - 60, spring = top + 34 + iw / 2;
+  ctx.fillStyle = '#a29ea8';
+  ctx.beginPath(); ctx.moveTo(x, base + 8); ctx.lineTo(x, top); ctx.lineTo(x + w, top); ctx.lineTo(x + w, base + 8); ctx.lineTo(ix + iw, base + 8);
+  ctx.lineTo(ix + iw, spring); ctx.arc(ix + iw / 2, spring, iw / 2, 0, Math.PI, true); ctx.lineTo(ix, base + 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#7e7a86'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ix + iw / 2, spring, iw / 2 + 6, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = '#88848e'; for (let i = 0; i < 9; i++) { const a = Math.PI + i / 8 * Math.PI; ctx.fillRect(ix + iw / 2 + Math.cos(a) * (iw / 2 + 3) - 1, spring + Math.sin(a) * (iw / 2 + 3) - 3, 2, 6); }
+  ctx.fillStyle = '#a29ea8'; for (let i = 0; i < 6; i++) ctx.fillRect(x + i * w / 6, top - 8, w / 6 - 5, 9);   // its battlements
+  // ivy and flowers hanging from the arch
+  for (let i = 0; i < 7; i++) {
+    const vx = ix + 6 + i * (iw - 12) / 6, a = Math.acos(Math.max(-1, Math.min(1, (vx - ix - iw / 2) / (iw / 2)))), vy = spring - Math.sin(a) * iw / 2, len = 18 + hash2(seed, i) * 30;
+    ctx.strokeStyle = '#3a7a30'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(vx, vy); ctx.quadraticCurveTo(vx + Math.sin(t * 0.03 + i) * 4, vy + len / 2, vx, vy + len); ctx.stroke();
+    ctx.fillStyle = i % 2 ? '#ff8fc8' : '#fff2a0'; ctx.beginPath(); ctx.arc(vx, vy + len, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#4e9a3a'; [x + 8, x + w - 10].forEach(px => { for (let y = top + 20; y < base; y += 14) { ctx.beginPath(); ctx.ellipse(px + Math.sin(y * 0.1) * 4, y, 6, 3.2, 0.4, 0, Math.PI * 2); ctx.fill(); } });
+}
+function epiFlyDrawGarden(x, base, w) {
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x, base - 3, w, 3);
+  for (let i = 3; i < w - 2; i += 6) { ctx.fillStyle = i % 12 ? '#6ab848' : '#d8c060'; ctx.fillRect(x + i, base - 9 - (i % 4), 2, 7 + (i % 4)); }
+  ctx.fillStyle = '#8a6a40'; for (let i = 0; i <= w; i += 10) ctx.fillRect(x + i, base - 13, 1.6, 11); ctx.fillRect(x, base - 11, w, 1.4);
+}
+// the festival courtyard: an old paved court among the ruins, a maypole, bunting, the dancers; LAND HERE
+function epiFlyDrawFest(E, F, x, base, e, t) {
+  const top = base - e.h, cx = x + e.w / 2;
+  ctx.fillStyle = '#b8b2a6'; ctx.fillRect(x, top, e.w, e.h + 8);
+  ctx.fillStyle = '#d4cec2'; ctx.fillRect(x - 4, top - 6, e.w + 8, 8);
+  ctx.fillStyle = '#9e988c'; for (let i = 0; i < e.w; i += 22) ctx.fillRect(x + i, top + 6, 1.5, e.h);
+  ctx.fillStyle = '#4e9a3a'; for (let i = 0; i < e.w; i += 9) { ctx.beginPath(); ctx.ellipse(x + i, top - 5, 5, 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+  // broken pillars at its corners, with bunting between them and the pole
+  [x + 6, x + e.w - 20].forEach(px => { ctx.fillStyle = '#a29ea8'; ctx.fillRect(px, top - 70, 14, 70); ctx.fillStyle = '#4e9a3a'; ctx.fillRect(px - 2, top - 74, 18, 6); });
+  const bc = ['#ff6fae', '#ffd23f', '#7fd0ff', '#b8ff9a', '#d8b8ff'];
+  [[x + 13, top - 70, cx, top - 110], [cx, top - 110, x + e.w - 13, top - 70]].forEach(q => {
+    ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.quadraticCurveTo((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 + 16, q[2], q[3]); ctx.stroke();
+    for (let i = 1; i < 8; i++) { const k = i / 8, bx = q[0] + (q[2] - q[0]) * k, by = q[1] + (q[3] - q[1]) * k + Math.sin(k * Math.PI) * 8; ctx.fillStyle = bc[i % 5]; ctx.beginPath(); ctx.moveTo(bx - 4, by); ctx.lineTo(bx + 4, by); ctx.lineTo(bx, by + 8); ctx.fill(); }
+  });
+  ctx.fillStyle = '#e8d8b8'; ctx.fillRect(cx - 3, top - 112, 6, 112);
+  ctx.fillStyle = '#ff8fc8'; ctx.beginPath(); ctx.arc(cx, top - 114, 7, 0, Math.PI * 2); ctx.fill();
+  // ribbons and dancers going round it
+  for (let i = 0; i < 6; i++) {
+    const a = t * 0.04 + i / 6 * Math.PI * 2, dx = cx + Math.cos(a) * e.w * 0.3, depth = Math.sin(a);
+    ctx.strokeStyle = bc[i % 5]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, top - 108); ctx.lineTo(dx, top - 26); ctx.stroke();
+    if (!e.dancers) e.dancers = Array.from({ length: 6 }, () => { const p = proPerson({ dir: 1 }); p.scale = 1.15; return p; });
+    const p = e.dancers[i]; p.dir = Math.cos(a + Math.PI / 2) > 0 ? 1 : -1;
+    drawProPerson(p, dx, top - 2 + depth * 2, Math.sin(t * 0.3 + i), 1);
+  }
+  // LAND HERE
+  const ax = cx, ay = top - 160 - Math.abs(Math.sin(t / 13)) * 10;
+  ctx.save(); ctx.fillStyle = '#ffe14d'; ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ax - 12, ay); ctx.lineTo(ax + 12, ay); ctx.lineTo(ax + 12, ay + 10); ctx.lineTo(ax + 20, ay + 10); ctx.lineTo(ax, ay + 28); ctx.lineTo(ax - 20, ay + 10); ctx.lineTo(ax - 12, ay + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeText('LAND HERE', ax, ay - 6); ctx.fillText('LAND HERE', ax, ay - 6);
+  ctx.restore();
 }
 </script>
 <script>
@@ -42316,7 +42635,7 @@ function drawWedOverlay() {
         if (isHoldingAction) {
           holdTimer++;
           if (holdTimer > 4 && holdTimer < 45) {
-            dragon.vx += 0.95;
+            dragon.vx += BOOST_ACCEL;
             dragon.wingState = 0.8;
             sound.whoosh();
 
@@ -42392,11 +42711,7 @@ function drawWedOverlay() {
 
         const thirtyPercentWidth = width * 0.30;
         if (dragon.x > dragon.baseX) {
-          let returnSpeed = 1.2;
-          if (dragon.x > thirtyPercentWidth) {
-            const extraRatio = (dragon.x - thirtyPercentWidth) / (width - thirtyPercentWidth);
-            returnSpeed = 3.5 + extraRatio * 9.0;
-          }
+          const returnSpeed = boostPullBack(dragon.baseX);   // config.js
           dragon.x -= returnSpeed;
           if (dragon.x < dragon.baseX) dragon.x = dragon.baseX;
         }
