@@ -3109,7 +3109,7 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI', 'KeyU'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
   if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }
-  if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
+  if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
   if (state === 'RETURN' && !e.repeat && epiKey(e.code)) return;   // R / L: KEEP TRYING / LET IT GO (epilogue.js)   // debug: the last fight (angel.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
   if (e.shiftKey && ['KeyB', 'KeyH', 'KeyM', 'KeyX'].includes(e.code) && !e.repeat) { treeDebugKey(e.code); return; }   // debug: the Mother Tree (tree.js)
@@ -33107,6 +33107,11 @@ function drawOwlbear(x, footY, sc, o) {
   // near legs
   leg(-18, -28, -20 + legA * 10 - stretch * 22, 0 + stretch * 4, 18, fur);
   leg(30, -30, 34 - legA * 10 + stretch * 24, 0 - stretch * 14 - rise * 34, 16, fur);
+  // her owlets riding on her back (o.cubs, the epilogue), bobbing as she runs
+  if (o.cubs && typeof treeDrawOwlet === 'function') [[-34, 0.46, 0], [-11, 0.5, 1], [10, 0.44, 2]].forEach(([cx, cs, i]) => {
+    const bob = Math.abs(Math.sin((o.run || t * 0.1) + i * 1.3)) * 3;
+    treeDrawOwlet(cx, -64 - bob + Math.abs(cx) * 0.06, cs, t + i * 41, false, 1);
+  });
   // the owl's head
   ctx.save();
   ctx.translate(46, -66);
@@ -34285,7 +34290,7 @@ function fwFresh() { return { rockets: [], sparks: [], cool: 0, lastBurst: -999,
 let fireworks = fwFresh();
 function fwReset() { fireworks = fwFresh(); }
 
-function fwCanLaunch() { return wedCanFire() || faeCanFire() || state === 'LEVEL_CELEBRATE'; }
+function fwCanLaunch() { return wedCanFire() || faeCanFire() || (typeof epiCanFire === 'function' && epiCanFire()) || state === 'LEVEL_CELEBRATE'; }
 
 // the FIREWORK button: pressed (charging) and released (launch)
 function fwPress() { if (!fireworks.holdStart) fireworks.holdStart = performance.now(); }
@@ -34304,13 +34309,20 @@ function fwLaunch(power) {
   const F = fireworks;
   if (F.cool > 0 || !fwCanLaunch()) return;
   F.cool = FW_COOL;
+  const m = fwMouth();
+  fwLaunchFrom(m.x, m.y, power, false);
+  dragon.wingState = 1;
+}
+// a rocket from (x, y); npc: one of the epilogue's broodmates (no points, and only some of them whistle)
+function fwLaunchFrom(x, y, power, npc) {
+  const F = fireworks;
   let r = Math.random() * FW_TYPES.reduce((a, b) => a + b.w, 0), type = FW_TYPES[0];
   for (const ty of FW_TYPES) { r -= ty.w; if (r <= 0) { type = ty; break; } }
   let pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
   let pal2 = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
   if (type.id === 'willow') pal = ['#ffcc55', '#fff1c0'];
   if (type.id === 'heart' && Math.random() < 0.6) pal = ['#ff3d7f', '#ffd0e4'];
-  const m = fwMouth();
+  const m = { x: x, y: y };
   // a target anywhere in the sky, not too close to him
   const top = height * 0.07, bottom = Math.max(top + 80, (height - groundHeight) * 0.66);
   let tx = 0, ty = 0;
@@ -34321,9 +34333,8 @@ function fwLaunch(power) {
   }
   const dist = Math.hypot(tx - m.x, ty - m.y);
   F.rockets.push({ x: m.x, y: m.y, x0: m.x, y0: m.y, tx: tx, ty: ty, t: 0, dur: 26 + dist / 9 + power * 8,
-                   arc: 20 + Math.random() * 30, type: type, pal: pal, pal2: pal2, power: power });
-  dragon.wingState = 1;
-  fwWhistle(power);
+                   arc: 20 + Math.random() * 30, type: type, pal: pal, pal2: pal2, power: power, npc: npc });
+  if (!npc || Math.random() < 0.4) fwWhistle(power);
 }
 
 function fwUpdate() {
@@ -34402,6 +34413,7 @@ function fwBurst(k) {
     }
   }
   F.sparks.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 12, max: 12, col: '#ffffff', g: 0, size: 26 * s, flash: true });
+  if (k.npc) { if (Math.random() < 0.6) fwBang(k.power * 0.6); return; }   // a broodmate's: no points
   fwBang(k.power);
   // points: the kind, doubled for the biggest shell, more for bursts in quick succession
   let pts = Math.round(k.type.pts * (1 + k.power)), label = k.type.name;
@@ -35621,7 +35633,7 @@ let saveCodeRet = null;                 // 'strings' or 'tower' from a loaded sa
 
 function resetReturn() { ret = null; }
 function retView() { return !!ret && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'RETURN'); }
-function retCinematic() { return state === 'RETURN' && !epiCanSing(); }   // the epilogue's festival shows the SING button
+function retCinematic() { return state === 'RETURN' && !epiCanSing() && !epiCanFire(); }   // the epilogue's festival shows the SING button
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
   if (ret.phase === 'epi') return epiMusic();   // the fall, the broodmates and the ruins (epilogue.js)
@@ -39773,6 +39785,8 @@ function angDrawRend(G, t) {
 
 const EPI_SING_FRAMES = 1200;            // 20 s of singing at the festival
 const EPI_PTS = { sing: 50, keep: 1000 };
+const EPI_FW_FRAMES = 1500;               // 25 s of fireworks at the very end: his FIREWORK button, and the whole brood's
+const EPI_FW_FINALE = 300;                // the last frames of it: the brood fire together, salvo after salvo
 // the broodmates: colors (body, shade, belly, spikes, wing, sheen, bones, highlight), and where each holds the floor
 // (x a fraction of the screen, y above or below the floor's top, below: under it), and their riders
 const EPI_BROOD = [
@@ -39807,13 +39821,16 @@ const EPI_LINES = {
   r8: 'Then let the wood come home to you. Let the stones become a garden.',
   b1: 'And they did. They built their homes among the ruins, and the ruins bloomed.',
   s1: 'The festival, Cyndraxx! Sing with me. All of you, sing!',
-  s2: 'Without kings. Without gods. Without masters. Only us, and the song.'
+  s2: 'Without kings. Without gods. Without masters. Only us, and the song.',
+  fw1: 'Look, the brood are lighting the sky! Show them your firework trick, Cyndraxx!',
+  fw2: 'I never want this night to end.'
 };
 const EPI_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'Without kings, without gods, without masters.'];
 const EPI_FELL_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'But the floor fell, and all who rode it.'];
 
 function epiOn() { return !!ret && ret.phase === 'epi'; }
 function epiStep() { return epiOn() ? retStep() : null; }
+function epiCanFire() { const s = epiStep(); return state === 'RETURN' && !!s && s.act === 'fireworks' && ret.scene.t < s.frames - 90; }
 function epiCanSing() { const s = epiStep(); return state === 'RETURN' && !!s && s.act === 'sing'; }
 function epiSaraiDown() { return epiOn() && ret.epi.down > 0.5; }
 function epiMusic() { return ret.epi.happy ? saraiMusicAudio : cutsceneMusicAudio; }
@@ -39853,7 +39870,8 @@ function epiKeepSteps() {
     { act: 'kneel', frames: 110 }, { say: 'VILL', text: L.r5 }, { act: 'crown', frames: 160 }, { say: 'GEMMA', text: L.r6 }, { say: 'SARAI', text: L.r7 },
     { act: 'nocrown', frames: 110 }, { act: 'goldleaf', frames: 170 }, { say: 'GOLD', text: L.r8 }, { act: 'grow', frames: 330, noSkip: true },
     { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'fly', id: 'flight', noSkip: true }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
-    { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
+    { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'dusk', frames: 120 }, { say: 'SARAI', text: L.fw1 },
+    { act: 'fireworks', frames: EPI_FW_FRAMES, noSkip: true, id: 'fireworks' }, { say: 'SARAI', text: L.fw2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
 }
 function epiGoSteps() {
   const L = EPI_LINES;
@@ -39876,11 +39894,13 @@ function epiSkipTo(at) {
   E.brood.forEach(b => { b.k = 1; });
   if (at !== 'lower') E.view = 'ruins';
   if (at === 'flight') { E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); }
-  if (at === 'fest') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
+  if (at === 'fireworks') { E.night = 1; fwReset(); }
+  if (at === 'fest' || at === 'fireworks') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
 }
 function epiTap(x, y) {
   const S = ret.scene, s = retStep();
   if (s.act === 'sing') { epiSing(); return; }
+  if (s.act === 'fireworks') { if (epiCanFire()) fwLaunch(0); return; }
   if (s.say) {
     if (S.typed < s.text.length) { S.typed = s.text.length; return; }
     if (s.choice) {
@@ -39930,6 +39950,7 @@ function epiEnter(s) {
   else if (s.act === 'grow') sound.magicShimmer(3.5, 0.3);
   else if (s.act === 'card' && !E.keptScored && E.happy) { E.keptScored = true; addScore(EPI_PTS.keep); }
   else if (s.act === 'fly') epiStartFlight();
+  else if (s.act === 'fireworks') { fwReset(); E.night = 1; }
   else if (s.act === 'finish') retFinish(s.fell ? 'fell' : 'angel');
 }
 
@@ -39993,6 +40014,8 @@ function updateEpiScene(S, s) {
     if (s.act === 'festival') E.fest = e;
     if (E.build >= 1 && E.fest < 1 && s.act !== 'build' && s.act !== 'festival') E.fest = 1;
     if (s.act === 'sing' && S.t === 1) E.sung = 0;
+    if (s.act === 'dusk') E.night = e;
+    if (s.act === 'fireworks') epiFireworks(S, s);
   }
   E.notes.forEach(n => { n.t++; n.x += n.vx; n.y += n.vy; n.vy *= 0.98; });
   E.notes = E.notes.filter(n => n.t < 80);
@@ -40011,13 +40034,30 @@ function epiSing() {
   for (let i = 0; i < 4; i++) E.notes.push({ x: dragon.x + 20, y: dragon.y - 20, vx: (Math.random() - 0.3) * 2, vy: -1.5 - Math.random() * 1.5, t: 0, c: cols[i % 5], s: Math.random() < 0.5 ? '♪' : '♫' });
   epiBroodSpots().forEach((q, i) => { if (Math.random() < 0.7) E.notes.push({ x: q.x + 18, y: q.y - 16, vx: (Math.random() - 0.5) * 1.5, vy: -1 - Math.random(), t: -6 - i * 4, c: cols[(i + 2) % 5], s: '♪' }); });
 }
+// the fireworks at the very end: his own from the FIREWORK button (fireworks.js), and the broodmates on the ruins
+// send up theirs by themselves, more and more often, all five together in the finale
+function epiFireworks(S, s) {
+  const E = ret.epi;
+  fwUpdate();
+  const left = s.frames - S.t, spots = epiBroodSpots();
+  if (E.broodFlap) E.broodFlap = E.broodFlap.map(f => Math.max(0, (f || 0) - 1));
+  if (left > 90) {
+    if (left < EPI_FW_FINALE) { if (S.t % 34 === 0) spots.forEach((q, i) => epiBroodLaunch(q, i, 0.6)); }
+    else if (S.t > 40 && Math.random() < 0.012 + 0.02 * S.t / s.frames) { const i = Math.floor(Math.random() * spots.length); epiBroodLaunch(spots[i], i, Math.random() < 0.25 ? 0.7 : 0); }
+  }
+  if (fireworks.clock - fireworks.lastBurst < 4 || fireworks.rockets.some(k => k.npc && k.t === 1)) E.cheer = 1;
+}
+function epiBroodLaunch(q, i, power) {
+  const E = ret.epi; E.broodFlap = E.broodFlap || []; E.broodFlap[i] = 12;
+  fwLaunchFrom(q.x + q.f * 22, q.y - 2, power, true);
+}
 // where the broodmates perch on the ruins (render-epilogue.js draws the ruins at these spots)
 function epiBroodSpots() {
   const W = width, gY = retFloorY();
   return [{ x: W * 0.08, y: gY - 168, f: 1 }, { x: W * 0.42, y: gY - 196, f: -1 }, { x: W * 0.62, y: gY - 150, f: 1 }, { x: W * 0.9, y: gY - 210, f: -1 }, { x: W * 0.28, y: gY - 132, f: 1 }];
 }
 
-// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival, Alt+5 the flight over the renewed kingdom
+// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival, Alt+5 the flight over the renewed kingdom, Alt+6 the fireworks
 function epiDebugKey(code) {
   if (code === 'Digit5') { resetGame(); epiRestart(); return; }
   resetGame();
@@ -40025,7 +40065,7 @@ function epiDebugKey(code) {
   startAngel(2);
   if (code === 'Digit1') { ret.ang.hp = 0; angScene('end'); return; }
   ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
-  startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : null);
+  startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : code === 'Digit6' ? 'fireworks' : null);
 }
 
 // ---- the renewed kingdom: a flight over the ruins grown into a village, like the meadow and the village ----
@@ -40323,14 +40363,18 @@ function epiDrawRider(x, y, r) {
 
 // ---- the ruins ----
 function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
-  const day = E.grow, eve = E.fest;
+  const day = E.grow, eve = E.fest, night = E.night || 0;
   // the sky: dawn, then day as the wood grows, then the festival's golden evening
   const c0 = epiMix(epiMix('#6a78b8', '#6aa8e8', day), '#3a3a7a', eve), c1 = epiMix(epiMix('#f0a8a0', '#bfe2ff', day), '#f08a5a', eve), c2 = epiMix(epiMix('#ffd8a0', '#f0f8ff', day), '#ffc070', eve);
-  const g = ctx.createLinearGradient(0, 0, 0, gY); g.addColorStop(0, c0); g.addColorStop(0.6, c1); g.addColorStop(1, c2);
+  const nc0 = epiMix(c0, '#070a24', night), nc1 = epiMix(c1, '#1a1a4a', night), nc2 = epiMix(c2, '#4a3050', night);
+  const g = ctx.createLinearGradient(0, 0, 0, gY); g.addColorStop(0, nc0); g.addColorStop(0.6, nc1); g.addColorStop(1, nc2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (night > 0) for (let i = 0; i < 60; i++) { ctx.fillStyle = 'rgba(240,244,255,' + night * (0.4 + 0.4 * Math.sin(t * 0.05 + i * 1.7)) + ')'; ctx.fillRect(hash2(i, 712) * W, hash2(i, 713) * gY * 0.7, 2, 2); }
   const sunY = eve > 0 ? gY * (0.3 + 0.35 * eve) : gY * (0.62 - 0.4 * day);
+  if (night < 1) { ctx.save(); ctx.globalAlpha = 1 - night;
   retGlow(W * 0.78, sunY, 140, eve > 0 ? '255,170,90' : '255,226,160', 0.55);
-  ctx.fillStyle = eve > 0 ? 'rgba(255,190,110,0.95)' : 'rgba(255,240,205,0.95)'; ctx.beginPath(); ctx.arc(W * 0.78, sunY, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = eve > 0 ? 'rgba(255,190,110,0.95)' : 'rgba(255,240,205,0.95)'; ctx.beginPath(); ctx.arc(W * 0.78, sunY + night * 60, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.restore(); }
   if (eve > 0) for (let i = 0; i < 20; i++) { ctx.fillStyle = 'rgba(255,250,230,' + eve * 0.6 * (0.5 + 0.5 * Math.sin(t * 0.05 + i)) + ')'; ctx.fillRect(hash2(i, 710) * W, hash2(i, 711) * gY * 0.35, 2, 2); }
   ctx.drawImage(epiRuinsLayer(W, gY), 0, 0);
   // smoke from the ruins, thinning as the wood comes back
@@ -40342,7 +40386,7 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
   if (day > 0) epiDrawGrowth(day, W, gY, t, false);
   if (E.build > 0) EPI_COTTAGES.forEach((c, i) => { const k = Math.max(0, Math.min(1, (E.build - i * 0.12) / 0.4)); if (k > 0) epiDrawCottage(W * c[0], gY - 4, c[1] * 1.05, c[2], k, t, i); });
   // the broodmates on the ruins with their riders, once they have landed
-  epiBroodSpots().forEach((q, i) => { const B = EPI_BROOD[i], hop = eve > 0 && E.cheer > 0 ? Math.abs(Math.sin(E.t * 0.3 + i)) * 6 * E.cheer : 0; drawBroodDragon(q.x, q.y - hop, 0.62, B.pal, (t + i * 23) % 90 === 0, q.f, 0, B.rider, 10 + i); });
+  epiBroodSpots().forEach((q, i) => { const B = EPI_BROOD[i], hop = eve > 0 && E.cheer > 0 ? Math.abs(Math.sin(E.t * 0.3 + i)) * 6 * E.cheer : 0; drawBroodDragon(q.x, q.y - hop, 0.62, B.pal, (t + i * 23) % 90 === 0 || (E.broodFlap && E.broodFlap[i] === 11), q.f, E.broodFlap && E.broodFlap[i] > 0 ? -0.25 : 0, B.rider, 10 + i); });
   if (eve > 0) epiDrawBunting(eve, W, gY, t);
   // the cathedral's floor, set down among the ruins, with everyone who rode it
   ctx.save(); ctx.translate(W * 0.47, gY - 14); ctx.scale(0.6, 0.6);
@@ -40362,18 +40406,25 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
     const gx = W * (1.2 - 0.32 * forEase(E.gold));
     drawDryad(gx, gY + 2, gY * 0.29, 'aspen', { t: t, ph: 1, walk: E.gold < 1 ? t * 0.12 : 0, raise: S && s && s.act === 'grow' ? Math.min(1, S.t / 40) : eve > 0 ? 0.4 * E.cheer : 0 });
   }
-  if (E.owl > 0) {
-    const ox = W * (1.15 - 0.38 * forEase(E.owl)), dance = eve > 0 ? Math.abs(Math.sin(t * 0.08)) * 14 : 0;
-    drawOwlbear(ox, gY + 16 - dance, 0.6, { pose: E.owl < 1 ? 'run' : dance > 7 ? 'leap' : 'run', run: E.owl < 1 ? t * 0.25 : 0, t: t, face: -1, roar: 0 });
-  }
   epiDrawVillagers(E, S, s, W, gY, t);
   if (E.build > 0) epiDrawFields(E.build, W, gY, t);
   if (eve > 0) epiDrawMaypole(E, W, gY, t);
+  // the owlbear, in front of the crowd, her owlets on her back
+  if (E.owl > 0) {
+    const ox = W * (1.15 - 0.38 * forEase(E.owl)), dance = eve > 0 ? Math.abs(Math.sin(t * 0.08)) * 14 : 0;
+    drawOwlbear(ox, gY + 22 - dance, 0.6, { pose: E.owl < 1 ? 'run' : dance > 7 ? 'leap' : 'run', run: E.owl < 1 ? t * 0.25 : 0, t: t, face: -1, roar: 0, cubs: true });
+  }
   // Cyndraxx, and Sarai beside him
   drawDragon(dragon.x, dragon.y, 0);
   const k = forEase(E.down), sx = dragon.x - 6 + (58 + 6) * k, sy = dragon.y - 17 + (13 + 17) * k - Math.sin(k * Math.PI) * 18;
   const dance = eve > 0 ? Math.abs(Math.sin(t * 0.12)) * 5 : 0;
   if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k);
+  // night falls for the fireworks: the world darkens and the shells light it
+  if (night > 0) {
+    ctx.fillStyle = 'rgba(8,10,36,' + night * 0.42 + ')'; ctx.fillRect(0, 0, W, H);
+    if (eve > 0) epiDrawLanternGlow(night, W, gY, t);
+    fwDraw(); if (typeof fwDrawCharge === 'function') fwDrawCharge();
+  }
   E.notes.forEach(n => { if (n.t < 0) return; ctx.globalAlpha = Math.max(0, 1 - n.t / 80); ctx.fillStyle = n.c; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(n.s, n.x, n.y); ctx.globalAlpha = 1; });
   drawParticles();
   if (s && s.act === 'build' && S.t < 200) {      // time passes
@@ -40509,6 +40560,17 @@ function epiDrawBunting(k, W, gY, t) {
     }
   }
   ctx.restore();
+}
+// the bunting's lanterns, glowing again over the dark of the fireworks night
+function epiDrawLanternGlow(k, W, gY, t) {
+  const sp = epiBroodSpots().slice().sort((a, b) => a.x - b.x);
+  for (let i = 0; i < sp.length - 1; i++) {
+    const a = sp[i], b = sp[i + 1], y0 = a.y + 30, y1 = b.y + 30, my = Math.max(y0, y1) + 40;
+    for (let j = 3; j < 9; j += 3) {
+      const q = j / 9, x = (1 - q) * (1 - q) * a.x + 2 * q * (1 - q) * (a.x + b.x) / 2 + q * q * b.x, y = (1 - q) * (1 - q) * y0 + 2 * q * (1 - q) * my + q * q * y1;
+      retGlow(x, y + 6, 22, '255,190,100', k * (0.55 + 0.2 * Math.sin(t * 0.1 + j))); ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 3, y + 2, 6, 8);
+    }
+  }
 }
 // the new maypole, with dancers going round it
 function epiDrawMaypole(E, W, gY, t) {
@@ -40646,7 +40708,7 @@ function epiDrawFlight(E, F, W, H, gY, t) {
     });
     if (e.k === 'sheep') e.flock.forEach(s => { s.x = x + s.dx; drawSheep(s, epiFlyGround(s.x) + 3); });
   });
-  if (F.owl) drawOwlbear(F.owl.x, epiFlyGround(F.owl.x) + 14, 0.55, { pose: 'run', run: F.t * 0.3, t: t, face: 1, roar: 0 });
+  if (F.owl) drawOwlbear(F.owl.x, epiFlyGround(F.owl.x) + 14, 0.55, { pose: 'run', run: F.t * 0.3, t: t, face: 1, roar: 0, cubs: true });
   // petal rings round him: the far half behind, the near half in front
   const keep = pro; pro = { rings: F.rings, petalBits: F.petals };
   drawProRings(false); drawDragon(dragon.x, dragon.y); drawProRings(true);
@@ -40772,15 +40834,27 @@ const TREE_HANG = 78;                   // how far the thorny vines hang below a
 const TREE_HEAT = 3;                    // flames to set a rotten bough alight
 const TREE_BURN = 60;                   // frames for it to burn away
 const TREE_ROT = 0.0016;                // how fast a creature sickens the healthy wood it sits on (it recovers once the creature is gone)
-const TREE_PTS = { ring: 20, bough: 40, owl: 20, top: 1000 };
+const TREE_PTS = { ring: 20, bough: 40, owl: 20, top: 1000, lump: 30, cluster: 120 };
+// the boughs are grown like the forest's limbs, not flat bands: each stretch sits up to TREE_LIFT px above or below its
+// ring's level, and bends to meet its neighbor over the last TREE_ELBOW of its length (bevelled bonsai elbows); a
+// healthy stretch may grow a side branch (g.twig, TREE_TWIG), solid wood with a bank of leaves at its tip
+const TREE_LIFT = 42, TREE_ELBOW = 0.26, TREE_TWIG = 0.5;
+// big blight clusters, each a mass of glowing lumps (TREE_LUMP_HP flames each, and each lump counts as blight):
+// hanging under a healthy bough of ring r, or grown on the trunk itself above ring r (they turn with the trunk, so only
+// the ones facing him can be burned). They sicken the wood round them and spit spores at him.
+const TREE_LUMP_HP = 3;
+const TREE_CLUSTERS = [
+  { r: 2, n: 3 }, { r: 4, n: 3, trunk: true }, { r: 6, n: 4 }, { r: 8, n: 4, trunk: true }, { r: 10, n: 4 },
+  { r: 12, n: 5, trunk: true }, { r: 14, n: 5 }, { r: 16, n: 5, trunk: true }
+];
 // s: the six stretches; w: radians a frame; c: creatures clinging under it; heart: one floats above it
 const TREE_RINGS = [
-  { s: 'H.HH.H', w: -0.008 }, { s: 'H.H.HH', w: -0.009 }, { s: 'HXHXHX', w: -0.009 },
+  { s: 'H.HH.H', w: -0.008 }, { s: 'H.H.HH', w: -0.009, heart: 1 }, { s: 'HXHXHX', w: -0.009 },
   { s: 'H.HH.H', w: -0.009, c: ['thorn'] }, { s: 'HXH.HX', w: -0.010, c: ['thorn'] }, { s: 'HXHHXH', w: -0.010, heart: 1 },
-  { s: 'H.HH.H', w: 0.010, c: ['thorn', 'thorn'] }, { s: 'HX.HHX', w: -0.011, c: ['bloom'] }, { s: 'XHXHXH', w: -0.011, c: ['thorn', 'thorn'] },
-  { s: 'H.HHH.', w: 0.011, c: ['brute'], heart: 1 }, { s: 'HXHX.H', w: -0.012, c: ['thorn', 'bloom'] }, { s: 'HHXHHX', w: -0.012, c: ['thorn'] },
+  { s: 'H.HH.H', w: 0.010, c: ['thorn', 'thorn'] }, { s: 'HX.HHX', w: -0.011, c: ['bloom'], heart: 1 }, { s: 'XHXHXH', w: -0.011, c: ['thorn', 'thorn'] },
+  { s: 'H.HHH.', w: 0.011, c: ['brute'], heart: 1 }, { s: 'HXHX.H', w: -0.012, c: ['thorn', 'bloom'] }, { s: 'HHXHHX', w: -0.012, c: ['thorn'], heart: 1 },
   { s: 'H.HXH.', w: -0.013, c: ['thorn', 'thorn'] }, { s: 'HH.HHX', w: -0.013, c: ['brute'] }, { s: 'H.H.HH', w: 0.014, c: ['bloom', 'thorn'], heart: 1 },
-  { s: 'XHXHHX', w: -0.013, c: ['thorn', 'thorn'] }, { s: 'HX.HXH', w: -0.014, c: ['brute', 'bloom'] }, { s: 'XXHXXH', w: -0.012, c: ['brute', 'thorn', 'thorn'] }
+  { s: 'XHXHHX', w: -0.013, c: ['thorn', 'thorn'], heart: 1 }, { s: 'HX.HXH', w: -0.014, c: ['brute', 'bloom'] }, { s: 'XXHXXH', w: -0.012, c: ['brute', 'thorn', 'thorn'], heart: 1 }
 ];
 const TREE_LINES = {
   in1: 'The blight runs up into that tree, Cyndraxx. It is the mother tree. Every tree in this forest grew from her seeds.',
@@ -40789,6 +40863,7 @@ const TREE_LINES = {
   in3b: 'Listen. Something is crying, high up in the branches.',
   in4: 'Then up we go.',
   in5: 'We must destroy all of it, Cyndraxx. Every rotten bough and every creature. If any blight is left on her, the whole forest will sicken again.',
+  cluster: 'A great clot of blight! Burn every one of those glowing lumps!',
   rot: 'No way through! Burn the rotten boughs, where the thorny vines hang!',
   free: 'Fly up and down as you like. We have to find every last bit of it.',
   below: ['Wait, we missed some! There is still blight below us.', 'Go back down, Cyndraxx. We left some behind.', 'I can still smell rot below us.'],
@@ -40824,7 +40899,7 @@ function treeAlt(i) { return 340 + i * TREE_GAP; }
 function treeY(alt) { return forFloorY() - (alt - forest.tree.cam); }
 function treeAltAt(y) { return forest.tree.cam + forFloorY() - y; }
 // the blight: every rotten bough and every creature on the tree
-function treeRingLeft(r) { return r.segs.filter(g => g.k === 'X').length + forest.creatures.filter(c => !c.dead && c.ring === r).length; }
+function treeRingLeft(r) { return r.segs.filter(g => g.k === 'X').length + forest.creatures.filter(c => !c.dead && c.ring === r).length + forest.tree.clusters.filter(c => c.ring === r).reduce((n, c) => n + c.lumps.filter(h => h > 0).length, 0); }
 function treeLeft() { return forest.tree.rings.reduce((n, r) => n + treeRingLeft(r), 0); }
 function treeProgress() { const T = forest.tree; return T.total ? 1 - T.left / T.total : 0; }
 
@@ -40841,10 +40916,14 @@ function startTree(intro, resume) {
   F.weather.next = 1e9;                  // no weather up here
   F.tree = { cam: 0, rot: 0, passed: cp ? cp.passed : 0, left: 0, total: 0, marks: cp ? cp.marks : 0, idle: 0, sayCool: 0, pulse: 0, pods: [], nextPod: 320,
     rings: TREE_RINGS.map((d, i) => ({ d: d, i: i, a: hash2(i, 13) * 6,
-      segs: d.s.split('').map((k, j) => ({ k: k, rot: k === 'X' ? 1 : 0, hang: k === 'X' ? 1 : 0, heat: 0, lit: false, torn: false, burn: 0, bloom: 0, bloomTo: 0, col: Math.floor(hash2(i, j + 30) * 5) })) })),
+      segs: d.s.split('').map((k, j) => ({ k: k, rot: k === 'X' ? 1 : 0, hang: k === 'X' ? 1 : 0, heat: 0, lit: false, torn: false, burn: 0, bloom: 0, bloomTo: 0, col: Math.floor(hash2(i, j + 30) * 5),
+        lv: i ? Math.round((hash2(i, j + 50) * 2 - 1) * TREE_LIFT) : 0,
+        twig: k === 'H' && i && hash2(i, j + 70) < TREE_TWIG ? { u: 0.32 + hash2(i, j + 71) * 0.36, da: (0.16 + hash2(i, j + 72) * 0.12) * (hash2(i, j + 73) < 0.5 ? 1 : -1), h: 46 + hash2(i, j + 74) * 26, down: false, v: (i + j) % 4 } : null })) })),
+    clusters: [],
     owl: forOwlAlly ? { x: width * 0.72, alt: 120, run: 0, roar: 0, st: 'climb', t: 0, cool: 200, target: null, seg: null } : null };
   const T = F.tree;
   T.rings.forEach(r => {
+    if (r.d.heart) F.hearts.push({ wx: width * (0.3 + hash2(r.i, 95) * 0.36), alt: treeAlt(r.i) + TREE_GAP * 0.55, y: -999, ty: -999, bob: 0 });
     if (!r.d.c) return;
     r.d.c.forEach((kind, n) => {
       // each on its own healthy stretch
@@ -40852,13 +40931,21 @@ function startTree(intro, resume) {
       F.creatures.push({ kind: kind, limb: null, ring: r, seg: j, u: 0.5, dir: n % 2 ? 1 : -1, crawl: 0.0012 + hash2(r.i, n) * 0.001, state: 'ring', hp: K.hp, r: K.r,
         cool: 60, shoot: 120 + hash2(r.i, n + 5) * 120, open: 0, t: 0, seed: r.i * 10 + n, flash: 0, x: -999, y: -999, vx: 0, vy: 0, ang: Math.PI, dead: false });
     });
-    if (r.d.heart) F.hearts.push({ wx: width * 0.45, alt: treeAlt(r.i) + TREE_GAP * 0.55, y: -999, ty: -999, bob: 0 });
   });
+  TREE_CLUSTERS.forEach((d, n) => {
+    const r = T.rings[d.r], H = r.d.s.split('').map((k, j) => k === 'H' ? j : -1).filter(j => j >= 0 && !F.creatures.some(c => c.ring === r && c.seg === j));
+    T.clusters.push({ ring: r, trunk: !!d.trunk, j: H.length ? H[n % H.length] : 0, u: 0.5, alt: treeAlt(d.r) + TREE_TH + 118, a: hash2(n, 90) * Math.PI * 2,
+      lumps: Array(d.n).fill(TREE_LUMP_HP), n: d.n, R: 16 + d.n * 5, t: n * 37, cool: 200 + n * 40, open: 0, flash: 0, x: -999, y: -999, vis: false, seed: n });
+  });
+  // a side branch only hangs down from a bough with nothing else hanging there
+  T.rings.forEach(r => r.segs.forEach((g, j) => { if (g.twig && hash2(r.i, j + 75) < 0.35 && !F.creatures.some(c => c.ring === r && c.seg === j) && !T.clusters.some(c => !c.trunk && c.ring === r && c.j === j)) g.twig.down = true; }));
   T.total = T.left = treeLeft();
   if (cp) {                              // the tree as it was: what was burned stays burned
     T.rings.forEach((r, i) => r.segs.forEach((g, j) => { g.k = cp.rings[i][j]; }));
     F.creatures = F.creatures.filter(c => cp.alive.includes(c.seed));
     F.hearts = F.hearts.filter(h => cp.hearts.includes(h.alt));
+    if (cp.clusters) T.clusters.forEach((c, n) => { c.lumps = cp.clusters[n].slice(); });
+    T.clusters = T.clusters.filter(c => c.lumps.some(h => h > 0));
     T.left = treeLeft();
     T.cam = Math.max(0, cp.alt - forFloorY() * 0.48);
     if (T.owl) T.owl.alt = cp.alt - 40;
@@ -40882,6 +40969,31 @@ function treeSegAt(r, x) {
   const phi = Math.asin(Math.max(-1, Math.min(1, (x - width / 2) / treeRR()))), st = Math.PI / 3;
   let u = (phi - r.a) % (Math.PI * 2); if (u < 0) u += Math.PI * 2;
   return r.segs[Math.min(5, Math.floor(u / st))];
+}
+function treeSegU(r, x) {             // which stretch is at x, and how far along it
+  const phi = Math.asin(Math.max(-1, Math.min(1, (x - width / 2) / treeRR()))), st = Math.PI / 3;
+  let u = (phi - r.a) % (Math.PI * 2); if (u < 0) u += Math.PI * 2;
+  const j = Math.min(5, Math.floor(u / st));
+  return { j: j, u: u / st - j };
+}
+// how far (px, down) the bough sits from its ring's level at a point along stretch j: its own level, bending at each end
+// to meet its neighbor halfway (or staying level out to a tip at a gap)
+function treeOffU(r, j, u) {
+  const g = r.segs[j], b = g.lv || 0, L = r.segs[(j + 5) % 6], N = r.segs[(j + 1) % 6];
+  const jl = L.k === '.' ? b : ((L.lv || 0) + b) / 2, jr = N.k === '.' ? b : ((N.lv || 0) + b) / 2;
+  if (u < TREE_ELBOW) return jl + (b - jl) * u / TREE_ELBOW;
+  if (u > 1 - TREE_ELBOW) return b + (jr - b) * (u - 1 + TREE_ELBOW) / TREE_ELBOW;
+  return b;
+}
+function treeOffAt(r, x) { const q = treeSegU(r, x); return treeOffU(r, q.j, q.u); }
+function treeOffA(r, a) { const st = Math.PI / 3; let u = (a - r.a) % (Math.PI * 2); if (u < 0) u += Math.PI * 2; const j = Math.min(5, Math.floor(u / st)); return treeOffU(r, j, u / st - j); }
+// a side branch: screen points base, elbow, tip (null round the back)
+function treeTwigPts(r, j) {
+  const g = r.segs[j], w = g.twig; if (!w) return null;
+  const st = Math.PI / 3, a = r.a + (j + w.u) * st, cx = width / 2, RR = treeRR();
+  if (Math.cos(a) < 0.08 || Math.cos(a + w.da) < 0.08) return null;
+  const off = treeOffU(r, j, w.u), base = w.down ? treeY(treeAlt(r.i)) + off - 2 : treeY(treeAlt(r.i) + TREE_TH) + off + 2, s = w.down ? 1 : -1;
+  return [[cx + RR * Math.sin(a), base], [cx + RR * Math.sin(a + w.da * 0.45), base + s * w.h * 0.82], [cx + RR * Math.sin(a + w.da), base + s * w.h]];
 }
 function treeSolid(g) { return g.k !== '.'; }
 function treeBlock(r, x, pad) {
@@ -40942,6 +41054,8 @@ function updateTree() {
   forUpdateShots();
   if (state !== 'PLAYING') return;
   forFlames();                            // creatures and spores first
+  treeClusters();
+  if (state !== 'PLAYING') return;
   treeFlames();
   forUpdateHearts();
   forUpdateLeaves(0);
@@ -40977,8 +41091,9 @@ function updateTree() {
 // where RESTART brings him back: the tree as it is now, and the open air above the ring below him
 function treeCheckpoint() {
   const F = forest, T = F.tree, i = Math.max(-1, Math.min(T.rings.length - 1, Math.floor((treeAltAt(dragon.y) - treeAlt(0)) / TREE_GAP)));
-  forCheckpoint = { lvl: 3, marks: T.marks, passed: T.passed, alt: i < 0 ? 180 : treeAlt(i) + TREE_TH + 55, rings: T.rings.map(r => r.segs.map(g => g.lit || g.torn ? '.' : g.k).join('')),
-    alive: F.creatures.filter(c => !c.dead && c.state === 'ring').map(c => c.seed), hearts: F.hearts.filter(h => h.alt !== undefined).map(h => h.alt) };
+  forCheckpoint = { lvl: 3, marks: T.marks, passed: T.passed, alt: i < 0 ? 180 : treeAlt(i) + TREE_TH + 78, rings: T.rings.map(r => r.segs.map(g => g.lit || g.torn ? '.' : g.k).join('')),
+    alive: F.creatures.filter(c => !c.dead && c.state === 'ring').map(c => c.seed), hearts: F.hearts.filter(h => h.alt !== undefined && !h.drop).map(h => h.alt),
+    clusters: TREE_CLUSTERS.map((d, n) => { const c = T.clusters.find(c => c.seed === n); return c ? c.lumps.slice() : Array(d.n).fill(0); }) };
 }
 // Sarai keeps watch: she speaks up when he leaves blight behind, at the top, and when he finds none for a while
 function treeHints(alt) {
@@ -40987,7 +41102,7 @@ function treeHints(alt) {
   if (T.sayCool > 0) T.sayCool--;
   let missed = 0;
   T.rings.forEach(r => {
-    const d = alt - treeAlt(r.i), todo = r.segs.some(g => g.k === 'X' && !g.lit && !g.torn) || forest.creatures.some(c => !c.dead && c.ring === r && c.state === 'ring');
+    const d = alt - treeAlt(r.i), todo = r.segs.some(g => g.k === 'X' && !g.lit && !g.torn) || forest.creatures.some(c => !c.dead && c.ring === r && c.state === 'ring') || T.clusters.some(c => c.ring === r);
     if (Math.abs(d) < TREE_GAP * 0.6) r.near = true;
     else if (r.near && Math.abs(d) > reach) { if (!todo) r.near = false; else if (!missed) missed = d > 0 ? -1 : 1; }
   });
@@ -41028,9 +41143,10 @@ function treeRings(half) {
         if (g.lit || g.torn) { g.burn += 1 / TREE_BURN; if (g.burn >= 1) treeGone(r, j); }
       }
     });
-    const top = treeY(treeAlt(r.i) + TREE_TH), bot = top + TREE_TH;
-    if (top > height + 60 || bot < -160) return;
-    const y = dragon.y;
+    const top0 = treeY(treeAlt(r.i) + TREE_TH);
+    if (top0 > height + 60 + TREE_LIFT || top0 + TREE_TH < -160 - TREE_LIFT) return;
+    const y = dragon.y, off = treeOffAt(r, dragon.x), top = top0 + off, bot = top + TREE_TH;
+    treeTwigHit(r, half);
     // the thorny vines under a rotten bough
     const v = treeSegAt(r, dragon.x);
     if (v.k === 'X' && !v.lit && !v.torn && v.hang > 0.6 && y - half < bot + TREE_HANG * 0.85 && y > bot - 6 && invulnerableTimer <= 0) { triggerHit(); dragon.velocity = 4.5; }
@@ -41048,7 +41164,7 @@ function treeFlames() {
   flames.forEach(f => {
     if (f.life <= 0) return;
     for (const r of T.rings) {
-      const top = treeY(treeAlt(r.i) + TREE_TH), bot = top + TREE_TH;
+      const top = treeY(treeAlt(r.i) + TREE_TH) + treeOffAt(r, f.x), bot = top + TREE_TH;
       if (f.y < top - 4 || f.y > bot + TREE_HANG + 6) continue;
       const g = treeSegAt(r, f.x);
       if (g.k === 'X') { f.life = 0; if (++g.heat >= TREE_HEAT) treeBurnSeg(g); return; }
@@ -41076,7 +41192,7 @@ function treeCreatures() {
       if (g.k === 'H') { g.sick = F.t; g.rot = Math.min(0.8, g.rot + TREE_ROT * (c.kind === 'brute' ? 1.8 : 1)); }
       const p = treeSegX(r, c.seg, c.u);
       if (bot < -60 || bot > height + 60 || p.c < 0.2) { c.x = c.y = -999; continue; }   // round the back, or off screen
-      c.x = p.x; c.y = bot + c.r * 0.6; c.ang = Math.PI;
+      c.x = p.x; c.y = bot + treeOffU(r, c.seg, c.u) + c.r * 0.6; c.ang = Math.PI;
       if (g.k === 'H' && g.rot > 0.3) g.bloomTo = g.bloom = 0;
       if (c.shoot > 0) c.shoot--;
       if (!F.said[c.kind]) { F.said[c.kind] = true; showKhaleesiBanner(FOR_LINES[c.kind], 220); }
@@ -41093,6 +41209,96 @@ function treeCreatures() {
     if (state !== 'PLAYING') return;
   }
   F.creatures = F.creatures.filter(c => !c.dead);
+}
+
+// a side branch is solid healthy wood: he bumps off it (it never costs a heart)
+function treeTwigHit(r, half) {
+  r.segs.forEach((g, j) => {
+    const P = g.twig && treeTwigPts(r, j); if (!P) return;
+    for (let q = 0; q < 2; q++) {
+      const [x0, y0] = P[q], [x1, y1] = P[q + 1], dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+      const k = Math.max(0, Math.min(1, ((dragon.x - x0) * dx + (dragon.y - y0) * dy) / L2)), px = x0 + dx * k, py = y0 + dy * k;
+      const ex = dragon.x - px, ey = dragon.y - py, d = Math.hypot(ex, ey), need = half + (q ? 3.5 : 5);
+      if (d >= need) continue;
+      const nx = d > 0.01 ? ex / d : 0, ny = d > 0.01 ? ey / d : -1;
+      dragon.x += nx * (need - d); dragon.y += ny * (need - d);
+      const vn = dragon.velocity * ny;
+      if (vn < 0) { if (Math.abs(dragon.velocity) > 2.6) sound.bonk(); dragon.velocity -= dragon.velocity * ny * ny * 1.2; }
+    }
+  });
+}
+
+// ---- the big blight clusters ----
+// where a cluster is on screen, and whether it faces him (round the back it can't be seen, burned or touched)
+function treeClusterPos(c) {
+  const T = forest.tree;
+  if (c.trunk) { const a = c.a + T.rot, cs = Math.cos(a); c.x = width / 2 + treeR() * Math.sin(a); c.y = treeY(c.alt); c.face = cs; }
+  else { const p = treeSegX(c.ring, c.j, c.u); c.x = p.x; c.y = treeY(treeAlt(c.ring.i)) + treeOffU(c.ring, c.j, c.u) + c.R * 0.72; c.face = p.c; }
+  c.vis = c.face > 0.3 && c.y > -80 && c.y < height + 80;
+}
+// each lump's place in the mass (local px, before the turn squeezes it)
+function treeLumpXY(c, k) {
+  if (!k) return [0, c.trunk ? 0 : 4];
+  const a = k * 2.4 + c.seed, d = c.R * (0.42 + 0.14 * (k % 2));
+  return [Math.cos(a) * d, Math.sin(a) * d * (c.trunk ? 1 : 0.8) + (c.trunk ? 0 : 2)];
+}
+function treeClusters() {
+  const F = forest, T = F.tree, half = 14;
+  T.clusters.forEach(c => {
+    c.t++; if (c.flash > 0) c.flash--; if (c.cool > 0) c.cool--;
+    treeClusterPos(c);
+    if (!c.trunk) { const g = c.ring.segs[c.j]; if (g.k === 'H') { g.sick = F.t; g.rot = Math.min(0.85, g.rot + TREE_ROT * 1.5); g.bloomTo = g.bloom = 0; } }
+    if (!c.vis) { c.open = Math.max(0, c.open - 0.03); return; }
+    if (!F.said.cluster) { F.said.cluster = true; showKhaleesiBanner(TREE_LINES.cluster, 240); }
+    const sx = 0.45 + 0.55 * c.face;
+    // his flames: each one bursts into the lump it reaches
+    flames.forEach(f => {
+      if (f.life <= 0 || Math.hypot((f.x - c.x) / sx, f.y - c.y) > c.R + 8) return;
+      let best = -1, bd = 1e9;
+      c.lumps.forEach((h, k) => { if (h <= 0) return; const [lx, ly] = treeLumpXY(c, k), d = Math.hypot(c.x + lx * sx - f.x, c.y + ly - f.y); if (d < bd) { bd = d; best = k; } });
+      if (best < 0) return;
+      f.life = 0; c.flash = 6;
+      if (--c.lumps[best] <= 0) {
+        const [lx, ly] = treeLumpXY(c, best), s = addScore(TREE_PTS.lump);
+        sound.spiderSquish(); F.shake = Math.max(F.shake || 0, 2);
+        for (let i = 0; i < 16; i++) particles.push({ x: c.x + lx * sx, y: c.y + ly, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.6) * 7, size: 2 + Math.random() * 3, life: 26, color: i % 3 ? '#d8ff6a' : '#3a2440' });
+        floatingTexts.push({ x: Math.max(6, Math.min(width - 90, c.x - 20)), y: c.y - 30, text: '+' + s.totalPts, color: '#d8ff6a', alpha: 1, vy: -0.9 });
+      } else for (let i = 0; i < 3; i++) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, size: 2 + Math.random() * 2, life: 14, color: '#d8ff6a' });
+    });
+    const alive = c.lumps.filter(h => h > 0).length;
+    if (!alive) { treeClusterDies(c); return; }
+    // it swells, then spits spores at him
+    const d = Math.hypot(dragon.x - c.x, dragon.y - c.y);
+    if (c.cool <= 0 && d < 420) {
+      c.open = Math.min(1, c.open + 1 / 46);
+      if (c.open >= 1) {
+        const ang = Math.atan2(dragon.y - c.y, dragon.x - c.x), n = Math.min(5, 1 + alive);
+        for (let k = 0; k < n; k++) { const a = ang + (k - (n - 1) / 2) * 0.3; F.spores.push({ x: c.x, y: c.y, vx: Math.cos(a) * 1.7, vy: Math.sin(a) * 1.7, life: 300, r: 7, t: Math.random() * 6 }); }
+        c.cool = 300 + Math.random() * 120; c.open = 0; sound.spawnWail(0.2);
+      }
+    } else c.open = Math.max(0, c.open - 1 / 30);
+    if (d < c.R * 0.8 + half && state === 'PLAYING') forHitDragon(c.x);
+  });
+  T.clusters = T.clusters.filter(c => !c.dead);
+}
+function treeClusterDies(c) {
+  const F = forest, T = F.tree, s = addScore(TREE_PTS.cluster);
+  c.dead = true;
+  sound.magicShimmer(1, 0.25); F.shake = Math.max(F.shake || 0, 5);
+  floatingTexts.push({ x: Math.max(6, Math.min(width - 190, c.x - 70)), y: c.y - 46, text: 'CLUSTER BURNED +' + s.totalPts, color: '#ffc2d6', alpha: 1, vy: -0.9 });
+  for (let i = 0; i < 26; i++) particles.push({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.7) * 8, size: 2 + Math.random() * 3, life: 34, color: ['#ffc2d6', '#fff6c0', '#d8ff6a'][i % 3] });
+  T.rings.forEach(q => { if (Math.abs(q.i - c.ring.i) <= 1) q.segs.forEach(h => { if (h.k === 'H') h.bloomTo = 1; }); });
+  // and leaves a heart, floating where it was (out in front of the trunk, clear of the boughs)
+  const alt = c.trunk ? c.alt : treeAlt(c.ring.i) - TREE_GAP * 0.42;
+  F.hearts.push({ wx: Math.max(40, Math.min(width - 40, c.x)) + (F.scroll || 0), alt: alt, y: c.y, ty: c.y, bob: 0, drop: true });
+}
+// every bit of blight left, as points on screen (y may be far off it): for the arrow to what is left below him
+function treeBlightSpots() {
+  const F = forest, T = F.tree, out = [], side = p => p.c > 0 ? p.x : width - p.x;
+  T.rings.forEach(r => r.segs.forEach((g, j) => { if (g.k === 'X' && !g.lit && !g.torn) out.push({ x: side(treeSegX(r, j, 0.5)), y: treeY(treeAlt(r.i)) }); }));
+  F.creatures.forEach(c => { if (!c.dead && c.state === 'ring') out.push({ x: side(treeSegX(c.ring, c.seg, c.u)), y: treeY(treeAlt(c.ring.i)) }); });
+  T.clusters.forEach(c => { treeClusterPos(c); out.push({ x: c.face > 0 ? c.x : width - c.x, y: c.y, n: c.lumps.filter(h => h > 0).length }); });
+  return out;
 }
 
 // the owlbear climbing the trunk at his side: she pounces on creatures, and now and then tears down a rotten bough
@@ -41120,7 +41326,7 @@ function treeOwl() {
     if (k >= 1) { forKillCreature(c, false, true); O.roar = 26; sound.owlbearRoar(0.35); O.st = 'climb'; O.cool = 230; forSayOnce('owl', TREE_LINES.owl, 200); }
   } else {                                  // 'tear': up to the bough, and rip it down
     const r = O.seg.r, g = r.segs[O.seg.j], k = Math.min(1, O.t / 26), p = treeSegX(r, O.seg.j, 0.5);
-    O.x = O.x0 + (p.x - O.x0) * k; O.alt = O.a0 + (treeAlt(r.i) - 84 - O.a0) * k;
+    O.x = O.x0 + (p.x - O.x0) * k; O.alt = O.a0 + (treeAlt(r.i) - 84 - treeOffU(r, O.seg.j, 0.5) - O.a0) * k;
     if (O.t === 34 && g.k === 'X') { g.torn = true; sound.vineSnap(); F.shake = 5; forSayOnce('owl', TREE_LINES.owl, 200); }
     if (O.t > 60) { O.st = 'climb'; O.cool = 520; }
   }
@@ -41241,6 +41447,7 @@ function treeDebugKey(code) {
     startTree(false, false);
     const T = forest.tree; T.rings.forEach(r => { if (r.i < 9) r.segs.forEach(g => { if (g.k === 'X') g.k = '.'; }); });
     forest.creatures = forest.creatures.filter(c => c.ring.i >= 9);
+    T.clusters = T.clusters.filter(c => c.ring.i >= 9);
     T.marks = 2; T.passed = 9; treeCheckpoint(); forCheckpoint.alt = treeAlt(8) + 85; startTree(false, true); return;
   }
   startTree(code === 'KeyB', false);
@@ -41283,6 +41490,7 @@ function drawTreeScene() {
   if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
   if (state === 'PLAYING' || state === 'GAMEOVER') {
     if (F.title > 0) forDrawTitle(TREE_TITLE, Math.min(1, F.title / 40, (230 - F.title) / 30));
+    treeDrawBelow(F.tree, W);
     treeDrawCount(F.tree, W);
     renderMountedKhaleesiHUD();
   }
@@ -41359,7 +41567,9 @@ function drawTreeClimb(F, T, W, H) {
 
   const O = T.owl;
   if (O && O.st !== 'pounce' && O.st !== 'tear') treeDrawOwl(O, F);      // on the trunk, behind the boughs
+  T.clusters.forEach(c => { if (c.trunk) treeDrawCluster(c, t); });
   T.rings.forEach(r => treeDrawRing(F, T, r, W, H));
+  T.clusters.forEach(c => { if (!c.trunk) treeDrawCluster(c, t); });
   F.creatures.forEach(c => { if (c.x > -900) { const st = c.state; if (st === 'ring') c.state = 'limb'; forDrawCreature(c, F); c.state = st; } });
   if (O && (O.st === 'pounce' || O.st === 'tear')) treeDrawOwl(O, F);
   forDrawHearts(F);
@@ -41381,7 +41591,7 @@ function treeShafts(W, H, t) {
 
 // a ring of boughs. Each run of wood is one gnarled limb bent round the trunk, with banks of leaves along its top
 function treeDrawRing(F, T, r, W, H) {
-  const y = treeY(treeAlt(r.i) + TREE_TH), bot = y + TREE_TH, t = F.t; if (y > H + 60 || bot < -120) return;
+  const y = treeY(treeAlt(r.i) + TREE_TH), bot = y + TREE_TH, t = F.t; if (y > H + 60 + TREE_LIFT || bot < -120 - TREE_LIFT) return;
   const st = Math.PI / 3, RR = treeRR(), cx = W / 2, X = a => cx + RR * Math.sin(a);
   const norm = a => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
   r.segs.forEach((g, j) => {
@@ -41390,46 +41600,51 @@ function treeDrawRing(F, T, r, W, H) {
     if (a1 <= a0) return;
     const L = r.segs[(j + 5) % 6], N = r.segs[(j + 1) % 6], endL = L.k === '.' && a0 === mid - st / 2, endR = N.k === '.' && a1 === mid + st / 2;
     const rot = g.k === 'X' ? 1 : g.rot, fire = g.lit ? g.burn : 0;
-    const n = 9, up = [], dn = [];
+    // the ragged edge is keyed to the place along the bough, smoothly, so it does not shimmer as the bough turns or
+    // as its end slides past the edge of the trunk (that made the boughs flicker)
+    const n = 14, up = [], dn = [], O = a => treeOffA(r, a), base = r.a + j * st;
+    const rag = (a, k) => { let u = ((a - base) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); u = u / st * 9 + j * 13; const f = Math.floor(u), e = u - f; return hash2(f, k) * (1 - e) + hash2(f + 1, k) * e - 0.5; };
     for (let q = 0; q <= n; q++) {
-      const a = a0 + (a1 - a0) * q / n, b = Math.round((a - r.a) * 9);
-      up.push([X(a), y - 2 + (hash2(b, r.i + 3) - 0.5) * 5]); dn.push([X(a), bot + (hash2(b, r.i + 7) - 0.5) * 8]);
+      const a = a0 + (a1 - a0) * q / n, o = O(a);
+      up.push([X(a), y - 2 + o + rag(a, r.i + 3) * 5]); dn.push([X(a), bot + o + rag(a, r.i + 7) * 8]);
     }
     ctx.save();
     if (fire > 0.4) ctx.globalAlpha = 1 - (fire - 0.4) / 0.6;
     if (g.torn) { ctx.globalAlpha = 1 - g.burn; ctx.translate(0, g.burn * g.burn * 120); }
     if (g.k === 'X') treeDrawVines(g, r, j, mid, st, X, bot, t);
-    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(X(a0), bot, X(a1) - X(a0), 13);
-    const path = d => { ctx.beginPath(); up.forEach((p, q) => q ? ctx.lineTo(p[0], p[1] - d) : ctx.moveTo(p[0], p[1] - d)); if (endR) ctx.quadraticCurveTo(X(a1) + 16 + d, (y + bot) / 2, dn[n][0], dn[n][1] + d); for (let q = n; q >= 0; q--) ctx.lineTo(dn[q][0], dn[q][1] + d); if (endL) ctx.quadraticCurveTo(X(a0) - 16 - d, (y + bot) / 2, up[0][0], up[0][1] - d); ctx.closePath(); };
+    const path = d => { ctx.beginPath(); up.forEach((p, q) => q ? ctx.lineTo(p[0], p[1] - d) : ctx.moveTo(p[0], p[1] - d)); if (endR) ctx.quadraticCurveTo(X(a1) + 16 + d, (up[n][1] + dn[n][1]) / 2, dn[n][0], dn[n][1] + d); for (let q = n; q >= 0; q--) ctx.lineTo(dn[q][0], dn[q][1] + d); if (endL) ctx.quadraticCurveTo(X(a0) - 16 - d, (up[0][1] + dn[0][1]) / 2, up[0][0], up[0][1] - d); ctx.closePath(); };
+    ctx.save(); ctx.translate(0, 10); path(0); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.fill(); ctx.restore();
+    if (g.k === 'H' && g.twig) treeDrawTwig(r, j, g, rot, t, true);
     path(2); ctx.fillStyle = '#150d08'; ctx.fill();
     const gr = ctx.createLinearGradient(0, y, 0, bot);
     gr.addColorStop(0, lerpColor('#b08a62', '#4a3450', rot)); gr.addColorStop(0.3, lerpColor('#7c5b3e', '#2c1c30', rot)); gr.addColorStop(1, lerpColor('#3c2818', '#120a14', rot));
     path(0); ctx.fillStyle = gr; ctx.fill();
     ctx.strokeStyle = 'rgba(15,8,5,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let q = 0; q < 3; q++) { ctx.moveTo(up[0][0], y + 8 + q * 7); for (let m = 1; m <= n; m++) ctx.lineTo(up[m][0], y + 8 + q * 7 + (hash2(m + q * 5, r.i * 6 + j) - 0.5) * 4); }
+    for (let q = 0; q < 3; q++) { ctx.moveTo(up[0][0], up[0][1] + 10 + q * 7); for (let m = 1; m <= n; m++) ctx.lineTo(up[m][0], up[m][1] + 10 + q * 7 + rag(a0 + (a1 - a0) * m / n, r.i * 6 + j + q * 5) * 4); }
     ctx.stroke();
     if (rot > 0.2) {                                     // pustules of blight
-      for (let q = 0; q < 6; q++) { const a = mid + (hash2(q, r.i * 6 + j) - 0.5) * st * 0.9, c = Math.cos(a); if (a <= a0 || a >= a1) continue; const yy = y + 6 + hash2(q + 8, j) * 18, p = 3 + 1.2 * Math.sin(t * 0.08 + q);
+      for (let q = 0; q < 6; q++) { const a = mid + (hash2(q, r.i * 6 + j) - 0.5) * st * 0.9, c = Math.cos(a); if (a <= a0 || a >= a1) continue; const yy = y + O(a) + 6 + hash2(q + 8, j) * 18, p = 3 + 1.2 * Math.sin(t * 0.08 + q);
         ctx.fillStyle = 'rgba(200,255,106,' + rot * 0.9 + ')'; ctx.beginPath(); ctx.ellipse(X(a), yy, p * c + 0.5, p, 0, 0, Math.PI * 2); ctx.fill(); }
     }
     if (g.k === 'H') for (let q = 0; q < 3; q++) {        // leaves, blossom
       const a = mid + (q - 1) * st * 0.3, c = Math.cos(a); if (c < 0.12) continue;
-      const w = 96 * c, v = (r.i + j + q) % 4; ctx.globalAlpha = 1 - rot * 0.85;
-      ctx.drawImage(treeLeaves(v), X(a) - w / 2, y - 36, w, 48);
-      if (g.bloom > 0) { ctx.globalAlpha = g.bloom; ctx.drawImage(treeBlooms(v, g.col), X(a) - w / 2, y - 36, w, 48); }
+      const w = 96 * c, v = (r.i + j + q) % 4, edge = Math.min(1, (c - 0.12) / 0.15); ctx.globalAlpha = (1 - rot * 0.85) * edge;
+      ctx.drawImage(treeLeaves(v), X(a) - w / 2, y + O(a) - 36, w, 48);
+      if (g.bloom > 0) { ctx.globalAlpha = g.bloom * edge; ctx.drawImage(treeBlooms(v, g.col), X(a) - w / 2, y + O(a) - 36, w, 48); }
       ctx.globalAlpha = 1;
     }
     ctx.restore();
-    if (g.k === 'H') [[endL, a0], [endR, a1]].forEach(([e, a]) => { if (e) retGlow(X(a), (y + bot) / 2, 24, '255,220,130', 0.5); });   // fireflies at the open ends, so a gap is easy to see coming
-    if (g.lit) for (let q = 0; q < 6; q++) { const a = a0 + (a1 - a0) * (q + 0.5) / 6; drawFlame(X(a), bot + 8, 30 * Math.cos(a) + 6, 58 + 20 * Math.sin(t * 0.2 + q), q * 1.7 + j, 1 - fire * 0.5); }
+    if (g.k === 'H' && g.twig) treeDrawTwig(r, j, g, rot, t, false);
+    if (g.k === 'H') [[endL, a0], [endR, a1]].forEach(([e, a]) => { if (e) retGlow(X(a), (y + bot) / 2 + O(a), 24, '255,220,130', 0.5); });   // fireflies at the open ends, so a gap is easy to see coming
+    if (g.lit) for (let q = 0; q < 6; q++) { const a = a0 + (a1 - a0) * (q + 0.5) / 6; drawFlame(X(a), bot + O(a) + 8, 30 * Math.cos(a) + 6, 58 + 20 * Math.sin(t * 0.2 + q), q * 1.7 + j, 1 - fire * 0.5); }
   });
 }
 // the thorny vines that hang below a rotten bough: what hurts, and what his fire catches on
-function treeDrawVines(g, r, j, mid, st, X, bot, t) {
+function treeDrawVines(g, r, j, mid, st, X, bot0, t) {
   const L = TREE_HANG * g.hang;
   for (let q = 0; q < 8; q++) {
     const a = mid + (q - 3.5) / 8 * st * 0.94, c = Math.cos(a); if (Math.abs(a) > Math.PI / 2 || c < 0.06) continue;
-    const x = X(a), len = L * (0.72 + 0.28 * hash2(q, r.i * 6 + j)), sw = Math.sin(t * 0.03 + q) * 5;
+    const x = X(a), len = L * (0.72 + 0.28 * hash2(q, r.i * 6 + j)), sw = Math.sin(t * 0.03 + q) * 5, bot = bot0 + treeOffA(r, a);
     ctx.strokeStyle = '#1a0e1e'; ctx.lineWidth = 5 * c + 1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, bot - 4); ctx.bezierCurveTo(x - 8 * c, bot + len * 0.3, x + 10 * c, bot + len * 0.6, x + sw, bot + len); ctx.stroke();
     ctx.strokeStyle = '#4d2f58'; ctx.lineWidth = 1.6 * c + 0.3; ctx.stroke();
     ctx.fillStyle = '#d9cfe0';
@@ -41466,6 +41681,76 @@ function treeDrawCount(T, W) {
   ctx.restore();
 }
 
+// a side branch: a tapering limb that bends once, and a bank of leaves at its tip (back: the shadow and the limb, drawn
+// behind the bough; front: the leaves over it)
+function treeDrawTwig(r, j, g, rot, t, back) {
+  const P = treeTwigPts(r, j); if (!P) return;
+  const w = g.twig, c = Math.cos(r.a + (j + w.u) * Math.PI / 3), c2 = Math.cos(r.a + (j + w.u) * Math.PI / 3 + w.da), fade = Math.min(1, (Math.min(c, c2) - 0.08) / 0.18);
+  ctx.save(); ctx.globalAlpha *= Math.max(0, fade);
+  if (back) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const line = (lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); ctx.lineTo(P[1][0], P[1][1]); ctx.lineTo(P[2][0], P[2][1]); ctx.stroke(); };
+    line(13, '#150d08'); line(10, lerpColor('#7c5b3e', '#2c1c30', rot));
+    ctx.strokeStyle = lerpColor('#b08a62', '#4a3450', rot); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(P[0][0] - 2, P[0][1]); ctx.lineTo(P[1][0] - 2, P[1][1]); ctx.stroke();
+    // a fork and a broken stub
+    const fx = (P[1][0] + P[2][0]) / 2, fy = (P[1][1] + P[2][1]) / 2, s = w.down ? 1 : -1;
+    ctx.strokeStyle = '#3c2818'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + (P[2][0] - P[1][0]) * 0.3, fy + s * 16); ctx.stroke();
+    ctx.restore(); return;
+  }
+  const lw = 74 * c + 10, x = P[2][0], y = P[2][1] - (w.down ? 14 : 30), a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * (1 - rot * 0.85);
+  ctx.drawImage(treeLeaves(w.v), x - lw / 2, y, lw, 38);
+  if (g.bloom > 0) { ctx.globalAlpha = a0 * g.bloom; ctx.drawImage(treeBlooms(w.v, g.col), x - lw / 2, y, lw, 38); }
+  ctx.restore();
+}
+// a big blight cluster: a dark swollen mass with thorns and glowing lumps, each lump a target
+function treeDrawCluster(c, t) {
+  treeClusterPos(c);
+  if (c.face <= 0.05 || c.y < -100 || c.y > height + 100) return;
+  const sx = 0.45 + 0.55 * c.face, R = c.R, sw = c.open * 0.25 + Math.sin(c.t * 0.07) * 0.04;
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(sx * (1 + sw), 1 + sw);
+  if (c.face < 0.3) ctx.globalAlpha = (c.face - 0.05) / 0.25;
+  retGlow(0, 0, R * 2.1, '200,255,106', 0.22 + 0.25 * c.open);
+  // tendrils of rot creeping out into the wood or the bark
+  ctx.strokeStyle = 'rgba(30,14,34,0.85)'; ctx.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const a = k * 0.9 + c.seed + (c.trunk ? 0 : -Math.PI / 2 * 0.5), L = R * (1.2 + hash2(k, c.seed + 3) * 0.7);
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + 0.5) * L * 0.6, Math.sin(a + 0.5) * L * 0.6, Math.cos(a) * L, Math.sin(a) * L * (c.trunk ? 1 : 0.6) - (c.trunk ? 0 : R * 0.5)); ctx.stroke();
+  }
+  // the mass
+  ctx.fillStyle = '#1a0e1e'; ctx.beginPath();
+  for (let k = 0; k <= 20; k++) { const a = k / 20 * Math.PI * 2, rr = R * (0.92 + 0.12 * Math.sin(a * 5 + c.seed) + 0.05 * Math.sin(c.t * 0.09 + k)); k ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  ctx.fill();
+  ctx.fillStyle = '#3a2440'; ctx.beginPath(); ctx.ellipse(-R * 0.15, -R * 0.2, R * 0.7, R * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d9cfe0';
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + c.seed; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(R * 0.86, -3); ctx.lineTo(R * 1.28, 0); ctx.lineTo(R * 0.86, 3); ctx.fill(); ctx.restore(); }
+  // the lumps: swelling, glowing, white when hit; burst ones leave a dark pit
+  c.lumps.forEach((h, k) => {
+    const [lx, ly] = treeLumpXY(c, k), lr = (k ? 8 : 10.5) + c.n * 0.4;
+    if (h <= 0) { ctx.fillStyle = '#0c060e'; ctx.beginPath(); ctx.arc(lx, ly, lr * 0.6, 0, Math.PI * 2); ctx.fill(); return; }
+    const p = lr * (1 + 0.1 * Math.sin(c.t * 0.12 + k * 1.7) + c.open * 0.18) * (0.7 + 0.3 * h / TREE_LUMP_HP);
+    ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#7a9a2a'; ctx.beginPath(); ctx.arc(lx, ly, p, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#d8ff6a'; ctx.beginPath(); ctx.arc(lx - p * 0.15, ly - p * 0.15, p * 0.72, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,230,0.8)'; ctx.beginPath(); ctx.arc(lx - p * 0.35, ly - p * 0.38, p * 0.22, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+}
+// blight left below the screen: an arrow at the bottom pointing down toward the nearest of it, and how much is there
+function treeDrawBelow(T, W) {
+  if (forest.scene) return;
+  const floor = forFloorY(), below = treeBlightSpots().filter(p => p.y > floor + 6);
+  if (!below.length) return;
+  const n = below.reduce((a, p) => a + (p.n || 1), 0), near = below.sort((a, b) => a.y - b.y)[0];
+  const x = Math.max(34, Math.min(W - 34, near.x)), t = forest.t, y = floor - 72 + Math.abs(Math.sin(t * 0.09)) * 9;
+  ctx.save();
+  retGlow(x, y, 30, '200,255,106', 0.35 + 0.15 * Math.sin(t * 0.18));
+  ctx.fillStyle = '#d8ff6a'; ctx.strokeStyle = '#1c2410'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x - 7, y - 16); ctx.lineTo(x + 7, y - 16); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 15, y - 2); ctx.lineTo(x, y + 15); ctx.lineTo(x - 15, y - 2); ctx.lineTo(x - 7, y - 2); ctx.closePath();
+  ctx.stroke(); ctx.fill();
+  ctx.textAlign = 'center'; ctx.font = 'bold 11px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(16,12,20,0.85)';
+  const txt = n + ' BELOW'; ctx.strokeText(txt, x, y - 22); ctx.fillStyle = '#e8ffd0'; ctx.fillText(txt, x, y - 22);
+  ctx.restore();
+}
 // she climbs head up, claws in the bark
 function treeDrawOwl(O, F) {
   const y = treeY(O.alt); if (y > height + 120 || y < -140) return;

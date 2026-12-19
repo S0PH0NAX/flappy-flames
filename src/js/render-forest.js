@@ -1052,6 +1052,11 @@ function drawOwlbear(x, footY, sc, o) {
   // near legs
   leg(-18, -28, -20 + legA * 10 - stretch * 22, 0 + stretch * 4, 18, fur);
   leg(30, -30, 34 - legA * 10 + stretch * 24, 0 - stretch * 14 - rise * 34, 16, fur);
+  // her owlets riding on her back (o.cubs, the epilogue), bobbing as she runs
+  if (o.cubs && typeof treeDrawOwlet === 'function') [[-34, 0.46, 0], [-11, 0.5, 1], [10, 0.44, 2]].forEach(([cx, cs, i]) => {
+    const bob = Math.abs(Math.sin((o.run || t * 0.1) + i * 1.3)) * 3;
+    treeDrawOwlet(cx, -64 - bob + Math.abs(cx) * 0.06, cs, t + i * 41, false, 1);
+  });
   // the owl's head
   ctx.save();
   ctx.translate(46, -66);

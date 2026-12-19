@@ -98,7 +98,7 @@ let saveCodeRet = null;                 // 'strings' or 'tower' from a loaded sa
 
 function resetReturn() { ret = null; }
 function retView() { return !!ret && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'RETURN'); }
-function retCinematic() { return state === 'RETURN' && !epiCanSing(); }   // the epilogue's festival shows the SING button
+function retCinematic() { return state === 'RETURN' && !epiCanSing() && !epiCanFire(); }   // the epilogue's festival shows the SING button
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
   if (ret.phase === 'epi') return epiMusic();   // the fall, the broodmates and the ruins (epilogue.js)

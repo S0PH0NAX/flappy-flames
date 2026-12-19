@@ -33,6 +33,7 @@ function drawTreeScene() {
   if (state === 'FOREST' && s.say) drawCathDialogue(s, S);
   if (state === 'PLAYING' || state === 'GAMEOVER') {
     if (F.title > 0) forDrawTitle(TREE_TITLE, Math.min(1, F.title / 40, (230 - F.title) / 30));
+    treeDrawBelow(F.tree, W);
     treeDrawCount(F.tree, W);
     renderMountedKhaleesiHUD();
   }
@@ -109,7 +110,9 @@ function drawTreeClimb(F, T, W, H) {
 
   const O = T.owl;
   if (O && O.st !== 'pounce' && O.st !== 'tear') treeDrawOwl(O, F);      // on the trunk, behind the boughs
+  T.clusters.forEach(c => { if (c.trunk) treeDrawCluster(c, t); });
   T.rings.forEach(r => treeDrawRing(F, T, r, W, H));
+  T.clusters.forEach(c => { if (!c.trunk) treeDrawCluster(c, t); });
   F.creatures.forEach(c => { if (c.x > -900) { const st = c.state; if (st === 'ring') c.state = 'limb'; forDrawCreature(c, F); c.state = st; } });
   if (O && (O.st === 'pounce' || O.st === 'tear')) treeDrawOwl(O, F);
   forDrawHearts(F);
@@ -131,7 +134,7 @@ function treeShafts(W, H, t) {
 
 // a ring of boughs. Each run of wood is one gnarled limb bent round the trunk, with banks of leaves along its top
 function treeDrawRing(F, T, r, W, H) {
-  const y = treeY(treeAlt(r.i) + TREE_TH), bot = y + TREE_TH, t = F.t; if (y > H + 60 || bot < -120) return;
+  const y = treeY(treeAlt(r.i) + TREE_TH), bot = y + TREE_TH, t = F.t; if (y > H + 60 + TREE_LIFT || bot < -120 - TREE_LIFT) return;
   const st = Math.PI / 3, RR = treeRR(), cx = W / 2, X = a => cx + RR * Math.sin(a);
   const norm = a => { a %= Math.PI * 2; if (a > Math.PI) a -= Math.PI * 2; if (a < -Math.PI) a += Math.PI * 2; return a; };
   r.segs.forEach((g, j) => {
@@ -140,46 +143,51 @@ function treeDrawRing(F, T, r, W, H) {
     if (a1 <= a0) return;
     const L = r.segs[(j + 5) % 6], N = r.segs[(j + 1) % 6], endL = L.k === '.' && a0 === mid - st / 2, endR = N.k === '.' && a1 === mid + st / 2;
     const rot = g.k === 'X' ? 1 : g.rot, fire = g.lit ? g.burn : 0;
-    const n = 9, up = [], dn = [];
+    // the ragged edge is keyed to the place along the bough, smoothly, so it does not shimmer as the bough turns or
+    // as its end slides past the edge of the trunk (that made the boughs flicker)
+    const n = 14, up = [], dn = [], O = a => treeOffA(r, a), base = r.a + j * st;
+    const rag = (a, k) => { let u = ((a - base) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); u = u / st * 9 + j * 13; const f = Math.floor(u), e = u - f; return hash2(f, k) * (1 - e) + hash2(f + 1, k) * e - 0.5; };
     for (let q = 0; q <= n; q++) {
-      const a = a0 + (a1 - a0) * q / n, b = Math.round((a - r.a) * 9);
-      up.push([X(a), y - 2 + (hash2(b, r.i + 3) - 0.5) * 5]); dn.push([X(a), bot + (hash2(b, r.i + 7) - 0.5) * 8]);
+      const a = a0 + (a1 - a0) * q / n, o = O(a);
+      up.push([X(a), y - 2 + o + rag(a, r.i + 3) * 5]); dn.push([X(a), bot + o + rag(a, r.i + 7) * 8]);
     }
     ctx.save();
     if (fire > 0.4) ctx.globalAlpha = 1 - (fire - 0.4) / 0.6;
     if (g.torn) { ctx.globalAlpha = 1 - g.burn; ctx.translate(0, g.burn * g.burn * 120); }
     if (g.k === 'X') treeDrawVines(g, r, j, mid, st, X, bot, t);
-    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(X(a0), bot, X(a1) - X(a0), 13);
-    const path = d => { ctx.beginPath(); up.forEach((p, q) => q ? ctx.lineTo(p[0], p[1] - d) : ctx.moveTo(p[0], p[1] - d)); if (endR) ctx.quadraticCurveTo(X(a1) + 16 + d, (y + bot) / 2, dn[n][0], dn[n][1] + d); for (let q = n; q >= 0; q--) ctx.lineTo(dn[q][0], dn[q][1] + d); if (endL) ctx.quadraticCurveTo(X(a0) - 16 - d, (y + bot) / 2, up[0][0], up[0][1] - d); ctx.closePath(); };
+    const path = d => { ctx.beginPath(); up.forEach((p, q) => q ? ctx.lineTo(p[0], p[1] - d) : ctx.moveTo(p[0], p[1] - d)); if (endR) ctx.quadraticCurveTo(X(a1) + 16 + d, (up[n][1] + dn[n][1]) / 2, dn[n][0], dn[n][1] + d); for (let q = n; q >= 0; q--) ctx.lineTo(dn[q][0], dn[q][1] + d); if (endL) ctx.quadraticCurveTo(X(a0) - 16 - d, (up[0][1] + dn[0][1]) / 2, up[0][0], up[0][1] - d); ctx.closePath(); };
+    ctx.save(); ctx.translate(0, 10); path(0); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.fill(); ctx.restore();
+    if (g.k === 'H' && g.twig) treeDrawTwig(r, j, g, rot, t, true);
     path(2); ctx.fillStyle = '#150d08'; ctx.fill();
     const gr = ctx.createLinearGradient(0, y, 0, bot);
     gr.addColorStop(0, lerpColor('#b08a62', '#4a3450', rot)); gr.addColorStop(0.3, lerpColor('#7c5b3e', '#2c1c30', rot)); gr.addColorStop(1, lerpColor('#3c2818', '#120a14', rot));
     path(0); ctx.fillStyle = gr; ctx.fill();
     ctx.strokeStyle = 'rgba(15,8,5,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let q = 0; q < 3; q++) { ctx.moveTo(up[0][0], y + 8 + q * 7); for (let m = 1; m <= n; m++) ctx.lineTo(up[m][0], y + 8 + q * 7 + (hash2(m + q * 5, r.i * 6 + j) - 0.5) * 4); }
+    for (let q = 0; q < 3; q++) { ctx.moveTo(up[0][0], up[0][1] + 10 + q * 7); for (let m = 1; m <= n; m++) ctx.lineTo(up[m][0], up[m][1] + 10 + q * 7 + rag(a0 + (a1 - a0) * m / n, r.i * 6 + j + q * 5) * 4); }
     ctx.stroke();
     if (rot > 0.2) {                                     // pustules of blight
-      for (let q = 0; q < 6; q++) { const a = mid + (hash2(q, r.i * 6 + j) - 0.5) * st * 0.9, c = Math.cos(a); if (a <= a0 || a >= a1) continue; const yy = y + 6 + hash2(q + 8, j) * 18, p = 3 + 1.2 * Math.sin(t * 0.08 + q);
+      for (let q = 0; q < 6; q++) { const a = mid + (hash2(q, r.i * 6 + j) - 0.5) * st * 0.9, c = Math.cos(a); if (a <= a0 || a >= a1) continue; const yy = y + O(a) + 6 + hash2(q + 8, j) * 18, p = 3 + 1.2 * Math.sin(t * 0.08 + q);
         ctx.fillStyle = 'rgba(200,255,106,' + rot * 0.9 + ')'; ctx.beginPath(); ctx.ellipse(X(a), yy, p * c + 0.5, p, 0, 0, Math.PI * 2); ctx.fill(); }
     }
     if (g.k === 'H') for (let q = 0; q < 3; q++) {        // leaves, blossom
       const a = mid + (q - 1) * st * 0.3, c = Math.cos(a); if (c < 0.12) continue;
-      const w = 96 * c, v = (r.i + j + q) % 4; ctx.globalAlpha = 1 - rot * 0.85;
-      ctx.drawImage(treeLeaves(v), X(a) - w / 2, y - 36, w, 48);
-      if (g.bloom > 0) { ctx.globalAlpha = g.bloom; ctx.drawImage(treeBlooms(v, g.col), X(a) - w / 2, y - 36, w, 48); }
+      const w = 96 * c, v = (r.i + j + q) % 4, edge = Math.min(1, (c - 0.12) / 0.15); ctx.globalAlpha = (1 - rot * 0.85) * edge;
+      ctx.drawImage(treeLeaves(v), X(a) - w / 2, y + O(a) - 36, w, 48);
+      if (g.bloom > 0) { ctx.globalAlpha = g.bloom * edge; ctx.drawImage(treeBlooms(v, g.col), X(a) - w / 2, y + O(a) - 36, w, 48); }
       ctx.globalAlpha = 1;
     }
     ctx.restore();
-    if (g.k === 'H') [[endL, a0], [endR, a1]].forEach(([e, a]) => { if (e) retGlow(X(a), (y + bot) / 2, 24, '255,220,130', 0.5); });   // fireflies at the open ends, so a gap is easy to see coming
-    if (g.lit) for (let q = 0; q < 6; q++) { const a = a0 + (a1 - a0) * (q + 0.5) / 6; drawFlame(X(a), bot + 8, 30 * Math.cos(a) + 6, 58 + 20 * Math.sin(t * 0.2 + q), q * 1.7 + j, 1 - fire * 0.5); }
+    if (g.k === 'H' && g.twig) treeDrawTwig(r, j, g, rot, t, false);
+    if (g.k === 'H') [[endL, a0], [endR, a1]].forEach(([e, a]) => { if (e) retGlow(X(a), (y + bot) / 2 + O(a), 24, '255,220,130', 0.5); });   // fireflies at the open ends, so a gap is easy to see coming
+    if (g.lit) for (let q = 0; q < 6; q++) { const a = a0 + (a1 - a0) * (q + 0.5) / 6; drawFlame(X(a), bot + O(a) + 8, 30 * Math.cos(a) + 6, 58 + 20 * Math.sin(t * 0.2 + q), q * 1.7 + j, 1 - fire * 0.5); }
   });
 }
 // the thorny vines that hang below a rotten bough: what hurts, and what his fire catches on
-function treeDrawVines(g, r, j, mid, st, X, bot, t) {
+function treeDrawVines(g, r, j, mid, st, X, bot0, t) {
   const L = TREE_HANG * g.hang;
   for (let q = 0; q < 8; q++) {
     const a = mid + (q - 3.5) / 8 * st * 0.94, c = Math.cos(a); if (Math.abs(a) > Math.PI / 2 || c < 0.06) continue;
-    const x = X(a), len = L * (0.72 + 0.28 * hash2(q, r.i * 6 + j)), sw = Math.sin(t * 0.03 + q) * 5;
+    const x = X(a), len = L * (0.72 + 0.28 * hash2(q, r.i * 6 + j)), sw = Math.sin(t * 0.03 + q) * 5, bot = bot0 + treeOffA(r, a);
     ctx.strokeStyle = '#1a0e1e'; ctx.lineWidth = 5 * c + 1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, bot - 4); ctx.bezierCurveTo(x - 8 * c, bot + len * 0.3, x + 10 * c, bot + len * 0.6, x + sw, bot + len); ctx.stroke();
     ctx.strokeStyle = '#4d2f58'; ctx.lineWidth = 1.6 * c + 0.3; ctx.stroke();
     ctx.fillStyle = '#d9cfe0';
@@ -216,6 +224,76 @@ function treeDrawCount(T, W) {
   ctx.restore();
 }
 
+// a side branch: a tapering limb that bends once, and a bank of leaves at its tip (back: the shadow and the limb, drawn
+// behind the bough; front: the leaves over it)
+function treeDrawTwig(r, j, g, rot, t, back) {
+  const P = treeTwigPts(r, j); if (!P) return;
+  const w = g.twig, c = Math.cos(r.a + (j + w.u) * Math.PI / 3), c2 = Math.cos(r.a + (j + w.u) * Math.PI / 3 + w.da), fade = Math.min(1, (Math.min(c, c2) - 0.08) / 0.18);
+  ctx.save(); ctx.globalAlpha *= Math.max(0, fade);
+  if (back) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const line = (lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); ctx.lineTo(P[1][0], P[1][1]); ctx.lineTo(P[2][0], P[2][1]); ctx.stroke(); };
+    line(13, '#150d08'); line(10, lerpColor('#7c5b3e', '#2c1c30', rot));
+    ctx.strokeStyle = lerpColor('#b08a62', '#4a3450', rot); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(P[0][0] - 2, P[0][1]); ctx.lineTo(P[1][0] - 2, P[1][1]); ctx.stroke();
+    // a fork and a broken stub
+    const fx = (P[1][0] + P[2][0]) / 2, fy = (P[1][1] + P[2][1]) / 2, s = w.down ? 1 : -1;
+    ctx.strokeStyle = '#3c2818'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + (P[2][0] - P[1][0]) * 0.3, fy + s * 16); ctx.stroke();
+    ctx.restore(); return;
+  }
+  const lw = 74 * c + 10, x = P[2][0], y = P[2][1] - (w.down ? 14 : 30), a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * (1 - rot * 0.85);
+  ctx.drawImage(treeLeaves(w.v), x - lw / 2, y, lw, 38);
+  if (g.bloom > 0) { ctx.globalAlpha = a0 * g.bloom; ctx.drawImage(treeBlooms(w.v, g.col), x - lw / 2, y, lw, 38); }
+  ctx.restore();
+}
+// a big blight cluster: a dark swollen mass with thorns and glowing lumps, each lump a target
+function treeDrawCluster(c, t) {
+  treeClusterPos(c);
+  if (c.face <= 0.05 || c.y < -100 || c.y > height + 100) return;
+  const sx = 0.45 + 0.55 * c.face, R = c.R, sw = c.open * 0.25 + Math.sin(c.t * 0.07) * 0.04;
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(sx * (1 + sw), 1 + sw);
+  if (c.face < 0.3) ctx.globalAlpha = (c.face - 0.05) / 0.25;
+  retGlow(0, 0, R * 2.1, '200,255,106', 0.22 + 0.25 * c.open);
+  // tendrils of rot creeping out into the wood or the bark
+  ctx.strokeStyle = 'rgba(30,14,34,0.85)'; ctx.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const a = k * 0.9 + c.seed + (c.trunk ? 0 : -Math.PI / 2 * 0.5), L = R * (1.2 + hash2(k, c.seed + 3) * 0.7);
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a + 0.5) * L * 0.6, Math.sin(a + 0.5) * L * 0.6, Math.cos(a) * L, Math.sin(a) * L * (c.trunk ? 1 : 0.6) - (c.trunk ? 0 : R * 0.5)); ctx.stroke();
+  }
+  // the mass
+  ctx.fillStyle = '#1a0e1e'; ctx.beginPath();
+  for (let k = 0; k <= 20; k++) { const a = k / 20 * Math.PI * 2, rr = R * (0.92 + 0.12 * Math.sin(a * 5 + c.seed) + 0.05 * Math.sin(c.t * 0.09 + k)); k ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  ctx.fill();
+  ctx.fillStyle = '#3a2440'; ctx.beginPath(); ctx.ellipse(-R * 0.15, -R * 0.2, R * 0.7, R * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d9cfe0';
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + c.seed; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(R * 0.86, -3); ctx.lineTo(R * 1.28, 0); ctx.lineTo(R * 0.86, 3); ctx.fill(); ctx.restore(); }
+  // the lumps: swelling, glowing, white when hit; burst ones leave a dark pit
+  c.lumps.forEach((h, k) => {
+    const [lx, ly] = treeLumpXY(c, k), lr = (k ? 8 : 10.5) + c.n * 0.4;
+    if (h <= 0) { ctx.fillStyle = '#0c060e'; ctx.beginPath(); ctx.arc(lx, ly, lr * 0.6, 0, Math.PI * 2); ctx.fill(); return; }
+    const p = lr * (1 + 0.1 * Math.sin(c.t * 0.12 + k * 1.7) + c.open * 0.18) * (0.7 + 0.3 * h / TREE_LUMP_HP);
+    ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#7a9a2a'; ctx.beginPath(); ctx.arc(lx, ly, p, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = c.flash > 0 ? '#ffffff' : '#d8ff6a'; ctx.beginPath(); ctx.arc(lx - p * 0.15, ly - p * 0.15, p * 0.72, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,230,0.8)'; ctx.beginPath(); ctx.arc(lx - p * 0.35, ly - p * 0.38, p * 0.22, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+}
+// blight left below the screen: an arrow at the bottom pointing down toward the nearest of it, and how much is there
+function treeDrawBelow(T, W) {
+  if (forest.scene) return;
+  const floor = forFloorY(), below = treeBlightSpots().filter(p => p.y > floor + 6);
+  if (!below.length) return;
+  const n = below.reduce((a, p) => a + (p.n || 1), 0), near = below.sort((a, b) => a.y - b.y)[0];
+  const x = Math.max(34, Math.min(W - 34, near.x)), t = forest.t, y = floor - 72 + Math.abs(Math.sin(t * 0.09)) * 9;
+  ctx.save();
+  retGlow(x, y, 30, '200,255,106', 0.35 + 0.15 * Math.sin(t * 0.18));
+  ctx.fillStyle = '#d8ff6a'; ctx.strokeStyle = '#1c2410'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x - 7, y - 16); ctx.lineTo(x + 7, y - 16); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 15, y - 2); ctx.lineTo(x, y + 15); ctx.lineTo(x - 15, y - 2); ctx.lineTo(x - 7, y - 2); ctx.closePath();
+  ctx.stroke(); ctx.fill();
+  ctx.textAlign = 'center'; ctx.font = 'bold 11px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(16,12,20,0.85)';
+  const txt = n + ' BELOW'; ctx.strokeText(txt, x, y - 22); ctx.fillStyle = '#e8ffd0'; ctx.fillText(txt, x, y - 22);
+  ctx.restore();
+}
 // she climbs head up, claws in the bark
 function treeDrawOwl(O, F) {
   const y = treeY(O.alt); if (y > height + 120 || y < -140) return;

@@ -23,6 +23,8 @@
 
 const EPI_SING_FRAMES = 1200;            // 20 s of singing at the festival
 const EPI_PTS = { sing: 50, keep: 1000 };
+const EPI_FW_FRAMES = 1500;               // 25 s of fireworks at the very end: his FIREWORK button, and the whole brood's
+const EPI_FW_FINALE = 300;                // the last frames of it: the brood fire together, salvo after salvo
 // the broodmates: colors (body, shade, belly, spikes, wing, sheen, bones, highlight), and where each holds the floor
 // (x a fraction of the screen, y above or below the floor's top, below: under it), and their riders
 const EPI_BROOD = [
@@ -57,13 +59,16 @@ const EPI_LINES = {
   r8: 'Then let the wood come home to you. Let the stones become a garden.',
   b1: 'And they did. They built their homes among the ruins, and the ruins bloomed.',
   s1: 'The festival, Cyndraxx! Sing with me. All of you, sing!',
-  s2: 'Without kings. Without gods. Without masters. Only us, and the song.'
+  s2: 'Without kings. Without gods. Without masters. Only us, and the song.',
+  fw1: 'Look, the brood are lighting the sky! Show them your firework trick, Cyndraxx!',
+  fw2: 'I never want this night to end.'
 };
 const EPI_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'Without kings, without gods, without masters.'];
 const EPI_FELL_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'But the floor fell, and all who rode it.'];
 
 function epiOn() { return !!ret && ret.phase === 'epi'; }
 function epiStep() { return epiOn() ? retStep() : null; }
+function epiCanFire() { const s = epiStep(); return state === 'RETURN' && !!s && s.act === 'fireworks' && ret.scene.t < s.frames - 90; }
 function epiCanSing() { const s = epiStep(); return state === 'RETURN' && !!s && s.act === 'sing'; }
 function epiSaraiDown() { return epiOn() && ret.epi.down > 0.5; }
 function epiMusic() { return ret.epi.happy ? saraiMusicAudio : cutsceneMusicAudio; }
@@ -103,7 +108,8 @@ function epiKeepSteps() {
     { act: 'kneel', frames: 110 }, { say: 'VILL', text: L.r5 }, { act: 'crown', frames: 160 }, { say: 'GEMMA', text: L.r6 }, { say: 'SARAI', text: L.r7 },
     { act: 'nocrown', frames: 110 }, { act: 'goldleaf', frames: 170 }, { say: 'GOLD', text: L.r8 }, { act: 'grow', frames: 330, noSkip: true },
     { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'fly', id: 'flight', noSkip: true }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
-    { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
+    { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'dusk', frames: 120 }, { say: 'SARAI', text: L.fw1 },
+    { act: 'fireworks', frames: EPI_FW_FRAMES, noSkip: true, id: 'fireworks' }, { say: 'SARAI', text: L.fw2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
 }
 function epiGoSteps() {
   const L = EPI_LINES;
@@ -126,11 +132,13 @@ function epiSkipTo(at) {
   E.brood.forEach(b => { b.k = 1; });
   if (at !== 'lower') E.view = 'ruins';
   if (at === 'flight') { E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); }
-  if (at === 'fest') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
+  if (at === 'fireworks') { E.night = 1; fwReset(); }
+  if (at === 'fest' || at === 'fireworks') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
 }
 function epiTap(x, y) {
   const S = ret.scene, s = retStep();
   if (s.act === 'sing') { epiSing(); return; }
+  if (s.act === 'fireworks') { if (epiCanFire()) fwLaunch(0); return; }
   if (s.say) {
     if (S.typed < s.text.length) { S.typed = s.text.length; return; }
     if (s.choice) {
@@ -180,6 +188,7 @@ function epiEnter(s) {
   else if (s.act === 'grow') sound.magicShimmer(3.5, 0.3);
   else if (s.act === 'card' && !E.keptScored && E.happy) { E.keptScored = true; addScore(EPI_PTS.keep); }
   else if (s.act === 'fly') epiStartFlight();
+  else if (s.act === 'fireworks') { fwReset(); E.night = 1; }
   else if (s.act === 'finish') retFinish(s.fell ? 'fell' : 'angel');
 }
 
@@ -243,6 +252,8 @@ function updateEpiScene(S, s) {
     if (s.act === 'festival') E.fest = e;
     if (E.build >= 1 && E.fest < 1 && s.act !== 'build' && s.act !== 'festival') E.fest = 1;
     if (s.act === 'sing' && S.t === 1) E.sung = 0;
+    if (s.act === 'dusk') E.night = e;
+    if (s.act === 'fireworks') epiFireworks(S, s);
   }
   E.notes.forEach(n => { n.t++; n.x += n.vx; n.y += n.vy; n.vy *= 0.98; });
   E.notes = E.notes.filter(n => n.t < 80);
@@ -261,13 +272,30 @@ function epiSing() {
   for (let i = 0; i < 4; i++) E.notes.push({ x: dragon.x + 20, y: dragon.y - 20, vx: (Math.random() - 0.3) * 2, vy: -1.5 - Math.random() * 1.5, t: 0, c: cols[i % 5], s: Math.random() < 0.5 ? '♪' : '♫' });
   epiBroodSpots().forEach((q, i) => { if (Math.random() < 0.7) E.notes.push({ x: q.x + 18, y: q.y - 16, vx: (Math.random() - 0.5) * 1.5, vy: -1 - Math.random(), t: -6 - i * 4, c: cols[(i + 2) % 5], s: '♪' }); });
 }
+// the fireworks at the very end: his own from the FIREWORK button (fireworks.js), and the broodmates on the ruins
+// send up theirs by themselves, more and more often, all five together in the finale
+function epiFireworks(S, s) {
+  const E = ret.epi;
+  fwUpdate();
+  const left = s.frames - S.t, spots = epiBroodSpots();
+  if (E.broodFlap) E.broodFlap = E.broodFlap.map(f => Math.max(0, (f || 0) - 1));
+  if (left > 90) {
+    if (left < EPI_FW_FINALE) { if (S.t % 34 === 0) spots.forEach((q, i) => epiBroodLaunch(q, i, 0.6)); }
+    else if (S.t > 40 && Math.random() < 0.012 + 0.02 * S.t / s.frames) { const i = Math.floor(Math.random() * spots.length); epiBroodLaunch(spots[i], i, Math.random() < 0.25 ? 0.7 : 0); }
+  }
+  if (fireworks.clock - fireworks.lastBurst < 4 || fireworks.rockets.some(k => k.npc && k.t === 1)) E.cheer = 1;
+}
+function epiBroodLaunch(q, i, power) {
+  const E = ret.epi; E.broodFlap = E.broodFlap || []; E.broodFlap[i] = 12;
+  fwLaunchFrom(q.x + q.f * 22, q.y - 2, power, true);
+}
 // where the broodmates perch on the ruins (render-epilogue.js draws the ruins at these spots)
 function epiBroodSpots() {
   const W = width, gY = retFloorY();
   return [{ x: W * 0.08, y: gY - 168, f: 1 }, { x: W * 0.42, y: gY - 196, f: -1 }, { x: W * 0.62, y: gY - 150, f: 1 }, { x: W * 0.9, y: gY - 210, f: -1 }, { x: W * 0.28, y: gY - 132, f: 1 }];
 }
 
-// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival, Alt+5 the flight over the renewed kingdom
+// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival, Alt+5 the flight over the renewed kingdom, Alt+6 the fireworks
 function epiDebugKey(code) {
   if (code === 'Digit5') { resetGame(); epiRestart(); return; }
   resetGame();
@@ -275,7 +303,7 @@ function epiDebugKey(code) {
   startAngel(2);
   if (code === 'Digit1') { ret.ang.hp = 0; angScene('end'); return; }
   ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
-  startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : null);
+  startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : code === 'Digit6' ? 'fireworks' : null);
 }
 
 // ---- the renewed kingdom: a flight over the ruins grown into a village, like the meadow and the village ----

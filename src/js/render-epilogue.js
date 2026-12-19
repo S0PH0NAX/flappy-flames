@@ -116,14 +116,18 @@ function epiDrawRider(x, y, r) {
 
 // ---- the ruins ----
 function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
-  const day = E.grow, eve = E.fest;
+  const day = E.grow, eve = E.fest, night = E.night || 0;
   // the sky: dawn, then day as the wood grows, then the festival's golden evening
   const c0 = epiMix(epiMix('#6a78b8', '#6aa8e8', day), '#3a3a7a', eve), c1 = epiMix(epiMix('#f0a8a0', '#bfe2ff', day), '#f08a5a', eve), c2 = epiMix(epiMix('#ffd8a0', '#f0f8ff', day), '#ffc070', eve);
-  const g = ctx.createLinearGradient(0, 0, 0, gY); g.addColorStop(0, c0); g.addColorStop(0.6, c1); g.addColorStop(1, c2);
+  const nc0 = epiMix(c0, '#070a24', night), nc1 = epiMix(c1, '#1a1a4a', night), nc2 = epiMix(c2, '#4a3050', night);
+  const g = ctx.createLinearGradient(0, 0, 0, gY); g.addColorStop(0, nc0); g.addColorStop(0.6, nc1); g.addColorStop(1, nc2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (night > 0) for (let i = 0; i < 60; i++) { ctx.fillStyle = 'rgba(240,244,255,' + night * (0.4 + 0.4 * Math.sin(t * 0.05 + i * 1.7)) + ')'; ctx.fillRect(hash2(i, 712) * W, hash2(i, 713) * gY * 0.7, 2, 2); }
   const sunY = eve > 0 ? gY * (0.3 + 0.35 * eve) : gY * (0.62 - 0.4 * day);
+  if (night < 1) { ctx.save(); ctx.globalAlpha = 1 - night;
   retGlow(W * 0.78, sunY, 140, eve > 0 ? '255,170,90' : '255,226,160', 0.55);
-  ctx.fillStyle = eve > 0 ? 'rgba(255,190,110,0.95)' : 'rgba(255,240,205,0.95)'; ctx.beginPath(); ctx.arc(W * 0.78, sunY, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = eve > 0 ? 'rgba(255,190,110,0.95)' : 'rgba(255,240,205,0.95)'; ctx.beginPath(); ctx.arc(W * 0.78, sunY + night * 60, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.restore(); }
   if (eve > 0) for (let i = 0; i < 20; i++) { ctx.fillStyle = 'rgba(255,250,230,' + eve * 0.6 * (0.5 + 0.5 * Math.sin(t * 0.05 + i)) + ')'; ctx.fillRect(hash2(i, 710) * W, hash2(i, 711) * gY * 0.35, 2, 2); }
   ctx.drawImage(epiRuinsLayer(W, gY), 0, 0);
   // smoke from the ruins, thinning as the wood comes back
@@ -135,7 +139,7 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
   if (day > 0) epiDrawGrowth(day, W, gY, t, false);
   if (E.build > 0) EPI_COTTAGES.forEach((c, i) => { const k = Math.max(0, Math.min(1, (E.build - i * 0.12) / 0.4)); if (k > 0) epiDrawCottage(W * c[0], gY - 4, c[1] * 1.05, c[2], k, t, i); });
   // the broodmates on the ruins with their riders, once they have landed
-  epiBroodSpots().forEach((q, i) => { const B = EPI_BROOD[i], hop = eve > 0 && E.cheer > 0 ? Math.abs(Math.sin(E.t * 0.3 + i)) * 6 * E.cheer : 0; drawBroodDragon(q.x, q.y - hop, 0.62, B.pal, (t + i * 23) % 90 === 0, q.f, 0, B.rider, 10 + i); });
+  epiBroodSpots().forEach((q, i) => { const B = EPI_BROOD[i], hop = eve > 0 && E.cheer > 0 ? Math.abs(Math.sin(E.t * 0.3 + i)) * 6 * E.cheer : 0; drawBroodDragon(q.x, q.y - hop, 0.62, B.pal, (t + i * 23) % 90 === 0 || (E.broodFlap && E.broodFlap[i] === 11), q.f, E.broodFlap && E.broodFlap[i] > 0 ? -0.25 : 0, B.rider, 10 + i); });
   if (eve > 0) epiDrawBunting(eve, W, gY, t);
   // the cathedral's floor, set down among the ruins, with everyone who rode it
   ctx.save(); ctx.translate(W * 0.47, gY - 14); ctx.scale(0.6, 0.6);
@@ -155,18 +159,25 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
     const gx = W * (1.2 - 0.32 * forEase(E.gold));
     drawDryad(gx, gY + 2, gY * 0.29, 'aspen', { t: t, ph: 1, walk: E.gold < 1 ? t * 0.12 : 0, raise: S && s && s.act === 'grow' ? Math.min(1, S.t / 40) : eve > 0 ? 0.4 * E.cheer : 0 });
   }
-  if (E.owl > 0) {
-    const ox = W * (1.15 - 0.38 * forEase(E.owl)), dance = eve > 0 ? Math.abs(Math.sin(t * 0.08)) * 14 : 0;
-    drawOwlbear(ox, gY + 16 - dance, 0.6, { pose: E.owl < 1 ? 'run' : dance > 7 ? 'leap' : 'run', run: E.owl < 1 ? t * 0.25 : 0, t: t, face: -1, roar: 0 });
-  }
   epiDrawVillagers(E, S, s, W, gY, t);
   if (E.build > 0) epiDrawFields(E.build, W, gY, t);
   if (eve > 0) epiDrawMaypole(E, W, gY, t);
+  // the owlbear, in front of the crowd, her owlets on her back
+  if (E.owl > 0) {
+    const ox = W * (1.15 - 0.38 * forEase(E.owl)), dance = eve > 0 ? Math.abs(Math.sin(t * 0.08)) * 14 : 0;
+    drawOwlbear(ox, gY + 22 - dance, 0.6, { pose: E.owl < 1 ? 'run' : dance > 7 ? 'leap' : 'run', run: E.owl < 1 ? t * 0.25 : 0, t: t, face: -1, roar: 0, cubs: true });
+  }
   // Cyndraxx, and Sarai beside him
   drawDragon(dragon.x, dragon.y, 0);
   const k = forEase(E.down), sx = dragon.x - 6 + (58 + 6) * k, sy = dragon.y - 17 + (13 + 17) * k - Math.sin(k * Math.PI) * 18;
   const dance = eve > 0 ? Math.abs(Math.sin(t * 0.12)) * 5 : 0;
   if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k);
+  // night falls for the fireworks: the world darkens and the shells light it
+  if (night > 0) {
+    ctx.fillStyle = 'rgba(8,10,36,' + night * 0.42 + ')'; ctx.fillRect(0, 0, W, H);
+    if (eve > 0) epiDrawLanternGlow(night, W, gY, t);
+    fwDraw(); if (typeof fwDrawCharge === 'function') fwDrawCharge();
+  }
   E.notes.forEach(n => { if (n.t < 0) return; ctx.globalAlpha = Math.max(0, 1 - n.t / 80); ctx.fillStyle = n.c; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(n.s, n.x, n.y); ctx.globalAlpha = 1; });
   drawParticles();
   if (s && s.act === 'build' && S.t < 200) {      // time passes
@@ -302,6 +313,17 @@ function epiDrawBunting(k, W, gY, t) {
     }
   }
   ctx.restore();
+}
+// the bunting's lanterns, glowing again over the dark of the fireworks night
+function epiDrawLanternGlow(k, W, gY, t) {
+  const sp = epiBroodSpots().slice().sort((a, b) => a.x - b.x);
+  for (let i = 0; i < sp.length - 1; i++) {
+    const a = sp[i], b = sp[i + 1], y0 = a.y + 30, y1 = b.y + 30, my = Math.max(y0, y1) + 40;
+    for (let j = 3; j < 9; j += 3) {
+      const q = j / 9, x = (1 - q) * (1 - q) * a.x + 2 * q * (1 - q) * (a.x + b.x) / 2 + q * q * b.x, y = (1 - q) * (1 - q) * y0 + 2 * q * (1 - q) * my + q * q * y1;
+      retGlow(x, y + 6, 22, '255,190,100', k * (0.55 + 0.2 * Math.sin(t * 0.1 + j))); ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 3, y + 2, 6, 8);
+    }
+  }
 }
 // the new maypole, with dancers going round it
 function epiDrawMaypole(E, W, gY, t) {
@@ -439,7 +461,7 @@ function epiDrawFlight(E, F, W, H, gY, t) {
     });
     if (e.k === 'sheep') e.flock.forEach(s => { s.x = x + s.dx; drawSheep(s, epiFlyGround(s.x) + 3); });
   });
-  if (F.owl) drawOwlbear(F.owl.x, epiFlyGround(F.owl.x) + 14, 0.55, { pose: 'run', run: F.t * 0.3, t: t, face: 1, roar: 0 });
+  if (F.owl) drawOwlbear(F.owl.x, epiFlyGround(F.owl.x) + 14, 0.55, { pose: 'run', run: F.t * 0.3, t: t, face: 1, roar: 0, cubs: true });
   // petal rings round him: the far half behind, the near half in front
   const keep = pro; pro = { rings: F.rings, petalBits: F.petals };
   drawProRings(false); drawDragon(dragon.x, dragon.y); drawProRings(true);

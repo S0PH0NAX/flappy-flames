@@ -29,7 +29,7 @@ function fwFresh() { return { rockets: [], sparks: [], cool: 0, lastBurst: -999,
 let fireworks = fwFresh();
 function fwReset() { fireworks = fwFresh(); }
 
-function fwCanLaunch() { return wedCanFire() || faeCanFire() || state === 'LEVEL_CELEBRATE'; }
+function fwCanLaunch() { return wedCanFire() || faeCanFire() || (typeof epiCanFire === 'function' && epiCanFire()) || state === 'LEVEL_CELEBRATE'; }
 
 // the FIREWORK button: pressed (charging) and released (launch)
 function fwPress() { if (!fireworks.holdStart) fireworks.holdStart = performance.now(); }
@@ -48,13 +48,20 @@ function fwLaunch(power) {
   const F = fireworks;
   if (F.cool > 0 || !fwCanLaunch()) return;
   F.cool = FW_COOL;
+  const m = fwMouth();
+  fwLaunchFrom(m.x, m.y, power, false);
+  dragon.wingState = 1;
+}
+// a rocket from (x, y); npc: one of the epilogue's broodmates (no points, and only some of them whistle)
+function fwLaunchFrom(x, y, power, npc) {
+  const F = fireworks;
   let r = Math.random() * FW_TYPES.reduce((a, b) => a + b.w, 0), type = FW_TYPES[0];
   for (const ty of FW_TYPES) { r -= ty.w; if (r <= 0) { type = ty; break; } }
   let pal = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
   let pal2 = FW_PALETTES[Math.floor(Math.random() * FW_PALETTES.length)];
   if (type.id === 'willow') pal = ['#ffcc55', '#fff1c0'];
   if (type.id === 'heart' && Math.random() < 0.6) pal = ['#ff3d7f', '#ffd0e4'];
-  const m = fwMouth();
+  const m = { x: x, y: y };
   // a target anywhere in the sky, not too close to him
   const top = height * 0.07, bottom = Math.max(top + 80, (height - groundHeight) * 0.66);
   let tx = 0, ty = 0;
@@ -65,9 +72,8 @@ function fwLaunch(power) {
   }
   const dist = Math.hypot(tx - m.x, ty - m.y);
   F.rockets.push({ x: m.x, y: m.y, x0: m.x, y0: m.y, tx: tx, ty: ty, t: 0, dur: 26 + dist / 9 + power * 8,
-                   arc: 20 + Math.random() * 30, type: type, pal: pal, pal2: pal2, power: power });
-  dragon.wingState = 1;
-  fwWhistle(power);
+                   arc: 20 + Math.random() * 30, type: type, pal: pal, pal2: pal2, power: power, npc: npc });
+  if (!npc || Math.random() < 0.4) fwWhistle(power);
 }
 
 function fwUpdate() {
@@ -146,6 +152,7 @@ function fwBurst(k) {
     }
   }
   F.sparks.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 12, max: 12, col: '#ffffff', g: 0, size: 26 * s, flash: true });
+  if (k.npc) { if (Math.random() < 0.6) fwBang(k.power * 0.6); return; }   // a broodmate's: no points
   fwBang(k.power);
   // points: the kind, doubled for the biggest shell, more for bursts in quick succession
   let pts = Math.round(k.type.pts * (1 + k.power)), label = k.type.name;
