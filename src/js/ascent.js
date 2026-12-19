@@ -13,6 +13,10 @@
 //   tear    one of the Angel's tears, falling fast; a flame boils it away
 //   needle  tracks him, locks, and flies across
 // Every third person freed throws him a heart. Every mooring is a checkpoint (retCheckpoint { phase: 'ascent', lift }).
+// In the second and third lifts one of the cathedral's stone angels flies up alongside (ASC_ANGEL_AT, A.angel,
+// ascUpdateAngel()): it keeps off to the right and takes turns between a sword strike and a rush. Fire is no use on
+// marble; with nothing up here for it to crash into, the only way to break it is to ram it with Seluna's mirror raised
+// (ascMirror(), the boost held, as in Phaeton's chase): ASC_ANGEL_HP rams.
 
 RET_CODES.ascent = 26;                  // save-code level character "Q"
 const ASC_LIFTS = [
@@ -23,8 +27,10 @@ const ASC_LIFTS = [
   { v: 4.1, len: 7700, gap: 246, title: ['ABOVE THE CLOUDS', 'She has seen you'],
     seq: ['needle', 'cocoon', 'slant', 'tear', 'needle', 'slab', 'cocoon', 'bell', 'needle', 'slant', 'heart', 'cocoon', 'tear'] }
 ];
+const ASC_ANGEL_AT = { 1: 1500, 2: 1900 };   // how far into a lift its angel comes up (one each, the second and third lifts)
+const ASC_ANGEL_HP = 3;                  // mirror rams to break one
 const ASC_ROPE_HP = 14;                 // flames to burn through the rope of a mooring bell
-const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500 };
+const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500, ram: 100, angel: 600 };
 const ASC_PALS = [{ a: '#7a4a3a', b: '#4a6a8a', c: '#c8a04a' }, { a: '#4a6a4a', b: '#8a4a6a', c: '#d8d0c0' }, { a: '#5a5a8a', b: '#a86a3a', c: '#8ab0a0' }];
 const ASC_LINES = {
   s1: 'The wind! It comes straight down! We cannot fly through that!',
@@ -42,6 +48,11 @@ const ASC_LINES = {
   bell: 'The bells are swinging! Burn the thread, or keep clear!',
   tear: 'Her tears! Do not let them touch us!',
   needle: 'A needle! She is trying to sew us into the sky!',
+  angel: 'The statues from the cathedral! One of them followed us up!',
+  angel2: 'Fire will not touch marble. Raise the mirror and ram it!',
+  angelHit: 'It cracked! Again!',
+  angelDead: 'Nothing up here for it to crash into but us. Good.',
+  angel3: 'Another one! Raise the mirror!',
   t1: 'Stay on the floor, all of you. Hold on to the pews.',
   t2: 'Clement.',
   t3: 'You came up. Nobody comes up. They are always carried.',
@@ -74,8 +85,9 @@ function startAscent(intro, resume) {
   const cp = resume && retCheckpoint && retCheckpoint.phase === 'ascent' ? retCheckpoint : null;
   retClear();
   ret = { phase: 'ascent', t: 0, rot: 0, cam: 0, scroll: 0, title: 0, fade: 30, cpFlash: cp ? 150 : 0, shake: 0, said: {}, scene: null,
-    asc: { lift: 0, phase: 'moor', v: 0, dist: 0, alt: 0, next: 0, n: 0, obs: [], riders: [], saved: cp ? cp.saved : 0, rope: ASC_ROPE_HP, bellY: 0, bellV: 0, deckK: 1, flash: 0, top: 0, t: 0, pulse: 0 } };
+    asc: { lift: 0, phase: 'moor', v: 0, dist: 0, alt: 0, next: 0, n: 0, obs: [], riders: [], angel: null, mon: false, mk: 0, mcool: 0, shards: [], saved: cp ? cp.saved : 0, rope: ASC_ROPE_HP, bellY: 0, bellV: 0, deckK: 1, flash: 0, top: 0, t: 0, pulse: 0 } };
   const A = ret.asc;
+  seluMirror = true;                     // no one reaches the clouds without it (wizard.js)
   if (cp) cp.riders.forEach((r, i) => A.riders.push(ascRider(r.kind, r.seed, i)));
   if (intro) { A.deckK = 0; ascScene('start'); return; }
   ascMoor(cp ? cp.lift : 0);
@@ -83,7 +95,7 @@ function startAscent(intro, resume) {
 }
 function ascMoor(lift) {
   const A = ret.asc;
-  A.lift = lift; A.phase = 'moor'; A.v = 0; A.dist = 0; A.n = 0; A.obs = []; A.rope = ASC_ROPE_HP; A.bellY = 0; A.bellV = 0; A.t = 0;
+  A.lift = lift; A.phase = 'moor'; A.v = 0; A.angel = null; A.angelDone = false; A.dist = 0; A.n = 0; A.obs = []; A.rope = ASC_ROPE_HP; A.bellY = 0; A.bellV = 0; A.t = 0;
   ret.title = 220;
   lives = maxLives; updateHeartsDisplay();
   retCheckpoint = { phase: 'ascent', lift: lift, saved: A.saved, riders: A.riders.map(r => ({ kind: r.kind, seed: r.seed })) };
@@ -130,13 +142,19 @@ function updateAscent() {
     if (A.dist >= L.len) {
       const p = addScore(ASC_PTS.lift);
       retText(width / 2 - 40, height * 0.36, '+' + p.totalPts);
-      if (A.lift === ASC_LIFTS.length - 1) { A.obs = []; ascScene('top'); return; }
+      if (A.lift === ASC_LIFTS.length - 1) { A.obs = []; A.angel = null; ascScene('top'); return; }
       ascMoor(A.lift + 1);
     }
   }
   if (A.lift === 0 && A.t % 420 === 300) A.flash = 1;
   if (A.lift === 0 && A.t % 420 === 330) sound.collapseBoom();   // the thunder after it
   A.obs.forEach(o => ascMoveObs(o, A, deck));
+  if (state !== 'PLAYING') return;
+  ascMirror(A);
+  if (A.phase === 'ride' && !A.angel && !A.angelDone && ASC_ANGEL_AT[A.lift] && A.dist >= ASC_ANGEL_AT[A.lift]) ascNewAngel(A);
+  if (A.angel) ascUpdateAngel(A, deck);
+  A.shards.forEach(c => { c.x += c.vx; c.y += c.vy + A.v * 0.5; c.vy += 0.22; c.a += c.va; });
+  A.shards = A.shards.filter(c => c.y < height + 40);
   if (state !== 'PLAYING') return;
   ascFlames(A);
   A.obs = A.obs.filter(o => !o.dead && o.y < height + 260);
@@ -154,6 +172,98 @@ function ascSpawn(k) {
   A.obs.push(o);
   if (ASC_LINES[k]) ascSay(k);
 }
+// ---- the stone angels ----
+function ascMirror(A) {                  // as wizMirror() in Phaeton's chase
+  if (A.mcool > 0) A.mcool--;
+  const want = isHoldingAction && holdTimer >= 3 && holdTimer < WIZ_SHIELD_MAX;
+  if (want && !A.mon && A.mcool <= 0) { A.mon = true; sound.magicShimmer(0.5, 0.16); }
+  if (A.mon && !want) { A.mon = false; A.mcool = WIZ_SHIELD_COOL; }
+  A.mk += ((A.mon ? 1 : 0) - A.mk) * 0.3;
+}
+function ascNewAngel(A) {
+  A.angel = { x: width * 0.78, y: height + 120, face: -1, state: 'rise', t: 0, flap: 0, sword: -Math.PI / 2, prevSword: -Math.PI / 2, wake: 1,
+    hp: NAVE_ANGEL_HP, rams: ASC_ANGEL_HP, burn: 0, hitFlash: 0, shake: 0, seed: 7 + A.lift * 13, vx: 0, vy: 0, n: 0, inv: 0, ghosts: [] };
+  sound.stoneGrind(); sound.angelCry();
+  ascSay(A.lift === 2 && ret.said.angel ? 'angel3' : 'angel', 240);
+}
+function ascAngelSet(a, st) { a.state = st; a.t = 0; }
+function ascUpdateAngel(A, deck) {
+  const a = A.angel, W = width, h = NAVE_ANGEL_H;
+  a.t++; a.flap += a.state === 'rush' ? 0.1 : 0.22;
+  if (a.hitFlash > 0) a.hitFlash--;
+  if (a.shake > 0) a.shake *= 0.85;
+  if (a.inv > 0) a.inv--;
+  const hx = W * 0.76 + Math.sin(A.t * 0.02) * W * 0.05, hy = Math.max(h * 0.5, Math.min(deck - h * 0.45, dragon.y - 20 + Math.sin(A.t * 0.03) * 30));
+  const go = (tx, ty, k) => { a.x += (tx - a.x) * k; a.y += (ty - a.y) * k; };
+  a.ghosts = a.ghosts.filter(g => ++g.t < 14);
+  if (a.state === 'rise') {               // up out of the clouds below, alongside the floor
+    go(hx, hy, 0.035);
+    if (a.t > 110) { ascAngelSet(a, 'hover'); ascSay('angel2', 260); }
+  } else if (a.state === 'hover' || a.state === 'recover') {
+    go(hx, hy, 0.05); a.sword += (-Math.PI / 2 - a.sword) * 0.1;
+    if (a.t > (a.state === 'recover' ? 80 : 50)) ascAngelSet(a, a.n++ % 2 ? 'rushWind' : 'approach');
+  } else if (a.state === 'approach') {   // in close, above him
+    const tx = dragon.x + 74, ty = Math.max(h * 0.45, dragon.y - 46);
+    go(tx, ty, 0.09);
+    if (Math.hypot(a.x - tx, a.y - ty) < 18 || a.t > 120) { ascAngelSet(a, 'windup'); sound.stoneGrind(); }
+  } else if (a.state === 'windup') {     // sword raised, a glint at the tip: the warning
+    go(dragon.x + 74, Math.max(h * 0.45, dragon.y - 46), 0.03);
+    a.sword += (-Math.PI * 0.62 - a.sword) * 0.2;
+    if (a.t >= NAVE_WINDUP) { ascAngelSet(a, 'swing'); a.prevSword = a.sword; sound.swordSwing(); }
+  } else if (a.state === 'swing') {
+    a.prevSword = a.sword; a.sword = -Math.PI * 0.62 + (Math.PI * 0.62 + 1.0) * Math.min(1, a.t / NAVE_SWING);
+    const P = naveSwordPts(a);
+    if (ascSegDist(dragon.x, dragon.y, P.hand.x, P.hand.y, P.tip.x, P.tip.y) < 16 && !A.mon) ascHit(a.x);
+    if (a.t >= NAVE_SWING + 8) ascAngelSet(a, 'recover');
+  } else if (a.state === 'rushWind') {   // it draws back, points the sword at him, and the line of its charge shows
+    if (a.t < 44) { a.aimX = dragon.x; a.aimY = dragon.y; }
+    go(W * 0.86, Math.max(h * 0.4, Math.min(deck - h * 0.4, a.aimY - 10)), 0.06);
+    const th = Math.atan2(a.aimY - a.y, a.aimX - a.x);
+    a.sword = Math.PI - th;
+    if (a.t === 8) sound.angelCry();
+    if (a.t >= 64) { ascAngelSet(a, 'rush'); a.vx = Math.cos(th) * 13; a.vy = Math.sin(th) * 13; sound.swordRing(); }
+  } else if (a.state === 'rush') {
+    a.x += a.vx; a.y += a.vy;
+    if (a.t % 2 === 0) a.ghosts.push({ x: a.x, y: a.y, t: 0, sword: a.sword });
+    if (a.x < -h || a.y < -h || a.y > height + h) { a.x = W * 0.8; a.y = height + 120; ascAngelSet(a, 'rise'); a.t = 60; }   // nothing to break on: it wheels round and comes up again
+  } else if (a.state === 'reel') {       // knocked back, cracking
+    a.x += a.vx; a.y += a.vy; a.vx *= 0.9; a.vy *= 0.9;
+    if (a.t > 40) ascAngelSet(a, 'recover');
+  }
+  // the mirror against marble; marble against him
+  // its body: a box round the robe and the chest, measured from the mirror while it is up
+  const M = wizMirrorPos(), inBody = (x, y, px, py) => Math.abs(x - a.x) < 26 + px && y > a.y - h * 0.42 - py && y < a.y + h * 0.42 + py;
+  if (A.mon && a.state !== 'rise' && a.inv <= 0 && inBody(M.x, M.y, WIZ_SHIELD_R * 0.6, 10)) ascRamAngel(A, a);
+  else if (a.state !== 'rise' && inBody(dragon.x, dragon.y, 14, 4)) {
+    if (A.mon && a.inv <= 0) ascRamAngel(A, a);
+    else if (!A.mon && a.state !== 'reel' && ascHit(a.x)) { if (a.state === 'rush') { a.vx *= 0.6; } }
+  }
+}
+function ascSegDist(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l));
+  return Math.hypot(px - x0 - dx * u, py - y0 - dy * u);
+}
+function ascRamAngel(A, a) {
+  a.rams--; a.hp = NAVE_ANGEL_HP * Math.max(0.15, a.rams / ASC_ANGEL_HP); a.inv = 40; a.hitFlash = 12; a.shake = 8;
+  ret.shake = Math.max(ret.shake, 8); invulnerableTimer = Math.max(invulnerableTimer, 30);
+  sound.glassShatter(); sound.knightHit();
+  dragon.vx -= 4;
+  for (let i = 0; i < 10; i++) A.shards.push({ x: a.x + (Math.random() - 0.5) * 40, y: a.y + (Math.random() - 0.5) * 60, vx: 2 + Math.random() * 5, vy: -Math.random() * 5, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, r: 3 + Math.random() * 6 });
+  if (a.rams <= 0) {
+    const p = addScore(ASC_PTS.angel);
+    retText(a.x - 40, a.y - 60, 'SHATTERED +' + p.totalPts, '#f6f2e8');
+    sound.angelShatter(); ret.shake = 14;
+    for (let i = 0; i < 34; i++) A.shards.push({ x: a.x + (Math.random() - 0.5) * 70, y: a.y + (Math.random() - 0.5) * 120, vx: (Math.random() - 0.3) * 9, vy: -Math.random() * 7, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, r: 4 + Math.random() * 10 });
+    A.angel = null; A.angelDone = true;
+    ascSay('angelDead');
+    return;
+  }
+  const p = addScore(ASC_PTS.ram);
+  retText(a.x - 30, a.y - 60, 'CRACK +' + p.totalPts, '#e6d4ff');
+  ascAngelSet(a, 'reel'); a.vx = 9; a.vy = (a.y - dragon.y) * 0.05;
+  ascSay('angelHit');
+}
+
 // where a slanting thread is at x
 function ascSlantY(o, x) { return o.y + o.drop * x / width; }
 function ascMoveObs(o, A, deck) {
@@ -197,6 +307,13 @@ function ascSnap(o, x, y) {
 function ascFlames(A) {
   flames.forEach(f => {
     if (f.life <= 0) return;
+    const a = A.angel;
+    if (a && a.state !== 'rise' && Math.abs(f.x - a.x) < 26 && Math.abs(f.y - a.y) < 64) {   // fire only blackens marble
+      f.life = 0; a.burn = Math.min(0.5, a.burn + 0.02);
+      if (Math.random() < 0.4) particles.push({ x: f.x, y: f.y, vx: 1 + Math.random() * 2, vy: (Math.random() - 0.5) * 3, size: 2, life: 12, color: '#ffd08a' });
+      if (a.burn > 0.2) ascSay('angel2');
+      return;
+    }
     for (const o of A.obs) {
       if (o.cut || o.dead) continue;
       if (o.k === 'slant' && Math.abs(f.y - ascSlantY(o, f.x)) < 15) {
@@ -254,7 +371,7 @@ function ascSteps(kind) {
 function ascScene(kind) {
   state = 'RETURN';
   isHoldingAction = false; holdTimer = 0; flames = []; invulnerableTimer = 0; khaleesiBannerTimer = 0;
-  ret.title = 0;
+  ret.title = 0; ret.asc.mon = false; ret.asc.mk = 0;
   ret.scene = { kind: kind, steps: ascSteps(kind), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: kind === 'start' ? 1 : 0 };
 }
 function ascEnter(s) {

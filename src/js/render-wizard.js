@@ -35,7 +35,11 @@ function wizDrawDragon(Z, t) {
   }
   drawDragon(dragon.x, dragon.y);
   if (Z.part !== 2 || !seluMirror) return;
-  const M = wizMirrorPos();
+  drawDragonMirror(Z.mk, t);
+}
+// Seluna's mirror in his claws, and its spell shield while the boost is held (also the climb, ascent.js)
+function drawDragonMirror(mk, t) {
+  const Z = { mk: mk }, M = wizMirrorPos();
   drawSeluMirror(dragon.x + 16, dragon.y + 12, 16 + 10 * Z.mk, { alpha: 1, glow: 0.3 + 0.7 * Z.mk, clock: t });
   if (Z.mk > 0.05) {
     const k = Z.mk, r = WIZ_SHIELD_R * (0.6 + 0.4 * k);

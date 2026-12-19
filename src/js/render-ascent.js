@@ -18,7 +18,10 @@ function drawAscent(R, S, s) {
   A.obs.forEach(o => ascDrawObs(o, A, W, gY, t));
   if (A.deckK > 0) ascDrawDeck(A, S, deck, W, H, t);
   if (A.top > 0) ascDrawClement(A, s, W, gY, t);
+  if (A.angel) ascDrawStoneAngel(A.angel, t);
   drawDragon(dragon.x, dragon.y);
+  if (state === 'PLAYING' || A.mk > 0.05) drawDragonMirror(A.mk, t);
+  A.shards.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.fillStyle = '#7d7465'; ctx.fillRect(-c.r / 2 - 1, -c.r / 2 - 1, c.r + 2, c.r + 2); ctx.fillStyle = '#ddd6c6'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, c.r); ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, 2); ctx.restore(); });
   A.obs.forEach(o => { if (o.k === 'needle') ascDrawNeedle(o, W, t); });
   drawParticles();
   // cloud going by in front, and the wind
@@ -30,6 +33,20 @@ function drawAscent(R, S, s) {
   }
   for (let i = 0; i < 2; i++) ascPuff(i, 60, 1.25, 0.20 * Math.max(0, 1.6 - p), A, W, H);
   if (A.flash > 0.03) { ctx.fillStyle = 'rgba(215,228,255,' + A.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// a stone angel from the cathedral (ascent.js), drawn by drawNaveAngel(); its rush leaves ghosts and shows its line first
+function ascDrawStoneAngel(a, t) {
+  if (a.state === 'rushWind' && a.t > 24) {
+    const k = Math.min(1, (a.t - 24) / 20), locked = a.t >= 44;
+    const dx = a.aimX - a.x, dy = a.aimY - a.y, d = Math.hypot(dx, dy) || 1;
+    ctx.save(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 0.8;
+    ctx.strokeStyle = 'rgba(' + (locked ? '255,236,190' : '200,225,255') + ',' + (0.35 + 0.45 * k) + ')'; ctx.lineWidth = locked ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + dx / d * width * 1.3, a.y + dy / d * width * 1.3); ctx.stroke();
+    ctx.restore();
+  }
+  a.ghosts.forEach(g => { ctx.save(); ctx.globalAlpha = 0.22 * (1 - g.t / 14); drawNaveAngel(Object.assign({}, a, { x: g.x, y: g.y, sword: g.sword, hitFlash: 0 }), t); ctx.restore(); });
+  drawNaveAngel(a, t);
 }
 
 // one cloud drifting down past them as they rise
