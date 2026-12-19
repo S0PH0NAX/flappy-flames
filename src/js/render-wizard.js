@@ -1,33 +1,268 @@
-// render-wizard.js — the fight with Phaeton (wizard.js): the broken crown above the clouds, the giant, the tiny wizard.
+// render-wizard.js — the fight with Phaeton (wizard.js): the broken crown above the clouds, then the chase through the castle.
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
 const WIZ_GREEN = '90,255,170';
 
 function drawWizard(R, S, s) {
-  const Z = R.wiz, W = width, H = height, gY = retFloorY(), t = Z.t;
-  wizDrawSky(R, Z, W, H, gY, t);
-  if (Z.tiny > 0) wizDrawTower(Z, W, gY, t, Z.tiny);
-  if (Z.giant > 0.35) wizDrawGiant(Z, W, gY, t, Math.min(1, (Z.giant - 0.35) / 0.35), s);
-  if (Z.giant < 0.6) wizDrawHim(Z, S, s, W, gY, t);
+  const Z = R.wiz, W = width, H = height, gY = retFloorY(), t = Z.t, chase = Z.part === 2;
+  if (chase) wizDrawCastle(R, Z, W, H, gY, t); else wizDrawSky(R, Z, W, H, gY, t);
+  if (chase) Z.towers.forEach(T => wizDrawTower(T, Z, gY, t));
   Z.pillars.forEach(p => wizDrawPillar(p, gY, t));
   Z.walls.forEach(w => wizDrawWall(w, gY, t));
   Z.boulders.forEach(b => wizDrawBoulder(b, t));
-  Z.moths.forEach(m => wizDrawMoth(m.x, m.y, m.t, m.hp < 2));
+  if (Z.horse) wizDrawHorses(Z, gY);
+  if (chase) wizDrawSteps(Z);
+  wizDrawHim(Z, S, s, W, gY, t);
+  Z.blasts.forEach(b => { if (b.t < b.fuse) wizDrawBlast(b); });
+  Z.marks.forEach(m => wizDrawMark(m, t));
+  Z.rocks.forEach(k => wizDrawRock(k));
+  Z.spells.forEach(p => wizDrawSpell(p, t));
   Z.hearts.forEach(h => retDrawHeart(h.x, h.y, h.t));
-  wizDrawDragon(Z);
-  if (Z.hand) wizDrawHandAttack(Z.hand, W, gY, t);
-  Z.bolts.forEach(b => { retGlow(b.x, b.y, 12, WIZ_GREEN, 0.9); ctx.fillStyle = '#eafff2'; ctx.fillRect(b.x - 2, b.y - 2, 4, 4); });
+  wizDrawDragon(Z, t);
+  Z.blasts.forEach(b => { if (b.t >= b.fuse) wizDrawBlast(b); });
   Z.chips.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.fillStyle = '#0a0f12'; ctx.fillRect(-c.r / 2 - 1, -c.r / 2 - 1, c.r + 2, c.r + 2); ctx.fillStyle = '#8fa0a4'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, c.r); ctx.restore(); });
   drawParticles();
-  // the clouds they fight above hide the bottom of everything
-  wizDrawClouds(R, Z, W, H, gY, t, true);
+  if (!chase) wizDrawClouds(R, Z, W, H, gY, t, true);   // the clouds round the crown hide the bottom of everything
   if (Z.flash > 0) { ctx.fillStyle = 'rgba(200,255,225,' + Math.min(1, Z.flash) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (Z.dark > 0) { ctx.fillStyle = 'rgba(0,0,0,' + Z.dark + ')'; ctx.fillRect(0, 0, W, H); }
   if (state === 'PLAYING' || state === 'GAMEOVER') wizDrawBar(Z, W, gY);
 }
-function wizDrawDragon(Z) {
-  if (Math.abs(Z.sz - 1) < 0.01) { drawDragon(dragon.x, dragon.y); return; }
-  if (Z.sz < 0.7) retGlow(dragon.x, dragon.y, 30, '255,190,120', 0.35);      // so a tiny dragon never gets lost
-  ctx.save(); ctx.translate(dragon.x, dragon.y); ctx.scale(Z.sz, Z.sz); drawDragon(0, 0); ctx.restore();
+// Cyndraxx, Seluna's mirror in his claws, and the spell shield it throws up while the boost is held; lying dead at the end
+function wizDrawDragon(Z, t) {
+  if (Z.dead > 0) {
+    ctx.save(); ctx.translate(dragon.x, dragon.y); ctx.rotate(0.35 * Z.dead); drawDragon(0, 0); ctx.restore();
+    return;
+  }
+  drawDragon(dragon.x, dragon.y);
+  if (Z.part !== 2 || !seluMirror) return;
+  const M = wizMirrorPos();
+  drawSeluMirror(dragon.x + 16, dragon.y + 12, 16 + 10 * Z.mk, { alpha: 1, glow: 0.3 + 0.7 * Z.mk, clock: t });
+  if (Z.mk > 0.05) {
+    const k = Z.mk, r = WIZ_SHIELD_R * (0.6 + 0.4 * k);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(M.x, M.y, r * 0.3, M.x, M.y, r);
+    g.addColorStop(0, 'rgba(150,110,230,0)'); g.addColorStop(0.75, 'rgba(170,130,255,' + 0.22 * k + ')'); g.addColorStop(1, 'rgba(230,212,255,' + 0.5 * k + ')');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(M.x, M.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,228,255,' + 0.85 * k + ')'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(M.x, M.y, r, -1.3, 1.3); ctx.stroke();
+    for (let i = 0; i < 6; i++) { const a = t * 0.05 + i * 1.05; ctx.fillStyle = 'rgba(255,255,255,' + 0.8 * k + ')'; ctx.fillRect(M.x + Math.cos(a) * r - 1.5, M.y + Math.sin(a) * r - 1.5, 3, 3); }
+    ctx.restore();
+  }
+}
+
+// the chase: the castle at night going by at a furious speed
+function wizDrawCastle(R, Z, W, H, gY, t) {
+  drawNightSky(); drawMoon(); drawGiantClouds(); drawParallaxCastleBackground();
+  ctx.fillStyle = 'rgba(40,120,90,0.08)'; ctx.fillRect(0, 0, W, gY);
+  for (let i = 0; i < 7; i++) strLine(hash2(i, 12) * W, -10, hash2(i, 12) * W + Math.sin(t * 0.006 + i) * 22, gY * 0.6, 0.08 + 0.04 * Math.sin(t * 0.02 + i), t, 0);
+  // the rush of the wind
+  if (Z.v > 1) {
+    const n = 14, k = Math.min(1, Z.v / WIZ_CH_SPEED);
+    ctx.strokeStyle = 'rgba(220,240,255,' + 0.16 * k + ')'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) { const y = hash2(i, 41) * gY, x = W - ((R.scroll * (1.4 + hash2(i, 42)) + hash2(i, 43) * W) % (W + 200)), l = 40 + hash2(i, 44) * 70; ctx.moveTo(x, y); ctx.lineTo(x + l * k, y); }
+    ctx.stroke();
+  }
+  // the bailey: trodden earth and cobbles
+  ctx.fillStyle = '#17110d'; ctx.fillRect(0, gY, W, H - gY);
+  ctx.fillStyle = '#3a2c20'; ctx.fillRect(0, gY, W, 3);
+  ctx.fillStyle = '#2a2018'; const off = R.scroll % 34;
+  for (let x = -off; x < W; x += 34) ctx.fillRect(x, gY + 8, 22, 6);
+}
+// a tower of the chase; a torn one shakes and glows green as it comes up out of the ground
+function wizDrawTower(T, Z, gY, t) {
+  if (T.gone) return;
+  const r = wizTowerRect(T);
+  if (r.x > width + 80 || r.x + r.w < -80) return;
+  const j = T.grab ? (Math.random() - 0.5) * 4 * Math.min(1, T.gt / 20) : 0;
+  ctx.save(); ctx.translate(j, 0);
+  if (T.grab) retGlow(r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.7, WIZ_GREEN, 0.5 * Math.min(1, T.gt / 30));
+  drawMasonry(r.x, r.y, r.w, r.h, stonePalette, T);
+  ctx.fillStyle = stonePalette.light; ctx.fillRect(r.x, r.y, 3, r.h);
+  ctx.fillStyle = stonePalette.dark; ctx.fillRect(r.x + r.w - 3, r.y, 3, r.h);
+  const mw = 12, n = Math.max(3, Math.floor((r.w + 12) / (mw * 2))), step = (r.w + 12) / n;
+  if (!T.hang) {                           // a walkway and merlons on top
+    drawMasonry(r.x - 6, r.y - 4, r.w + 12, 12, stonePalette, T);
+    for (let i = 0; i < n; i++) { ctx.fillStyle = stonePalette.main; ctx.fillRect(r.x - 6 + i * step + 2, r.y - 16, mw, 12); ctx.fillStyle = stonePalette.light; ctx.fillRect(r.x - 6 + i * step + 2, r.y - 16, mw, 2); }
+  } else {                                 // hanging from a bridge: a corbelled underside
+    const by = r.y + r.h;
+    drawMasonry(r.x - 6, by - 8, r.w + 12, 12, stonePalette, T);
+    for (let i = 0; i < n; i++) { ctx.fillStyle = stonePalette.dark; ctx.beginPath(); ctx.moveTo(r.x - 6 + i * step + 2, by + 4); ctx.lineTo(r.x - 6 + i * step + 2 + mw, by + 4); ctx.lineTo(r.x - 6 + i * step + 2 + mw / 2, by + 14); ctx.fill(); }
+  }
+  for (let wy = r.y + 40; wy < r.y + r.h - 40; wy += 90) {
+    ctx.fillStyle = hash2(T.seed, wy) < 0.3 ? '#e8a64a' : '#0b0f15';
+    ctx.fillRect(r.x + r.w / 2 - 7, wy, 14, 22); ctx.beginPath(); ctx.arc(r.x + r.w / 2, wy, 7, Math.PI, 0); ctx.fill();
+  }
+  if (T.grab) {                            // the stone splitting along its courses
+    ctx.strokeStyle = 'rgba(160,255,200,' + Math.min(1, T.gt / 40) + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); for (let k = 0; k < 4; k++) { const y = r.y + r.h * (k + 1) / 5; ctx.moveTo(r.x, y); ctx.lineTo(r.x + r.w * 0.4, y + 6); ctx.lineTo(r.x + r.w, y - 4); } ctx.stroke();
+  }
+  ctx.restore();
+}
+function wizDrawRock(k) {
+  ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.a);
+  retGlow(0, 0, k.r * 1.6, WIZ_GREEN, 0.25);
+  const r = k.r; ctx.fillStyle = '#0a0f12'; ctx.fillRect(-r - 2, -r * 0.8 - 2, r * 2 + 4, r * 1.6 + 4);
+  ctx.fillStyle = k.seed % 2 ? '#6c7e82' : '#7f9094'; ctx.fillRect(-r, -r * 0.8, r * 2, r * 1.6);
+  ctx.fillStyle = '#b9c6c8'; ctx.fillRect(-r, -r * 0.8, r * 2, 3); ctx.fillStyle = '#48595d'; ctx.fillRect(-r, r * 0.5, r * 2, r * 0.3);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-1, -r * 0.8, 2, r * 0.8);
+  ctx.restore();
+}
+// his spells, drawn with Queen Seluna's sigils (sdSigil(), render-seluna-duel.js): green, and once the mirror has turned them, violet
+function wizJag(x0, y0, x1, y1, n, amp, seed, col, a, w) {
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+  ctx.strokeStyle = 'rgba(' + col + ',' + a + ')'; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.moveTo(x0, y0);
+  for (let i = 1; i <= n; i++) { const u = i / n, j = i === n ? 0 : (hash2(seed + i, Math.floor(ret.wiz.t / 3)) - 0.5) * amp; ctx.lineTo(x0 + (x1 - x0) * u + nx * j, y0 + (y1 - y0) * u + ny * j); }
+  ctx.stroke();
+}
+function wizDrawSpell(p, t) {
+  const col = p.ref ? SD_VIOLET : SD_GREEN, core = p.ref ? '#f6efff' : '#eafff2', a = Math.atan2(p.vy, p.vx), sp = p.t * 0.12;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  if (p.k === 'orb') {                     // a weeping orb inside two counter-turning circles of glyphs
+    sdGlow(p.x, p.y, 48, col, 0.55);
+    sdSigil(p.x, p.y, 26, sp, 0.95, col);
+    sdSigil(p.x, p.y, 17, -sp * 1.6, 0.8, p.ref ? SD_GREEN : SD_VIOLET);
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(p.x, p.y, 7 + Math.sin(t * 0.3 + p.t) * 1.5, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 3; i++) { const q = sp * 2 + i * 2.09; ctx.fillStyle = 'rgba(' + SD_PALE + ',0.9)'; ctx.fillRect(p.x + Math.cos(q) * 33 - 2, p.y + Math.sin(q) * 33 - 2, 4, 4); }
+  } else if (p.k === 'bolt') {             // a spear of lightning behind a spinning star
+    const L = 70, bx = p.x - Math.cos(a) * L, by = p.y - Math.sin(a) * L;
+    sdGlow(p.x, p.y, 44, col, 0.6);
+    wizJag(bx, by, p.x, p.y, 7, 22, p.t * 7, col, 0.5, 8);
+    wizJag(bx, by, p.x, p.y, 7, 22, p.t * 7, SD_PALE, 0.95, 2.4);
+    wizJag(bx + 10, by - 8, p.x, p.y, 5, 30, p.t * 7 + 50, col, 0.6, 1.5);
+    sdSigil(p.x, p.y, 18, sp * 2, 1, col);
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+  } else {                                 // the fan: small glyph wheels with a tail
+    const L = 30;
+    sdGlow(p.x, p.y, 28, col, 0.55);
+    wizJag(p.x - Math.cos(a) * L, p.y - Math.sin(a) * L, p.x, p.y, 4, 12, p.t * 5, SD_PALE, 0.8, 2);
+    sdSigil(p.x, p.y, 12, sp * 3, 1, col);
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+// the great circles, rose and gold so they read as something else: they swell, fill and burst (no mirror turns them)
+const WIZ_BLAST = '255,110,170', WIZ_BLAST2 = '255,210,120';
+function wizDrawBlast(b) {
+  const u = Math.min(1, b.t / b.fuse), after = b.t - b.fuse;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (after < 0) {
+    const pulse = 0.6 + 0.4 * Math.sin(b.t * (0.2 + u * 0.6));
+    sdGlow(b.x, b.y, b.R * (0.4 + 0.7 * u), WIZ_BLAST, 0.15 + 0.35 * u * pulse);
+    sdSigil(b.x, b.y, b.R, b.rot, 0.35 + 0.6 * u, WIZ_BLAST);
+    sdSigil(b.x, b.y, b.R * 0.55, -b.rot * 1.7, 0.3 + 0.6 * u, WIZ_BLAST2);
+    ctx.strokeStyle = 'rgba(' + WIZ_BLAST2 + ',' + (0.5 + 0.5 * u) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.R * (1 - u) + 6, 0, Math.PI * 2); ctx.stroke();   // the ring closing to the moment it bursts
+    ctx.beginPath(); for (let i = 0; i < 6; i++) { const q = b.rot * 0.5 + i * Math.PI / 3; ctx.moveTo(b.x + Math.cos(q) * b.R, b.y + Math.sin(q) * b.R); ctx.lineTo(b.x + Math.cos(q) * (b.R + 12), b.y + Math.sin(q) * (b.R + 12)); } ctx.stroke();
+  } else {
+    const k = after / 36, r = b.R * (1 + k * 0.5);
+    sdGlow(b.x, b.y, r * 1.4, WIZ_BLAST2, 1 - k);
+    ctx.fillStyle = 'rgba(255,240,250,' + Math.max(0, 0.9 - k * 2.5) + ')'; ctx.beginPath(); ctx.arc(b.x, b.y, r * 0.95, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(' + WIZ_BLAST + ',' + (1 - k) + ')'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4 + b.rot; wizJag(b.x, b.y, b.x + Math.cos(q) * r * 1.2, b.y + Math.sin(q) * r * 1.2, 5, 18, i * 13 + b.fuse, SD_PALE, 0.8 * (1 - k), 2); }
+  }
+  ctx.restore();
+}
+// his footsteps on the air: small flat glyph rings that spread and fade
+function wizDrawSteps(Z) {
+  Z.steps.forEach(q => { const u = q.t / 70; sdSigil(q.x, q.y, 9 + u * 14, q.t * 0.05, (1 - u) * (q.t < 5 ? q.t / 5 : 1), SD_GREEN, 0.3); });
+}
+// a sigil on him while a bolt takes aim; it locks red-gold
+function wizDrawMark(m, t) {
+  const k = Math.min(1, m.t / 20), r = 20 - 6 * k;
+  ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(t * (m.lock ? 0 : 0.08));
+  ctx.strokeStyle = m.lock ? 'rgba(255,220,140,0.95)' : 'rgba(150,255,205,' + 0.8 * k + ')'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(r + 3, 0); ctx.lineTo(r + 10, 0); ctx.stroke(); }
+  ctx.restore();
+}
+
+// Phaeton: at the crown on his slab of stone; in the chase flying backward ahead, warded; on the ground at the end
+function wizDrawHim(Z, S, s, W, gY, t) {
+  const sc = 2.1, x = Z.x, chase = Z.part === 2, y = Z.y - (chase && state === 'PLAYING' ? Math.abs(Math.sin(t * Math.PI / 16)) * 3 : 0);   // a step on the air every 16 frames
+  if (x > W + 60) return;
+  if (!chase) {                            // the slab of the crown under him
+    ctx.fillStyle = '#0a0f12'; ctx.beginPath(); ctx.moveTo(x - 50, y); ctx.lineTo(x + 50, y); ctx.lineTo(x + 30, y + 24); ctx.lineTo(x + 4, y + 36); ctx.lineTo(x - 28, y + 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#56686c'; ctx.fillRect(x - 47, y + 2, 94, 9); ctx.fillStyle = '#b9c6c8'; ctx.fillRect(x - 47, y + 2, 94, 3);
+    ctx.fillStyle = '#3c4c50'; ctx.beginPath(); ctx.moveTo(x - 44, y + 11); ctx.lineTo(x + 44, y + 11); ctx.lineTo(x + 28, y + 22); ctx.lineTo(x + 4, y + 33); ctx.lineTo(x - 26, y + 20); ctx.fill();
+  } else if (Z.v > 2) {                    // his wake, streaming back toward Cyndraxx
+    for (let i = 1; i <= 4; i++) { ctx.save(); ctx.globalAlpha = 0.16 / i; drawPhaeton(x - i * 16, y + Math.sin(t * 0.1 - i) * 2, sc, Z.cast, t, -1); ctx.restore(); }
+    ctx.strokeStyle = 'rgba(150,255,205,0.25)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < 5; i++) { const yy = y - 70 + i * 16; ctx.moveTo(x - 18, yy); ctx.lineTo(x - 70 - hash2(i, Math.floor(t / 4)) * 50, yy); } ctx.stroke();
+  }
+  if (Z.horse && Z.horse.mounted) return;   // he rides away (wizDrawHorses)
+  retGlow(x, y - 20 * sc, 44 * sc, WIZ_GREEN, 0.42 + 0.25 * Z.cast);
+  const beh = !chase;
+  if (beh) Z.stones.forEach(q => { if (Math.cos(q.a) < 0) wizDrawStone(wizStone(q), q); });
+  const shake = Z.hit > 0 ? (Math.random() - 0.5) * 3 : 0, py = y - Z.lift;
+  if (Z.thread > 0) {                      // the Angel's thread, down out of the clouds; it winds round him
+    const top = -20, yy = py - 64, cut = Z.snap ? -30 - (Z.snap - 1) * 200 : 0;
+    const bot = top + (yy - top) * Z.thread;
+    if (Z.snap) { strLine(x - 4, top, x - 4, Math.max(top, yy - 150 + cut), 0.95, t, 0); retGlow(x - 4, yy - 150 + cut, 18, '255,170,90', Math.max(0, 1 - (Z.snap - 1))); }
+    else { strLine(x - 4, top, x - 4, bot, 0.95, t, Z.hot ? 1 : 0); retGlow(x - 4, bot, 22, '200,225,255', 0.7); }
+    if (Z.hot) for (let i = 0; i < 4; i++) drawFlame(x - 4, yy - 125 - i * 14, 18, 30, i * 3 + 1, 0.9);
+  }
+  ctx.save(); ctx.translate(x + shake, py);
+  if (Z.coil > 0) ctx.rotate(Math.sin(t * 0.12) * 0.1 * Z.coil);
+  if (Z.kneel > 0) ctx.scale(1, 1 - 0.2 * Z.kneel);
+  drawPhaeton(0, 0, sc, Z.coil > 0 ? 1 : Z.cast, t, -1);
+  ctx.restore();
+  if (Z.coil > 0) {                        // the coils round his body
+    ctx.save(); ctx.strokeStyle = 'rgba(238,246,255,' + 0.95 * Z.coil + ')'; ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { const yy = py - 14 - i * 16; ctx.beginPath(); ctx.ellipse(x, yy, 15, 5, 0.15, Math.PI * (i % 2 ? 0.1 : 1.1), Math.PI * (i % 2 ? 1.0 : 2.0)); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (Z.hit > 0) retGlow(x, py - 40, 60, '230,210,255', 0.6);
+  if (beh) Z.stones.forEach(q => { if (Math.cos(q.a) >= 0) wizDrawStone(wizStone(q), q); });
+  if (Z.wardK > 0) {                       // his ward, cracking as his own spells come back to him
+    const r = 46, yy = py - 40, k = Math.max(0, Z.hp) / 100, a = Z.wardK;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.strokeStyle = 'rgba(' + (Z.hit > 0 ? '235,220,255' : Z.wardHit > 0 ? '255,230,170' : '150,255,205') + ',' + (0.45 + 0.45 * k) + ')'; ctx.lineWidth = 2 + 3 * k;
+    ctx.beginPath(); ctx.arc(x, yy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(90,255,170,' + (0.06 + 0.1 * k) + ')'; ctx.fill();
+    ctx.strokeStyle = 'rgba(235,255,245,0.8)'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < (1 - k) * 9; i++) { const q = hash2(i, 4) * 6; ctx.beginPath(); ctx.moveTo(x + Math.cos(q) * r, yy + Math.sin(q) * r); ctx.lineTo(x + Math.cos(q + 0.4) * r * 0.6, yy + Math.sin(q + 0.4) * r * 0.6); ctx.lineTo(x + Math.cos(q + 0.2) * r * 0.3, yy + Math.sin(q + 0.2) * r * 0.3); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
+// King Creon on a grey horse, leading a black one for Phaeton; then the two of them riding off
+function wizDrawHorse(x, y, sc, t, col, gallop) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
+  const leg = k => gallop ? Math.sin(t * 0.35 + k) * 4 : 0;
+  [[-12, 0], [-7, 2], [7, 1], [12, 3]].forEach((L, i) => { ctx.save(); ctx.translate(L[0], -12); ctx.rotate(leg(i * 1.7) * 0.08); R(-1.5, 0, 3, 12, col.dark); R(-2, 11, 4, 2, '#151515'); ctx.restore(); });
+  R(-16, -24, 32, 13, col.main); R(-16, -24, 32, 3, col.light);
+  R(12, -36, 7, 15, col.main); R(16, -40, 12, 7, col.main); R(25, -38, 3, 4, col.dark); R(14, -42, 3, 4, col.main);   // neck, head
+  R(11, -38, 3, 14, col.mane); R(-20, -24, 5, 14, col.mane);                                                  // mane, tail
+  R(-6, -26, 13, 4, '#7a1f2a'); R(-6, -22, 13, 2, '#e8b33a');                                                  // saddle cloth
+  ctx.restore();
+}
+function wizDrawHorses(Z, gY) {
+  const H = Z.horse, gal = !!H.mounted || H.x > Z.x + 30, bob = gal ? Math.abs(Math.sin(H.t * 0.35)) * 3 : 0;
+  const k = Math.min(1, gY / 520), sc = 2.8 * Math.max(0.7, k), csc = sc * 0.55;
+  const grey = { main: '#9aa0a8', light: '#c8cdd4', dark: '#5a6068', mane: '#e8e8ee' }, black = { main: '#1c1a22', light: '#3a3644', dark: '#0c0b10', mane: '#2a2632' };
+  const x2 = H.x, x1 = H.x + 38 * sc;   // the black horse for Phaeton, the king's grey ahead of it
+  wizDrawHorse(x2, gY - bob, sc, H.t + 1, black, gal);
+  if (H.mounted) drawPhaeton(x2 - 2 * sc, gY - bob - 18 * sc, csc * 1.1, 0, H.t, 1);
+  wizDrawHorse(x1, gY - bob, sc, H.t, grey, gal);
+  drawCreon(x1 - 1 * sc, gY - bob - 24 * sc - 16 * csc, csc, true, H.t);
+}
+
+// one bar for both parts: the crown, then the chase
+function wizDrawBar(Z, W, gY) {
+  const bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = gY - 24, bh = 10, k = bw / 2;
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6); ctx.fillStyle = '#0c2a1c'; ctx.fillRect(bx, by, bw, bh);
+  const left = (2 - Z.part) * k;
+  ctx.fillStyle = '#eafff2'; ctx.fillRect(bx, by, left + k * Math.max(0, Z.shownHp) / 100, bh);
+  const g = ctx.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, '#a8ffcf'); g.addColorStop(1, '#2fae6c'); ctx.fillStyle = g; ctx.fillRect(bx, by, left + k * Math.max(0, Z.hp) / 100, bh);
+  ctx.fillStyle = '#04100a'; ctx.fillRect(bx + k - 1.5, by, 3, bh);
+  if (Z.part === 2) { ctx.fillStyle = '#ffd45e'; ctx.fillRect(bx + k * 0.5 - 1, by - 3, 2, bh + 6); }   // the checkpoint
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = '#d8ffe8';
+  const n = Z.part === 1 ? 'PHAETON THE WIZARD' : 'PHAETON, WARDED';
+  ctx.strokeText(n, W / 2, by - 6); ctx.fillText(n, W / 2, by - 6);
+  ctx.restore();
 }
 
 // above the clouds at night: the moon, the far pale threads going up and up, green lightning in the cloud tops
@@ -51,44 +286,6 @@ function wizDrawClouds(R, Z, W, H, gY, t, front) {
   if (!front && t % 200 < 10 && t % 4 < 2) { const x = hash2(Math.floor(t / 200), 3) * W; retGlow(x, gY - 40, 170, WIZ_GREEN, 0.4); }
 }
 
-// Phaeton at his own size (or tiny): on a floating slab of the crown, its stones turning round him
-function wizDrawHim(Z, S, s, W, gY, t) {
-  const tiny = Z.tiny, fade = Math.max(0, 1 - Z.giant * 1.7), sc = (2.1 + Z.giant * 13) * (1 - tiny) + 0.95 * tiny;
-  if (fade <= 0) return;
-  const x = Z.x, y = Z.y - Z.lift, end = S && S.kind === 'end', ward = Z.part === 3 && !(end && s.act !== 'burst');
-  ctx.save(); ctx.globalAlpha *= fade;
-  if (!Z.giant && tiny < 0.5 && !Z.lift) {
-    ctx.fillStyle = '#0a0f12'; ctx.beginPath(); ctx.moveTo(x - 50, y); ctx.lineTo(x + 50, y); ctx.lineTo(x + 30, y + 24); ctx.lineTo(x + 4, y + 36); ctx.lineTo(x - 28, y + 22); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#56686c'; ctx.fillRect(x - 47, y + 2, 94, 9); ctx.fillStyle = '#b9c6c8'; ctx.fillRect(x - 47, y + 2, 94, 3);
-    ctx.fillStyle = '#3c4c50'; ctx.beginPath(); ctx.moveTo(x - 44, y + 11); ctx.lineTo(x + 44, y + 11); ctx.lineTo(x + 28, y + 22); ctx.lineTo(x + 4, y + 33); ctx.lineTo(x - 26, y + 20); ctx.fill();
-  } else if (end && Z.lift) {                              // the empty slab
-    ctx.fillStyle = '#56686c'; ctx.fillRect(x - 47, Z.y + 2, 94, 9); ctx.fillStyle = '#b9c6c8'; ctx.fillRect(x - 47, Z.y + 2, 94, 3);
-  }
-  retGlow(x, y - 20 * sc, 44 * sc, WIZ_GREEN, 0.42 + 0.25 * Z.cast);
-  const beh = Z.part === 1 && !Z.giant;
-  if (beh) Z.stones.forEach(q => { if (Math.cos(q.a) < 0) wizDrawStone(wizStone(q), q); });
-  const shake = Z.hit > 0 ? (Math.random() - 0.5) * 3 : 0;
-  if (Z.thread > 0) {                                      // the Angel's thread, down out of the clouds to his wrist
-    const top = -20, yy = y - 60; strLine(x - 14, top, x - 14, top + (yy - top) * Z.thread, 0.95, t, Z.hot ? 1 : 0);
-    retGlow(x - 14, top + (yy - top) * Z.thread, 22, '200,225,255', 0.7);
-    if (Z.hot) for (let i = 0; i < 5; i++) drawFlame(x - 14, yy - 50 - i * 26, 20, 34, i * 3 + 1, 0.9);
-  }
-  ctx.save(); ctx.translate(x + shake, y);
-  if (Z.lift) ctx.rotate(Math.sin(t * 0.09) * 0.16);
-  if (Z.kneel > 0 && !Z.lift) ctx.scale(1, 1 - 0.2 * Z.kneel);
-  drawPhaeton(0, 0, sc, Z.lift || Z.thread >= 1 ? 1 : Z.cast, t, -1);
-  ctx.restore();
-  if (Z.hit > 0 && !ward) retGlow(x, y - 20 * sc, 30 * sc, '255,220,150', 0.6);
-  if (beh) Z.stones.forEach(q => { if (Math.cos(q.a) >= 0) wizDrawStone(wizStone(q), q); });
-  if (ward) {                                              // his ward, thinner the more of it is burned away
-    const r = 34, yy = y - 18, k = Math.max(0, Z.hp) / 100;
-    ctx.strokeStyle = 'rgba(' + (Z.hit > 0 ? '255,230,170' : '150,255,205') + ',' + (0.45 + 0.5 * k) + ')'; ctx.lineWidth = 2 + 3 * k; ctx.beginPath(); ctx.arc(x, yy, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(90,255,170,' + (0.08 + 0.14 * k) + ')'; ctx.fill();
-    ctx.strokeStyle = 'rgba(235,255,245,0.8)'; ctx.lineWidth = 1.4;
-    for (let i = 0; i < (1 - k) * 7; i++) { const a = hash2(i, 4) * 6; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, yy + Math.sin(a) * r); ctx.lineTo(x + Math.cos(a + 0.4) * r * 0.6, yy + Math.sin(a + 0.4) * r * 0.6); ctx.lineTo(x + Math.cos(a + 0.1) * r * 0.3, yy + Math.sin(a + 0.1) * r * 0.3); ctx.stroke(); }
-  }
-  ctx.restore();
-}
 function wizDrawStone(p, q) {
   if (p.r < 3) return;
   ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(q.a * 1.3 + q.seed) * 0.5);
@@ -146,151 +343,3 @@ function wizDrawPillar(p, gY, t) {
   for (let i = 0; i < 12; i++) { const y = gY - i / 12 * h; drawFlame(p.x + Math.sin(t * 0.5 + i * 2) * p.w * 0.45, y + 20, p.w * 1.5, 110, i * 5 + 1, a * 0.9, FLAME_PAL_GREEN); }
 }
 
-// ==========================================
-// THE GIANT
-// ==========================================
-let wizGiantCache = null;
-function wizGiantSprite() {                  // head and shoulders, 420 x 620: painted once
-  if (wizGiantCache) return wizGiantCache;
-  const c = document.createElement('canvas'); c.width = 420; c.height = 620; const g = c.getContext('2d');
-  const poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
-  const lin = (x0, x1, a, b, d) => { const q = g.createLinearGradient(x0, 0, x1, 0); q.addColorStop(0, a); q.addColorStop(0.45, b); q.addColorStop(1, d); return q; };
-  // the robe
-  g.fillStyle = lin(0, 420, '#3a3080', '#241c52', '#0e0a24');
-  g.beginPath(); g.moveTo(10, 620); g.bezierCurveTo(6, 430, 40, 330, 120, 300); g.lineTo(300, 300); g.bezierCurveTo(390, 330, 420, 420, 420, 620); g.fill();
-  g.strokeStyle = 'rgba(8,5,24,0.55)'; g.lineWidth = 9; [[70, 350, 40], [120, 340, 100], [320, 350, 350], [365, 380, 400]].forEach(f => { g.beginPath(); g.moveTo(f[0], f[1]); g.quadraticCurveTo((f[0] + f[2]) / 2 + 8, 470, f[2], 620); g.stroke(); });
-  // the hood: a deep peaked cowl
-  g.fillStyle = lin(60, 360, '#4a3f98', '#2c2262', '#120d30');
-  g.beginPath(); g.moveTo(84, 330); g.bezierCurveTo(50, 230, 66, 110, 150, 52); g.quadraticCurveTo(196, 14, 262, 6); g.quadraticCurveTo(252, 34, 276, 60); g.bezierCurveTo(352, 120, 362, 240, 322, 334); g.closePath(); g.fill();
-  g.fillStyle = '#0b0820'; g.beginPath(); g.moveTo(106, 322); g.bezierCurveTo(82, 230, 98, 134, 180, 100); g.bezierCurveTo(264, 112, 286, 220, 276, 322); g.closePath(); g.fill();
-  g.strokeStyle = '#9fe8c4'; g.lineWidth = 4; g.beginPath(); g.moveTo(106, 322); g.bezierCurveTo(82, 230, 98, 134, 180, 100); g.bezierCurveTo(264, 112, 286, 220, 276, 322); g.stroke();
-  // the face, lit green from the staff at the left
-  g.fillStyle = lin(112, 262, '#dfe6c4', '#b3a088', '#4a3f48');
-  g.beginPath(); g.moveTo(118, 190); g.quadraticCurveTo(122, 140, 180, 132); g.quadraticCurveTo(246, 140, 254, 200); g.lineTo(248, 290); g.lineTo(130, 290); g.closePath(); g.fill();
-  g.strokeStyle = 'rgba(60,40,40,0.55)'; g.lineWidth = 3;
-  [[134, 160, 178, 150, 226, 160], [140, 174, 178, 166, 220, 174]].forEach(q => { g.beginPath(); g.moveTo(q[0], q[1]); g.quadraticCurveTo(q[2], q[3], q[4], q[5]); g.stroke(); });
-  g.fillStyle = 'rgba(30,16,36,0.75)'; [[148, 212, 22, 15], [212, 212, 24, 15]].forEach(e => { g.beginPath(); g.ellipse(e[0], e[1], e[2], e[3], 0, 0, Math.PI * 2); g.fill(); });
-  // the beard, in long locks
-  g.fillStyle = lin(110, 270, '#f2fff6', '#c9cbd6', '#70708a');
-  g.beginPath(); g.moveTo(120, 250); g.quadraticCurveTo(140, 262, 172, 262); g.quadraticCurveTo(230, 264, 256, 246); g.bezierCurveTo(276, 340, 250, 450, 204, 540); g.quadraticCurveTo(190, 560, 178, 536); g.bezierCurveTo(120, 440, 106, 340, 120, 250); g.fill();
-  for (let i = 0; i < 15; i++) { const x = 128 + i * 9; g.strokeStyle = i % 3 ? 'rgba(90,90,120,0.45)' : 'rgba(255,255,255,0.55)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, 268 + (i % 4) * 5); g.bezierCurveTo(x - 10 + i, 350, x + 8 - i, 420, 190 + (x - 190) * 0.25, 520 - (i % 5) * 16); g.stroke(); }
-  g.strokeStyle = '#5a4a50'; g.lineWidth = 5; g.beginPath(); g.moveTo(146, 294); g.quadraticCurveTo(176, 284, 220, 288); g.stroke();
-  // moustache, and the great hooked nose
-  g.fillStyle = '#f0f2f4'; g.beginPath(); g.moveTo(176, 262); g.quadraticCurveTo(140, 264, 112, 306); g.quadraticCurveTo(146, 288, 178, 280); g.quadraticCurveTo(224, 286, 258, 304); g.quadraticCurveTo(226, 262, 176, 262); g.fill();
-  poly([[170, 196], [190, 196], [202, 254], [186, 272], [154, 276], [140, 262], [158, 240]], '#8a7466'); poly([[170, 196], [181, 196], [180, 244], [174, 268], [152, 273], [143, 262], [160, 240]], '#e2d8b4');
-  g.fillStyle = '#4a3430'; g.beginPath(); g.ellipse(166, 270, 8, 3.5, -0.1, 0, Math.PI * 2); g.ellipse(188, 266, 6, 3.5, 0.2, 0, Math.PI * 2); g.fill();
-  // embroidery round the cowl's collar
-  g.strokeStyle = '#9fe8c4'; g.lineWidth = 3; g.beginPath(); g.moveTo(60, 372); g.quadraticCurveTo(110, 336, 124, 330); g.moveTo(276, 330); g.quadraticCurveTo(330, 344, 370, 384); g.stroke();
-  for (let i = 0; i < 9; i++) { g.fillStyle = '#9fe8c4'; g.save(); g.translate(i < 5 ? 34 + i * 12 : 330 + (i - 5) * 18, i < 5 ? 420 - i * 10 : 410 + (i - 5) * 16); g.rotate(0.8); g.fillRect(-4, -4, 8, 8); g.restore(); }
-  return wizGiantCache = c;
-}
-function wizDrawGiant(Z, W, gY, t, a, s) {
-  const h = gY * 0.98, w = h * 420 / 620, x = W * 0.86 - w * 0.5 + Math.sin(t * 0.013) * 5, y = gY - h + 22 + Math.sin(t * 0.02) * 6 + (1 - a) * 80, C = wizCrystal(), k = h / 620;
-  ctx.save(); ctx.globalAlpha = a;
-  retGlow(W * 0.86, gY * 0.4, W * 0.6, WIZ_GREEN, 0.16);
-  ctx.drawImage(wizGiantSprite(), x, y, w, h);
-  // his eyes find the dragon
-  const open = t % 190 < 8 ? 0.15 : 1;
-  [148, 212].forEach(ex => {
-    const px = x + ex * k, py = y + 212 * k, d = Math.atan2(dragon.y - py, dragon.x - px);
-    ctx.fillStyle = '#e8ffe9'; ctx.beginPath(); ctx.ellipse(px, py, 16 * k, 10 * k * open, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#1f9a5a'; ctx.beginPath(); ctx.ellipse(px + Math.cos(d) * 6 * k, py + Math.sin(d) * 4 * k, 8 * k, 8 * k * open, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#06110b'; ctx.beginPath(); ctx.arc(px + Math.cos(d) * 6 * k, py + Math.sin(d) * 4 * k, 3.6 * k * open, 0, Math.PI * 2); ctx.fill();
-  });
-  // heavy lids and brows, drawn down in fury
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-  ctx.fillStyle = '#8f7f72'; ctx.beginPath(); ctx.moveTo(126, 190); ctx.lineTo(172, 190); ctx.lineTo(170, 214); ctx.quadraticCurveTo(148, 202, 128, 205); ctx.fill(); ctx.beginPath(); ctx.moveTo(236, 190); ctx.lineTo(190, 190); ctx.lineTo(190, 214); ctx.quadraticCurveTo(212, 202, 234, 205); ctx.fill();
-  ctx.fillStyle = '#f2f4f6'; ctx.strokeStyle = 'rgba(40,30,50,0.6)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(108, 172); ctx.quadraticCurveTo(140, 172, 174, 198); ctx.lineTo(171, 212); ctx.quadraticCurveTo(140, 192, 106, 192); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(256, 170); ctx.quadraticCurveTo(222, 172, 188, 198); ctx.lineTo(191, 212); ctx.quadraticCurveTo(222, 192, 258, 190); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.restore();
-  // the staff, a tree trunk of a thing, and the hand that holds it
-  const bx = W * 0.70, by = gY + 60;
-  ctx.lineCap = 'round'; [['#150c06', 22], ['#5a3a1e', 16], ['#8a6038', 5]].forEach((q, i) => { ctx.strokeStyle = q[0]; ctx.lineWidth = q[1]; ctx.beginPath(); ctx.moveTo(C.x - i * 1.5, C.y + 34); ctx.lineTo(bx - i * 1.5, by); ctx.stroke(); });
-  const hy = C.y + (by - C.y) * 0.52, hx = C.x + (bx - C.x) * 0.52;
-  ctx.strokeStyle = '#0e0a24'; ctx.lineWidth = 74; ctx.beginPath(); ctx.moveTo(hx + 62, hy + 18); ctx.lineTo(W + 60, gY * 0.95); ctx.stroke(); ctx.strokeStyle = '#2c2262'; ctx.lineWidth = 64; ctx.stroke(); ctx.strokeStyle = '#9fe8c4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx + 34, hy - 22); ctx.lineTo(hx + 30, hy + 50); ctx.stroke();
-  for (let i = 0; i < 4; i++) { ctx.fillStyle = '#2a1d1c'; ctx.beginPath(); ctx.roundRect(hx - 21, hy - 25 + i * 15, 48, 16, 8); ctx.fill(); ctx.fillStyle = i % 2 ? '#c4b294' : '#d2c2a4'; ctx.beginPath(); ctx.roundRect(hx - 19, hy - 23 + i * 15, 44, 12, 6); ctx.fill(); }
-  // the crystal
-  const hp = Z.part === 2 && !(s && s.act === 'part') ? Math.max(0, Z.hp) / 100 : 1, r = 34, pulse = 1 + Math.sin(t * 0.1) * 0.05;
-  const broken = s && s.act === 'swell';
-  if (!broken) {
-    retGlow(C.x, C.y, 110 * pulse, Z.hit > 0 ? '255,235,170' : WIZ_GREEN, 0.85);
-    ctx.save(); ctx.translate(C.x, C.y); ctx.scale(pulse, pulse);
-    const G = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0] * r, p[1] * r) : ctx.moveTo(p[0] * r, p[1] * r)); ctx.closePath(); ctx.fill(); };
-    G([[0, -1.35], [0.82, -0.4], [0.62, 0.8], [0, 1.2], [-0.62, 0.8], [-0.82, -0.4]], '#0c3a24'); G([[0, -1.22], [0.72, -0.36], [0.54, 0.74], [0, 1.08], [-0.54, 0.74], [-0.72, -0.36]], Z.hit > 0 ? '#eafff2' : '#4fe894'); G([[0, -1.22], [-0.72, -0.36], [-0.16, -0.2]], '#d8ffe8'); G([[-0.72, -0.36], [-0.54, 0.74], [-0.16, -0.2]], '#8dffbf'); G([[0.72, -0.36], [0.54, 0.74], [0.2, 0.1]], '#249a5c');
-    ctx.strokeStyle = '#07160e'; ctx.lineWidth = 2.4; ctx.beginPath();
-    for (let i = 0; i < (1 - hp) * 9; i++) { const an = hash2(i, 8) * 6.28; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * 0.4 * r, Math.sin(an) * 0.5 * r); ctx.lineTo(Math.cos(an + 0.35) * 0.62 * r, Math.sin(an + 0.35) * 0.9 * r); }
-    ctx.stroke(); ctx.restore();
-  }
-  ctx.restore();
-}
-// a hand bigger than a house: fingers along +y, the sleeve behind it
-function wizDrawHand(x, y, rot, sc) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
-  ctx.fillStyle = '#0e0a24'; ctx.beginPath(); ctx.moveTo(-40, -70); ctx.lineTo(-84, -900); ctx.lineTo(84, -900); ctx.lineTo(40, -70); ctx.fill(); ctx.fillStyle = '#2c2262'; ctx.beginPath(); ctx.moveTo(-36, -74); ctx.lineTo(-78, -900); ctx.lineTo(66, -900); ctx.lineTo(28, -74); ctx.fill();
-  ctx.fillStyle = '#9fe8c4'; ctx.fillRect(-42, -82, 84, 7);
-  const F = [[-34, 46, 15], [-12, 62, 16], [11, 60, 16], [33, 44, 14]];
-  ['#2a1d1c', '#cdbb9c'].forEach((col, i) => {
-    ctx.fillStyle = ctx.strokeStyle = col; const o = i ? 0 : 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.roundRect(-44 - o, -78 - o, 88 + o * 2, 76 + o * 2, 22); ctx.fill();
-    F.forEach(f => { ctx.lineWidth = f[2] * 1.3 + o * 2; ctx.beginPath(); ctx.moveTo(f[0], -14); ctx.lineTo(f[0] * 1.15, f[1] - 12); ctx.stroke(); });
-    ctx.lineWidth = 21 + o * 2; ctx.beginPath(); ctx.moveTo(-36, -50); ctx.quadraticCurveTo(-66, -34, -62, -4); ctx.stroke();
-  });
-  ctx.strokeStyle = 'rgba(90,64,56,0.6)'; ctx.lineWidth = 2.5; ctx.beginPath(); F.forEach(f => { ctx.moveTo(f[0] * 1.1 - 7, 14); ctx.lineTo(f[0] * 1.1 + 7, 14); }); ctx.moveTo(-26, -40); ctx.quadraticCurveTo(0, -24, 28, -42); ctx.stroke();
-  ctx.fillStyle = '#efe6cf'; F.forEach(f => { ctx.beginPath(); ctx.ellipse(f[0] * 1.15, f[1] - 8, 5, 7, 0, 0, Math.PI * 2); ctx.fill(); });
-  ctx.restore();
-}
-function wizDrawHandAttack(H, W, gY, t) {
-  const warn = H.t < H.warn, k = Math.min(1, H.t / H.warn), blink = Math.floor(H.t / 8) % 2 === 0;
-  if (H.k === 'swat') {
-    if (warn) {
-      ctx.fillStyle = 'rgba(125,255,176,' + (0.08 + 0.20 * k) + ')'; ctx.fillRect(0, H.y - 48, W, 96); ctx.fillStyle = 'rgba(216,255,232,' + (0.4 + 0.5 * k) + ')'; ctx.fillRect(0, H.y - 48, W, 2); ctx.fillRect(0, H.y + 46, W, 2);
-      wizArrow(150, H.y - 66, 0, -1, blink && H.y > 120); wizArrow(150, H.y + 66, 0, 1, blink && H.y < gY - 120);
-      wizDrawHand(W + 50 - 34 * k, H.y, Math.PI / 2, 0.98);
-    } else wizDrawHand(W + 16 + (64 - W - 16) * H.out, H.y, Math.PI / 2, 0.98);
-  } else {
-    if (warn) { wizWarnColumn(H.x, 50, k, gY); wizArrow(H.x + 72, dragon.y, 1, 0, blink); wizDrawHand(H.x, -70 + 40 * k, 0, 1); }
-    else wizDrawHand(H.x, -30 + (gY - 20) * H.out, 0, 1);
-  }
-}
-function wizDrawMoth(x, y, t, hurt) {
-  const f = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.32));
-  retGlow(x, y, 34, '235,225,190', 0.25);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.05) * 0.3);
-  [-1, 1].forEach(q => { ctx.save(); ctx.scale(q * f, 1);
-    ctx.fillStyle = '#2a2018'; ctx.beginPath(); ctx.moveTo(0, -5); ctx.quadraticCurveTo(20, -30, 34, -20); ctx.quadraticCurveTo(34, 2, 12, 5); ctx.quadraticCurveTo(26, 12, 16, 25); ctx.quadraticCurveTo(4, 20, 0, 6); ctx.fill();
-    ctx.fillStyle = hurt ? '#e0a070' : '#d9ccae'; ctx.beginPath(); ctx.moveTo(1, -4); ctx.quadraticCurveTo(19, -26, 31, -18); ctx.quadraticCurveTo(31, 0, 11, 3); ctx.quadraticCurveTo(22, 12, 15, 21); ctx.quadraticCurveTo(5, 17, 1, 5); ctx.fill();
-    ctx.fillStyle = '#7a4a2e'; ctx.beginPath(); ctx.arc(21, -12, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(21, -12, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
-  ctx.fillStyle = '#4a3828'; ctx.beginPath(); ctx.ellipse(0, 2, 5, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#d8c8a8'; ctx.beginPath(); ctx.arc(0, -10, 6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#a01818'; ctx.fillRect(-4, -12, 3, 3); ctx.fillRect(1, -12, 3, 3);
-  ctx.strokeStyle = '#d8c8a8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, -15); ctx.quadraticCurveTo(-8, -22, -13, -20); ctx.moveTo(2, -15); ctx.quadraticCurveTo(8, -22, 13, -20); ctx.stroke(); ctx.restore();
-}
-
-// part 3: his whole tower, no taller than Cyndraxx's leg, and the castle like a toy below it
-function wizDrawTower(Z, W, gY, t, a) {
-  const cx = W * 0.79, top = gY * 0.70, R = 30;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, (1 - a) * 160);
-  ctx.fillStyle = '#16262c'; for (let i = 0; i < 9; i++) { const x = W * 0.36 + i * W * 0.08, h = 26 + hash2(i, 6) * 30; ctx.fillRect(x, gY - h - 12, 20, h + 20); ctx.beginPath(); ctx.moveTo(x - 3, gY - h - 12); ctx.lineTo(x + 10, gY - h - 34); ctx.lineTo(x + 23, gY - h - 12); ctx.fill(); }
-  ctx.fillRect(W * 0.34, gY - 26, W * 0.7, 40); ctx.fillStyle = '#ffd98a'; for (let i = 0; i < 12; i++) ctx.fillRect(W * 0.37 + i * W * 0.052, gY - 30 - hash2(i, 9) * 14, 2, 4);
-  const g = ctx.createLinearGradient(cx - R, 0, cx + R, 0); g.addColorStop(0, '#1b272c'); g.addColorStop(0.4, '#7f9094'); g.addColorStop(1, '#121c20');
-  ctx.fillStyle = '#0a0f12'; ctx.fillRect(cx - R - 2, top - 2, R * 2 + 4, gY - top); ctx.fillStyle = g; ctx.fillRect(cx - R, top, R * 2, gY - top);
-  for (let y = top + 12, i = 0; y < gY; y += 17, i++) {
-    ctx.fillStyle = '#0a0f12'; ctx.fillRect(cx - R - 7, y - 1, R * 2 + 14, 7); ctx.fillStyle = '#93a4a8'; ctx.fillRect(cx - R - 6, y, R * 2 + 12, 4);
-    const q = (t * 0.02 * (i % 2 ? 1 : -1) + i) % 2, gx = cx + Math.sin(q * Math.PI) * (R + 2); if (Math.cos(q * Math.PI) > 0) { ctx.fillStyle = '#2a3a3f'; ctx.fillRect(gx - 6, y - 1, 12, 7); }
-    ctx.fillStyle = 'rgba(125,255,176,0.8)'; ctx.fillRect(cx - 14 + (i * 11) % 26, y + 8, 2.5, 4);
-  }
-  for (let i = -3; i <= 3; i++) { ctx.fillStyle = '#0a0f12'; ctx.fillRect(cx + i * 10 - 4, top - 10, 8, 12); ctx.fillStyle = '#93a4a8'; ctx.fillRect(cx + i * 10 - 3, top - 9, 6, 10); }
-  Z.burns.forEach(b => drawFlame(b.x * W, b.y * gY + 8, 16, 30 + 8 * Math.sin(t * 0.2 + b.s), b.s, 0.95));
-  ctx.restore();
-}
-
-// three lives in one bar: the part being fought drains from the right
-function wizDrawBar(Z, W, gY) {
-  const bw = Math.min(300, W - 40), bx = (W - bw) / 2, by = gY - 24, bh = 10, k = bw / 3;
-  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6); ctx.fillStyle = '#0c2a1c'; ctx.fillRect(bx, by, bw, bh);
-  const left = (3 - Z.part) * k;
-  ctx.fillStyle = '#eafff2'; ctx.fillRect(bx, by, left + k * Math.max(0, Z.shownHp) / 100, bh);
-  const g = ctx.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, '#a8ffcf'); g.addColorStop(1, '#2fae6c'); ctx.fillStyle = g; ctx.fillRect(bx, by, left + k * Math.max(0, Z.hp) / 100, bh);
-  ctx.fillStyle = '#04100a'; ctx.fillRect(bx + k - 1.5, by, 3, bh); ctx.fillRect(bx + k * 2 - 1.5, by, 3, bh);
-  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = '#d8ffe8'; const n = ['', 'PHAETON THE WIZARD', 'PHAETON THE ENORMOUS', 'PHAETON THE VERY SMALL'][Z.part]; ctx.strokeText(n, W / 2, by - 7); ctx.fillText(n, W / 2, by - 7);
-  ctx.restore();
-}

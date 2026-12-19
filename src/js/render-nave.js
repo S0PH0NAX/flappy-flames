@@ -855,7 +855,7 @@ function drawPortraitTentacles(px, py, P, t, clock) {
 }
 
 // Queen Seluna's mirror (seluMirror): it floats from Cyndraxx to Clement's hands, fills the view while he looks into it,
-// shows the Angel that Weeps in his face, and cracks as the change takes him (drawSeluMirror() in render-pool.js)
+// shows the Angel that Weeps in his face, and flies back to Cyndraxx as the change takes him (drawSeluMirror() in render-pool.js)
 function drawNaveMirror() {
   const I = nave.intro;
   if (!I || I.mg <= 0) return;
@@ -872,12 +872,16 @@ function drawNaveMirror() {
     const k = (I.mg - 0.55) / 0.45, e = k * k * (3 - 2 * k);
     x = hand.x + (v.x - hand.x) * e; y = hand.y + (v.y - hand.y) * e; h = 18 + (v.h - 18) * e;
   }
-  if (s.act === 'burst') a = Math.max(0, 1 - I.t / 50);
+  if (I.mback > 0) {                                  // torn out of his hands, back into Cyndraxx's claws
+    const e = I.mback * I.mback * (3 - 2 * I.mback);
+    x = v.x + (dragon.x + 20 - v.x) * e; y = v.y + (dragon.y + 8 - v.y) * e - Math.sin(e * Math.PI) * 50; h = v.h + (18 - v.h) * e;
+    a = 1 - Math.max(0, (I.mback - 0.85) / 0.15);
+  }
   if (a <= 0) return;
-  if (I.mg >= 1) {                                    // the nave dims behind it
+  if (I.mg >= 1 && !(I.mback > 0)) {                                    // the nave dims behind it
     ctx.save(); ctx.globalAlpha = 0.45 * a; ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, width, height); ctx.restore();
   }
   const shake = s.act === 'gaze' ? I.reflect * 2.5 : 0;
   drawSeluMirror(x + (Math.random() - 0.5) * shake, y + (Math.random() - 0.5) * shake, h,
-    { alpha: a, glow: 0.4 + I.reflect * 0.6, clock: I.clock, clem: I.mg > 0.55, reflect: I.reflect, crack: I.mcrack });
+    { alpha: a, glow: 0.4 + I.reflect * 0.6, clock: I.clock, clem: I.mg > 0.55 && !(I.mback > 0), reflect: I.mback > 0 ? 0 : I.reflect, crack: I.mcrack });
 }

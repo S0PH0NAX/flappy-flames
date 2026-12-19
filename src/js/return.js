@@ -48,15 +48,15 @@ const RET_LINES = {
   a4: 'Clement has given them to the Angel. They are prisoners in their own bodies. Burn the threads, not the people!',
   a5: 'I have burned men on these walls before. Today I cut them loose.',
   b1: 'It let go! They are free, Cyndraxx. They are cheering for us!',
-  b2: 'A dragon who cuts strings. How charming. I made a giant out of a loyal man, and you unmade him.',
-  b3: 'Come up and see me, dragon. It is a long way to fall.',
+  b2: 'Interesting. You cut the threads where I could only watch them. And you unmade my giant, too.',
+  b3: 'You and your slave queen are a threat to this kingdom, dragon. Come up and see me. It is a long way to fall.',
   b4: 'Phaeton\'s tower. The whole thing is turning!',
   b5: 'Hold on to me, Sarai.',
   c1: 'Impossible. That stair was never meant to be climbed. It was meant to be fallen from.',
   c2: 'No more giants, Phaeton. No more spells. It ends here.',
-  c3: 'You think I serve the king? I serve the one who holds the threads. She has wept for this world so long.',
-  c4: 'Soon it will weep for her.',
-  c5: 'Then we start with you.',
+  c3: 'It ends when the two of you are dead, girl. A dragon that burns castles and a slave who calls herself a queen. Either one could bring this kingdom down.',
+  c4: 'The kingdom is hanging from threads, wizard, and you are worried about us?',
+  c5: 'One problem at a time. The thing in the clouds I do not yet understand. You, I understand perfectly.',
   burned: 'Not the people! Aim above their heads, at the threads!',
   first: 'You freed him! Keep cutting the threads!',
   help: 'The archers you free are shooting at the threads for us!',
@@ -67,6 +67,29 @@ const RET_LINES = {
   tide: 'Witchfire below us! Climb, Cyndraxx! Slip through the gaps!',
   seal: 'That ring is sealed. Burn the green rune on the wall!',
   spike: 'Thorns under that ring! Wait below them until the gap comes round!'
+};
+
+// the throne room, before the puppet castle: Phaeton sees the threads for the first time (scene kind 'court')
+const RET_COURT_LINES = {
+  n0: 'Meanwhile, in what is left of the throne room...',
+  k1: 'Threnody is dead, Phaeton. Your champion fell in the street, and the dragon carried off his sword.',
+  p1: 'A setback, Majesty, not a failure. The spell was sound. I underestimated the dragon. I will not do so twice.',
+  k2: 'And the slave girl rides it! They call her a queen in the villages. My villages!',
+  p2: 'Then both of them are a threat to your crown, and threats are removed. I will see to it myself.',
+  k3: 'Guards? Why are you staring at the ceiling?',
+  kn: 'Majesty, I cannot move my arms! Something has hold of me!',
+  p3: 'Hold still. You are making it very difficult to see how it is attached.',
+  p4: 'These are not my threads. No spell I know of does this. They come down through the broken vault, out of the clouds.',
+  p5: 'King Creon, some power from beyond has usurped your authority. You never should have trusted that priest.',
+  k4: 'Clement? Clement is a fool who weeps at statues!',
+  p6: 'A fool may open a door that a wise man would leave shut, Majesty. Something has come through it, and it has taken your castle out from under you.',
+  k5: 'My knights! Phaeton, do something!',
+  p7: 'I am doing something. I am observing. Every thread runs up to the same place. Whatever waits up there is very large, and very patient.',
+  p8: 'It will not touch me. I am warded.',
+  k6: 'Then ward me too!',
+  p9: 'A ward is a delicate thing, Majesty. It does not stretch to two. Stay on your throne. You are safest out of the way.',
+  p10: 'I will be in my tower. The dragon will come back for the priest, and when he does, I will finish what Threnody began.',
+  k7: 'Phaeton? Phaeton!'
 };
 
 let ret = null;
@@ -121,7 +144,17 @@ function retHeart(x, y) {               // a heart taken
 
 // ---- the scenes (state 'RETURN') ----
 function retSteps(kind) {
-  const L = RET_LINES;
+  const L = RET_LINES, C = RET_COURT_LINES;
+  if (kind === 'court') return [
+    { act: 'hall', frames: 90 }, { say: 'NARR', text: C.n0 },
+    { say: 'CREON', text: C.k1, afraid: true }, { say: 'PHAE', text: C.p1 }, { say: 'CREON', text: C.k2, afraid: true }, { say: 'PHAE', text: C.p2 },
+    { act: 'still', frames: 130 }, { say: 'CREON', text: C.k3, afraid: true },
+    { act: 'threads', frames: 200, noSkip: true }, { say: 'KNIGHT', text: C.kn, afraid: true }, { say: 'PHAE', text: C.p3 }, { say: 'PHAE', text: C.p4 },
+    { say: 'PHAE', text: C.p5 }, { say: 'CREON', text: C.k4, afraid: true }, { say: 'PHAE', text: C.p6 },
+    { act: 'march', frames: 190, noSkip: true }, { say: 'CREON', text: C.k5, afraid: true }, { say: 'PHAE', text: C.p7 },
+    { act: 'ward', frames: 110 }, { say: 'PHAE', text: C.p8 }, { say: 'CREON', text: C.k6, afraid: true }, { say: 'PHAE', text: C.p9 }, { say: 'PHAE', text: C.p10 },
+    { act: 'leave', frames: 170, noSkip: true }, { say: 'CREON', text: C.k7, afraid: true },
+    { act: 'cut', frames: 60, noSkip: true }, { act: 'arrive', frames: 2, noSkip: true }];
   if (kind === 'arrive') return [
     { act: 'fly', frames: 130 },
     { say: 'SARAI', text: L.a1 }, { say: 'CYN', text: L.a2 }, { act: 'hands', frames: 130 }, { say: 'WEEP', text: L.a3 },
@@ -132,14 +165,15 @@ function retSteps(kind) {
     { say: 'SARAI', text: L.b4 }, { say: 'CYN', text: L.b5 }, { act: 'enter', frames: 90, noSkip: true }, { act: 'tower', frames: 2 }];
   return [
     { act: 'rise', frames: 120, noSkip: true },
-    { say: 'PHAE', text: L.c1 }, { say: 'SARAI', text: L.c2 }, { say: 'PHAE', text: L.c3 }, { say: 'PHAE', text: L.c4 },
-    { say: 'CYN', text: L.c5 }, { act: 'strike', frames: 150, noSkip: true }, { act: 'wizard', frames: 2, noSkip: true }];   // the fight (wizard.js)
+    { say: 'PHAE', text: L.c1 }, { say: 'SARAI', text: L.c2 }, { say: 'PHAE', text: L.c3 }, { say: 'CYN', text: L.c4 },
+    { say: 'PHAE', text: L.c5 }, { act: 'strike', frames: 150, noSkip: true }, { act: 'wizard', frames: 2, noSkip: true }];   // the fight (wizard.js)
 }
 function startRetScene(kind) {
   state = 'RETURN';
   isHoldingAction = false; holdTimer = 0; flames = []; invulnerableTimer = 0; khaleesiBannerTimer = 0;
   ret.title = 0;
   ret.scene = { kind: kind, steps: retSteps(kind), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: kind === 'top' ? 0 : 1 };
+  if (kind === 'court') Object.assign(ret.scene, { still: 0, th: 0, lift: 0, march: 0, ward: 0, gone: 0, kth: 0, shock: 0, fear: false });
 }
 function retStep() { const S = ret && ret.scene; return S && S.steps[S.i]; }
 function retNext() {
@@ -148,6 +182,7 @@ function retNext() {
   const s = retStep();
   if (ret.phase === 'wizard') { wizEnter(s); return; }
   if (ret.phase === 'ascent') { ascEnter(s); return; }
+  if (S.kind === 'court') { retCourtEnter(S, s); return; }
   if (s.act === 'hands') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'see') sound.stoneGrind();
   else if (s.act === 'enter') sound.whoosh();
@@ -162,6 +197,7 @@ function updateReturnScene() {
   if (S.fade > 0) S.fade = Math.max(0, S.fade - 1 / 40);
   if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
   if (ret.shake > 0) ret.shake *= 0.92;
+  if (S.kind === 'court') { retCourtUpdate(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
   if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   // he keeps his place, beating his wings
@@ -198,7 +234,7 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') startWizard(retCheckpoint && retCheckpoint.part || 1); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game, he drifts back to x0
 function retFly(x0) {
@@ -243,10 +279,28 @@ function startStrings(intro, resume) {
   if (intro) {
     ret.next = width * 0.35;             // the walls are already there as they fly in
     strSpawn();
-    startRetScene('arrive');
+    startRetScene('court');              // first the throne room, where Phaeton sees the threads; then their arrival
   } else { state = 'PLAYING'; ret.title = 220; }
   updateLevelBadgeUI();
   updateHeartsDisplay();
+}
+function retCourtEnter(S, s) {
+  if (s.act === 'still') sound.stoneGrind();
+  else if (s.act === 'threads') sound.magicShimmer(2.2, 0.3);
+  else if (s.act === 'ward') sound.magicShimmer(3.2, 0.4);
+  else if (s.act === 'leave') sound.whoosh();
+  else if (s.act === 'arrive') startRetScene('arrive');
+}
+// the court scene's clocks: the knights go still, the threads come down and lift them, they march out on their
+// threads, Phaeton wards himself and leaves, and one thread comes down for the king
+function retCourtUpdate(S, s) {
+  const a = s.act, u = s.frames ? Math.min(1, S.t / s.frames) : 0;
+  if (a === 'still') S.still = u;
+  if (a === 'threads') { S.th = Math.min(1, S.t / 120); S.lift = Math.max(0, Math.min(1, (S.t - 110) / 60)); S.shock = Math.min(1, S.t / 150); }
+  if (a === 'march') S.march = forEase(u);
+  if (a === 'ward') S.ward = Math.min(1, S.t / 60);
+  if (a === 'leave') { S.gone = Math.min(1, S.t / 120); S.kth = Math.max(0, Math.min(1, (S.t - 50) / 110)); }
+  if (S.i >= 2) S.fear = true;
 }
 function retBeginStrings() {
   ret.scene = null; ret.title = 220; ret.fade = 0;

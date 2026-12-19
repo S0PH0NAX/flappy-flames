@@ -79,7 +79,7 @@ Object.keys(POOL_STORY).forEach(k => {
 });
 
 let pool = null;
-let seluMirror = false;       // Seluna gave him her dark mirror at the funeral; in the level 5 nave it forces Clement's change (nave.js)
+let seluMirror = false;       // Seluna gave him her dark mirror at the funeral; it shows Clement the Angel in him (nave.js) and turns Phaeton's spells (wizard.js)
 
 function poolView() { return !!pool && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'POOL'); }
 function poolFighting() { return !!pool && state === 'PLAYING'; }

@@ -381,12 +381,8 @@ function drawThroneKnight(x, y, sc, opts) {
   ctx.restore();
 }
 
-function drawThroneRoom(S, s) {
-  const W = width, H = height, G = throneGeom(), t = S.clock;
-  ctx.save();
-  if (S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
-  ctx.drawImage(reuThroneLayer(), 0, 0);
-  // the throne: vast, on a three-step dais
+// the vast throne on its three-step dais (also the court scene, render-return.js); returns where the king sits
+function drawThroneSeat(G) {
   const fy = G.floorY;
   for (let k = 0; k < 3; k++) { ctx.fillStyle = k % 2 ? '#4a3a52' : '#56465e'; ctx.fillRect(G.tx - 30 + k * 10, fy - (k + 1) * 10, G.tw + 44 - k * 10, 10); }
   const seatY = fy - G.dais - G.tw * 0.32;
@@ -398,6 +394,15 @@ function drawThroneRoom(S, s) {
   ctx.fillStyle = '#e8b33a'; ctx.fillRect(G.tx + G.tw * 0.08, seatY - 10, G.tw * 0.84, 14);   // arms and seat
   ctx.fillRect(G.tx + G.tw * 0.04, seatY - 40, 14, 50); ctx.fillRect(G.tx + G.tw * 0.96 - 14, seatY - 40, 14, 50);
   ctx.fillStyle = '#7a5410'; ctx.fillRect(G.tx + G.tw * 0.1, seatY + 4, G.tw * 0.8, fy - G.dais - seatY - 4);
+  return seatY;
+}
+
+function drawThroneRoom(S, s) {
+  const W = width, H = height, G = throneGeom(), t = S.clock;
+  ctx.save();
+  if (S.shake > 0.5) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
+  ctx.drawImage(reuThroneLayer(), 0, 0);
+  const fy = G.floorY, seatY = drawThroneSeat(G);
   const afraid = !!s.afraid || S.grow > 0;
   drawCreon(G.tx + G.tw * 0.5, seatY - 6, 2.4, afraid, t);
 

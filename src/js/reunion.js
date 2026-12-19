@@ -35,17 +35,17 @@ const REU_LINES = {
   goBack: 'No. Not yet. The power that dwells in the slavers\' cathedral still lives, the thing that changed Clement. If we run, it will follow us into any forest. We must go back and confront it, together.',
   goBack2: 'She is right. We burn it out, and then we can rest.',
   meanwhile: 'Meanwhile, in the throne room of the castle...',
-  p1: 'Majesty, Clement the Simple has gone mad, and his cathedral has been destroyed.',
-  p2: 'The dragon has killed countless soldiers and all but destroyed this castle.',
+  p1: 'Majesty, Clement the Simple has gone insane, and his cathedral is a ruin.',
+  p2: 'And the dragon has returned. By my count it has killed four hundred and twelve of your soldiers. The castle will not survive another visit.',
   k1: 'Then we are finished! Ready the horses, Phaeton. We ride tonight for my brother\'s kingdom in the north.',
-  p3: 'There is no need to run, Majesty. I hold a greater power, one that no dragon could stand against.',
-  p4: 'All it needs is a willing sacrifice. A gold knight, willing to die in defense of your kingdom.',
+  p3: 'Running is a poor answer to a simple problem, Majesty. A dragon is only a large animal, and I have spent forty years studying how to make things larger.',
+  p4: 'I can give you a champion to match it. The spell needs only one thing I cannot supply: a gold knight willing to die for your kingdom.',
   k2: 'A sacrifice? Who among you would...',
   t1: 'I\'ve pledged my life to your rule, King Creon. Gladly would I give it up.',
-  p5: 'Kneel then, Threnody. Your king thanks you.',
+  p5: 'Kneel, Threnody. Hold very still. This will be instructive.',
   t2: 'No, not like this! What are you doing to me? No, stop!',
   k3: 'Phaeton... what have you done?',
-  p6: 'I have given you a champion, Majesty. Go, Threnody. Kill the dragon.',
+  p6: 'I have given you a champion, Majesty. A remarkable result. Go, Threnody. Kill the dragon, and the girl with it.',
   sarai: 'Cyndraxx, look! The keep!'
 };
 

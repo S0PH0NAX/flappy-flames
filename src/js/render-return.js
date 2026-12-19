@@ -1,8 +1,17 @@
 // render-return.js — the return to the castle (return.js): the puppet castle and Phaeton's turning tower.
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
+SPEAKERS.KNIGHT = { name: 'A GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
+
 function drawReturnScene() {
   const R = ret, W = width, H = height, S = state === 'RETURN' ? R.scene : null, s = S ? retStep() : null;
+  if (S && S.kind === 'court') {          // the throne room, before the puppet castle
+    drawRetCourt(S, s);
+    if (s.say) drawCathDialogue(s, S);
+    if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
+    if (s.act === 'cut' || s.act === 'arrive') { ctx.fillStyle = 'rgba(0,0,0,' + (s.act === 'arrive' ? 1 : Math.min(1, S.t / 50)) + ')'; ctx.fillRect(0, 0, W, H); }
+    return;
+  }
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
   if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
@@ -15,8 +24,9 @@ function drawReturnScene() {
     if (s.act === 'card' || s.act === 'finish') {
       const k = s.act === 'finish' ? 1 : Math.min(1, S.t / 60);
       ctx.save(); ctx.fillStyle = 'rgba(4,8,10,' + 0.92 * k + ')'; ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = '#cfe4ff'; fitFont('THE ANGEL THAT WEEPS', 32, W - 40); ctx.fillText('THE ANGEL THAT WEEPS', W / 2, H * 0.44);
-      ctx.fillStyle = '#e8eef0'; fitFont('One thread left to cut.', 16, W - 40); ctx.fillText('One thread left to cut.', W / 2, H * 0.44 + 32);
+      const C = (S.steps.find(q => q.act === 'card') || {}).card || ['THE ANGEL THAT WEEPS', 'One thread left to cut.'];   // the ending card (wizard.js has its own)
+      ctx.globalAlpha = k; ctx.textAlign = 'center'; ctx.fillStyle = C === WIZ_DEATH_CARD ? '#ffb0a0' : '#cfe4ff'; fitFont(C[0], 32, W - 40); ctx.fillText(C[0], W / 2, H * 0.44);
+      ctx.fillStyle = '#e8eef0'; fitFont(C[1], 16, W - 40); ctx.fillText(C[1], W / 2, H * 0.44 + 32);
       ctx.restore();
     }
     return;
@@ -36,6 +46,91 @@ function drawReturnScene() {
   }
   if (state === 'PLAYING' || state === 'GAMEOVER') renderMountedKhaleesiHUD();
   if (R.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + R.fade / 30 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- the throne room: Phaeton sees the threads for the first time (return.js, scene kind 'court') ----
+// the hall is still cracked from Threnody's change, and part of the vault has fallen in; the threads come down
+// through that hole onto the knights, lift them onto their toes and walk them out like dolls
+const RET_COURT_KN = [0.09, 0.25, 0.41];
+function retCourtKnight(S, i, fy, t) {
+  const kx = width * RET_COURT_KN[i] - S.march * (width * 0.5 + 90), lift = S.lift;
+  const bob = S.march > 0 && S.march < 1 ? Math.abs(Math.sin(t * 0.2 + i * 1.7)) * 7 : 0;
+  return { x: kx + (lift ? Math.sin(t * 0.09 + i * 2) * 2 * lift : 0), y: fy + 4 - lift * 10 - bob - (lift ? Math.sin(t * 0.13 + i) * 2 * lift : 0), tilt: lift * Math.sin(t * 0.05 + i * 1.3) * 0.07 };
+}
+function drawRetCourt(S, s) {
+  const W = width, H = height, G = throneGeom(), t = S.clock, fy = G.floorY, kSc = 2.6, th = S.th;
+  ctx.save();
+  ctx.drawImage(reuThroneLayer(), 0, 0);
+  // the hole in the vault: night sky, the clouds lit pale from above
+  const hx0 = W * 0.02, hx1 = W * 0.5, hy = H * 0.1;
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(hx0, 0);
+  for (let k = 0; k <= 10; k++) { const x = hx0 + (hx1 - hx0) * k / 10; ctx.lineTo(x, hy * (0.45 + 0.55 * Math.sin(k / 10 * Math.PI)) + (hash2(k, 31) - 0.5) * 14); }
+  ctx.lineTo(hx1, 0); ctx.closePath(); ctx.clip();
+  const sky = ctx.createLinearGradient(0, 0, 0, hy * 1.4); sky.addColorStop(0, '#0a1124'); sky.addColorStop(1, '#22345a');
+  ctx.fillStyle = sky; ctx.fillRect(hx0, 0, hx1 - hx0, hy * 1.5);
+  for (let k = 0; k < 14; k++) { ctx.fillStyle = 'rgba(230,240,255,' + (0.4 + 0.5 * hash2(k, 7)) + ')'; ctx.fillRect(hx0 + hash2(k, 3) * (hx1 - hx0), hash2(k, 5) * hy, 1.5, 1.5); }
+  retGlow((hx0 + hx1) / 2, 0, hy * 2.2, '200,220,255', 0.12 + 0.3 * th);
+  ctx.restore();
+  ctx.strokeStyle = '#120e18'; ctx.lineWidth = 3;
+  ctx.beginPath(); for (let k = 0; k <= 10; k++) { const x = hx0 + (hx1 - hx0) * k / 10, y = hy * (0.45 + 0.55 * Math.sin(k / 10 * Math.PI)) + (hash2(k, 31) - 0.5) * 14; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  // the cracks Threnody left in the walls, and fallen stones
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 2;
+  for (let k = 0; k < 7; k++) {
+    let x = W * (0.1 + hash2(k, 13) * 0.85), y = hy * 0.6;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 0; j < 6; j++) { x += (hash2(k, j + 40) - 0.5) * 36; y += 18 + hash2(j, k + 40) * 22; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  for (let k = 0; k < 9; k++) {
+    const x = W * (0.04 + hash2(k, 21) * 0.62), s0 = 5 + hash2(k, 22) * 10;
+    ctx.save(); ctx.translate(x, fy + 6 + hash2(k, 23) * 30); ctx.rotate(hash2(k, 24) * 3);
+    ctx.fillStyle = '#3a3040'; ctx.fillRect(-s0 / 2, -s0 / 2, s0, s0); ctx.fillStyle = '#4e4458'; ctx.fillRect(-s0 / 2, -s0 / 2, s0, 2); ctx.restore();
+  }
+  // the cold light of the threads over the hall
+  if (th > 0) { ctx.fillStyle = 'rgba(120,150,210,' + 0.1 * th + ')'; ctx.fillRect(0, 0, W, H); }
+
+  // the king, and the one thread that comes down for him as Phaeton leaves
+  const seatY = drawThroneSeat(G), cx = G.tx + G.tw * 0.5, crownY = seatY - 6 - 28 * 2.4;
+  drawCreon(cx, seatY - 6, 2.4, S.fear || !!s.afraid, t);
+  if (S.kth > 0) {
+    strLine(cx + 6, 0, cx + 2, crownY * S.kth, 1, t, false);
+    if (S.kth >= 1) retGlow(cx + 2, crownY, 16, '220,235,255', 0.6 + 0.3 * Math.sin(t * 0.2));
+  }
+
+  // the knights: at attention, then still, then strung up and walked out of the hall
+  for (let i = 0; i < RET_COURT_KN.length; i++) {
+    const k = retCourtKnight(S, i, fy, t);
+    if (k.x < -80) continue;
+    ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.tilt); ctx.translate(-k.x, -k.y);
+    drawThroneKnight(k.x, k.y, kSc, {});
+    ctx.restore();
+    if (S.still > 0 && th <= 0) retGlow(k.x, k.y - 40 * kSc, 30, '200,220,255', 0.2 * S.still);   // they look up
+    if (th > 0) {
+      const topX = Math.max(hx0 + 10, Math.min(hx1 - 10, k.x + (W * 0.12 - k.x) * 0.2)), headY = k.y - 42 * kSc;
+      const endY = hy * 0.5 + (headY - hy * 0.5) * th;
+      strLine(topX, hy * 0.5, topX + (k.x - topX) * th, endY, 1, t + i * 30, false);
+      if (th < 1) retGlow(topX + (k.x - topX) * th, endY, 10, '230,240,255', 0.8);
+    }
+  }
+
+  // Phaeton: facing the throne; he turns to the knights when the threads come; his ward; then he leaves
+  const phX = G.phX - S.gone * (G.phX + 90) + S.shock * 8, phY = fy + 4;
+  const face = s.act === 'hall' || (S.i < 8 && th <= 0) ? 1 : -1;
+  if (phX > -60) {
+    drawPhaeton(phX, phY, 3.0, s.act === 'ward' ? Math.max(0.2, S.ward) : (s.act === 'threads' ? 0.15 : 0), t, face);
+    if (S.ward > 0) {                    // a ward of green runes round him alone
+      const a = S.ward, wy = phY - 52;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(125,255,176,' + (0.35 + 0.15 * Math.sin(t * 0.1)) * a + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(phX, wy, 36, 66, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(phX, phY, 40, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.font = 'bold 12px serif'; ctx.fillStyle = 'rgba(180,255,210,' + 0.9 * a + ')';
+      for (let k = 0; k < 8; k++) { const q = t * 0.03 + k / 8 * Math.PI * 2; ctx.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹ'[k], phX + Math.cos(q) * 36 - 4, wy + Math.sin(q) * 66 + 4); }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
 }
 
 function retGlow(x, y, r, col, a) {

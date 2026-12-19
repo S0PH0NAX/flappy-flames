@@ -125,7 +125,8 @@ const NAVE_CLEM_LINES = {
   m1: 'A gift from Queen Seluna, Clement. Look into it and tell me what you see.',
   m2: 'Nothing. It is just a mirror. I see only my face.',
   m3: 'Oh Angel that Weeps. I see your holy visage in this mirror. Come forth. Change me.',
-  m4: 'Yes... I feel you in me. Wake, my angels! Rise, and tear this beast out of the air!'
+  m4: 'Yes... I feel you in me. Wake, my angels! Rise, and tear this beast out of the air!',
+  m5: 'The mirror tore itself out of his hands and came back to me. I will keep it close. Seluna said it shows what hides.'
 };
 const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
 function naveIntroSteps() {
@@ -142,6 +143,7 @@ function naveIntroSteps() {
     { act: 'burst', frames: 210 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.m4, writhe: true },
     { act: 'teleport', frames: 120 },
+    { say: 'THINK', text: NAVE_CLEM_LINES.m5 },
     { act: 'awaken', frames: 60 }
   ];
   return [
@@ -168,7 +170,7 @@ function startNaveIntro() {
   const N = nave;
   N.title = 0;
   N.intro = { steps: naveIntroSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null,
-    clem: 0, tent: 0, scream: 0, vanish: 0, gone: false, eyes: 0, blood: [], mg: 0, reflect: 0, mcrack: 0 };
+    clem: 0, tent: 0, scream: 0, vanish: 0, gone: false, eyes: 0, blood: [], mg: 0, reflect: 0, mcrack: 0, mback: 0 };
   // the first statue already stands in view behind him
   const wx = Math.min(width * 0.86, width - 50);
   N.angels.push(naveMakeAngel(wx));
@@ -182,11 +184,7 @@ function naveIntroNext() {
   if (s.act === 'burst') {
     sound.clementScream();
     nave.shake = 12;
-    if (I.mg > 0) {                                   // the mirror cracks as the change takes him
-      sound.glassShatter(); I.mcrack = 1;
-      const m = naveMirrorView();
-      for (let i = 0; i < 30; i++) particles.push({ x: m.x + (Math.random() - 0.5) * m.h * 0.5, y: m.y + (Math.random() - 0.5) * m.h * 0.7, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.7) * 7, size: 2 + Math.random() * 3, life: 30 + Math.random() * 30, color: i % 3 ? '#cfc4ea' : '#7a4fc0' });
-    }    // the mirror cracks as the change takes him
+    if (I.mg > 0) { sound.magicShimmer(1.2, 0.35); I.mback = 0.001; }   // the change tears the mirror out of his hands, back to Cyndraxx
     const c = naveClemSpot(), hy = c.y - 19 * 3.3 * NAVE_CLEM_SCALE;
     for (let i = 0; i < 26; i++) particles.push({ x: c.x + (Math.random() - 0.5) * 14, y: hy, vx: (Math.random() - 0.5) * 6, vy: -2 - Math.random() * 5, size: 2 + Math.random() * 3, life: 30 + Math.random() * 30, color: i % 3 ? '#8a0f1a' : '#c2182b' });
   } else if (s.act === 'give') {
@@ -238,7 +236,7 @@ function updateNaveIntro() {
   }
   if (s.act === 'give') I.mg = Math.min(1, I.t / 110);
   if (s.act === 'gaze') { I.reflect = Math.min(1, I.t / 170); if (I.t === 60 || I.t === 130) sound.heartbeat(0.8); if (I.t === 110) sound.clementScream(0.35); }
-  if (I.mcrack > 0 && s.act !== 'burst') I.mg = 0;
+  if (I.mback > 0) { I.mback = Math.min(1, I.mback + 1 / 70); if (I.mback >= 1) I.mg = 0; }
   if (s.act === 'burst' || I.tent > 0) {
     I.tent = Math.min(1, I.tent + (s.act === 'burst' ? 1 / 26 : 0));
     I.scream = s.act === 'burst' ? Math.max(0, 1 - I.t / s.frames) : 0;
