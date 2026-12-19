@@ -231,11 +231,14 @@ function shootFire() {
 
       for (let i = 0; i < 6; i++) {
         const color = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+        const tilt = fireTilt(), m = dragonMouthOffset();
+        let fvx = 16.0 + Math.random() * 8.0, fvy = 1.0 + (Math.random() - 0.4) * 3.0;
+        if (tilt) { const c = Math.cos(tilt), sn = Math.sin(tilt); [fvx, fvy] = [fvx * c - fvy * sn, fvx * sn + fvy * c]; }
         flames.push({
-          x: dragon.x + dragonMouthOffset().x - 4,
-          y: dragon.y + dragonMouthOffset().y + (Math.random() - 0.5) * 10,
-          vx: 16.0 + Math.random() * 8.0,
-          vy: 1.0 + (Math.random() - 0.4) * 3.0,
+          x: dragon.x + m.x - 4,
+          y: dragon.y + m.y + (Math.random() - 0.5) * 10,
+          vx: fvx,
+          vy: fvy,
           dragX: 0.985,
           gravity: 0.12,
           size: 14 + Math.random() * 10,

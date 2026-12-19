@@ -32,7 +32,7 @@ function drawReturnScene() {
     return;
   }
   if (R.title > 0) {
-    const T = R.phase === 'ascent' ? ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    const T = R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
     ctx.fillStyle = R.phase !== 'strings' && R.phase !== 'ascent' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
     ctx.shadowColor = R.phase !== 'strings' && R.phase !== 'ascent' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;

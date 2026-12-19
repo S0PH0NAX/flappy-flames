@@ -19,6 +19,8 @@ function drawAscent(R, S, s) {
   if (A.deckK > 0) ascDrawDeck(A, S, deck, W, H, t);
   if (A.top > 0) ascDrawClement(A, s, W, gY, t);
   if (A.angel) ascDrawStoneAngel(A.angel, t);
+  if (A.glass) ascDrawGlass(A, A.glass, t);
+  if (A.glassFade) ascDrawGlassFade(A.glassFade);
   drawDragon(dragon.x, dragon.y);
   if (state === 'PLAYING' || A.mk > 0.05) drawDragonMirror(A.mk, t);
   A.shards.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.fillStyle = '#7d7465'; ctx.fillRect(-c.r / 2 - 1, -c.r / 2 - 1, c.r + 2, c.r + 2); ctx.fillStyle = '#ddd6c6'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, c.r); ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, 2); ctx.restore(); });
@@ -33,6 +35,74 @@ function drawAscent(R, S, s) {
   }
   for (let i = 0; i < 2; i++) ascPuff(i, 60, 1.25, 0.20 * Math.max(0, 1.6 - p), A, W, H);
   if (A.flash > 0.03) { ctx.fillStyle = 'rgba(215,228,255,' + A.flash * 0.35 + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// the broken window (ascent.js): shards of stained glass bound by the Angel's threads round a weeping heart
+function ascGlassShard(s, glow, a) {
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.globalAlpha = a;
+  ctx.beginPath(); s.pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  const g = ctx.createLinearGradient(-s.r, -s.r, s.r, s.r);
+  g.addColorStop(0, 'rgba(' + s.col + ',0.95)'); g.addColorStop(0.55, 'rgba(' + s.col + ',0.7)'); g.addColorStop(1, 'rgba(255,255,255,0.75)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = '#1a1622'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();   // the lead
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s.pts[0][0] * 0.5, s.pts[0][1] * 0.5); ctx.lineTo(s.pts[1][0] * 0.5, s.pts[1][1] * 0.5); ctx.stroke();
+  if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + s.col + ',' + 0.45 * glow + ')'; ctx.beginPath(); s.pts.forEach((p, j) => j ? ctx.lineTo(p[0] * 1.3, p[1] * 1.3) : ctx.moveTo(p[0] * 1.3, p[1] * 1.3)); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+function ascDrawGlass(A, G, t) {
+  const live = G.shards.filter(s => !s.dead), formA = G.st === 'form' ? Math.min(1, G.t / 60) : 1;
+  // the threads: each shard hangs from the sky, and they are bound to each other round the ring
+  ctx.save();
+  live.forEach((s, i) => { if (i % 2 === 0) strLine(s.x + s.hx * 0.3, -10, s.x, s.y, 0.45 * formA, t + i * 9, 0); });
+  ctx.strokeStyle = 'rgba(238,246,255,' + (0.5 + 0.4 * G.glow) * formA + ')'; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  const gapped = G.st === 'surround' || G.st === 'shut';
+  live.forEach((s, i) => { const q = live[(i + 1) % live.length]; if (gapped && i === live.length - 1) return; ctx.moveTo(s.x, s.y); ctx.lineTo(q.x, q.y); });
+  live.forEach((s, i) => { if (i % 3 === 0) { ctx.moveTo(s.x, s.y); ctx.lineTo(G.cx, G.cy); } });
+  ctx.stroke();
+  ctx.restore();
+  // while it closes round him: the ring it will shut along, and arrows out through the gap
+  if (G.st === 'surround') {
+    const k = Math.min(1, G.t / 30), lock = G.t >= ASC_GLASS_LOCK;
+    ctx.save(); ctx.setLineDash([6, 8]); ctx.lineDashOffset = t * 0.6;
+    ctx.strokeStyle = 'rgba(' + (lock ? '255,150,150' : '220,235,255') + ',' + 0.5 * k + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(G.cx, G.cy, G.R * 0.55, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    for (let i = 0; i < 3; i++) {
+      const d = G.R * (0.35 + i * 0.25) + ((t * 1.5) % 20), x = G.cx + Math.cos(G.gap) * d, y = G.cy + Math.sin(G.gap) * d, a = G.gap;
+      ctx.strokeStyle = 'rgba(255,236,170,' + 0.9 * k + ')'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - Math.cos(a - 0.6) * 10, y - Math.sin(a - 0.6) * 10); ctx.lineTo(x, y); ctx.lineTo(x - Math.cos(a + 0.6) * 10, y - Math.sin(a + 0.6) * 10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // its heart: one of her eyes, weeping
+  const er = 10 + live.length * 0.45;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const hg = ctx.createRadialGradient(G.cx, G.cy, 1, G.cx, G.cy, er * 3.2);
+  hg.addColorStop(0, 'rgba(210,230,255,' + 0.6 * formA + ')'); hg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = hg; ctx.fillRect(G.cx - er * 3.2, G.cy - er * 3.2, er * 6.4, er * 6.4);
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = formA;
+  ctx.fillStyle = '#ece6da'; ctx.beginPath(); ctx.ellipse(G.cx, G.cy, er * 1.4, er * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#6a6070'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#9fc4e8'; ctx.beginPath(); ctx.arc(G.cx + Math.max(-er * 0.5, Math.min(er * 0.5, (dragon.x - G.cx) * 0.02)), G.cy, er * 0.55, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#10141c'; ctx.beginPath(); ctx.arc(G.cx + Math.max(-er * 0.5, Math.min(er * 0.5, (dragon.x - G.cx) * 0.02)), G.cy, er * 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(200,225,255,0.85)'; const ty = G.cy + er * 0.7 + ((t * 0.8) % 30);
+  ctx.beginPath(); ctx.moveTo(G.cx + 2, ty - 5); ctx.quadraticCurveTo(G.cx + 6, ty + 2, G.cx + 2, ty + 4); ctx.quadraticCurveTo(G.cx - 2, ty + 2, G.cx + 2, ty - 5); ctx.fill();
+  ctx.restore();
+  live.forEach(s => ascGlassShard(s, G.glow, formA * (s.set || G.st === 'shut' || G.st === 'drift' ? 1 : 0.6)));   // dim while it moves round him, when it cannot cut
+  G.shards.forEach(s => { if (s.dead && s.y < height + 40) ascGlassShard(s, 0, 0.8); });
+  // how much glass is left
+  if (G.st !== 'form') {
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = '#e6d4ff';
+    const txt = 'GLASS LEFT ' + live.length + ' / ' + ASC_GLASS_N, y = retFloorY() - 46;
+    ctx.strokeText(txt, width / 2, y); ctx.fillText(txt, width / 2, y); ctx.restore();
+  }
+}
+function ascDrawGlassFade(F) {               // the threads go slack and pull away up into the sky
+  const k = F.t / 60;
+  ctx.save(); ctx.strokeStyle = 'rgba(238,246,255,' + (1 - k) * 0.8 + ')'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < 12; i++) { const x = F.cx + (hash2(i, 3) - 0.5) * 200, y = F.cy - k * 400 + hash2(i, 4) * 80; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 20, y - 100, x, -20); }
+  ctx.stroke(); ctx.restore();
 }
 
 // a stone angel from the cathedral (ascent.js), drawn by drawNaveAngel(); its rush leaves ghosts and shows its line first

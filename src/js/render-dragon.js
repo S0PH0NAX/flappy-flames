@@ -7,7 +7,8 @@
 
       ctx.save();
       ctx.translate(x, y);
-      const pitch = customPitch !== null ? customPitch : Math.min(Math.max(dragon.velocity * 0.05, -0.4), 0.6);
+      const tilt = customPitch === null ? fireTilt() : 0;
+      const pitch = customPitch !== null ? customPitch : Math.min(Math.max(dragon.velocity * 0.05, -0.4), 0.6) * (tilt ? 0.4 : 1) + tilt;
       ctx.rotate(pitch);
       const p = 2.6;
 
@@ -167,5 +168,14 @@
 
     // Where the dragon's mouth is relative to (dragon.x, dragon.y); fire comes out of here.
     function dragonMouthOffset() {
-      return { x: 39, y: -4 };
+      const a = fireTilt();
+      if (!a) return { x: 39, y: -4 };
+      const c = Math.cos(a), sn = Math.sin(a);
+      return { x: 39 * c + 4 * sn, y: 39 * sn - 4 * c };
+    }
+
+    // In the climb through the clouds he flies nose up, so his fire goes up and to the right
+    // and he can burn what comes down at him from above (ASC_TILT, ascent.js).
+    function fireTilt() {
+      return (typeof ret !== 'undefined' && ret && ret.phase === 'ascent' && ret.asc && state === 'PLAYING') ? ASC_TILT : 0;
     }
