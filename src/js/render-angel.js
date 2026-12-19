@@ -4,21 +4,29 @@
 
 function drawAngelFight(R, S, s) {
   const A = R.asc, G = R.ang, W = width, H = height, gY = retFloorY(), t = G.t, deck = ascDeckY();
+  if (G.tear && !G.pieces && !logicOnlyPass) angSnapshot(A, W, H, gY, t);   // before anything else is drawn this frame
   ascDrawSky(A, 3, W, H, t);
   if (G.dawn > 0) angDrawDawn(G.dawn, W, H);
-  // the Angel, behind everything
-  if (G.gone < 1) {
+  // Nyarlathotep rising behind her, then the Angel (or the pieces he tears her into)
+  if (G.nyar > 0) angDrawNyar(G, t);
+  if (G.pieces) angDrawPieces(G, t);
+  else if (G.gone < 1) {
     const B = angBody();
     ctx.save(); ctx.globalAlpha = 1 - G.gone;
+    if (G.rend > 0) ctx.translate((Math.random() - 0.5) * 4 * G.rend, (Math.random() - 0.5) * 3 * G.rend);   // she struggles in his grip
     ascDrawAngel(A, W, gY, t, { x: B.x, y: B.y, u: B.u, crack: G.crack, broke: G.broke, hit: G.hit });
     if (G.part === 2 || G.ak > 0) angDrawEyes(G, t);
     ctx.restore();
   }
+  if (G.glyph > 0 && !G.pieces) angDrawGlyph(G, t);
+  if (G.rend > 0) angDrawRend(G, t);
   // Clement's threads and the climb's tears
   if (G.part === 1 || (S && S.kind === 'fallen' && retStep().act === 'drop')) angDrawThreads(G, t);
   A.obs.forEach(o => { if (o.k === 'tear') ascDrawObs(o, A, W, gY, t); });
   ascDrawDeck(A, S && S.kind === 'end' && G.gone >= 1 ? null : { kind: 'top' }, deck, W, H, t);
   angDrawClement(G, t);
+  if (G.jA > 0) angDrawJenkins(G, S, s, t, deck);
+  if (G.ward > 0) angDrawWard(G, t);
   if (G.lash) angDrawLash(G, G.lash, t);
   if (G.hand) angDrawHand(G.hand, t);
   G.hearts.forEach(h => retDrawHeart(h.x, h.y, h.t));
@@ -27,6 +35,9 @@ function drawAngelFight(R, S, s) {
   if (state === 'PLAYING' || G.mk > 0.05) drawDragonMirror(G.mk, t);
   A.obs.forEach(o => { if (o.k === 'needle') ascDrawNeedle(o, W, t); });
   drawParticles();
+  if (G.ench >= 1 && state === 'PLAYING') angDrawSpellFire(t);
+  if (S && S.kind === 'fallen' && s && s.act === 'enchant') angDrawEnchant(G, S, s, t, deck);
+  if (S && S.kind === 'end' && s && s.act === 'glyph' && G.glyph < 0.3) angDrawGlyph(G, t);
   if (G.snow.length) angDrawSnow(G, t);
   if (G.flash > 0.02) { ctx.fillStyle = 'rgba(235,242,255,' + G.flash * 0.6 + ')'; ctx.fillRect(0, 0, W, H); }
   if (state === 'PLAYING') angDrawBar(G, W);
@@ -145,20 +156,11 @@ function angDrawLash(G, L, t) {
     return;
   }
   if (L.len < 2) return;
-  const n = 14, a = Math.atan2(L.uy, L.ux), px = -L.uy, py = L.ux;
-  ctx.save(); ctx.lineCap = 'round';
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.strokeStyle = pass ? '#5f8a72' : '#1f3328'; ctx.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const k = i / n, w = Math.sin(k * 9 - t * 0.5) * 8 * k, x = H.x + L.ux * L.len * k + px * w, y = H.y + L.uy * L.len * k + py * w;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.lineWidth = pass ? 5 : 10; ctx.stroke();
-  }
-  ctx.fillStyle = '#c8e8d0';
-  for (let i = 2; i < n; i += 2) { const k = i / n, w = Math.sin(k * 9 - t * 0.5) * 8 * k; ctx.beginPath(); ctx.arc(H.x + L.ux * L.len * k + px * (w + 3), H.y + L.uy * L.len * k + py * (w + 3), 1.8, 0, Math.PI * 2); ctx.fill(); }
-  if (L.cut) { ctx.fillStyle = '#ffb45e'; ctx.beginPath(); ctx.arc(H.x + L.ux * L.len, H.y + L.uy * L.len, 5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
+  // a tentacle out of his head, thick at the root, writhing, tapering to a whip (weepTentacleAlong(), render-ascent.js)
+  const n = 22, px = -L.uy, py = L.ux, pts = [];
+  for (let i = 0; i <= n; i++) { const k = i / n, w = Math.sin(k * 9 - t * 0.5) * 9 * k; pts.push({ x: H.x + L.ux * L.len * k + px * w, y: H.y + L.uy * L.len * k + py * w }); }
+  weepTentacleAlong(pts, 16, 2, 1);
+  if (L.cut) { ctx.fillStyle = '#ffb45e'; ctx.beginPath(); ctx.arc(pts[n].x, pts[n].y, 5, 0, Math.PI * 2); ctx.fill(); }
 }
 function angDrawHand(Hd, t) {
   const lock = Hd.t >= 70;
@@ -204,5 +206,197 @@ function angDrawBar(G, W) {
   ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = '#e6eeff';
   const n = G.part === 1 ? 'CLEMENT THE CHANGED' : 'THE ANGEL THAT WEEPS';
   ctx.strokeText(n, W / 2, by + bh + 16); ctx.fillText(n, W / 2, by + bh + 16);
+  ctx.restore();
+}
+
+// ---- Brown Jenkins (angel.js) ----
+// he sits on the floor right of the riders, in a ring of marks while he comes, a sign turning over his paws while he keeps the dome
+function angDrawJenkins(G, S, s, t, deck) {
+  const x = angJenkX(), y = deck + 6;
+  if (s && s.act === 'jenkins' && G.jA < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    sdSigil(x, y - 4, 46 * (0.4 + G.jA * 0.6), t * 0.03, 0.9 * (1 - G.jA * 0.5), SD_GREEN, 0.32);
+    sdGlow(x, y - 30, 70, SD_GREEN, 0.6 * (1 - G.jA));
+    ctx.restore();
+  }
+  ctx.save(); ctx.scale(1, 1);
+  drawJenkins(x, y, 'sit', t, G.jA);
+  ctx.restore();
+  const casting = G.ward > 0 && G.jA > 0.5;
+  if (casting) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = G.jA;
+    sdSigil(x - 14, y - 52, 13, t * 0.06, 0.8, SD_GREEN);
+    const D = angWard();
+    ctx.strokeStyle = 'rgba(' + SD_GREEN + ',0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 14, y - 52); ctx.quadraticCurveTo(x - 30, D.y - D.ry - 20, D.x + D.rx * 0.6, D.y - D.ry * 0.8); ctx.stroke();
+    ctx.restore();
+  }
+}
+// the sign that leaves his paws and wraps round the dragon's jaws
+function angDrawEnchant(G, S, s, t, deck) {
+  const u = Math.min(1, S.t / (s.frames * 0.62)), x0 = angJenkX() - 14, y0 = deck - 46, M = { x: dragon.x + 36, y: dragon.y - 6 };
+  const k = forEase(u), x = x0 + (M.x - x0) * k, y = y0 + (M.y - y0) * k - Math.sin(k * Math.PI) * 90;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (u < 1) { sdGlow(x, y, 60, SD_GREEN, 0.7); sdSigil(x, y, 22, t * 0.1, 1, SD_GREEN); sdSigil(x, y, 14, -t * 0.14, 0.9, SD_VIOLET); }
+  else { const q = Math.min(1, (S.t - s.frames * 0.62) / 40); sdGlow(M.x, M.y, 80 * (1 - q * 0.5), SD_GREEN, 0.8 * (1 - q)); sdSigil(M.x, M.y, 18 + q * 30, t * 0.1, 1 - q, SD_GREEN); }
+  ctx.restore();
+}
+// every flame of his breath carries a turning sign
+function angDrawSpellFire(t) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < flames.length; i += 2) {
+    const f = flames[i], k = f.life / (f.maxLife || 30);
+    if (k <= 0) continue;
+    const r = 7 + (1 - k) * 8;
+    ctx.globalAlpha = Math.min(1, k * 1.6);
+    sdSigil(f.x, f.y, r, t * 0.12 + i, 0.85, i % 4 ? SD_GREEN : SD_VIOLET);
+  }
+  ctx.restore();
+}
+// the dome he keeps over the riders, and the ripples where her tears and light break on it
+function angDrawWard(G, t) {
+  const D = angWard(), k = G.ward;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.beginPath(); ctx.ellipse(D.x, D.y, D.rx * (0.3 + 0.7 * k), D.ry * k, 0, Math.PI, Math.PI * 2); ctx.closePath();
+  const g = ctx.createRadialGradient(D.x, D.y, 4, D.x, D.y, D.rx);
+  g.addColorStop(0, 'rgba(' + SD_GREEN + ',0)'); g.addColorStop(0.8, 'rgba(' + SD_GREEN + ',' + 0.06 * k + ')'); g.addColorStop(1, 'rgba(' + SD_GREEN + ',' + 0.2 * k + ')');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(' + SD_GREEN + ',' + (0.4 + 0.15 * Math.sin(t * 0.08)) * k + ')'; ctx.lineWidth = 2; ctx.stroke();
+  // runes running round its rim
+  ctx.fillStyle = 'rgba(' + SD_PALE + ',' + 0.55 * k + ')';
+  for (let i = 0; i < 18; i++) { const a = Math.PI + ((i / 18 + t * 0.0015) % 1) * Math.PI, x = D.x + Math.cos(a) * D.rx * (0.3 + 0.7 * k), y = D.y + Math.sin(a) * D.ry * k; ctx.fillRect(x - 1.5, y - 3, 3, 6); ctx.fillRect(x - 3, y - 1, 6, 2); }
+  G.wardHits.forEach(h => {
+    const q = h.t / 40;
+    ctx.strokeStyle = 'rgba(' + SD_PALE + ',' + (1 - q) * 0.9 + ')'; ctx.lineWidth = 3 * (1 - q) + 1;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, 8 + q * 40, 4 + q * 16, 0, 0, Math.PI * 2); ctx.stroke();
+    sdGlow(h.x, h.y, 40, SD_GREEN, 0.5 * (1 - q));
+  });
+  ctx.restore();
+}
+
+// ---- the end: the great sign, Nyarlathotep, and the Angel torn apart ----
+// the sign out of his fire: it flies from his jaws to her, grows round her and throws chains of light onto her
+function angDrawGlyph(G, t) {
+  const B = angBody(), u = G.glyph, M = { x: dragon.x + 36, y: dragon.y - 6 };
+  const k = forEase(Math.min(1, u / 0.45)), x = M.x + (B.x - M.x) * k, y = M.y + (B.y + 20 * B.u - M.y) * k, R = 14 + k * 150 * B.u;
+  const a = Math.max(0, Math.min(1, (G.rend > 0 ? 1 - G.rend * 3 : 1)));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+  if (k < 1) {                            // its wake of fire and signs
+    for (let i = 0; i < 8; i++) { const q = i / 8, px = M.x + (x - M.x) * q, py = M.y + (y - M.y) * q; sdGlow(px, py, 26 + q * 20, i % 2 ? '255,180,94' : SD_GREEN, 0.35); }
+  }
+  sdGlow(x, y, R * 1.5, SD_GREEN, 0.35);
+  sdSigil(x, y, R, t * 0.02, 1, SD_GREEN);
+  sdSigil(x, y, R * 0.72, -t * 0.03, 0.9, SD_VIOLET);
+  sdSigil(x, y, R * 0.45, t * 0.05, 0.8, SD_PALE);
+  // the chains: from points round the ring to her wings, mask and veil
+  const c = G.chain;
+  if (c > 0) {
+    const tg = [[-150, -40], [150, -40], [-90, 90], [90, 90], [-40, -70], [40, -70], [0, 160], [-200, 40], [200, 40]];
+    tg.forEach((q, i) => {
+      const ang = i / tg.length * Math.PI * 2 + t * 0.01, x0 = x + Math.cos(ang) * R, y0 = y + Math.sin(ang) * R;
+      const x1 = B.x + q[0] * B.u, y1 = B.y + q[1] * B.u, ex = x0 + (x1 - x0) * Math.min(1, c * 1.4), ey = y0 + (y1 - y0) * Math.min(1, c * 1.4);
+      const n = Math.max(3, Math.floor(Math.hypot(ex - x0, ey - y0) / 9)), dx = (ex - x0) / n, dy = (ey - y0) / n, ra = Math.atan2(dy, dx);
+      for (let j = 0; j < n; j++) {
+        ctx.save(); ctx.translate(x0 + dx * (j + 0.5), y0 + dy * (j + 0.5)); ctx.rotate(ra + (j % 2 ? Math.PI / 2 : 0));
+        ctx.strokeStyle = 'rgba(' + (j % 2 ? SD_GREEN : SD_PALE) + ',0.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 6, j % 2 ? 2 : 3.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+      if (c >= 0.7) sdGlow(x1, y1, 18, SD_GREEN, 0.5);
+    });
+  }
+  ctx.restore();
+}
+// Nyarlathotep: the dark falls, and he rises behind her, a robe of night full of eyes, his head with its crown and burning eye
+function angDrawNyar(G, t) {
+  const W = width, H = height, u = G.nyar, N = angNyarGeom(), cx = N.cx, top = N.top, bw = N.bw;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,' + 0.62 * u + ')'; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = Math.min(1, u * 1.4);
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(150,100,255,0.9)'; ctx.shadowBlur = 10;
+  nyarCrown(cx, top, bw, t, false);
+  ctx.shadowColor = 'rgba(140,90,255,0.6)'; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.moveTo(cx - bw * 0.18, top + bw * 0.16);
+  ctx.quadraticCurveTo(cx - bw * 0.8, top + bw * 0.3, cx - bw * 0.8, top + bw * 0.7);
+  ctx.quadraticCurveTo(cx - bw * 1.2, H * 0.8, cx - bw * 1.6 + Math.sin(t * 0.02) * 10, H + 10);
+  ctx.lineTo(cx + bw * 1.6 + Math.sin(t * 0.025) * 10, H + 10);
+  ctx.quadraticCurveTo(cx + bw * 1.2, H * 0.8, cx + bw * 0.8, top + bw * 0.7);
+  ctx.quadraticCurveTo(cx + bw * 0.8, top + bw * 0.3, cx + bw * 0.18, top + bw * 0.16);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) {           // eyes opening all over him, one after another
+    if (u < i / 30) continue;
+    const sp = hash2(i, 404), ex = cx + (hash2(i, 402) - 0.5) * bw * (1 + sp * 1.8), ey = top + bw * 0.3 + sp * (H - top - bw * 0.3);
+    const open = Math.min(1, (u - i / 30) * 6) * Math.max(0.1, Math.min(1, Math.abs(Math.sin(t * 0.01 + i * 2.3)) * 5)), r = 3 + hash2(i, 405) * 5;
+    ctx.fillStyle = 'rgba(220,255,120,' + 0.85 * open + ')'; ctx.beginPath(); ctx.ellipse(ex, ey, r * 1.6, r * 0.7 * open, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000'; ctx.fillRect(ex - 0.8, ey - r * 0.6 * open, 1.6, r * 1.2 * open); ctx.globalCompositeOperation = 'lighter';
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  drawNyarHead(cx, top, bw, t, Math.max(0.6, u), G.rend > 0.5 ? Math.min(0.6, (G.rend - 0.5) * 2) : 0);
+  ctx.restore();
+}
+// a snapshot of her as she is when he tears her, to cut the pieces from (taken in a real draw: a logic step draws nothing)
+function angSnapshot(A, W, H, gY, t) {
+  const G = ret.ang, B = angBody(), c = document.createElement('canvas'); c.width = W; c.height = H;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  ascDrawAngel(A, W, gY, t, { x: B.x, y: B.y, u: B.u, crack: 1, broke: true, hit: 0 });
+  ctx.restore();
+  c.getContext('2d').drawImage(canvas, 0, 0);
+  G.snapImg = c;
+  angMakePieces();
+}
+function angDrawPieces(G, t) {
+  const img = G.snapImg;
+  if (!img) return;
+  G.pieces.forEach(p => {
+    if (p.done || p.k <= 0.02) return;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.k, p.k);
+    if (p.rot !== 0 || p.k < 1) { ctx.beginPath(); p.poly.forEach((q, j) => j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.clip(); }   // torn into jagged pieces
+    ctx.drawImage(img, p.sx - p.sw * 0.25, p.sy - p.sh * 0.25, p.sw * 1.5, p.sh * 1.5, -p.sw * 0.75, -p.sh * 0.75, p.sw * 1.5, p.sh * 1.5);
+    ctx.restore();
+  });
+}
+// his tentacles: they come round her and coil, then each holds a piece of her and draws it in to his mouth
+function angDrawRend(G, t) {
+  const N = angNyarGeom(), B = angBody(), u = G.rend, Mo = angNyarMouth();
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, G.nyar * 1.4);
+  ctx.shadowColor = 'rgba(140,90,255,0.7)'; ctx.shadowBlur = 10;
+  ctx.fillStyle = '#07030f';
+  const arm = (sx, sy, ex, ey, w, sd, ph) => {
+    const kx = (sx + ex) / 2 + sd * 60, ky = Math.min(sy, ey) - 50, pts = [];
+    for (let i = 0; i <= 26; i++) {
+      const v = i / 26, q = 1 - v;
+      const x = q * q * sx + 2 * q * v * kx + v * v * ex, y = q * q * sy + 2 * q * v * ky + v * v * ey;
+      const wob = Math.sin(v * 8 - t * 0.12 + ph) * 10 * Math.sin(v * Math.PI);
+      pts.push({ x: x + wob, y: y + wob * 0.6 * sd });
+    }
+    ctx.fillStyle = '#07030f'; nyarTentacle(pts, w, 3, true, 0.85);
+    return pts[pts.length - 1];
+  };
+  if (!G.pieces) {
+    // reaching round her, then coiling tight round her wings and waist
+    const reach = Math.min(1, u / 0.18);
+    [[-1, -150, -30], [1, 150, -30], [-1, -60, 120], [1, 60, 120], [-1, -230, 60], [1, 230, 60]].forEach((q, i) => {
+      const sx = N.cx + q[0] * N.bw * (0.55 + (i >> 1) * 0.15), sy = N.top + N.bw * (0.4 + (i >> 1) * 0.25);
+      const tx = B.x + q[1] * B.u, ty = B.y + q[2] * B.u;
+      const tip = arm(sx, sy, sx + (tx - sx) * reach, sy + (ty - sy) * reach, 30 - i * 2, q[0], i * 1.3);
+      // once there, its tip curls tight round her wing or veil
+      if (reach >= 1) nyarHeadTentacle(tip.x, tip.y, q[0] < 0 ? 0.3 : Math.PI - 0.3, 46 * Math.min(1, (u - 0.18) * 8), 8, q[0] * -4.5, i * 2, t, true);
+    });
+  } else {
+    // a tentacle holding each of the bigger pieces, drawing it in
+    G.pieces.forEach((p, i) => {
+      if (p.done || i % 2) return;
+      const sd = p.x < N.cx ? -1 : 1, sx = N.cx + sd * N.bw * 0.5, sy = N.top + N.bw * 0.45;
+      arm(sx, sy, p.x, p.y, 20, sd, i);
+    });
+    // his eye blazes as he eats
+    ctx.globalCompositeOperation = 'lighter'; ctx.shadowBlur = 0;
+    sdGlow(Mo.x, Mo.y, 90, '120,255,170', 0.3 + 0.2 * Math.sin(t * 0.3));
+  }
   ctx.restore();
 }

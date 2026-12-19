@@ -2958,7 +2958,7 @@ function shootFire() {
       if (state === 'DROW') { drowTap(clickX, clickY); return; }   // the parley with the drow queen (drow.js)
       if (state === 'POOL') { poolTap(); return; }                 // the breeding pool cutscenes (pool.js)
       if (state === 'REUNION') { reunionTap(); return; }           // the reunion and the throne room (reunion.js)
-      if (state === 'RETURN') { returnTap(); return; }              // the return to the castle (return.js)
+      if (state === 'RETURN') { returnTap(clickX, clickY); return; }              // the return to the castle (return.js)
       if (state === 'COLOSSUS') { colossusTap(); return; }          // the colossus falls (colossus.js)
       if (state === 'FOREST') { forestTap(clickX, clickY); return; }              // the forest's scenes (forest.js)
       if (state === 'DUNGEON') { dungeonTap(); return; }           // Sarai's cell (dungeon.js)
@@ -3099,7 +3099,9 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI', 'KeyU'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
-  if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }   // debug: the last fight (angel.js)
+  if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }
+  if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
+  if (state === 'RETURN' && !e.repeat && epiKey(e.code)) return;   // R / L: KEEP TRYING / LET IT GO (epilogue.js)   // debug: the last fight (angel.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
   if (e.shiftKey && ['KeyB', 'KeyH', 'KeyM', 'KeyX'].includes(e.code) && !e.repeat) { treeDebugKey(e.code); return; }   // debug: the Mother Tree (tree.js)
   if (e.shiftKey && (e.code === 'KeyA' || e.code === 'KeyE') && !e.repeat) { startFaerie(e.code === 'KeyE' ? 'choice' : undefined); return; }   // debug: the faerie theater (Shift+A), the choice at the gate (Shift+E)
@@ -7262,7 +7264,7 @@ function drawBattlementDecor(b, bY, charred) {
         title = "OUT OF THE DEPTHS!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
-        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'ascent' ? "AT THE TOP OF THE SKY!" : faeEnding === 'angel' ? "THE ANGEL IS DEFEATED! VICTORY!" : faeEnding === 'helpless' ? "CYNDRAXX HAS FALLEN" : "SLAVERS DEFEATED! VICTORY!";
+        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'ascent' ? "AT THE TOP OF THE SKY!" : faeEnding === 'angel' ? "THE ANGEL IS DEFEATED! VICTORY!" : faeEnding === 'fell' ? "THE ANGEL IS DEFEATED, THE FLOOR FELL" : faeEnding === 'helpless' ? "CYNDRAXX HAS FALLEN" : "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";
       }
 
@@ -10925,6 +10927,7 @@ function fireDisabled() {
 function khaleesiRidingNow() {
   if (khaleesiMounted) return false;
   if (faeSaraiDown()) return false;       // she has stepped down beside him in the glade (faerie.js)
+  if (epiSaraiDown()) return false;       // and in the ruins at the end (epilogue.js)
   if (saraiWithHim) return true;          // reunited after level 5: she rides him for good (reunion.js), with no invincibility
   if (state === 'START') return true;
   if (state === 'CAPTURE') return true;   // bound in the net together
@@ -11608,6 +11611,7 @@ const SING_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];   /
 
 function festCanSing() {
   if (poolCanSing()) return true;                      // Ilythra's funeral (pool.js)
+  if (epiCanSing()) return true;                       // the renewed festival at the end (epilogue.js)
   if (forCanSing() || forCanDrop() || forCanBite()) return true;   // the forest: SING, DROP, BITE (forest.js)
   const F = pro && pro.fest;
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
@@ -11656,6 +11660,7 @@ function playSingChime() {
 // press SING: a happy hop and wing flap, a burst of notes and hearts, the crowd cheers
 function festSing() {
   if (poolCanSing()) { poolSing(); return; }
+  if (epiCanSing()) { epiSing(); return; }
   if (forCanDrop()) { forDropSword(); return; }        // the forest (forest.js)
   if (forCanBite()) { forBite(); return; }
   if (forCanSing()) { forSing(); return; }
@@ -35620,13 +35625,14 @@ let saveCodeRet = null;                 // 'strings' or 'tower' from a loaded sa
 
 function resetReturn() { ret = null; }
 function retView() { return !!ret && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'RETURN'); }
-function retCinematic() { return state === 'RETURN'; }
+function retCinematic() { return state === 'RETURN' && !epiCanSing(); }   // the epilogue's festival shows the SING button
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
+  if (ret.phase === 'epi') return epiMusic();   // the fall, the broodmates and the ruins (epilogue.js)
   if (ret.scene && ret.scene.kind === 'end') return cutsceneMusicAudio;   // Phaeton's end (wizard.js)
-  if (ret.phase === 'angel') {          // the last fight (angel.js): the dubstep, then the beheading music as she breaks, Sarai's theme in the dawn
+  if (ret.phase === 'angel') {          // the last fight (angel.js): the dubstep, then the beheading music as she breaks
     const S = ret.scene;
-    if (S && S.kind === 'end') return ret.ang.gone >= 1 ? saraiMusicAudio : cutsceneMusicAudio;
+    if (S && S.kind === 'end') return cutsceneMusicAudio;   // and on through the fall (epilogue.js)
     return bgMusic2Audio;
   }
   if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
@@ -35710,6 +35716,7 @@ function retNext() {
   if (ret.phase === 'wizard') { wizEnter(s); return; }
   if (ret.phase === 'ascent') { ascEnter(s); return; }
   if (ret.phase === 'angel') { angEnter(s); return; }
+  if (ret.phase === 'epi') { epiEnter(s); return; }
   if (S.kind === 'court') { retCourtEnter(S, s); return; }
   if (s.act === 'hands') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'see') sound.stoneGrind();
@@ -35729,6 +35736,7 @@ function updateReturnScene() {
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
   if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   if (ret.phase === 'angel') { updateAngScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // angel.js
+  if (ret.phase === 'epi') { updateEpiScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // epilogue.js
   // he keeps his place, beating his wings
   const gx = S.kind === 'top' ? width * 0.24 : dragon.baseX + 20;
   let gy = S.kind === 'top' ? height * 0.36 : retFloorY() * 0.52;
@@ -35746,9 +35754,10 @@ function updateReturnScene() {
   }
   if (s.frames && S.t >= s.frames) retNext();
 }
-function returnTap() {
+function returnTap(x, y) {
   const S = ret && ret.scene, s = retStep();
   if (!S || !s) return;
+  if (ret.phase === 'epi') { epiTap(x, y); return; }
   if (s.say) { if (S.typed < s.text.length) S.typed = s.text.length; else retNext(); return; }
   if (!s.noSkip && S.t > 30) retNext();
 }
@@ -35766,17 +35775,21 @@ function retFinish(ending) {
 function retRestart(phase) { if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game, he drifts back to x0
-function retFly(x0) {
+// mirror: in the fights where the boost raises Seluna's mirror (Phaeton's chase, the climb, the Angel): `on` while it is up,
+// which makes the boost quicker (RET_MIRROR_BOOST), and once the boost is let go the snap back is stronger, so he never sticks on the right
+const RET_BOOST = 0.95, RET_MIRROR_BOOST = 1.45;
+function retFly(x0, mirror) {
   dragon.velocity += dragon.gravity;
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += mirror && mirror.on ? RET_MIRROR_BOOST : RET_BOOST; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
   const far = width * 0.30;
-  if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
+  if (mirror && !isHoldingAction && dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (2.4 + (dragon.x - x0) / Math.max(1, width - x0) * 16));
+  else if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
   else dragon.x = Math.min(x0, dragon.x + 1.2);
   dragon.x = Math.max(dragon.size / 2, Math.min(width - 20, dragon.x));
 }
@@ -36271,7 +36284,7 @@ function drawReturnScene() {
   }
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
-  if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
+  if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
   ctx.restore();
   if (S) {
     if (s.say) drawCathDialogue(s, S);
@@ -36909,7 +36922,7 @@ function updateWizard() {
   else { ret.scroll += 0.6; ret.rot -= 0.008; }
   if (Z.hit > 0) Z.hit--;
   if (Z.flash > 0) Z.flash -= 0.04;
-  retFly(dragon.baseX);                    // the same flight as the castle levels
+  retFly(dragon.baseX, Z.part === 2 ? { on: Z.mon } : null);   // the same flight as the castle levels; in the chase the mirror boost is quicker
   if (dragon.y < r) { dragon.y = r; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > gY - r) { dragon.y = gY - r; wizHit(dragon.x); dragon.velocity = -7.5; }
   if (state !== 'PLAYING') return;
@@ -37708,12 +37721,16 @@ const ASC_ANGEL_AT = { 1: 1500, 2: 1900 };   // how far into a lift its angel co
 const ASC_ANGEL_HP = 3;                  // mirror rams to break one
 const ASC_ANGEL_OUT = { 1: 5900, 2: 4500 };  // past this an angel still alive flies away (clear of them by about 3/4 of the climb)
 const ASC_GLASS_AT = 5100;               // in the third lift: the Angel's threads bind the cathedral's broken windows into a creature
-const ASC_GLASS_N = 14;                  // shards of stained glass in it; one breaks for each raise of the mirror
+const ASC_GLASS_N = 20;                  // shards of stained glass in it; one breaks for each raise of the mirror
 const ASC_GLASS_FORM = 170, ASC_GLASS_DRIFT = 120, ASC_GLASS_WARN = 110, ASC_GLASS_LOCK = 52, ASC_GLASS_SHUT = 40, ASC_GLASS_BACK = 60;
+const ASC_GLASS_GATHER = 70, ASC_GLASS_IMG = 420;   // the shards come together into a stained-glass picture of her, which drifts at him
+const ASC_GLASS_SMASH = 4;               // shards a boost through the picture breaks at once
+const ASC_LANCE_WARN = 64, ASC_LANCE_LOCK = 42, ASC_LANCE_FLY = 80, ASC_LANCE_GAP = 24;   // a shard hurled along a dashed line
+const ASC_GLASS_CYCLE = ['lance', 'image', 'surround', 'image'];
 const ASC_GLASS_COLS = ['200,40,60', '40,80,200', '40,160,90', '230,180,50', '130,60,190', '230,110,40'];
 const ASC_TILT = -0.42;                 // he flies nose up here, so his fire shoots diagonally up (fireTilt(), render-dragon.js)
 const ASC_ROPE_HP = 14;                 // flames to burn through the rope of a mooring bell
-const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500, ram: 100, angel: 600, shard: 40, glass: 1500 };
+const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500, ram: 100, angel: 600, shard: 40, image: 300, glass: 1500 };
 const ASC_PALS = [{ a: '#7a4a3a', b: '#4a6a8a', c: '#c8a04a' }, { a: '#4a6a4a', b: '#8a4a6a', c: '#d8d0c0' }, { a: '#5a5a8a', b: '#a86a3a', c: '#8ab0a0' }];
 const ASC_LINES = {
   s1: 'The wind! It comes straight down! We cannot fly through that!',
@@ -37741,6 +37758,8 @@ const ASC_LINES = {
   glass2: 'Nothing will stop that thing closing on us. Fly clear of it!',
   glassShut: 'It is closing around us! Find the gap!',
   glassRam: 'The mirror breaks the glass! Smash it piece by piece!',
+  glassImg: 'Her image, in the glass of the cathedral! Boost through it, Cyndraxx!',
+  glassLance: 'The glowing shards are coming at us! Watch their lines!',
   glassDead: 'It is only broken glass again. Fly on, Cyndraxx!',
   t1: 'Stay on the floor, all of you. Hold on to the pews.',
   t2: 'Clement.',
@@ -37810,7 +37829,7 @@ function updateAscent() {
   retTick(); A.t++;
   if (A.pulse > 0) A.pulse--;
   if (A.flash > 0) A.flash *= 0.9;
-  retFly(dragon.baseX);                   // the same flight as the castle levels
+  retFly(dragon.baseX, { on: A.mon });   // the same flight as the castle levels, quicker with the mirror up
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }   // the floor is safe to stand on (a little higher: he flies nose up, ASC_TILT)
 
@@ -37975,7 +37994,7 @@ function ascNewGlass(A) {
   const W = width, gY = retFloorY();
   A.glass = { st: 'form', t: 0, cx: W * 0.7, cy: gY * 0.42, R: 0, rot: 0, gap: 0, gapW: 0, n: 0, glow: 0, shards: [] };
   for (let i = 0; i < ASC_GLASS_N; i++) {
-    const r = 13 + Math.random() * 9, k = 3 + Math.floor(Math.random() * 3), pts = [];
+    const r = 18 + Math.random() * 10, k = 3 + Math.floor(Math.random() * 3), pts = [];
     for (let j = 0; j < k; j++) { const q = j / k * Math.PI * 2 + (Math.random() - 0.5) * 0.9; pts.push([Math.cos(q) * r * (0.6 + Math.random() * 0.5), Math.sin(q) * r * (0.6 + Math.random() * 0.5)]); }
     A.glass.shards.push({ x: Math.random() * W, y: height + 40 + Math.random() * 200, r: r, pts: pts, col: ASC_GLASS_COLS[i % ASC_GLASS_COLS.length], rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.04, hx: (Math.random() - 0.5) * 60, dead: false });
   }
@@ -37985,12 +38004,13 @@ function ascNewGlass(A) {
   sound.glassShatter(); sound.angelCry(); ascToll(0.5, 0.7);
   ascSay('glass1', 260);
 }
-function ascGlassR0(G) { return Math.min(width * 0.34, 50 + G.n * 6); }           // its ring at rest: smaller as it loses glass
-function ascGlassRs(G) { return Math.min(width * 0.42, retFloorY() * 0.3, 70 + G.n * 5); }   // round him
+function ascGlassR0(G) { return Math.min(width * 0.36, 60 + G.n * 7); }           // its ring at rest: smaller as it loses glass
+function ascGlassRs(G) { return Math.min(width * 0.44, retFloorY() * 0.32, 80 + G.n * 6); }   // round him
 function ascGlassSet(G, st) { G.st = st; G.t = 0; }
 function ascUpdateGlass(A, deck) {
   const G = A.glass, W = width, gY = retFloorY();
   G.t++; G.n = G.shards.filter(s => !s.dead).length;
+  if (G.smash && ++G.smash.t > 50) G.smash = null;
   const live = G.shards.filter(s => !s.dead);
   let follow = 0.12;
   if (G.st === 'form') {
@@ -37999,7 +38019,18 @@ function ascUpdateGlass(A, deck) {
   } else if (G.st === 'drift') {
     G.cx += (W * 0.72 + Math.sin(A.t * 0.015) * W * 0.04 - G.cx) * 0.04; G.cy += (Math.max(gY * 0.25, Math.min(gY * 0.6, dragon.y)) - G.cy) * 0.02;
     G.R += (ascGlassR0(G) - G.R) * 0.06; G.rot += 0.012; G.glow *= 0.92;
-    if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3)) {
+    const next = ASC_GLASS_CYCLE[(G.cyc || 0) % ASC_GLASS_CYCLE.length];
+    if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3) && next === 'image' && G.n >= 2) {
+      G.cyc = (G.cyc || 0) + 1; ascGlassSet(G, 'gather');
+      const w = ascGlassWin(G, true); G.wx = W * 0.74; G.wy = Math.max(gY * 0.3 + w.h * 0.1, Math.min(gY * 0.62, dragon.y));
+      sound.magicShimmer(0.6, 0.3); ascToll(0.4, 1.2);
+    } else if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3) && next === 'lance') {
+      G.cyc = (G.cyc || 0) + 1; ascGlassSet(G, 'lance');
+      const pick = live.slice().sort((a, b) => a.x - b.x).slice(0, G.n > 8 ? 3 : 2);   // the ones nearest him
+      G.lances = pick.map((s, i) => { s.lance = { t0: i * ASC_LANCE_GAP, ax: dragon.x, ay: dragon.y, vx: 0, vy: 0, fly: false }; return s; });
+      sound.swordRing(); ascSay('glassLance', 200);
+    } else if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3)) {
+      G.cyc = (G.cyc || 0) + 1;
       ascGlassSet(G, 'surround');
       // the gap opens above or below him (never straight ahead: a boost does not carry him out of the ring)
       const hi = dragon.y < gY * 0.38, lo = dragon.y > gY * 0.55;
@@ -38015,13 +38046,47 @@ function ascUpdateGlass(A, deck) {
   } else if (G.st === 'shut') {        // and in on itself, all at once
     const u = Math.min(1, G.t / ASC_GLASS_SHUT); G.R = G.R0 * (1 - u * u); follow = 0.6; G.glow = 1;
     if (G.t >= ASC_GLASS_SHUT) { ascGlassSet(G, 'back'); ret.shake = Math.max(ret.shake, 10); sound.collapseBoom(); sound.glassShatter(); }
+  } else if (G.st === 'lance') {       // a few shards light up, aim along a dashed line, lock, and fly along it
+    let busy = false;
+    G.lances.forEach(s => {
+      const L = s.lance; if (!L) return;
+      const lt = G.t - L.t0; busy = true;
+      if (s.dead) { s.lance = null; return; }
+      if (lt < ASC_LANCE_LOCK) { L.ax += (dragon.x - L.ax) * 0.25; L.ay += (dragon.y - L.ay) * 0.25; }
+      if (lt === ASC_LANCE_LOCK) sound.swordRing();
+      if (lt === ASC_LANCE_WARN) { const d = Math.hypot(L.ax - s.x, L.ay - s.y) || 1; L.vx = (L.ax - s.x) / d * 8.5; L.vy = (L.ay - s.y) / d * 8.5; L.fly = true; sound.swordSwing(); }
+      if (L.fly) { s.x += L.vx; s.y += L.vy; s.rot += 0.3; }
+      if (lt >= ASC_LANCE_WARN + ASC_LANCE_FLY) s.lance = null;   // back into the ring
+    });
+    G.rot += 0.01; G.R += (ascGlassR0(G) - G.R) * 0.06;
+    if (!busy) { G.lances = null; ascGlassSet(G, 'drift'); }
+  } else if (G.st === 'gather' || G.st === 'image') {   // her picture: the shards come together, and it drifts at him
+    const w = ascGlassWin(G);
+    G.wy += (Math.max(gY * 0.22 + w.h * 0.5, Math.min(gY - 40 - w.h * 0.5, dragon.y)) - G.wy) * 0.012;
+    if (G.st === 'gather') { follow = 0.14; if (G.t >= ASC_GLASS_GATHER) { ascGlassSet(G, 'image'); ascSay('glassImg', 240); sound.angelCry(); } }
+    else {
+      follow = 0.5; G.wx -= 1.4 * Math.max(0.8, W / 390);
+      const boosting = isHoldingAction && holdTimer >= 3 || A.mon;
+      const over = Math.abs(dragon.x - G.wx) < w.w / 2 + 18 && Math.abs(dragon.y - G.wy) < w.h / 2 + 10;
+      if (over && boosting) { ascSmashImage(A, G, w); return; }
+      if (G.wx + w.w / 2 < dragon.x - 40 || G.t > ASC_GLASS_IMG) { G.cx = G.wx; G.cy = G.wy; ascGlassSet(G, 'back'); sound.glassShatter(); }   // it passes him by and falls apart again
+    }
+    G.cx += (G.wx - G.cx) * 0.2; G.cy += (G.wy - G.cy) * 0.2;
   } else if (G.st === 'back') {        // it bursts open and draws back off to the right
     G.R += (ascGlassR0(G) - G.R) * 0.1; G.cx += (W * 0.72 - G.cx) * 0.05; G.cy += (gY * 0.42 - G.cy) * 0.03; G.glow *= 0.9; G.rot += 0.03;
     if (G.t >= ASC_GLASS_BACK) ascGlassSet(G, 'drift');
   }
   // the shards take their places round the ring (with a gap while it closes round him)
-  const n = live.length, gapped = G.st === 'surround' || G.st === 'shut', span = gapped ? Math.PI * 2 - G.gapW : Math.PI * 2;
-  live.forEach((s, i) => {
+  const ring = live.filter(s => !(s.lance && G.t >= s.lance.t0 && G.st === 'lance'));
+  const n = ring.length, gapped = G.st === 'surround' || G.st === 'shut', span = gapped ? Math.PI * 2 - G.gapW : Math.PI * 2;
+  const pic = G.st === 'gather' || G.st === 'image', win = pic ? ascGlassWin(G) : null;
+  ring.forEach((s, i) => {
+    if (pic) {                         // its cell in the picture
+      const cols = 3, rows = Math.ceil(n / cols), c = i % cols, r = Math.floor(i / cols);
+      const tx = G.wx - win.w / 2 + (c + 0.5) * win.w / cols, ty = G.wy - win.h / 2 + (r + 0.5) * win.h / rows;
+      s.x += (tx - s.x) * follow; s.y += (ty - s.y) * follow; s.rot += (Math.round(s.rot / 6.283) * 6.283 - s.rot) * 0.1; s.set = false;
+      return;
+    }
     const th = gapped ? G.gap + G.gapW / 2 + span * (i + 0.5) / n : G.rot + i * span / n;
     const wob = G.st === 'form' ? 0 : Math.sin(A.t * 0.05 + i) * 4;
     const tx = G.cx + Math.cos(th) * (G.R + wob), ty = G.cy + Math.sin(th) * (G.R + wob);
@@ -38032,22 +38097,42 @@ function ascUpdateGlass(A, deck) {
   G.shards.forEach(s => { if (s.dead) { s.vy += 0.3; s.x += s.vx; s.y += s.vy; s.rot += s.spin * 8; } });
   if (G.st === 'form') return;
   // the mirror breaks glass; glass cuts him
+  // Breaking glass never hurts him: only its attacks do, and each is shown first (a lance's glow and line, the ring's red closing)
   const M = wizMirrorPos();
   live.forEach(s => {
-    if (s.dead) return;
+    if (s.dead || pic) return;
     if (A.mon && Math.hypot(s.x - M.x, s.y - M.y) < WIZ_SHIELD_R + s.r * 0.6) {   // the mirror breaks one, and is spent
-      ascBreakShard(A, G, s); A.mon = false; A.spent = true; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 24); return;
+      ascBreakShard(A, G, s); A.mon = false; A.spent = true; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 30); return;
     }
-    if (G.st !== 'back' && (s.set || G.st === 'shut') && Math.hypot(s.x - dragon.x, s.y - dragon.y) < s.r * 0.7 + 9) ascHit(s.x);   // not as it bursts back open
+    if (A.mon) return;
+    const hit = Math.hypot(s.x - dragon.x, s.y - dragon.y) < s.r * 0.6 + 8;
+    if (hit && (s.lance && s.lance.fly || G.st === 'shut')) ascHit(s.x);
   });
   if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G);
 }
-function ascBreakShard(A, G, s) {
+// the picture of her the shards make, a lancet window; smaller as glass is lost
+function ascGlassWin(G, full) {
+  const n = full ? ASC_GLASS_N : Math.max(2, G.n), h = Math.min(retFloorY() * 0.46, 230) * (0.7 + 0.3 * Math.sqrt(n / ASC_GLASS_N));
+  return { w: h * 0.56, h: h };
+}
+function ascSmashImage(A, G, w) {        // a boost through her picture breaks several shards at once
+  const live = G.shards.filter(s => !s.dead).sort((a, b) => Math.hypot(a.x - dragon.x, a.y - dragon.y) - Math.hypot(b.x - dragon.x, b.y - dragon.y));
+  live.slice(0, ASC_GLASS_SMASH).forEach(s => ascBreakShard(A, G, s, true));
+  const p = addScore(ASC_PTS.image); retText(G.wx - 40, G.wy - w.h / 2 - 16, 'SHATTERED +' + p.totalPts, '#ffe08a');
+  for (let i = 0; i < 40; i++) particles.push({ x: G.wx + (Math.random() - 0.5) * w.w, y: G.wy + (Math.random() - 0.5) * w.h, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.7) * 8, size: 2 + Math.random() * 4, life: 34, color: 'rgba(' + ASC_GLASS_COLS[i % ASC_GLASS_COLS.length] + ',0.9)' });
+  G.smash = { x: G.wx, y: G.wy, w: w.w, h: w.h, t: 0 };
+  sound.angelShatter(); sound.angelCry(); ret.shake = Math.max(ret.shake, 9); A.flash = 0.4;
+  A.spent = true; A.mon = false; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 50);
+  G.cx = G.wx; G.cy = G.wy; ascGlassSet(G, 'back');
+  if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G);
+}
+function ascBreakShard(A, G, s, quiet) {
   s.dead = true; s.vx = (s.x - dragon.x) * 0.05 + 2; s.vy = -3 - Math.random() * 2;
-  sound.glassShatter();
-  const p = addScore(ASC_PTS.shard); retText(s.x - 12, s.y - 20, '+' + p.totalPts, '#e6d4ff');
+  s.lance = null;
+  if (!quiet) sound.glassShatter();
+  const p = addScore(ASC_PTS.shard); if (!quiet) retText(s.x - 12, s.y - 20, '+' + p.totalPts, '#e6d4ff');
   for (let i = 0; i < 12; i++) particles.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7, size: 2 + Math.random() * 3, life: 26, color: 'rgba(' + s.col + ',0.9)' });
-  ascSay('glassRam');
+  if (!quiet) ascSay('glassRam');
 }
 function ascGlassDies(A, G) {
   const p = addScore(ASC_PTS.glass);
@@ -38262,16 +38347,92 @@ function ascGlassShard(s, glow, a) {
   if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + s.col + ',' + 0.45 * glow + ')'; ctx.beginPath(); s.pts.forEach((p, j) => j ? ctx.lineTo(p[0] * 1.3, p[1] * 1.3) : ctx.moveTo(p[0] * 1.3, p[1] * 1.3)); ctx.closePath(); ctx.fill(); }
   ctx.restore();
 }
+// the Angel that Weeps in stained glass, painted once per size into a lancet window
+const ascGlassPics = {};
+function ascGlassPicture(w, h) {
+  w = Math.round(w); h = Math.round(h);
+  const key = w + 'x' + h; if (ascGlassPics[key]) return ascGlassPics[key];
+  const c = document.createElement('canvas'); c.width = w + 12; c.height = h + 12;
+  const g = c.getContext('2d'); g.translate(6, 6);
+  const arch = () => { g.beginPath(); g.moveTo(0, h); g.lineTo(0, w * 0.55); g.quadraticCurveTo(0, 0, w / 2, 0); g.quadraticCurveTo(w, 0, w, w * 0.55); g.lineTo(w, h); g.closePath(); };
+  g.save(); arch(); g.clip();
+  // the ground of the window: panes of blue and violet
+  const cols = 5, rows = 9, pt = (i, j) => [i / cols * w + (i % cols ? (hash2(i, j) - 0.5) * w / cols * 0.5 : 0), j / rows * h + (j % rows ? (hash2(j, i + 40) - 0.5) * h / rows * 0.5 : 0)];
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], v = hash2(i * 7, j * 3);
+    g.fillStyle = v < 0.45 ? '#1c3a9a' : v < 0.75 ? '#3a2a8a' : v < 0.9 ? '#2a5ab0' : '#6a2a7a';
+    g.beginPath(); q.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill();
+  }
+  const cx = w / 2, hy = h * 0.27, mr = w * 0.15;
+  // her halo
+  g.fillStyle = '#e8b840'; g.beginPath(); g.arc(cx, hy, mr * 2.1, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f6dc80'; g.beginPath(); g.arc(cx, hy, mr * 1.7, 0, Math.PI * 2); g.fill();
+  // her wings, panes of white and pale blue, with eyes in them
+  [-1, 1].forEach(sd => {
+    for (let f = 0; f < 5; f++) {
+      const a = -0.5 + f * 0.32, L = w * (0.62 - f * 0.05);
+      const x0 = cx + sd * mr * 0.8, y0 = hy + mr * 1.6, x1 = x0 + sd * Math.cos(a) * L, y1 = y0 - Math.sin(a) * L * 0.9;
+      g.fillStyle = f % 2 ? '#d8e4f4' : '#a8c4e8';
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - sd * 4, y1 - 6); g.lineTo(x1 + sd * 3, y1 + 8); g.lineTo(x0, y0 + h * 0.08); g.closePath(); g.fill();
+      if (f % 2 === 0) { const ex = x0 + (x1 - x0) * 0.7, ey = y0 + (y1 - y0) * 0.7 + 2; g.fillStyle = '#f4f0e6'; g.beginPath(); g.ellipse(ex, ey, 4.5, 2.6, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#2a5ab0'; g.beginPath(); g.arc(ex, ey, 1.8, 0, Math.PI * 2); g.fill(); }
+    }
+  });
+  // her robe
+  g.fillStyle = '#e8e2d4'; g.beginPath(); g.moveTo(cx - mr * 0.9, hy + mr * 1.2); g.lineTo(cx + mr * 0.9, hy + mr * 1.2); g.lineTo(cx + w * 0.34, h); g.lineTo(cx - w * 0.34, h); g.closePath(); g.fill();
+  g.fillStyle = '#c8c0b4'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(cx + k * mr * 0.3, hy + mr * 1.6); g.lineTo(cx + k * w * 0.12 - 2, h); g.lineTo(cx + k * w * 0.12 + 2, h); g.closePath(); g.fill(); }
+  // the green tentacles from under her mask, writhing down over the robe
+  g.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const sx = cx + (k - 3) * mr * 0.28, sy = hy + mr * 1.05, L = h * (0.18 + hash2(k, 9) * 0.14), sw = (k - 3) * 0.35;
+    g.strokeStyle = '#2f7a4a'; g.lineWidth = 5 - Math.abs(k - 3) * 0.6;
+    g.beginPath(); g.moveTo(sx, sy); g.bezierCurveTo(sx + sw * 16, sy + L * 0.4, sx - sw * 14, sy + L * 0.7, sx + sw * 22, sy + L); g.stroke();
+    g.strokeStyle = '#7ad89a'; g.lineWidth = 1.2; g.stroke();
+  }
+  // her mask, weeping
+  g.fillStyle = '#f2ece0'; g.beginPath(); g.ellipse(cx, hy, mr, mr * 1.25, 0, 0, Math.PI * 2); g.fill();
+  [-1, 1].forEach(sd => {
+    const ex = cx + sd * mr * 0.42, ey = hy - mr * 0.1;
+    g.fillStyle = '#1a2440'; g.beginPath(); g.ellipse(ex, ey, mr * 0.24, mr * 0.13, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8ac0ff'; g.beginPath(); g.arc(ex, ey, mr * 0.09, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5a9ae8'; g.beginPath(); g.moveTo(ex - 1.5, ey + mr * 0.12); g.lineTo(ex + 1.5, ey + mr * 0.12); g.lineTo(ex + 1, h * 0.75 + sd * 6); g.lineTo(ex - 1, h * 0.75 + sd * 6); g.closePath(); g.fill();   // her tears run down the whole window
+  });
+  g.fillStyle = '#b8b0a4'; g.beginPath(); g.ellipse(cx, hy + mr * 0.62, mr * 0.18, mr * 0.07, 0, 0, Math.PI * 2); g.fill();
+  // the lead: the pane lines over everything, and round her
+  g.strokeStyle = '#16121e'; g.lineWidth = 2; g.lineJoin = 'round';
+  for (let i = 1; i < cols; i++) { g.beginPath(); for (let j = 0; j <= rows; j++) { const p = pt(i, j); j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }
+  for (let j = 1; j < rows; j++) { g.beginPath(); for (let i = 0; i <= cols; i++) { const p = pt(i, j); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }
+  g.lineWidth = 2.4; g.beginPath(); g.ellipse(cx, hy, mr, mr * 1.25, 0, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(cx, hy, mr * 2.1, 0, Math.PI * 2); g.stroke();
+  g.restore();
+  // its stone frame
+  arch(); g.strokeStyle = '#1a1622'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#b8b0c4'; g.lineWidth = 2; g.stroke();
+  ascGlassPics[key] = c;
+  return c;
+}
+function ascDrawGlassPicture(x, y, w, h, a, t) {
+  const pic = ascGlassPicture(w, h);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.globalCompositeOperation = 'lighter';     // the light through it
+  const gl = ctx.createRadialGradient(x, y, 4, x, y, h * 0.75);
+  gl.addColorStop(0, 'rgba(190,210,255,' + 0.35 * (0.8 + 0.2 * Math.sin(t * 0.1)) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - h, y - h, h * 2, h * 2);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(pic, x - w / 2 - 6, y - h / 2 - 6, w + 12, h + 12);
+  ctx.restore();
+}
 function ascDrawGlass(A, G, t) {
   const live = G.shards.filter(s => !s.dead), formA = G.st === 'form' ? Math.min(1, G.t / 60) : 1;
+  const pic = G.st === 'gather' || G.st === 'image', picK = G.st === 'gather' ? Math.min(1, G.t / ASC_GLASS_GATHER) : pic ? 1 : 0;
   // the threads: each shard hangs from the sky, and they are bound to each other round the ring
   ctx.save();
   live.forEach((s, i) => { if (i % 2 === 0) strLine(s.x + s.hx * 0.3, -10, s.x, s.y, 0.45 * formA, t + i * 9, 0); });
   ctx.strokeStyle = 'rgba(238,246,255,' + (0.5 + 0.4 * G.glow) * formA + ')'; ctx.lineWidth = 1.4;
   ctx.beginPath();
   const gapped = G.st === 'surround' || G.st === 'shut';
-  live.forEach((s, i) => { const q = live[(i + 1) % live.length]; if (gapped && i === live.length - 1) return; ctx.moveTo(s.x, s.y); ctx.lineTo(q.x, q.y); });
-  live.forEach((s, i) => { if (i % 3 === 0) { ctx.moveTo(s.x, s.y); ctx.lineTo(G.cx, G.cy); } });
+  if (!pic) {
+    live.forEach((s, i) => { const q = live[(i + 1) % live.length]; if (gapped && i === live.length - 1) return; ctx.moveTo(s.x, s.y); ctx.lineTo(q.x, q.y); });
+    live.forEach((s, i) => { if (i % 3 === 0) { ctx.moveTo(s.x, s.y); ctx.lineTo(G.cx, G.cy); } });
+  }
   ctx.stroke();
   ctx.restore();
   // while it closes round him: the ring it will shut along, and arrows out through the gap
@@ -38287,14 +38448,14 @@ function ascDrawGlass(A, G, t) {
     }
     ctx.restore();
   }
-  // its heart: one of her eyes, weeping
+  // its heart: one of her eyes, weeping (hidden while it is her picture)
   const er = 10 + live.length * 0.45;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.globalAlpha = 1 - picK; ctx.globalCompositeOperation = 'lighter';
   const hg = ctx.createRadialGradient(G.cx, G.cy, 1, G.cx, G.cy, er * 3.2);
   hg.addColorStop(0, 'rgba(210,230,255,' + 0.6 * formA + ')'); hg.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = hg; ctx.fillRect(G.cx - er * 3.2, G.cy - er * 3.2, er * 6.4, er * 6.4);
   ctx.restore();
-  ctx.save(); ctx.globalAlpha = formA;
+  ctx.save(); ctx.globalAlpha = formA * (1 - picK);
   ctx.fillStyle = '#ece6da'; ctx.beginPath(); ctx.ellipse(G.cx, G.cy, er * 1.4, er * 0.75, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#6a6070'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#9fc4e8'; ctx.beginPath(); ctx.arc(G.cx + Math.max(-er * 0.5, Math.min(er * 0.5, (dragon.x - G.cx) * 0.02)), G.cy, er * 0.55, 0, Math.PI * 2); ctx.fill();
@@ -38302,7 +38463,41 @@ function ascDrawGlass(A, G, t) {
   ctx.fillStyle = 'rgba(200,225,255,0.85)'; const ty = G.cy + er * 0.7 + ((t * 0.8) % 30);
   ctx.beginPath(); ctx.moveTo(G.cx + 2, ty - 5); ctx.quadraticCurveTo(G.cx + 6, ty + 2, G.cx + 2, ty + 4); ctx.quadraticCurveTo(G.cx - 2, ty + 2, G.cx + 2, ty - 5); ctx.fill();
   ctx.restore();
-  live.forEach(s => ascGlassShard(s, G.glow, formA * (s.set || G.st === 'shut' || G.st === 'drift' ? 1 : 0.6)));   // dim while it moves round him, when it cannot cut
+  // the lances: a shard glowing red, its dashed line, locking, then flying along it
+  if (G.st === 'lance') live.forEach(s => {
+    const L = s.lance; if (!L) return;
+    const lt = G.t - L.t0; if (lt < 0) return;
+    const lock = lt >= ASC_LANCE_LOCK;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.r * 2.2); rg.addColorStop(0, 'rgba(255,90,80,' + (0.5 + 0.3 * Math.sin(t * 0.5)) + ')'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(s.x - s.r * 2.2, s.y - s.r * 2.2, s.r * 4.4, s.r * 4.4); ctx.restore();
+    if (!L.fly) {
+      const dx = L.ax - s.x, dy = L.ay - s.y, d = Math.hypot(dx, dy) || 1;
+      ctx.save(); ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 0.8;
+      ctx.strokeStyle = lock ? 'rgba(255,120,110,0.9)' : 'rgba(255,200,190,' + Math.min(0.7, lt / 20) + ')'; ctx.lineWidth = lock ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + dx / d * width * 1.4, s.y + dy / d * width * 1.4); ctx.stroke(); ctx.restore();
+    }
+  });
+  // while it shuts, the glass burns red: it cuts now
+  const hot = G.st === 'shut' || (G.st === 'surround' && G.t >= ASC_GLASS_LOCK);
+  if (hot) live.forEach(s => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,80,70,' + (0.25 + 0.2 * Math.sin(t * 0.6)) + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 1.3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
+  if (picK < 1) live.forEach(s => ascGlassShard(s, G.glow, formA * (1 - picK) * (s.set || hot || G.st === 'drift' || G.st === 'lance' ? 1 : 0.6)));   // dim while it moves round him
+  if (pic) {
+    const w = ascGlassWin(G);
+    ascDrawGlassPicture(G.wx, G.wy, w.w, w.h, picK, t);
+    if (G.st === 'image') {   // a shimmering gold edge and arrows: boost through her
+      ctx.save(); ctx.strokeStyle = 'rgba(255,230,140,' + (0.5 + 0.4 * Math.sin(t * 0.25)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]); ctx.lineDashOffset = t * 0.6;
+      ctx.strokeRect(G.wx - w.w / 2 - 8, G.wy - w.h / 2 - 8, w.w + 16, w.h + 16); ctx.setLineDash([]);
+      for (let i = 0; i < 3; i++) { const x = G.wx - w.w / 2 - 34 + i * 10 + ((t * 0.8) % 10), y = G.wy; ctx.strokeStyle = 'rgba(255,236,170,' + (0.4 + i * 0.25) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 6, y - 8); ctx.lineTo(x, y); ctx.lineTo(x - 6, y + 8); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  if (G.smash) {   // the picture bursting
+    const k = G.smash.t / 50;
+    ctx.save(); ctx.globalAlpha = (1 - k) * 0.8; ctx.translate(G.smash.x, G.smash.y); ctx.scale(1 + k * 0.4, 1 + k * 0.4);
+    ascDrawGlassPicture(0, 0, G.smash.w, G.smash.h, 1 - k, t);
+    ctx.restore();
+  }
   G.shards.forEach(s => { if (s.dead && s.y < height + 40) ascGlassShard(s, 0, 0.8); });
   // how much glass is left
   if (G.st !== 'form') {
@@ -38550,8 +38745,11 @@ function ascDrawAngel(A, W, gY, t, o) {   // o (the last fight, render-angel.js)
   const g = ctx.createLinearGradient(0, -90, 0, 330); g.addColorStop(0, '#e9edf8'); g.addColorStop(0.35, '#97a2c4'); g.addColorStop(1, 'rgba(60,66,100,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -98); ctx.bezierCurveTo(-64, -96, -66, -20, -62, 30); ctx.bezierCurveTo(-72, 90, -100, 200, -122, 330); ctx.lineTo(122, 330); ctx.bezierCurveTo(100, 200, 72, 90, 62, 30); ctx.bezierCurveTo(66, -20, 64, -96, 0, -98); ctx.fill();
   ctx.strokeStyle = 'rgba(70,80,120,0.4)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = -3; i <= 3; i++) { ctx.moveTo(i * 15, 50); ctx.quadraticCurveTo(i * 22 + Math.sin(t * 0.02 + i) * 5, 150, i * 34, 280); } ctx.stroke();
-  // what is under the mask
-  if (op > 0) { ctx.save(); ctx.strokeStyle = '#3c5a50'; ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + i * 0.1125), l = 74 * op; ctx.lineWidth = 8 - Math.abs(i - 4) * 0.6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 30, 10 + Math.sin(a) * 38); ctx.quadraticCurveTo(Math.cos(a) * (40 + l * 0.5) + Math.sin(t * 0.05 + i) * 12, 24 + Math.sin(a) * (40 + l * 0.6), Math.cos(a + Math.sin(t * 0.04 + i * 1.3) * 0.35) * (30 + l), 18 + Math.sin(a) * (40 + l)); ctx.stroke(); } ctx.restore(); }
+  // what is under the mask: tentacles of sick green, curling out from behind it, ringed with suckers
+  if (op > 0) for (let i = 0; i < 9; i++) {
+    const f = i / 8 * 2 - 1, a = Math.PI * (0.05 + i * 0.1125), r = hash2(i, 431);
+    weepTentacle(Math.cos(a) * 28, 12 + Math.sin(a) * 34, a + f * 0.25, (70 + r * 50) * op, 13 - Math.abs(f) * 3, (f < 0 ? 1 : -1) * (2.2 + r * 1.8), i * 1.7, t);
+  }
   // the mask: cracked porcelain, gold in the cracks
   ctx.fillStyle = '#59617f'; ctx.beginPath(); ctx.ellipse(0, 0, 46, 62, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f4f1ea'; ctx.beginPath(); ctx.ellipse(-1, -1, 43, 59, 0, 0, Math.PI * 2); ctx.fill();
@@ -38570,6 +38768,36 @@ function ascDrawAngel(A, W, gY, t, o) {   // o (the last fight, render-angel.js)
   // a halo of needles
   ctx.strokeStyle = 'rgba(232,206,130,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -30, 78, 78, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
   for (let i = 0; i < 11; i++) { const a = Math.PI * (1.1 + i * 0.08); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 78, -30 + Math.sin(a) * 78); ctx.lineTo(Math.cos(a) * (96 + (i % 2) * 14), -30 + Math.sin(a) * (96 + (i % 2) * 14)); ctx.stroke(); }
+  ctx.restore();
+}
+// one of the Angel's tentacles (drawn like Nyarlathotep's, render-pool.js, in her colors): it leaves (x, y) along a,
+// sways, and curls in on itself toward the tip (curl: radians, its sign the way it turns)
+function weepTentacle(x, y, a, len, w, curl, ph, t) {
+  const n = 22, pts = [];
+  for (let i = 0; i <= n; i++) {
+    const v = i / n, h = a + curl * v * v * v + Math.sin(v * 5 - t * 0.05 + ph) * 0.45 * v + Math.sin(t * 0.03 + ph * 2) * 0.16;
+    pts.push({ x: x, y: y });
+    x += Math.cos(h) * len / n; y += Math.sin(h) * len / n;
+  }
+  weepTentacleAlong(pts, w, 1, curl < 0 ? -1 : 1);
+}
+// fills a tentacle along pts (w0 wide at the root to w1 at the tip): dark green flesh, a pale sheen down its back,
+// and ringed suckers on the inside of its curl (sd: which side)
+function weepTentacleAlong(pts, w0, w1, sd) {
+  const n = pts.length - 1, wAt = v => w1 + (w0 - w1) * Math.pow(1 - v, 0.9);
+  const nrm = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return { x: -dy / d, y: dx / d }; };
+  ctx.save();
+  ctx.fillStyle = '#0e1d17'; nyarTentacle(pts, w0 + 2, w1 + 1, false, 0.9);       // a dark rim
+  ctx.fillStyle = '#25443a'; nyarTentacle(pts, w0, w1, false, 0.9);
+  ctx.fillStyle = 'rgba(140,215,170,0.45)';                                       // the sheen, on the outside of the curl
+  nyarTentacle(pts.map((p, i) => { const N = nrm(i), o = -sd * wAt(i / n) * 0.26; return { x: p.x + N.x * o, y: p.y + N.y * o }; }), w0 * 0.24, 0.4, false, 0.9);
+  for (let i = 2; i < n - 2; i += 2) {
+    const ww = wAt(i / n), r = ww * 0.18, N = nrm(i), o = sd * ww * 0.25;
+    if (r < 0.7) break;
+    const px = pts[i].x + N.x * o, py = pts[i].y + N.y * o;
+    ctx.fillStyle = 'rgba(200,245,205,0.85)'; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10241a'; ctx.beginPath(); ctx.arc(px, py, r * 0.45, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 function ascDrawClement(A, s, W, gY, t) {
@@ -38591,13 +38819,19 @@ function ascDrawClement(A, s, W, gY, t) {
 //     them). He throws iridescent spheres that drift after Cyndraxx (G.spells), which the mirror sends back (the boost
 //     held, ascMirror()) to burn up a thread; lashes a tentacle out of his head along a line that tracks him and locks
 //     (G.lash; ANG_LASH_HP flames sever it); and weeps tears down on him (the climb's tear, ret.asc.obs).
-//   'fallen' scene: the last thread snaps and he drops onto the floor, a simple man again; the Angel comes down.
+//   'fallen' scene: the last thread snaps and he drops onto the floor, a simple man again; Brown Jenkins appears on the
+//     floor in a ring of marks, lays his master's signs on Cyndraxx's fire (G.ench: from now on every flame carries a
+//     turning glyph and hurts the Angel herself, ANG_BODY_DMG) and wards the riders under a dome (G.ward: her tears and
+//     light break on it, G.wardHits); then the Angel comes down.
 //   2 THE ANGEL THAT WEEPS: eyes open in her wings (G.eyes, ANG_EYES, a few at a time) and burning an open one hurts
 //     her (ANG_EYE_DMG; ANG_EYE_BLIND of it shuts it for good). Her mask weeps light (bolts the mirror turns back onto
 //     the mask), her porcelain hand comes down where a ring tracks him and locks (G.hand), needles and tears come down.
 //     At ANG_DOOM_AT every eye opens and she weeps faster.
-//   'end' scene: the mask breaks, she withdraws into the stars, the threads fall all over the kingdom, the floor drifts
-//   down into the dawn with everyone on it, and retFinish('angel').
+//   'end' scene: the mask cracks and she tries to flee into the stars; Brown Jenkins: Stop her from escaping with your
+//   spell power. An enormous glyph comes out of Cyndraxx's fire and chains her (G.glyph, G.chain); Brown Jenkins calls
+//   up Nyarlathotep, who rises behind her (G.nyar), wraps her in his tentacles and tears her to pieces (G.rend, the
+//   pieces cut from a snapshot of her, G.pieces, render-angel.js) and consumes them; the threads fall, Brown Jenkins
+//   goes, and the floor falls (startEpilogue(), epilogue.js).
 // Checkpoints: each part with hearts refilled, and part 2 at 50 (retCheckpoint { phase: 'angel', part, hp }).
 
 RET_CODES.angel = 27;                    // save-code level character "R"
@@ -38605,11 +38839,13 @@ const ANG_THREADS = 4;
 const ANG_THREAD_HP = 25;                // 4 threads, 100 in all: the bar in part 1
 const ANG_FLAME = 0.6;                     // a breath on a thread (one hit every ANG_HIT_GAP frames: the flames of one breath count once)
 const ANG_HIT_GAP = 10;
-const ANG_REF = 7;                       // a sphere or bolt of light sent back by the mirror
+const ANG_REF = 7;                       // a sphere sent back by the mirror
+const ANG_REF_LIGHT = 3;                 // a bolt of her light sent back (she weeps them three and four at a time)
 const ANG_LASH_HP = 6;
 const ANG_EYE_DMG = 0.7, ANG_EYE_BLIND = 10;   // per breath on an open eye, and how much shuts it
+const ANG_BODY_DMG = 0.12;               // a breath of spell fire on her mask or veil (part 2)
 const ANG_DOOM_AT = 25;
-const ANG_PTS = { thread: 300, sever: 60, reflect: 25, eye: 250, part: 1500, win: 5000 };
+const ANG_PTS = { body: 10, thread: 300, sever: 60, reflect: 25, eye: 250, part: 1500, win: 5000 };
 // where her eyes open in her wings and robe, as fractions of the screen across and of the sky down (kept where his fire
 // can reach them on any phone; they ride her bob)
 const ANG_EYES = [[0.53, 0.18], [0.58, 0.07], [0.88, 0.11], [0.95, 0.33], [0.52, 0.42], [0.62, 0.57], [0.93, 0.55], [0.80, 0.69], [0.54, 0.64], [0.70, 0.05]];
@@ -38636,16 +38872,27 @@ const ANG_LINES = {
   c5: 'My robe is torn. No matter. I will wear the sky instead.',
   c6: 'She is coming down herself! Look at her wings, Cyndraxx, they are full of eyes!',
   c7: 'Eyes can burn. And whatever light she weeps at us, the mirror can send back.',
+  jA: 'Brown Jenkins? Here, at the top of the sky?',
+  j1: 'The adjudicator goes where his master sends him. And my master has a quarrel with this one, dragon.',
+  j1r: 'You refused my master once, dragon. He does not hold it against you. Today his enemy and yours are the same.',
+  j2: 'Your fire is only fire. Hold still, and I will make it something more.',
+  j3: 'There. It carries my master\'s signs now. Burn her anywhere, and she will feel it.',
+  j4: 'And these little ones on the floor I will keep. Nothing she weeps will touch them.',
+  c7j: 'His marks are in my fire. Her eyes, her mask, all of her. Now she can burn.',
+  body: 'Your fire is hurting her! Her eyes hurt her most!',
+  ward: 'His shield is holding! Keep fighting, they are safe!',
+  e3: 'She is trying to escape into the stars!',
+  j5: 'Stop her from escaping with your spell power.',
+  e3w: 'These are not your signs, little dragon. Whose are they?',
+  j6: 'They are my master\'s. Come, master. She is bound, and she is yours.',
+  e4w: 'You. The one who whispers between the stars. No. Not you. No!',
+  e5: 'He devoured her. She is gone, Cyndraxx. The threads are falling, all of them, everywhere.',
+  j7: 'My master is fed, and your debt is paid in full. Farewell, dragon. We will not meet again.',
+  j7r: 'My master is fed. Remember who came, dragon, when the sky was falling. Farewell.',
+  e6: 'The floor. Do you feel it? Nothing is holding us up any more.',
   e1: 'You cut, and cut. And still you do not know what it is you have cut.',
-  e2: 'There are other worlds than this one. Other robes. I will weep there instead.',
-  e3: 'She is gone. The threads are falling. All of them, everywhere.',
-  e4: 'The bells. I can hear the bells again, far down there.',
-  e5: 'Come down with us, Clement.',
-  e6: 'Take me down, then. I should like to sweep the nave again, if there is any of it left.',
-  e7: 'Look, Cyndraxx. The sun.',
-  e8: 'We did it, Sarai. Together, the way it was always meant to be.'
+  e2: 'There are other worlds than this one. Other robes. I will weep there instead.'
 };
-const ANG_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'Dawn comes up over a free kingdom.'];
 
 function angOn() { return !!ret && ret.phase === 'angel'; }
 function angProgress() { const G = ret.ang; return (G.part - Math.max(0, G.hp) / 100) / 2; }
@@ -38669,6 +38916,12 @@ function angThreadEnds(i) {
   return { x0: width * (0.40 + i * 0.18) + Math.sin(G.t * 0.01 + i) * 10, y0: -20, x1: gx, y1: gy, th: th };
 }
 
+// Brown Jenkins on the floor, and the dome he keeps over the riders
+function angJenkX() { return width * 0.73; }
+function angWard() { return { x: width * 0.47, y: ascDeckY() + 6, rx: width * 0.3, ry: 78 }; }
+function angInWard(x, y) { const D = angWard(); if (ret.ang.ward < 0.5) return false; const dx = (x - D.x) / D.rx, dy = (y - D.y) / D.ry; return dx * dx + dy * dy < 1 && y < D.y; }
+function angWardHit(x, y) { const G = ret.ang; G.wardHits.push({ x: x, y: y, t: 0 }); if (G.wardHits.length > 8) G.wardHits.shift(); sound.knightHit(); if (!ret.said.ward && G.part === 2) angSay('ward', 200); }
+
 // ---- starting ----
 function startAngel(part, hp) {
   // keep the floor and everyone on it from the climb (or make it afresh, from a code or a restart)
@@ -38683,7 +38936,8 @@ function startAngel(part, hp) {
   ret.ang = { part: 0, t: 0, hp: 100, shownHp: 100, ak: 0, rise: 0, cx: width * 0.66, cy: retFloorY() * 0.8, tx: width * 0.66, ty: retFloorY() * 0.6, tilt: 0, vt: 0,
     threads: [], spells: [], lash: null, hand: null, eyes: ANG_EYES.map(() => ({ open: 0, want: 0, dmg: 0, blind: false, hit: 0 })), hearts: [], chips: [],
     act: null, cool: 120, n: 0, cast: 0, flash: 0, hit: 0, crack: 0, mon: false, mk: 0, mcool: 0, spent: false, nextHeart: 1500, eyeT: 60, doom: false,
-    fall: 0, kneel: 0, gone: 0, dawn: 0, snow: [], sink: 0 };
+    fall: 0, kneel: 0, gone: 0, dawn: 0, snow: [], sink: 0,
+    jA: 0, ench: 0, ward: 0, wardHits: [], lastBody: -99, glyph: 0, chain: 0, nyar: 0, rend: 0, pieces: null, eaten: 0 };
   angPart(part, hp);
   state = 'PLAYING';
 }
@@ -38703,6 +38957,7 @@ function angPart(part, hp) {
     G.ak = 0; G.fall = 0; G.kneel = 0;
   } else {
     G.ak = 1; G.threads = []; G.fall = 1; G.kneel = 1; G.cx = width * 0.5; G.cy = ascDeckY() + 4;
+    G.jA = 1; G.ench = 1; G.ward = 1;     // Brown Jenkins is on the floor, his signs in the fire, his dome over the riders
     G.doom = G.hp <= ANG_DOOM_AT; G.said50 = G.hp <= 50;
     G.eyes.forEach(e => { e.open = 0; e.want = 0; e.dmg = 0; e.blind = false; });
   }
@@ -38766,18 +39021,22 @@ function updateAngel() {
   if (ret.shake > 0) ret.shake *= 0.9;
   G.shownHp += (G.hp - G.shownHp) * 0.06;
   A.alt += 0.3;                           // the sky still turns slowly past
-  retFly(dragon.baseX);
+  retFly(dragon.baseX, { on: G.mon });
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }
   ascMirror(G);
-  const M = wizMirrorPos(), quick = G.part === 1 ? 1 + (100 - G.hp) / 160 : 1 + (100 - G.hp) / 130 + (G.doom ? 0.25 : 0);
+  const M = wizMirrorPos(), quick = G.part === 1 ? 1 + (100 - G.hp) / 150 : 1.1 + (100 - G.hp) / 110 + (G.doom ? 0.3 : 0);
 
   if (G.part === 1) angClement(G, gY, deck, quick);
   else angWings(G, gY, deck, quick);
 
   // what she weeps and sews: the climb's tears and needles
-  A.obs.forEach(o => ascMoveObs(o, A, deck));
+  A.obs.forEach(o => {
+    ascMoveObs(o, A, deck);
+    if (o.k === 'tear' && !o.dead && !(o.warn > 0) && angInWard(o.x, o.y + 8)) { o.dead = true; angWardHit(o.x, o.y + 8); angChips(o.x, o.y, 8, 4, '#c8ffd8'); }   // Brown Jenkins' dome
+  });
   A.obs = A.obs.filter(o => !o.dead && o.y < height + 60);
+  G.wardHits.forEach(h => h.t++); G.wardHits = G.wardHits.filter(h => h.t < 40);
   A.riders.forEach(r => ascMoveRider(r, deck));
 
   // spheres (his) and bolts of light (hers): the mirror sends them back
@@ -38788,7 +39047,7 @@ function updateAngel() {
       p.vx += (dx / d * 11 - p.vx) * 0.25; p.vy += (dy / d * 11 - p.vy) * 0.25;
       if (d < 26) {
         p.dead = true; sound.glassShatter(); angChips(p.x, p.y, 10, 6, '#ffe8a8'); G.flash = 0.12; ret.shake = Math.max(ret.shake, 4);
-        angHurt(ANG_REF, p.x, p.y);
+        angHurt(p.k === 'light' ? ANG_REF_LIGHT : ANG_REF, p.x, p.y);
       }
     } else {
       if (p.t < (p.k === 'sphere' ? 240 : 130)) { const dx = dragon.x - p.x, dy = dragon.y - p.y, d = Math.hypot(dx, dy) || 1, sp = p.k === 'sphere' ? 2.6 : 3.6; p.vx += (dx / d * sp - p.vx) * 0.035; p.vy += (dy / d * sp - p.vy) * 0.035; }
@@ -38799,6 +39058,7 @@ function updateAngel() {
       } else if (Math.hypot(p.x - dragon.x, p.y - dragon.y) < 20 && angHit(p.x)) { p.dead = true; angChips(p.x, p.y, 8, 4); }
     }
     p.x += p.vx; p.y += p.vy;
+    if (!p.ref && !p.dead && angInWard(p.x, p.y)) { p.dead = true; angWardHit(p.x, p.y); angChips(p.x, p.y, 8, 4, '#c8ffd8'); }
     if (p.t > 460) p.dead = true;
   });
   G.spells = G.spells.filter(p => !p.dead && p.x > -50 && p.x < width + 50 && p.y > -60 && p.y < height + 20);
@@ -38851,7 +39111,7 @@ function angClement(G, gY, deck, quick) {
   else if (--G.cool <= 0 && !G.lash) {
     const cyc = ['sphere', 'lash', 'tears', 'sphere', 'lash', 'lash', 'tears', 'sphere'];
     G.act = cyc[G.n++ % cyc.length]; G.actT = 0; G.n2 = G.act === 'sphere' && G.hp <= 50 ? 1 : 0;
-    G.cool = Math.round((130 + Math.random() * 40) / quick);
+    G.cool = Math.round((112 + Math.random() * 36) / quick);
   }
 }
 
@@ -38876,29 +39136,29 @@ function angWings(G, gY, deck, quick) {
   const Hd = G.hand;
   if (Hd) {
     Hd.t++;
-    if (Hd.t < 70) { Hd.tx += (dragon.x - Hd.tx) * 0.09; Hd.ty += (dragon.y - Hd.ty) * 0.09; }
+    if (Hd.t < 70) { const k = G.doom ? 0.13 : 0.09; Hd.tx += (dragon.x - Hd.tx) * k; Hd.ty += (dragon.y - Hd.ty) * k; }
     if (Hd.t === 100) sound.whoosh();
     Hd.y = Hd.t < 100 ? -260 : Hd.t < 114 ? -260 + (Hd.ty + 260) * forEase((Hd.t - 100) / 14) : Hd.t < 140 ? Hd.ty : Hd.ty - (Hd.ty + 300) * forEase((Hd.t - 140) / 50);
-    if (Hd.t === 114) { ret.shake = 8; sound.collapseBoom(); angChips(Hd.tx, Hd.ty, 14, 7); }
+    if (Hd.t === 114) { ret.shake = 8; sound.collapseBoom(); angChips(Hd.tx, Hd.ty, 14, 7); if (Hd.ty > ascDeckY() - 150) angWardHit(Hd.tx, Math.max(Hd.ty + 30, ascDeckY() - 70)); }
     if (Hd.t >= 110 && Hd.t < 140 && Math.hypot(dragon.x - Hd.tx, dragon.y - Hd.ty) < 46) angHit(Hd.tx);
     if (Hd.t > 190) G.hand = null;
   }
   if (G.act === 'light') {
-    if (G.actT++ % 34 === 20 && G.actT < 34 * (G.doom ? 3 : 2)) {
+    if (G.actT++ % 30 === 18 && G.actT < 30 * (G.doom ? 4 : 3)) {
       const m = angMask();
       [-1, 1].forEach(s => G.spells.push({ k: 'light', x: m.x + s * 17 * B.u, y: m.y, vx: -3 + s * 0.4, vy: 1 + s * 1.2, t: 0 }));
       sound.arcaneBolt(0.4); angSay('light');
     }
-    if (G.actT > 34 * (G.doom ? 3 : 2) + 10) G.act = null;
+    if (G.actT > 30 * (G.doom ? 4 : 3) + 10) G.act = null;
   } else if (G.act === 'rain') {
-    if (G.actT++ % 18 === 0 && G.actT < 18 * (G.doom ? 7 : 5)) ret.asc.obs.push({ k: 'tear', x: dragon.baseX - 30 + Math.random() * W * 0.55, warn: 44, y: -24, t: 0, hp: 1, cut: 0, seed: 0 });
-    if (G.actT > 18 * 7) G.act = null;
+    if (G.actT++ % 16 === 0 && G.actT < 16 * (G.doom ? 9 : 6)) ret.asc.obs.push({ k: 'tear', x: dragon.baseX - 30 + Math.random() * W * 0.55, warn: 44, y: -24, t: 0, hp: 1, cut: 0, seed: 0 });
+    if (G.actT > 16 * 9) G.act = null;
   } else if (G.act === 'hand') { if (!G.hand) { G.hand = { t: 0, tx: dragon.x, ty: dragon.y, y: -260 }; angSay('hand'); sound.stoneGrind(); } G.act = null; }
   else if (G.act === 'needle') { ret.asc.obs.push({ k: 'needle', ny: dragon.y, x: W + 60, y: 0, t: 0, hp: 2, cut: 0, seed: 0 }); angSay('needle'); G.act = null; }
   else if (--G.cool <= 0 && !G.hand) {
     const cyc = G.doom ? ['light', 'rain', 'hand', 'needle', 'light', 'hand'] : ['light', 'rain', 'hand', 'light', 'needle', 'rain', 'hand'];
     G.act = cyc[G.n++ % cyc.length]; G.actT = 0;
-    G.cool = Math.round((150 + Math.random() * 40) / quick);
+    G.cool = Math.round((122 + Math.random() * 34) / quick);
   }
 }
 
@@ -38947,6 +39207,18 @@ function angFlames(G) {
         return;
       }
     }
+    // Brown Jenkins' signs in the fire: it burns her mask and veil too
+    if (G.ench >= 1) {
+      const B = angBody(), m = angMask(), dx = (f.x - m.x) / (52 * B.u), dy = (f.y - m.y - 40 * B.u) / (110 * B.u);
+      if (dx * dx + dy * dy < 1) {
+        f.life = 0;
+        if (G.t - G.lastBody < ANG_HIT_GAP) return;
+        G.lastBody = G.t; addScore(ANG_PTS.body);
+        if (Math.random() < 0.5) particles.push({ x: f.x, y: f.y, vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 3, size: 2 + Math.random() * 2, life: 18, color: Math.random() < 0.5 ? '#b8ffd0' : '#d8b8ff' });
+        if (!ret.said.body && G.t > 200) angSay('body');
+        angHurt(ANG_BODY_DMG, f.x, f.y);
+      }
+    }
   });
 }
 
@@ -38954,10 +39226,14 @@ function angFlames(G) {
 function angSteps(kind) {
   const L = ANG_LINES;
   if (kind === 'fallen') return [{ act: 'drop', frames: 130, noSkip: true }, { say: 'CLEM', text: L.c1 }, { say: 'SARAI', text: L.c2 }, { say: 'CLEM', text: L.c3 }, { say: 'CLEM', text: L.c4 },
-    { say: 'WEEP', text: L.c5 }, { act: 'descend', frames: 210, noSkip: true }, { say: 'SARAI', text: L.c6 }, { say: 'THINK', text: L.c7 }, { act: 'part', n: 2, frames: 2, noSkip: true }];
-  return [{ act: 'shatter', frames: 200, noSkip: true }, { say: 'WEEP', text: L.e1 }, { say: 'WEEP', text: L.e2 }, { act: 'leave', frames: 230, noSkip: true },
-    { say: 'SARAI', text: L.e3 }, { say: 'CLEM', text: L.e4 }, { say: 'SARAI', text: L.e5 }, { say: 'CLEM', text: L.e6 }, { act: 'down', frames: 300, noSkip: true },
-    { say: 'SARAI', text: L.e7 }, { say: 'CYN', text: L.e8 }, { act: 'card', card: ANG_CARD, frames: 360 }, { act: 'finish', frames: 2, noSkip: true }];
+    { say: 'WEEP', text: L.c5 }, { act: 'jenkins', frames: 110, noSkip: true }, { say: 'SARAI', text: L.jA }, { say: 'JENK', text: jenkRefused ? L.j1r : L.j1 },
+    { say: 'JENK', text: L.j2 }, { act: 'enchant', frames: 170, noSkip: true }, { say: 'JENK', text: L.j3 }, { say: 'JENK', text: L.j4 }, { act: 'ward', frames: 110, noSkip: true },
+    { act: 'descend', frames: 210, noSkip: true }, { say: 'SARAI', text: L.c6 }, { say: 'THINK', text: L.c7j }, { act: 'part', n: 2, frames: 2, noSkip: true }];
+  return [{ act: 'shatter', frames: 150, noSkip: true }, { say: 'WEEP', text: L.e1 }, { say: 'WEEP', text: L.e2 }, { act: 'flee', frames: 110, noSkip: true },
+    { say: 'SARAI', text: L.e3 }, { say: 'JENK', text: L.j5 }, { act: 'glyph', frames: 230, noSkip: true }, { say: 'WEEP', text: L.e3w }, { say: 'JENK', text: L.j6 },
+    { act: 'nyar', frames: 230, noSkip: true }, { say: 'WEEP', text: L.e4w }, { act: 'rend', frames: 340, noSkip: true }, { act: 'sated', frames: 170, noSkip: true },
+    { say: 'SARAI', text: L.e5 }, { say: 'JENK', text: jenkRefused ? L.j7r : L.j7 }, { act: 'jgone', frames: 80, noSkip: true }, { say: 'CLEM', text: L.e6 },
+    { act: 'fall', frames: 2, noSkip: true }];
 }
 function angScene(kind) {
   state = 'RETURN';
@@ -38970,18 +39246,42 @@ function angScene(kind) {
 function angEnter(s) {
   const G = ret.ang;
   if (s.act === 'drop') { G.fall = 0; G.fy0 = G.cy; sound.angelCry(); }
+  else if (s.act === 'jenkins') { sound.magicShimmer(1.6, 0.3); }
+  else if (s.act === 'enchant') { sound.magicShimmer(2.6, 0.35); }
+  else if (s.act === 'ward') { sound.magicShimmer(1.8, 0.3); ascToll(0.5, 0.9); }
   else if (s.act === 'descend') { sound.angelCry(); sound.stoneGrind(); ascToll(0.8, 0.45); }
   else if (s.act === 'part') { ret.scene = null; state = 'PLAYING'; angPart(s.n); }
   else if (s.act === 'shatter') { sound.glassShatter(); sound.angelCry(); G.flash = 0.6; ret.shake = 14; }
-  else if (s.act === 'leave') { sound.teleportWhoosh(); ascToll(0.7, 0.5); }
-  else if (s.act === 'down') { sound.whoosh(); }
-  else if (s.act === 'finish') retFinish('angel');
+  else if (s.act === 'flee') { sound.teleportWhoosh(); ascToll(0.7, 0.5); }
+  else if (s.act === 'glyph') { sound.arcaneBolt(0.6); sound.magicShimmer(3, 0.4); }
+  else if (s.act === 'nyar') { sound.collapseBoom(); sound.stoneGrind(); }
+  else if (s.act === 'rend') { sound.spawnWail(0.6); }
+  else if (s.act === 'sated') { ascToll(0.7, 0.4); }
+  else if (s.act === 'jgone') { sound.teleportWhoosh(); }
+  else if (s.act === 'fall') startEpilogue();   // epilogue.js
 }
+// the pieces she is torn into: a grid over the screen, cut from a snapshot of her (render-angel.js takes it)
+function angMakePieces() {
+  const G = ret.ang, B = angBody(), cols = 5, rows = 5, W = width, H = retFloorY(), ps = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const sx = W * c / cols, sy = H * r / rows, sw = W / cols, sh = H / rows, cx = sx + sw / 2, cy = sy + sh / 2;
+    const a = Math.atan2(cy - B.y, cx - B.x), d = 0.6 + hash2(r * 7 + c, 461) * 0.8;
+    ps.push({ sx: sx, sy: sy, sw: sw, sh: sh, x: cx, y: cy, vx: Math.cos(a) * 3 * d, vy: Math.sin(a) * 2.4 * d - 0.8, rot: 0, vr: (hash2(c, r + 462) - 0.5) * 0.05,
+      eat: 0.42 + hash2(r, c + 463) * 0.33, k: 1, done: false,
+      poly: [0, 1, 2, 3, 4, 5, 6].map(j => { const a = j / 7 * Math.PI * 2 + hash2(j, r * 9 + c) * 0.5, q = 0.55 + hash2(j + 3, r * 9 + c) * 0.25; return [Math.cos(a) * sw * q, Math.sin(a) * sh * q]; }) });
+  }
+  G.pieces = ps;
+}
+// where Nyarlathotep stands behind her: his head, its width, and how far he has risen
+function angNyarGeom() { const G = ret.ang, W = width, H = height; return { cx: W * 0.56, top: Math.max(H * 0.3, 200) + (1 - G.nyar) * H * 0.55, bw: Math.min(W * 0.48, 220) }; }
+function angNyarMouth() { const N = angNyarGeom(); return { x: N.cx, y: N.top - 10 }; }
+
 function updateAngScene(S, s) {
   const G = ret.ang, A = ret.asc, gY = retFloorY(), deck = ascDeckY(), u = s.frames ? Math.min(1, S.t / s.frames) : 0, e = forEase(u);
   G.t++; A.t++;
   if (G.flash > 0) G.flash = Math.max(0, G.flash - 0.015);
   A.riders.forEach(r => ascMoveRider(r, deck));
+  G.wardHits.forEach(h => h.t++); G.wardHits = G.wardHits.filter(h => h.t < 40);
   // he keeps his place, beating his wings
   dragon.x += (width * 0.2 - dragon.x) * 0.06; dragon.y += (gY * 0.5 + Math.sin(S.clock * 0.05) * 7 - dragon.y) * 0.07;
   dragon.velocity = 0; if (S.clock % 30 === 0) dragon.wingState = 1;
@@ -38994,21 +39294,52 @@ function updateAngScene(S, s) {
       if (S.t === 40) { ret.shake = 10; sound.bonk(); angChips(G.cx, ty, 14, 5, '#b9bccb'); }
       G.kneel = forEase((S.t - 40) / 50); G.fall = Math.min(1, S.t / 40);
     } else { G.cx += (width * 0.5 - G.cx) * 0.05; G.cy = deck + 4; }
+    if (s.act === 'jenkins') G.jA = e;     // he comes out of a ring of marks on the floor
+    if (s.act === 'enchant') {             // a sign leaves his paws and wraps round the dragon's jaws
+      G.ench = u;
+      if (S.t === Math.round(s.frames * 0.62)) { G.flash = 0.25; sound.arcaneBolt(0.5); angChips(dragon.x + 36, dragon.y - 6, 18, 6, '#c8ffd8'); dragon.wingState = 1; }
+    }
+    if (s.act === 'ward') G.ward = e;
     if (s.act === 'descend') {
       G.ak = e; if (S.t % 40 === 0) ret.shake = 6;
       if (S.t === 120) G.eyes.forEach((q, i) => { q.want = angEyeOk(i) ? 1 : 0; });
     }
   } else {
     G.cy = deck + 4;
-    if (s.act === 'shatter') { G.crack = Math.min(1, S.t / 90); if (S.t === 90) { sound.glassShatter(); G.flash = 0.8; ret.shake = 16; G.broke = true; angChips(angMask().x, angMask().y, 30, 9, '#f4f1ea'); } }
-    if (s.act === 'leave') {              // she draws back up into the stars, and the threads come down like snow
-      G.gone = e; G.rise = -gY * 1.1 * e; A.threadsGone = e;
+    const B = angBody();
+    if (s.act === 'shatter') G.crack = Math.min(0.8, S.t / 110);
+    if (s.act === 'flee') G.rise = -gY * 0.1 * e;                     // she pulls away up into the stars
+    if (s.act === 'glyph') {               // the great sign comes out of his fire, grows round her and chains her
+      G.glyph = u;
+      if (S.t < 60 && S.t % 4 === 0) { dragon.wingState = 1; for (let i = 0; i < 2; i++) particles.push({ x: dragon.x + 36, y: dragon.y - 6, vx: 4 + Math.random() * 3, vy: -2 - Math.random() * 2, size: 3 + Math.random() * 3, life: 22, color: Math.random() < 0.5 ? '#ffb45e' : '#c8ffd8' }); }
+      if (u > 0.55) { G.chain = Math.min(1, (u - 0.55) / 0.3); G.rise = -gY * 0.1 * (1 - forEase(G.chain) * 0.8); }
+      if (S.t === Math.round(s.frames * 0.55)) { ret.shake = 10; sound.chainRattle(); sound.angelCry(); G.flash = 0.3; }
+      if (S.t > s.frames * 0.55 && S.t % 26 === 0) ret.shake = Math.max(ret.shake, 4);
+    }
+    if (s.act === 'nyar') { G.nyar = e; if (S.t % 50 === 0) ret.shake = Math.max(ret.shake, 5); }
+    if (s.act === 'rend') {                // his tentacles take her, tear her apart and he eats the pieces
+      G.rend = u;
+      if (S.t === Math.round(s.frames * 0.3)) { sound.angelShatter(); sound.angelCry(); ret.shake = 16; G.flash = 0.5; G.tear = true; }
+    }
+    if (G.pieces && (s.act === 'rend' || s.act === 'sated')) {
+      {
+        const Mo = angNyarMouth();
+        G.pieces.forEach(p => {
+          if (p.done) return;
+          if (s.act === 'rend' && u < 0.3) return;
+          if (s.act === 'rend' && u < p.eat) { p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy *= 0.97; p.rot += p.vr; return; }
+          const dx = Mo.x - p.x, dy = Mo.y - p.y, d = Math.hypot(dx, dy) || 1;     // drawn in to his mouth
+          p.x += dx / d * Math.min(d, 9); p.y += dy / d * Math.min(d, 9); p.rot += p.vr * 3; p.k = Math.max(0, Math.min(1, d / 160));
+          if (d < 12) { p.done = true; G.eaten++; if (G.eaten % 4 === 1) { sound.collapseBoom(); ret.shake = Math.max(ret.shake, 6); } }
+        });
+      }
+    }
+    if (s.act === 'sated') {               // he sinks back into the dark, and the threads fall like snow
+      G.nyar = 1 - e; A.threadsGone = e; G.gone = 1;
       if (S.t % 3 === 0) G.snow.push({ x: Math.random() * width * 1.2, y: -20, vy: 0.6 + Math.random() * 0.9, ph: Math.random() * 6, l: 18 + Math.random() * 30 });
     }
-    if (s.act === 'down' || G.gone >= 1) {
-      if (S.t % 4 === 0 && G.snow.length < 90) G.snow.push({ x: Math.random() * width * 1.2, y: -20, vy: 0.6 + Math.random() * 0.9, ph: Math.random() * 6, l: 18 + Math.random() * 30 });
-    }
-    if (s.act === 'down') { G.dawn = e; A.alt -= 3 * (1 - e * 0.6); A.riders.forEach((r, i) => { if (S.t === 30 + i * 9) r.joy = 140; }); }
+    if (G.gone >= 1 && s.act !== 'sated' && S.t % 4 === 0 && G.snow.length < 90) G.snow.push({ x: Math.random() * width * 1.2, y: -20, vy: 0.6 + Math.random() * 0.9, ph: Math.random() * 6, l: 18 + Math.random() * 30 });
+    if (s.act === 'jgone') G.jA = 1 - e;
     G.snow.forEach(q => { q.y += q.vy; q.x += Math.sin(G.t * 0.02 + q.ph) * 0.5 - 0.2; });
     G.snow = G.snow.filter(q => q.y < height + 40);
   }
@@ -39028,21 +39359,29 @@ function angDebugKey(code) {
 
 function drawAngelFight(R, S, s) {
   const A = R.asc, G = R.ang, W = width, H = height, gY = retFloorY(), t = G.t, deck = ascDeckY();
+  if (G.tear && !G.pieces && !logicOnlyPass) angSnapshot(A, W, H, gY, t);   // before anything else is drawn this frame
   ascDrawSky(A, 3, W, H, t);
   if (G.dawn > 0) angDrawDawn(G.dawn, W, H);
-  // the Angel, behind everything
-  if (G.gone < 1) {
+  // Nyarlathotep rising behind her, then the Angel (or the pieces he tears her into)
+  if (G.nyar > 0) angDrawNyar(G, t);
+  if (G.pieces) angDrawPieces(G, t);
+  else if (G.gone < 1) {
     const B = angBody();
     ctx.save(); ctx.globalAlpha = 1 - G.gone;
+    if (G.rend > 0) ctx.translate((Math.random() - 0.5) * 4 * G.rend, (Math.random() - 0.5) * 3 * G.rend);   // she struggles in his grip
     ascDrawAngel(A, W, gY, t, { x: B.x, y: B.y, u: B.u, crack: G.crack, broke: G.broke, hit: G.hit });
     if (G.part === 2 || G.ak > 0) angDrawEyes(G, t);
     ctx.restore();
   }
+  if (G.glyph > 0 && !G.pieces) angDrawGlyph(G, t);
+  if (G.rend > 0) angDrawRend(G, t);
   // Clement's threads and the climb's tears
   if (G.part === 1 || (S && S.kind === 'fallen' && retStep().act === 'drop')) angDrawThreads(G, t);
   A.obs.forEach(o => { if (o.k === 'tear') ascDrawObs(o, A, W, gY, t); });
   ascDrawDeck(A, S && S.kind === 'end' && G.gone >= 1 ? null : { kind: 'top' }, deck, W, H, t);
   angDrawClement(G, t);
+  if (G.jA > 0) angDrawJenkins(G, S, s, t, deck);
+  if (G.ward > 0) angDrawWard(G, t);
   if (G.lash) angDrawLash(G, G.lash, t);
   if (G.hand) angDrawHand(G.hand, t);
   G.hearts.forEach(h => retDrawHeart(h.x, h.y, h.t));
@@ -39051,6 +39390,9 @@ function drawAngelFight(R, S, s) {
   if (state === 'PLAYING' || G.mk > 0.05) drawDragonMirror(G.mk, t);
   A.obs.forEach(o => { if (o.k === 'needle') ascDrawNeedle(o, W, t); });
   drawParticles();
+  if (G.ench >= 1 && state === 'PLAYING') angDrawSpellFire(t);
+  if (S && S.kind === 'fallen' && s && s.act === 'enchant') angDrawEnchant(G, S, s, t, deck);
+  if (S && S.kind === 'end' && s && s.act === 'glyph' && G.glyph < 0.3) angDrawGlyph(G, t);
   if (G.snow.length) angDrawSnow(G, t);
   if (G.flash > 0.02) { ctx.fillStyle = 'rgba(235,242,255,' + G.flash * 0.6 + ')'; ctx.fillRect(0, 0, W, H); }
   if (state === 'PLAYING') angDrawBar(G, W);
@@ -39169,20 +39511,11 @@ function angDrawLash(G, L, t) {
     return;
   }
   if (L.len < 2) return;
-  const n = 14, a = Math.atan2(L.uy, L.ux), px = -L.uy, py = L.ux;
-  ctx.save(); ctx.lineCap = 'round';
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.strokeStyle = pass ? '#5f8a72' : '#1f3328'; ctx.beginPath();
-    for (let i = 0; i <= n; i++) {
-      const k = i / n, w = Math.sin(k * 9 - t * 0.5) * 8 * k, x = H.x + L.ux * L.len * k + px * w, y = H.y + L.uy * L.len * k + py * w;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.lineWidth = pass ? 5 : 10; ctx.stroke();
-  }
-  ctx.fillStyle = '#c8e8d0';
-  for (let i = 2; i < n; i += 2) { const k = i / n, w = Math.sin(k * 9 - t * 0.5) * 8 * k; ctx.beginPath(); ctx.arc(H.x + L.ux * L.len * k + px * (w + 3), H.y + L.uy * L.len * k + py * (w + 3), 1.8, 0, Math.PI * 2); ctx.fill(); }
-  if (L.cut) { ctx.fillStyle = '#ffb45e'; ctx.beginPath(); ctx.arc(H.x + L.ux * L.len, H.y + L.uy * L.len, 5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
+  // a tentacle out of his head, thick at the root, writhing, tapering to a whip (weepTentacleAlong(), render-ascent.js)
+  const n = 22, px = -L.uy, py = L.ux, pts = [];
+  for (let i = 0; i <= n; i++) { const k = i / n, w = Math.sin(k * 9 - t * 0.5) * 9 * k; pts.push({ x: H.x + L.ux * L.len * k + px * w, y: H.y + L.uy * L.len * k + py * w }); }
+  weepTentacleAlong(pts, 16, 2, 1);
+  if (L.cut) { ctx.fillStyle = '#ffb45e'; ctx.beginPath(); ctx.arc(pts[n].x, pts[n].y, 5, 0, Math.PI * 2); ctx.fill(); }
 }
 function angDrawHand(Hd, t) {
   const lock = Hd.t >= 70;
@@ -39229,6 +39562,872 @@ function angDrawBar(G, W) {
   const n = G.part === 1 ? 'CLEMENT THE CHANGED' : 'THE ANGEL THAT WEEPS';
   ctx.strokeText(n, W / 2, by + bh + 16); ctx.fillText(n, W / 2, by + bh + 16);
   ctx.restore();
+}
+
+// ---- Brown Jenkins (angel.js) ----
+// he sits on the floor right of the riders, in a ring of marks while he comes, a sign turning over his paws while he keeps the dome
+function angDrawJenkins(G, S, s, t, deck) {
+  const x = angJenkX(), y = deck + 6;
+  if (s && s.act === 'jenkins' && G.jA < 1) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    sdSigil(x, y - 4, 46 * (0.4 + G.jA * 0.6), t * 0.03, 0.9 * (1 - G.jA * 0.5), SD_GREEN, 0.32);
+    sdGlow(x, y - 30, 70, SD_GREEN, 0.6 * (1 - G.jA));
+    ctx.restore();
+  }
+  ctx.save(); ctx.scale(1, 1);
+  drawJenkins(x, y, 'sit', t, G.jA);
+  ctx.restore();
+  const casting = G.ward > 0 && G.jA > 0.5;
+  if (casting) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = G.jA;
+    sdSigil(x - 14, y - 52, 13, t * 0.06, 0.8, SD_GREEN);
+    const D = angWard();
+    ctx.strokeStyle = 'rgba(' + SD_GREEN + ',0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 14, y - 52); ctx.quadraticCurveTo(x - 30, D.y - D.ry - 20, D.x + D.rx * 0.6, D.y - D.ry * 0.8); ctx.stroke();
+    ctx.restore();
+  }
+}
+// the sign that leaves his paws and wraps round the dragon's jaws
+function angDrawEnchant(G, S, s, t, deck) {
+  const u = Math.min(1, S.t / (s.frames * 0.62)), x0 = angJenkX() - 14, y0 = deck - 46, M = { x: dragon.x + 36, y: dragon.y - 6 };
+  const k = forEase(u), x = x0 + (M.x - x0) * k, y = y0 + (M.y - y0) * k - Math.sin(k * Math.PI) * 90;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (u < 1) { sdGlow(x, y, 60, SD_GREEN, 0.7); sdSigil(x, y, 22, t * 0.1, 1, SD_GREEN); sdSigil(x, y, 14, -t * 0.14, 0.9, SD_VIOLET); }
+  else { const q = Math.min(1, (S.t - s.frames * 0.62) / 40); sdGlow(M.x, M.y, 80 * (1 - q * 0.5), SD_GREEN, 0.8 * (1 - q)); sdSigil(M.x, M.y, 18 + q * 30, t * 0.1, 1 - q, SD_GREEN); }
+  ctx.restore();
+}
+// every flame of his breath carries a turning sign
+function angDrawSpellFire(t) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < flames.length; i += 2) {
+    const f = flames[i], k = f.life / (f.maxLife || 30);
+    if (k <= 0) continue;
+    const r = 7 + (1 - k) * 8;
+    ctx.globalAlpha = Math.min(1, k * 1.6);
+    sdSigil(f.x, f.y, r, t * 0.12 + i, 0.85, i % 4 ? SD_GREEN : SD_VIOLET);
+  }
+  ctx.restore();
+}
+// the dome he keeps over the riders, and the ripples where her tears and light break on it
+function angDrawWard(G, t) {
+  const D = angWard(), k = G.ward;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.beginPath(); ctx.ellipse(D.x, D.y, D.rx * (0.3 + 0.7 * k), D.ry * k, 0, Math.PI, Math.PI * 2); ctx.closePath();
+  const g = ctx.createRadialGradient(D.x, D.y, 4, D.x, D.y, D.rx);
+  g.addColorStop(0, 'rgba(' + SD_GREEN + ',0)'); g.addColorStop(0.8, 'rgba(' + SD_GREEN + ',' + 0.06 * k + ')'); g.addColorStop(1, 'rgba(' + SD_GREEN + ',' + 0.2 * k + ')');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(' + SD_GREEN + ',' + (0.4 + 0.15 * Math.sin(t * 0.08)) * k + ')'; ctx.lineWidth = 2; ctx.stroke();
+  // runes running round its rim
+  ctx.fillStyle = 'rgba(' + SD_PALE + ',' + 0.55 * k + ')';
+  for (let i = 0; i < 18; i++) { const a = Math.PI + ((i / 18 + t * 0.0015) % 1) * Math.PI, x = D.x + Math.cos(a) * D.rx * (0.3 + 0.7 * k), y = D.y + Math.sin(a) * D.ry * k; ctx.fillRect(x - 1.5, y - 3, 3, 6); ctx.fillRect(x - 3, y - 1, 6, 2); }
+  G.wardHits.forEach(h => {
+    const q = h.t / 40;
+    ctx.strokeStyle = 'rgba(' + SD_PALE + ',' + (1 - q) * 0.9 + ')'; ctx.lineWidth = 3 * (1 - q) + 1;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, 8 + q * 40, 4 + q * 16, 0, 0, Math.PI * 2); ctx.stroke();
+    sdGlow(h.x, h.y, 40, SD_GREEN, 0.5 * (1 - q));
+  });
+  ctx.restore();
+}
+
+// ---- the end: the great sign, Nyarlathotep, and the Angel torn apart ----
+// the sign out of his fire: it flies from his jaws to her, grows round her and throws chains of light onto her
+function angDrawGlyph(G, t) {
+  const B = angBody(), u = G.glyph, M = { x: dragon.x + 36, y: dragon.y - 6 };
+  const k = forEase(Math.min(1, u / 0.45)), x = M.x + (B.x - M.x) * k, y = M.y + (B.y + 20 * B.u - M.y) * k, R = 14 + k * 150 * B.u;
+  const a = Math.max(0, Math.min(1, (G.rend > 0 ? 1 - G.rend * 3 : 1)));
+  if (a <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+  if (k < 1) {                            // its wake of fire and signs
+    for (let i = 0; i < 8; i++) { const q = i / 8, px = M.x + (x - M.x) * q, py = M.y + (y - M.y) * q; sdGlow(px, py, 26 + q * 20, i % 2 ? '255,180,94' : SD_GREEN, 0.35); }
+  }
+  sdGlow(x, y, R * 1.5, SD_GREEN, 0.35);
+  sdSigil(x, y, R, t * 0.02, 1, SD_GREEN);
+  sdSigil(x, y, R * 0.72, -t * 0.03, 0.9, SD_VIOLET);
+  sdSigil(x, y, R * 0.45, t * 0.05, 0.8, SD_PALE);
+  // the chains: from points round the ring to her wings, mask and veil
+  const c = G.chain;
+  if (c > 0) {
+    const tg = [[-150, -40], [150, -40], [-90, 90], [90, 90], [-40, -70], [40, -70], [0, 160], [-200, 40], [200, 40]];
+    tg.forEach((q, i) => {
+      const ang = i / tg.length * Math.PI * 2 + t * 0.01, x0 = x + Math.cos(ang) * R, y0 = y + Math.sin(ang) * R;
+      const x1 = B.x + q[0] * B.u, y1 = B.y + q[1] * B.u, ex = x0 + (x1 - x0) * Math.min(1, c * 1.4), ey = y0 + (y1 - y0) * Math.min(1, c * 1.4);
+      const n = Math.max(3, Math.floor(Math.hypot(ex - x0, ey - y0) / 9)), dx = (ex - x0) / n, dy = (ey - y0) / n, ra = Math.atan2(dy, dx);
+      for (let j = 0; j < n; j++) {
+        ctx.save(); ctx.translate(x0 + dx * (j + 0.5), y0 + dy * (j + 0.5)); ctx.rotate(ra + (j % 2 ? Math.PI / 2 : 0));
+        ctx.strokeStyle = 'rgba(' + (j % 2 ? SD_GREEN : SD_PALE) + ',0.85)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 6, j % 2 ? 2 : 3.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+      if (c >= 0.7) sdGlow(x1, y1, 18, SD_GREEN, 0.5);
+    });
+  }
+  ctx.restore();
+}
+// Nyarlathotep: the dark falls, and he rises behind her, a robe of night full of eyes, his head with its crown and burning eye
+function angDrawNyar(G, t) {
+  const W = width, H = height, u = G.nyar, N = angNyarGeom(), cx = N.cx, top = N.top, bw = N.bw;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,' + 0.62 * u + ')'; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = Math.min(1, u * 1.4);
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(150,100,255,0.9)'; ctx.shadowBlur = 10;
+  nyarCrown(cx, top, bw, t, false);
+  ctx.shadowColor = 'rgba(140,90,255,0.6)'; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.moveTo(cx - bw * 0.18, top + bw * 0.16);
+  ctx.quadraticCurveTo(cx - bw * 0.8, top + bw * 0.3, cx - bw * 0.8, top + bw * 0.7);
+  ctx.quadraticCurveTo(cx - bw * 1.2, H * 0.8, cx - bw * 1.6 + Math.sin(t * 0.02) * 10, H + 10);
+  ctx.lineTo(cx + bw * 1.6 + Math.sin(t * 0.025) * 10, H + 10);
+  ctx.quadraticCurveTo(cx + bw * 1.2, H * 0.8, cx + bw * 0.8, top + bw * 0.7);
+  ctx.quadraticCurveTo(cx + bw * 0.8, top + bw * 0.3, cx + bw * 0.18, top + bw * 0.16);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) {           // eyes opening all over him, one after another
+    if (u < i / 30) continue;
+    const sp = hash2(i, 404), ex = cx + (hash2(i, 402) - 0.5) * bw * (1 + sp * 1.8), ey = top + bw * 0.3 + sp * (H - top - bw * 0.3);
+    const open = Math.min(1, (u - i / 30) * 6) * Math.max(0.1, Math.min(1, Math.abs(Math.sin(t * 0.01 + i * 2.3)) * 5)), r = 3 + hash2(i, 405) * 5;
+    ctx.fillStyle = 'rgba(220,255,120,' + 0.85 * open + ')'; ctx.beginPath(); ctx.ellipse(ex, ey, r * 1.6, r * 0.7 * open, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000'; ctx.fillRect(ex - 0.8, ey - r * 0.6 * open, 1.6, r * 1.2 * open); ctx.globalCompositeOperation = 'lighter';
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  drawNyarHead(cx, top, bw, t, Math.max(0.6, u), G.rend > 0.5 ? Math.min(0.6, (G.rend - 0.5) * 2) : 0);
+  ctx.restore();
+}
+// a snapshot of her as she is when he tears her, to cut the pieces from (taken in a real draw: a logic step draws nothing)
+function angSnapshot(A, W, H, gY, t) {
+  const G = ret.ang, B = angBody(), c = document.createElement('canvas'); c.width = W; c.height = H;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  ascDrawAngel(A, W, gY, t, { x: B.x, y: B.y, u: B.u, crack: 1, broke: true, hit: 0 });
+  ctx.restore();
+  c.getContext('2d').drawImage(canvas, 0, 0);
+  G.snapImg = c;
+  angMakePieces();
+}
+function angDrawPieces(G, t) {
+  const img = G.snapImg;
+  if (!img) return;
+  G.pieces.forEach(p => {
+    if (p.done || p.k <= 0.02) return;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.k, p.k);
+    if (p.rot !== 0 || p.k < 1) { ctx.beginPath(); p.poly.forEach((q, j) => j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.clip(); }   // torn into jagged pieces
+    ctx.drawImage(img, p.sx - p.sw * 0.25, p.sy - p.sh * 0.25, p.sw * 1.5, p.sh * 1.5, -p.sw * 0.75, -p.sh * 0.75, p.sw * 1.5, p.sh * 1.5);
+    ctx.restore();
+  });
+}
+// his tentacles: they come round her and coil, then each holds a piece of her and draws it in to his mouth
+function angDrawRend(G, t) {
+  const N = angNyarGeom(), B = angBody(), u = G.rend, Mo = angNyarMouth();
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, G.nyar * 1.4);
+  ctx.shadowColor = 'rgba(140,90,255,0.7)'; ctx.shadowBlur = 10;
+  ctx.fillStyle = '#07030f';
+  const arm = (sx, sy, ex, ey, w, sd, ph) => {
+    const kx = (sx + ex) / 2 + sd * 60, ky = Math.min(sy, ey) - 50, pts = [];
+    for (let i = 0; i <= 26; i++) {
+      const v = i / 26, q = 1 - v;
+      const x = q * q * sx + 2 * q * v * kx + v * v * ex, y = q * q * sy + 2 * q * v * ky + v * v * ey;
+      const wob = Math.sin(v * 8 - t * 0.12 + ph) * 10 * Math.sin(v * Math.PI);
+      pts.push({ x: x + wob, y: y + wob * 0.6 * sd });
+    }
+    ctx.fillStyle = '#07030f'; nyarTentacle(pts, w, 3, true, 0.85);
+    return pts[pts.length - 1];
+  };
+  if (!G.pieces) {
+    // reaching round her, then coiling tight round her wings and waist
+    const reach = Math.min(1, u / 0.18);
+    [[-1, -150, -30], [1, 150, -30], [-1, -60, 120], [1, 60, 120], [-1, -230, 60], [1, 230, 60]].forEach((q, i) => {
+      const sx = N.cx + q[0] * N.bw * (0.55 + (i >> 1) * 0.15), sy = N.top + N.bw * (0.4 + (i >> 1) * 0.25);
+      const tx = B.x + q[1] * B.u, ty = B.y + q[2] * B.u;
+      const tip = arm(sx, sy, sx + (tx - sx) * reach, sy + (ty - sy) * reach, 30 - i * 2, q[0], i * 1.3);
+      // once there, its tip curls tight round her wing or veil
+      if (reach >= 1) nyarHeadTentacle(tip.x, tip.y, q[0] < 0 ? 0.3 : Math.PI - 0.3, 46 * Math.min(1, (u - 0.18) * 8), 8, q[0] * -4.5, i * 2, t, true);
+    });
+  } else {
+    // a tentacle holding each of the bigger pieces, drawing it in
+    G.pieces.forEach((p, i) => {
+      if (p.done || i % 2) return;
+      const sd = p.x < N.cx ? -1 : 1, sx = N.cx + sd * N.bw * 0.5, sy = N.top + N.bw * 0.45;
+      arm(sx, sy, p.x, p.y, 20, sd, i);
+    });
+    // his eye blazes as he eats
+    ctx.globalCompositeOperation = 'lighter'; ctx.shadowBlur = 0;
+    sdGlow(Mo.x, Mo.y, 90, '120,255,170', 0.3 + 0.2 * Math.sin(t * 0.3));
+  }
+  ctx.restore();
+}
+</script>
+<script>
+// epilogue.js — after the Angel that Weeps is devoured (angel.js): the floor falls, the broodmates, the ruins and the
+// renewed festival. Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+//
+// Part of the return to the castle: ret.phase is 'epi', its state in ret.epi (E); the climb's ret.asc (the floor, its
+// riders) is kept. It is all one scene, state 'RETURN', run by return.js's scene runner (epiEnter(), updateEpiScene(),
+// epiTap(), steps epiSteps(), lines EPI_LINES). Drawing is render-epilogue.js.
+//   The fall: nothing holds the floor up, it plunges through the clouds (E.v, the clouds streaming up past it), and
+//   Cyndraxx dives and grips its edge (E.hold), flapping, but it is too heavy. Sarai thinks it is their last moment. The
+//   choice (R / L keys): KEEP TRYING or LET IT GO.
+//   LET IT GO: he lets go, the floor falls away into the clouds with everyone on it (E.drop), and retFinish('fell').
+//   KEEP TRYING: shadows through the clouds above (E.shadow), and his broodmates come down (E.brood, EPI_BROOD: five
+//   dragons, each with a dragon king or queen riding), take the floor's edges and lower it (E.v eases off, the dawn
+//   comes up, E.dawn), down through the clouds onto the ruins of the castle (E.view 'ruins').
+//   The ruins: Sarai steps down (E.down) and looks at what is left; Gren, Gemma and the villagers come (E.vill) and ask
+//   what they can do; her answer; they kneel (E.kneel) and call her queen and Gemma brings the crown (E.crown); she
+//   sets it down. Goldleaf strides in with the owlbear (E.gold, E.owl) and the wood grows over the ruins (E.grow); the
+//   villagers move in and build cottages and fields among them (E.build, EPI_COTTAGES); then the renewed festival
+//   (E.fest: a maypole, dancers, bunting, the dragons and their riders on the ruins), where the FIRE button is a SING
+//   button for EPI_SING_FRAMES (epiCanSing(), epiSing(): his notes, the broodmates answer). The card, then
+//   retFinish('angel'): THE ANGEL IS DEFEATED! VICTORY!
+// Music epiMusic(): the beheading music for the fall, Sarai's theme from the broodmates on.
+// Debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival.
+
+const EPI_SING_FRAMES = 1200;            // 20 s of singing at the festival
+const EPI_PTS = { sing: 50, keep: 1000 };
+// the broodmates: colors (body, shade, belly, spikes, wing, sheen, bones, highlight), and where each holds the floor
+// (x a fraction of the screen, y above or below the floor's top, below: under it), and their riders
+const EPI_BROOD = [
+  { pal: ['#3fae5a', '#1f6a34', '#d8e88a', '#16502a', '#2f8a4a', '#6ad08a', '#103a20', '#8fe0a0'], x: 0.36, dy: -36, below: false, rider: { queen: true, hair: '#2a1a10', cloak: '#c0392b', skin: '#c58c64' } },
+  { pal: ['#3f6ad8', '#1f3a8a', '#bcd8ff', '#14246a', '#2f4ab8', '#6a9aff', '#0e1a4a', '#9ab8ff'], x: 0.62, dy: -40, below: false, rider: { queen: false, hair: '#d8d0c0', cloak: '#e8c55a', skin: '#e8c0a0' } },
+  { pal: ['#e8b830', '#a87810', '#fff0b0', '#8a5a08', '#d89a20', '#ffe070', '#5a3a04', '#fff4c0'], x: 0.22, dy: 54, below: true, rider: { queen: true, hair: '#e8d070', cloak: '#3f6ad8', skin: '#f0c8a8' } },
+  { pal: ['#c8ccd8', '#8a90a8', '#ffffff', '#5a6078', '#a8aec4', '#eef0fa', '#3a3e50', '#ffffff'], x: 0.5, dy: 60, below: true, rider: { queen: false, hair: '#1a1a1a', cloak: '#7a2aa8', skin: '#8a5a3a' } },
+  { pal: ['#8a4ac8', '#4a1a7a', '#e0c8ff', '#2a0a4a', '#6a2aa8', '#b88aff', '#1a0630', '#d0b0ff'], x: 0.74, dy: 50, below: true, rider: { queen: true, hair: '#b8431f', cloak: '#2f9a5f', skin: '#e2b48c' } }
+];
+// cottages among the ruins once they settle there: x a fraction of the screen, size, roof color
+const EPI_COTTAGES = [[0.08, 0.9, '#c9a24a'], [0.3, 0.75, '#b8902f'], [0.47, 1, '#d4ae5a'], [0.66, 0.8, '#c29840'], [0.86, 0.95, '#b8902f']];
+const EPI_LINES = {
+  f1: 'The floor is falling! Cyndraxx, everyone is on it!',
+  f2: 'Too heavy. It is far too heavy for one dragon.',
+  f3: 'Then this is how it ends. Together, at least. I am glad it is with you, Cyndraxx.',
+  ch: 'I could let go and save Sarai. Or I could keep trying.',
+  g1: 'I could not hold them. I could not hold them all.',
+  g2: 'You held on as long as anyone could. Oh, Cyndraxx. All of them.',
+  k1: 'No. I let go of her once, at the slavers\' wall. I will not let go again.',
+  k2: 'Shadows, up in the clouds! Something is coming down at us!',
+  k3: 'Dragons. My broodmates. I thought I was the last of us.',
+  k4: 'Hold fast, Cyndraxx! Your brood heard the bells of the sky ringing, and we came.',
+  k5: 'And riders on every one of them. Dragon kings and queens!',
+  k6: 'Every wing to the edge! Now gently. Bring it down gently.',
+  r1: 'Greed and sorcery have brought ruin to this land. If only we could return to the way we were meant to live.',
+  r2: 'Sarai! We saw the dragons come down out of the sky. What can we do to help?',
+  r3: 'Tell us what to do, and we will do it. All of us.',
+  r4: 'We won\'t rebuild the castle. We will let its ruins stand, grown over with life. We will heal this world and live without kings, without gods, without masters.',
+  r5: 'Queen Sarai! Long live Queen Sarai!',
+  r6: 'We found it in the ashes of the throne room. It is yours, Queen Sarai.',
+  r7: 'I am no queen. I am one of you. Just call me Sarai.',
+  r8: 'Then let the wood come home to you. Let the stones become a garden.',
+  b1: 'And they did. They built their homes among the ruins, and the ruins bloomed.',
+  s1: 'The festival, Cyndraxx! Sing with me. All of you, sing!',
+  s2: 'Without kings. Without gods. Without masters. Only us, and the song.'
+};
+const EPI_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'Without kings, without gods, without masters.'];
+const EPI_FELL_CARD = ['THE ANGEL THAT WEEPS IS GONE', 'But the floor fell, and all who rode it.'];
+
+function epiOn() { return !!ret && ret.phase === 'epi'; }
+function epiStep() { return epiOn() ? retStep() : null; }
+function epiCanSing() { const s = epiStep(); return state === 'RETURN' && !!s && s.act === 'sing'; }
+function epiSaraiDown() { return epiOn() && ret.epi.down > 0.5; }
+function epiMusic() { return ret.epi.happy ? saraiMusicAudio : cutsceneMusicAudio; }
+
+function startEpilogue(at) {
+  const A = ret.asc, G = ret.ang;
+  ret.phase = 'epi';
+  A.threadsGone = 1;
+  ret.epi = { t: 0, v: 0, dawn: 0, dOff: 0, hold: 0, drop: 0, shadow: 0, white: 0, view: 'sky', happy: false, down: 0,
+    clemX: G ? G.cx : width * 0.5, clouds: [], brood: EPI_BROOD.map((b, i) => ({ i: i, k: 0, x: width * b.x, y: -80 - i * 40, flap: i * 7 })),
+    vill: [], kneel: 0, crown: 0, crownSet: 0, gold: 0, owl: 0, grow: 0, build: 0, fest: 0, notes: [], jump: 0, singCool: 0, sung: 0, cheer: 0 };
+  const E = ret.epi;
+  for (let i = 0; i < 16; i++) E.clouds.push(epiCloud(Math.random() * height * 1.4));
+  ret.scene = { kind: 'epi', steps: epiSteps(), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: 0 };
+  state = 'RETURN';
+  isHoldingAction = false; holdTimer = 0; flames = []; khaleesiBannerTimer = 0;
+  if (at) epiSkipTo(at);
+  epiEnter(retStep());
+}
+function epiCloud(y) { return { x: Math.random() * width * 1.2 - width * 0.1, y: y, r: 40 + Math.random() * 60, d: 0.5 + Math.random() * 0.9, a: 0.5 + Math.random() * 0.5 }; }
+
+function epiSteps() {
+  const L = EPI_LINES;
+  return [
+    { act: 'plunge', frames: 160, noSkip: true }, { say: 'SARAI', text: L.f1 }, { act: 'grab', frames: 130, noSkip: true },
+    { say: 'THINK', text: L.f2 }, { say: 'SARAI', text: L.f3 },
+    { say: 'THINK', text: L.ch, choice: [{ id: 'try', label: 'KEEP TRYING', col: '#27ae60', edge: '#1b7a43' }, { id: 'go', label: 'LET IT GO', col: '#c0392b', edge: '#7f241b' }] }
+  ];
+}
+function epiKeepSteps() {
+  const L = EPI_LINES;
+  return [
+    { act: 'strain', frames: 150, noSkip: true }, { say: 'THINK', text: L.k1 }, { act: 'shadows', frames: 170, noSkip: true }, { say: 'SARAI', text: L.k2 },
+    { act: 'brood', frames: 260, noSkip: true }, { say: 'CYN', text: L.k3 }, { say: 'RIDQ', text: L.k4 }, { say: 'SARAI', text: L.k5 }, { say: 'RIDK', text: L.k6 },
+    { act: 'lower', frames: 330, noSkip: true, id: 'lower' }, { act: 'land', frames: 210, noSkip: true, id: 'ruins' }, { act: 'step', frames: 70, noSkip: true },
+    { say: 'SARAI', text: L.r1 }, { act: 'villagers', frames: 240 }, { say: 'GREN', text: L.r2 }, { say: 'GEMMA', text: L.r3 }, { say: 'SARAI', text: L.r4 },
+    { act: 'kneel', frames: 110 }, { say: 'VILL', text: L.r5 }, { act: 'crown', frames: 160 }, { say: 'GEMMA', text: L.r6 }, { say: 'SARAI', text: L.r7 },
+    { act: 'nocrown', frames: 110 }, { act: 'goldleaf', frames: 170 }, { say: 'GOLD', text: L.r8 }, { act: 'grow', frames: 330, noSkip: true },
+    { act: 'build', frames: 380, id: 'build' }, { say: 'NARR', text: L.b1 }, { act: 'festival', frames: 150, id: 'fest' }, { say: 'SARAI', text: L.s1 },
+    { act: 'sing', frames: EPI_SING_FRAMES, noSkip: true }, { say: 'SARAI', text: L.s2 }, { act: 'card', card: EPI_CARD, frames: 400 }, { act: 'finish', frames: 2, noSkip: true }];
+}
+function epiGoSteps() {
+  const L = EPI_LINES;
+  return [{ act: 'release', frames: 240, noSkip: true }, { say: 'THINK', text: L.g1 }, { say: 'SARAI', text: L.g2 },
+    { act: 'card', card: EPI_FELL_CARD, frames: 360 }, { act: 'finish', frames: 2, noSkip: true, fell: true }];
+}
+function epiChoose(id) {
+  const S = ret.scene;
+  sound.score();
+  S.steps = S.steps.slice(0, S.i + 1).concat(id === 'try' ? epiKeepSteps() : epiGoSteps());
+  S.buttons = null;
+  retNext();
+}
+// debug and code starts: jump straight to a later part, with everything before it done
+function epiSkipTo(at) {
+  const E = ret.epi, S = ret.scene, keep = epiKeepSteps();
+  S.steps = epiSteps().concat(keep);
+  S.i = S.steps.findIndex(s => s.id === at);
+  E.happy = true; E.v = 0; E.dawn = 1; E.hold = 1;
+  E.brood.forEach(b => { b.k = 1; });
+  if (at !== 'lower') E.view = 'ruins';
+  if (at === 'fest') { E.down = 1; epiMakeVillagers(); E.vill.forEach(v => { v.x = v.tx; }); E.crownSet = 1; E.gold = 1; E.owl = 1; E.grow = 1; E.build = 1; }
+}
+function epiTap(x, y) {
+  const S = ret.scene, s = retStep();
+  if (s.act === 'sing') { epiSing(); return; }
+  if (s.say) {
+    if (S.typed < s.text.length) { S.typed = s.text.length; return; }
+    if (s.choice) {
+      if (x === undefined || !S.buttons) return;
+      const hit = S.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      if (hit) epiChoose(hit.id);
+      return;
+    }
+    retNext(); return;
+  }
+  if (!s.noSkip && S.t > 30) retNext();
+}
+function epiKey(code) {
+  const S = ret && ret.scene, s = epiStep();
+  if (!S || !s || !s.choice || S.typed < s.text.length) return false;
+  if (code !== 'KeyR' && code !== 'KeyL') return false;
+  epiChoose(s.choice[code === 'KeyR' ? 0 : 1].id);
+  return true;
+}
+
+// the villagers who come to the ruins: Gren and Gemma first, then everyone
+function epiMakeVillagers() {
+  const E = ret.epi, W = width;
+  if (E.vill.length) return;
+  const gren = wedPerson(true), gemma = wedPerson(false);
+  E.vill.push({ p: gren, tx: W * 0.45, row: 1, who: 'gren' }, { p: gemma, tx: W * 0.52, row: 1, who: 'gemma' });
+  for (let i = 0; i < 10; i++) {
+    const p = proPerson({ dir: -1 });
+    E.vill.push({ p: p, tx: W * (0.5 + (i % 5) * 0.085 + (i > 4 ? 0.04 : 0)), row: i > 4 ? 0 : 1, who: '' });
+  }
+  E.vill.forEach((v, i) => { v.x = W + 30 + i * 26; v.ph = Math.random() * 6; v.p.scale = (v.row ? 1.45 : 1.2) * (v.who ? 1.04 : 1); v.p.dir = -1; });
+}
+
+function epiEnter(s) {
+  const E = ret.epi;
+  if (!s) return;
+  if (s.act === 'plunge') { sound.collapseBoom(); sound.whoosh(); ascToll(0.7, 0.4); }
+  else if (s.act === 'grab') { sound.bonk(); }
+  else if (s.act === 'strain') { sound.bigBreath(); }
+  else if (s.act === 'shadows') { E.happy = true; }
+  else if (s.act === 'brood') { sound.whoosh(); ascToll(0.5, 0.8); }
+  else if (s.act === 'release') { sound.whoosh(); ascToll(0.6, 0.35); }
+  else if (s.act === 'land') { sound.collapseBoom(); }
+  else if (s.act === 'villagers') epiMakeVillagers();
+  else if (s.act === 'kneel') sound.magicShimmer(1, 0.15);
+  else if (s.act === 'goldleaf') { if (typeof treeHoot === 'function') treeHoot(0.5, 1); }
+  else if (s.act === 'grow') sound.magicShimmer(3.5, 0.3);
+  else if (s.act === 'card' && !E.keptScored && E.happy) { E.keptScored = true; addScore(EPI_PTS.keep); }
+  else if (s.act === 'finish') retFinish(s.fell ? 'fell' : 'angel');
+}
+
+function updateEpiScene(S, s) {
+  const E = ret.epi, A = ret.asc, W = width, gY = retFloorY(), u = s.frames ? Math.min(1, S.t / s.frames) : 0, e = forEase(u);
+  E.t++; A.t++;
+  if (E.singCool > 0) E.singCool--;
+  if (E.jump > 0) E.jump--;
+  if (E.cheer > 0) E.cheer = Math.max(0, E.cheer - 0.02);
+  // the floor, as the camera follows it down
+  const deck = E.view === 'ruins' ? 0 : ascDeckY() + E.dOff;   // in the ruins the floor is drawn scaled down, its top at 0
+  A.riders.forEach(r => ascMoveRider(r, deck));
+  // clouds streaming up past the falling floor
+  if (E.view === 'sky') {
+    E.clouds.forEach(c => { c.y -= E.v * c.d; if (c.y < -c.r * 2) Object.assign(c, epiCloud(height + c.r + Math.random() * 60)); });
+  }
+  // where Cyndraxx is: in the sky with the floor, or standing in the ruins
+  if (E.view === 'sky') {
+    let gx = W * 0.2, gy = gY * 0.5;
+    if (s.act === 'plunge') { E.v = 16 * e; E.dOff = Math.sin(u * Math.PI) * 50; gx = W * 0.2 - e * W * 0.06; gy = gY * 0.5 + e * (deck - 34 - gY * 0.5); if (S.t % 12 === 0) dragon.wingState = 1; }
+    else if (E.hold > 0 || s.act === 'grab') { gx = W * 0.13; gy = deck - 30; }
+    if (s.act === 'grab') { E.hold = e; E.v = 16 - 4 * e; if (S.t === 40) { ret.shake = 8; sound.bonk(); } }
+    if (s.act === 'strain') { E.v = 12 - 2 * e; ret.shake = Math.max(ret.shake, 2.5); }
+    if (s.act === 'shadows') E.shadow = e;
+    if (s.act === 'brood') {
+      E.brood.forEach((b, i) => {
+        const B = EPI_BROOD[i], k = Math.max(0, Math.min(1, (u - i * 0.1) / 0.5)), tx = W * B.x, ty = deck + B.dy;
+        b.k = k; b.x = tx + (1 - forEase(k)) * (i % 2 ? 60 : -60); b.y = -90 + (ty + 90) * forEase(k);
+        if (k >= 1 && !b.landed) { b.landed = true; sound.bonk(); ret.shake = Math.max(ret.shake, 5); }
+      });
+      E.v = 10 - 7 * e; E.shadow = 1 - e;
+    } else if (E.brood[0].k >= 1) E.brood.forEach((b, i) => { b.x = W * EPI_BROOD[i].x; b.y = deck + EPI_BROOD[i].dy + Math.sin(E.t * 0.06 + i) * 3; });
+    if (s.act === 'lower') { E.v = 3 + Math.sin(u * Math.PI) * 2; E.dawn = e; E.white = Math.max(0, (u - 0.8) / 0.2); }
+    if (s.act === 'release') {             // he lets go: the floor drops away into the clouds
+      E.drop = e; E.dOff = e * e * height * 1.2; E.v = 16 * (1 - e * 0.85); E.hold = 0;
+      gx = W * 0.22; gy = gY * 0.42;
+      if (S.t === 20) ret.shake = 6;
+    }
+    const grip = E.hold > 0.5 && s.act !== 'release';
+    dragon.x += (gx - dragon.x) * (grip ? 0.3 : 0.08); dragon.y += (gy + (grip ? Math.sin(E.t * 0.5) * 2 : Math.sin(E.t * 0.05) * 6) - dragon.y) * (grip ? 0.3 : 0.08);
+    if (E.t % (grip ? 7 : 26) === 0) dragon.wingState = 1;
+    if (s.act === 'land' || E.white >= 1) { E.view = 'ruins'; E.dOff = 0; }
+  }
+  if (E.view === 'ruins') {
+    if (s.act === 'land') { E.white = Math.max(0, 1 - u * 2.5); if (S.t === 60) { ret.shake = 6; } }
+    else E.white = 0;
+    if (s.act === 'step') E.down = e;
+    // Cyndraxx stands on the ground at the left; at the festival he sits on a fallen block by the maypole
+    const fest = E.fest > 0, gx = fest ? W * 0.16 : W * 0.16, gy = gY - 25 - (E.jump > 0 ? Math.sin((E.jump / 24) * Math.PI) * 20 : 0);
+    dragon.x += (gx - dragon.x) * 0.2; dragon.y += (gy - dragon.y) * 0.3;
+    if (E.t % 40 === 0) dragon.wingState = 0.4;
+    // the villagers walk in from the right
+    E.vill.forEach(v => { if (v.x > v.tx) { v.x = Math.max(v.tx, v.x - 1.6); v.walk = true; } else v.walk = false; });
+    if (s.act === 'kneel') E.kneel = e;
+    if (s.act === 'crown') E.crown = e;
+    if (s.act === 'nocrown') { E.crownSet = e; E.kneel = 1 - e; }
+    if (s.act === 'goldleaf') { E.gold = e; E.owl = Math.min(1, e * 1.3); }
+    if (s.act === 'grow') { E.grow = e; if (S.t % 50 === 0) sound.magicShimmer(0.6, 0.1); }
+    if (s.act === 'build') E.build = e;
+    if (s.act === 'festival') E.fest = e;
+    if (E.build >= 1 && E.fest < 1 && s.act !== 'build' && s.act !== 'festival') E.fest = 1;
+    if (s.act === 'sing' && S.t === 1) E.sung = 0;
+  }
+  E.notes.forEach(n => { n.t++; n.x += n.vx; n.y += n.vy; n.vy *= 0.98; });
+  E.notes = E.notes.filter(n => n.t < 80);
+}
+
+// the SING button at the festival: his notes, and the broodmates answer
+function epiSing() {
+  const E = ret.epi;
+  if (E.singCool > 0) return;
+  E.singCool = 14; E.jump = 24; E.cheer = 1; E.sung++;
+  playSingChime();
+  dragon.wingState = 1;
+  const p = addScore(EPI_PTS.sing);
+  retText(dragon.x - 10, dragon.y - 50, '♪ +' + p.totalPts, '#bfe6ff');
+  const cols = ['#ff7fbf', '#f1c40f', '#7fd0ff', '#b8ff9a', '#d8b8ff'];
+  for (let i = 0; i < 4; i++) E.notes.push({ x: dragon.x + 20, y: dragon.y - 20, vx: (Math.random() - 0.3) * 2, vy: -1.5 - Math.random() * 1.5, t: 0, c: cols[i % 5], s: Math.random() < 0.5 ? '♪' : '♫' });
+  epiBroodSpots().forEach((q, i) => { if (Math.random() < 0.7) E.notes.push({ x: q.x + 18, y: q.y - 16, vx: (Math.random() - 0.5) * 1.5, vy: -1 - Math.random(), t: -6 - i * 4, c: cols[(i + 2) % 5], s: '♪' }); });
+}
+// where the broodmates perch on the ruins (render-epilogue.js draws the ruins at these spots)
+function epiBroodSpots() {
+  const W = width, gY = retFloorY();
+  return [{ x: W * 0.08, y: gY - 168, f: 1 }, { x: W * 0.42, y: gY - 196, f: -1 }, { x: W * 0.62, y: gY - 150, f: 1 }, { x: W * 0.9, y: gY - 210, f: -1 }, { x: W * 0.28, y: gY - 132, f: 1 }];
+}
+
+// debug: Alt+1 the end of the last fight, Alt+2 the fall, Alt+3 the ruins, Alt+4 the festival
+function epiDebugKey(code) {
+  resetGame();
+  saraiWithHim = true; seluMirror = true;
+  startAngel(2);
+  if (code === 'Digit1') { ret.ang.hp = 0; angScene('end'); return; }
+  ret.ang.jA = 0; ret.ang.ward = 0; ret.ang.gone = 1;
+  startEpilogue(code === 'Digit3' ? 'ruins' : code === 'Digit4' ? 'fest' : null);
+}
+</script>
+<script>
+// render-epilogue.js — the epilogue's drawing (epilogue.js): the fall through the clouds, the broodmates and their
+// riders, the ruins of the castle, the wood growing over them, the cottages, and the renewed festival.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+SPEAKERS.RIDQ = { name: 'A DRAGON QUEEN', border: '#3fae5a', frame: '#e8c55a', label: '#1f6a34', portrait: () => epiPortrait('RIDQ') };
+SPEAKERS.RIDK = { name: 'A DRAGON KING', border: '#3f6ad8', frame: '#e8c55a', label: '#1f3a8a', portrait: () => epiPortrait('RIDK') };
+SPEAKERS.VILL = { name: 'THE VILLAGERS', border: '#a8743a', frame: '#f0d8a0', label: '#6e4410', portrait: () => epiPortrait('VILL') };
+
+// mixes two #rrggbb colors and gives #rrggbb back, so mixes can be mixed again
+function epiMix(a, b, k) {
+  k = Math.max(0, Math.min(1, k));
+  const h = (s, i) => parseInt(s.substr(1 + i * 2, 2), 16), m = i => Math.round(h(a, i) + (h(b, i) - h(a, i)) * k).toString(16).padStart(2, '0');
+  return '#' + m(0) + m(1) + m(2);
+}
+function drawEpilogue(R, S, s) {
+  const E = R.epi, A = R.asc, W = width, H = height, gY = retFloorY(), t = E.t;
+  if (E.view === 'sky') epiDrawSkyView(E, A, S, s, W, H, gY, t);
+  else epiDrawRuinsView(E, A, S, s, W, H, gY, t);
+  if (E.white > 0) { ctx.fillStyle = 'rgba(255,248,236,' + Math.min(1, E.white) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ---- the fall ----
+function epiDrawSkyView(E, A, S, s, W, H, gY, t) {
+  // night giving way to dawn as they come down
+  const k = E.dawn, mix = (a, b) => epiMix(a, b, k);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, mix('#070a20', '#4a5a9a')); g.addColorStop(0.55, mix('#141a40', '#e09aa0')); g.addColorStop(1, mix('#202850', '#ffd29a'));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (k < 1) for (let i = 0; i < 50; i++) { ctx.fillStyle = 'rgba(230,236,255,' + (1 - k) * (0.4 + 0.4 * Math.sin(t * 0.04 + i)) + ')'; ctx.fillRect(hash2(i, 701) * W, ((hash2(i, 702) * H - t * E.v * 0.05) % H + H) % H, 2, 2); }
+  if (k > 0) { retGlow(W * 0.72, H * 0.9, H * 0.6, '255,214,140', 0.5 * k); ctx.fillStyle = 'rgba(255,238,200,' + k + ')'; ctx.beginPath(); ctx.arc(W * 0.72, H * 0.9 + (1 - k) * 90, 30, 0, Math.PI * 2); ctx.fill(); }
+  // streaks of wind rushing up past them
+  if (E.v > 3) { ctx.strokeStyle = 'rgba(235,240,255,' + Math.min(0.35, E.v / 40) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < 14; i++) { const x = hash2(i, 703) * W, y = ((hash2(i, 704) * H - t * E.v * 1.4) % H + H) % H; ctx.moveTo(x, y); ctx.lineTo(x, y + E.v * 3); } ctx.stroke(); }
+  E.clouds.forEach(c => { if (c.d < 0.95) epiDrawCloud(c, k); });
+  // shadows breaking through the clouds above
+  if (E.shadow > 0) {
+    ctx.save(); ctx.globalAlpha = 0.55 * E.shadow;
+    for (let i = 0; i < 5; i++) { const x = W * (0.15 + i * 0.18) + Math.sin(t * 0.02 + i) * 20, y = 30 + (i % 2) * 40 + E.shadow * 30; drawBroodDragon(x, y, 0.95, ['#05060c', '#05060c', '#05060c', '#05060c', '#05060c', '#0a0c18', '#05060c', '#0a0c18'], (t + i * 9) % 30 === 0, 1, 0.3, null); }
+    ctx.globalAlpha = 0.6 * E.shadow; for (let i = 0; i < 6; i++) ctx.drawImage(epiCloudSprite('120,132,180'), hash2(i, 705) * W - 90, hash2(i, 706) * 90 - 10, 180, 80);   // cloud they break through
+    ctx.restore();
+  }
+  const deck = ascDeckY() + E.dOff;
+  ascDrawDeck(A, { kind: 'top' }, deck, W, H, t);
+  if (deck < H + 40) drawClement(E.clemX, deck + 4, 1, false);
+  // the broodmates: some gripping its rim, some under its torn underside, bearing it up
+  E.brood.forEach((b, i) => { if (b.k > 0) epiDrawBroodmate(b, i, t, EPI_BROOD[i].below ? -0.25 : 0.1); });
+  const grip = E.hold > 0.5 && s.act !== 'release';
+  drawDragon(dragon.x, dragon.y, grip ? -0.12 : null);
+  if (grip) {                             // claws on the floor's edge, and the strain
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.2 * Math.sin(t * 0.5)) + ')'; ctx.lineWidth = 2;
+    ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = -0.6 - i * 0.5; ctx.moveTo(dragon.x + Math.cos(a) * 46, dragon.y + Math.sin(a) * 46); ctx.lineTo(dragon.x + Math.cos(a) * 58, dragon.y + Math.sin(a) * 58); } ctx.stroke();
+  }
+  drawParticles();
+  E.clouds.forEach(c => { if (c.d >= 0.95) epiDrawCloud(c, k); });
+}
+// a soft cloud, from two cached sprites (night blue and dawn peach) crossfaded as the dawn comes
+const epiCloudSprites = {};
+function epiCloudSprite(col) {
+  if (epiCloudSprites[col]) return epiCloudSprites[col];
+  const c = document.createElement('canvas'); c.width = 240; c.height = 110;
+  const g = c.getContext('2d');
+  [[120, 64, 58], [70, 70, 40], [170, 68, 44], [100, 46, 36], [146, 44, 34], [40, 80, 24], [204, 80, 26]].forEach(q => {
+    const gr = g.createRadialGradient(q[0], q[1], 2, q[0], q[1], q[2]);
+    gr.addColorStop(0, 'rgba(' + col + ',0.55)'); gr.addColorStop(0.6, 'rgba(' + col + ',0.35)'); gr.addColorStop(1, 'rgba(' + col + ',0)');
+    g.fillStyle = gr; g.fillRect(q[0] - q[2], q[1] - q[2], q[2] * 2, q[2] * 2);
+  });
+  epiCloudSprites[col] = c;
+  return c;
+}
+function epiDrawCloud(c, k) {
+  const w = c.r * 3.4, h = w * 0.46, a = c.a * (c.d >= 0.95 ? 0.8 : 1);
+  ctx.save();
+  if (k < 1) { ctx.globalAlpha = a * (1 - k); ctx.drawImage(epiCloudSprite('120,132,180'), c.x - w / 2, c.y - h / 2, w, h); }
+  if (k > 0) { ctx.globalAlpha = a * k; ctx.drawImage(epiCloudSprite('255,232,222'), c.x - w / 2, c.y - h / 2, w, h); }
+  ctx.restore();
+}
+function epiDrawBroodmate(b, i, t, pitch) {
+  const B = EPI_BROOD[i];
+  drawBroodDragon(b.x, b.y, 1, B.pal, (t + i * 5) % 8 === 0, 1, b.k < 1 ? 0.25 : pitch, B.rider, i);
+}
+
+// a dragon of Cyndraxx's brood: his own sprite (render-dragon.js) in its colors, with a dragon king or queen riding
+// (pal: body, shade, belly, spikes, wing, sheen, bones, highlight; face -1 faces left)
+const epiFlaps = [];
+function drawBroodDragon(x, y, sc, pal, flap, face, pitch, rider, id) {
+  id = id || 0;
+  if (flap) epiFlaps[id] = 1;
+  epiFlaps[id] = (epiFlaps[id] || 0) * 0.86;
+  const p = 2.6, R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a * p, b * p, w * p, h * p); };
+  const [main, dark, belly, spike, wing, sheen, bone, hi] = pal;
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc * face, sc); ctx.rotate(pitch || 0);
+  R(-12, 1, 4, 3, dark); R(-15, -1, 4, 3, dark); R(-18, -2, 3, 2, spike); R(-17, 0, 2, 2, spike); R(-19, -3, 2, 1, spike);
+  R(-10, -3, 2, 3, spike); R(-7, -5, 2, 2, spike); R(-5, -6, 2, 3, spike);
+  R(-7, 5, 4, 4, dark); R(-7, 9, 1, 1, '#f5e6d3'); R(-5, 9, 1, 1, '#f5e6d3'); R(-3.5, 9, 1, 1, '#f5e6d3');
+  R(-9, -3, 13, 10, main); R(-9, 6, 6, 1, dark); R(-3, 1, 7, 6, belly);
+  R(0, -7, 12, 8, main); R(7, -4, 7, 6, main); R(0, -7, 4, 1, hi); R(9, -4, 4, 1, hi); R(12, -3, 1, 1, dark); R(7, 1, 7, 1, dark);
+  R(11, 2, 1, 1, '#f5e6d3'); R(-1, -10, 3, 4, '#f5e6d3'); R(3, -9, 2, 3, '#f5e6d3');
+  R(4, -6, 5, 5, '#ffffff'); R(6, -5, 3, 4, '#2d3436'); R(6, -5, 1, 1, '#ffffff'); R(4, -7, 6, 1, dark);
+  if (rider) epiDrawRider(-2.5 * p, -6.4 * p, rider);
+  ctx.translate(0, Math.round(epiFlaps[id] * 10) * p);
+  R(-12, -13, 10, 10, wing); R(-8, -8, 8, 7, wing); R(-4, -4, 6, 5, wing);
+  R(-12, -11, 2, 4, sheen); R(-8, -11, 2, 5, sheen); R(-4, -9, 2, 4, sheen); R(0, -7, 2, 3, sheen);
+  R(-14, -15, 4, 4, bone); R(-10, -13, 4, 2, bone); R(-6, -11, 4, 2, bone); R(-2, -9, 4, 2, bone);
+  R(-14, -11, 2, 6, bone); R(-10, -5, 2, 4, bone); R(-5, -1, 2, 3, bone);
+  R(-15, -16, 1, 1, '#f5e6d3'); R(-14, -5, 1, 1, '#f5e6d3');
+  ctx.restore();
+}
+// a dragon king or queen, seated, in a cloak, with a gold crown
+function epiDrawRider(x, y, r) {
+  const q = 2.2, R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a * q, y + b * q, w * q, h * q); };
+  R(-3, -1, 6, 5, r.cloak); R(-4, 2, 2, 3, r.cloak); R(-2, -1, 4, 4, '#3a2a1a');
+  R(-1.5, -5, 3.5, 4, r.skin); R(1.2, -4, 1, 1, '#1a1a1a');
+  R(-2.5, -6, 4.5, 1.6, r.hair); R(-2.5, -5, 1.4, r.queen ? 5 : 2.5, r.hair);
+  R(-2.2, -7.6, 4, 1.4, '#f1c40f'); R(-2.2, -8.6, 0.9, 1, '#f1c40f'); R(-0.6, -9, 0.9, 1.4, '#f1c40f'); R(1, -8.6, 0.9, 1, '#f1c40f'); R(-0.4, -7.3, 0.6, 0.6, '#e74c3c');
+}
+
+// ---- the ruins ----
+function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
+  const day = E.grow, eve = E.fest;
+  // the sky: dawn, then day as the wood grows, then the festival's golden evening
+  const c0 = epiMix(epiMix('#6a78b8', '#6aa8e8', day), '#3a3a7a', eve), c1 = epiMix(epiMix('#f0a8a0', '#bfe2ff', day), '#f08a5a', eve), c2 = epiMix(epiMix('#ffd8a0', '#f0f8ff', day), '#ffc070', eve);
+  const g = ctx.createLinearGradient(0, 0, 0, gY); g.addColorStop(0, c0); g.addColorStop(0.6, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sunY = eve > 0 ? gY * (0.3 + 0.35 * eve) : gY * (0.62 - 0.4 * day);
+  retGlow(W * 0.78, sunY, 140, eve > 0 ? '255,170,90' : '255,226,160', 0.55);
+  ctx.fillStyle = eve > 0 ? 'rgba(255,190,110,0.95)' : 'rgba(255,240,205,0.95)'; ctx.beginPath(); ctx.arc(W * 0.78, sunY, 22, 0, Math.PI * 2); ctx.fill();
+  if (eve > 0) for (let i = 0; i < 20; i++) { ctx.fillStyle = 'rgba(255,250,230,' + eve * 0.6 * (0.5 + 0.5 * Math.sin(t * 0.05 + i)) + ')'; ctx.fillRect(hash2(i, 710) * W, hash2(i, 711) * gY * 0.35, 2, 2); }
+  ctx.drawImage(epiRuinsLayer(W, gY), 0, 0);
+  // smoke from the ruins, thinning as the wood comes back
+  if (day < 1) {
+    ctx.save(); ctx.globalAlpha = 1 - day;
+    [[0.24, 0.5], [0.55, 0.62], [0.82, 0.48]].forEach((q, j) => { for (let i = 0; i < 7; i++) { const k = ((t * 0.004 + i / 7 + j * 0.3) % 1), x = W * q[0] + Math.sin(k * 6 + j) * 16 + k * 30, y = gY * q[1] - k * gY * 0.5, r = 16 + k * 40; ctx.globalAlpha = (1 - day) * 0.8 * (1 - k); ctx.drawImage(epiCloudSprite('62,58,66'), x - r, y - r * 0.5, r * 2, r); } });
+    ctx.restore();
+  }
+  if (day > 0) epiDrawGrowth(day, W, gY, t, false);
+  if (E.build > 0) EPI_COTTAGES.forEach((c, i) => { const k = Math.max(0, Math.min(1, (E.build - i * 0.12) / 0.4)); if (k > 0) epiDrawCottage(W * c[0], gY - 4, c[1] * 1.05, c[2], k, t, i); });
+  // the broodmates on the ruins with their riders, once they have landed
+  epiBroodSpots().forEach((q, i) => { const B = EPI_BROOD[i], hop = eve > 0 && E.cheer > 0 ? Math.abs(Math.sin(E.t * 0.3 + i)) * 6 * E.cheer : 0; drawBroodDragon(q.x, q.y - hop, 0.62, B.pal, (t + i * 23) % 90 === 0, q.f, 0, B.rider, 10 + i); });
+  if (eve > 0) epiDrawBunting(eve, W, gY, t);
+  // the cathedral's floor, set down among the ruins, with everyone who rode it
+  ctx.save(); ctx.translate(W * 0.47, gY - 14); ctx.scale(0.6, 0.6);
+  ascDrawDeck(A, { kind: 'top' }, 0, W, H, t);
+  drawClement(E.clemX, 4, 1, false);
+  ctx.restore();
+  // the ground: ash and rubble, greening
+  const gg = ctx.createLinearGradient(0, gY - 30, 0, H);
+  gg.addColorStop(0, epiMix('#5a5248', '#5a9a40', day)); gg.addColorStop(0.3, epiMix('#4a4238', '#4a8a34', day)); gg.addColorStop(1, epiMix('#2a2420', '#2a5a20', day));
+  ctx.fillStyle = gg; ctx.fillRect(0, gY - 6, W, H - gY + 6);
+  for (let i = 0; i < 16; i++) { const x = hash2(i, 720) * W, w = 8 + hash2(i, 721) * 18; ctx.fillStyle = epiMix('#6a6258', '#7a8a6a', day); ctx.fillRect(x, gY - 8 - hash2(i, 722) * 6, w, 8); }
+  if (day > 0) epiDrawGrowth(day, W, gY, t, true);
+  // the crown, set down on a stone
+  if (E.crownSet > 0.5) epiDrawCrown(W * 0.27, gY - 22, 1, t, day);
+  // Goldleaf and the owlbear
+  if (E.gold > 0) {
+    const gx = W * (1.2 - 0.32 * forEase(E.gold));
+    drawDryad(gx, gY + 2, gY * 0.29, 'aspen', { t: t, ph: 1, walk: E.gold < 1 ? t * 0.12 : 0, raise: S && s && s.act === 'grow' ? Math.min(1, S.t / 40) : eve > 0 ? 0.4 * E.cheer : 0 });
+  }
+  if (E.owl > 0) {
+    const ox = W * (1.15 - 0.38 * forEase(E.owl)), dance = eve > 0 ? Math.abs(Math.sin(t * 0.08)) * 14 : 0;
+    drawOwlbear(ox, gY + 16 - dance, 0.6, { pose: E.owl < 1 ? 'run' : dance > 7 ? 'leap' : 'run', run: E.owl < 1 ? t * 0.25 : 0, t: t, face: -1, roar: 0 });
+  }
+  epiDrawVillagers(E, S, s, W, gY, t);
+  if (E.build > 0) epiDrawFields(E.build, W, gY, t);
+  if (eve > 0) epiDrawMaypole(E, W, gY, t);
+  // Cyndraxx, and Sarai beside him
+  drawDragon(dragon.x, dragon.y, 0);
+  const k = forEase(E.down), sx = dragon.x - 6 + (58 + 6) * k, sy = dragon.y - 17 + (13 + 17) * k - Math.sin(k * Math.PI) * 18;
+  const dance = eve > 0 ? Math.abs(Math.sin(t * 0.12)) * 5 : 0;
+  if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k);
+  E.notes.forEach(n => { if (n.t < 0) return; ctx.globalAlpha = Math.max(0, 1 - n.t / 80); ctx.fillStyle = n.c; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(n.s, n.x, n.y); ctx.globalAlpha = 1; });
+  drawParticles();
+  if (s && s.act === 'build' && S.t < 200) {      // time passes
+    const a = Math.min(1, S.t / 30, (200 - S.t) / 30);
+    ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#fff8e8'; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4;
+    fitFont('SEASONS LATER', 26, W - 40); ctx.strokeText('SEASONS LATER', W / 2, gY * 0.3); ctx.fillText('SEASONS LATER', W / 2, gY * 0.3); ctx.restore();
+  }
+}
+// the ruins of the castle, painted once per size: hills, the broken keep, burned towers and walls, rubble
+let epiRuinsCache = null;
+function epiRuinsLayer(W, gY) {
+  if (epiRuinsCache && epiRuinsCache.w === W && epiRuinsCache.h === gY) return epiRuinsCache.c;
+  const c = document.createElement('canvas'); c.width = W; c.height = gY;
+  const g = c.getContext('2d');
+  // far hills
+  [['#8a8aa8', 0.62, 40], ['#6a7088', 0.72, 30]].forEach((q, j) => {
+    g.fillStyle = q[0]; g.beginPath(); g.moveTo(0, gY);
+    for (let x = 0; x <= W; x += 8) g.lineTo(x, gY * q[1] - Math.sin(x * 0.012 + j * 2) * q[2] - Math.sin(x * 0.031 + j) * q[2] * 0.4);
+    g.lineTo(W, gY); g.fill();
+  });
+  // the broken keep, far off
+  g.fillStyle = '#5a5a70';
+  g.fillRect(W * 0.52, gY * 0.42, W * 0.16, gY * 0.4); g.fillRect(W * 0.48, gY * 0.5, W * 0.06, gY * 0.3); g.fillRect(W * 0.66, gY * 0.46, W * 0.05, gY * 0.3);
+  g.beginPath(); g.moveTo(W * 0.52, gY * 0.42); for (let i = 0; i <= 8; i++) g.lineTo(W * (0.52 + i * 0.02), gY * (0.42 - (i % 2 ? 0.04 : 0) - hash2(i, 730) * 0.05)); g.lineTo(W * 0.68, gY * 0.42); g.fill();
+  g.fillStyle = '#3a3a4a'; for (let i = 0; i < 5; i++) g.fillRect(W * (0.545 + i * 0.024), gY * 0.5, 4, 10);
+  // a great breach torn through it, where the colossus broke out
+  g.fillStyle = '#8a8aa8'; g.beginPath(); g.moveTo(W * 0.57, gY * 0.82); g.lineTo(W * 0.56, gY * 0.66); g.lineTo(W * 0.59, gY * 0.6); g.lineTo(W * 0.62, gY * 0.63); g.lineTo(W * 0.64, gY * 0.7); g.lineTo(W * 0.63, gY * 0.82); g.fill();
+  g.fillStyle = '#6a7088'; g.fillRect(W * 0.555, gY * 0.78, W * 0.09, gY * 0.04);
+  // the towers the broodmates perch on, burned and broken, and the walls between them
+  const tower = (x, top, w) => {
+    const base = gY - 4;
+    g.fillStyle = '#6e6a70'; g.fillRect(x - w / 2, top, w, base - top);
+    g.fillStyle = '#58545c'; g.fillRect(x + w * 0.18, top, w * 0.32, base - top);
+    g.strokeStyle = 'rgba(40,36,44,0.5)'; g.lineWidth = 1;
+    for (let y = top + 8; y < base; y += 9) { g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke(); for (let k = 0; k < 4; k++) { const bx = x - w / 2 + ((k + (y / 9 % 2) * 0.5) * w / 3.5); g.beginPath(); g.moveTo(bx, y); g.lineTo(bx, y + 9); g.stroke(); } }
+    g.fillStyle = '#1a161c'; [0.3, 0.55].forEach(f => { const wy = top + (base - top) * f; g.fillRect(x - 5, wy, 10, 14); g.beginPath(); g.arc(x, wy, 5, Math.PI, 0); g.fill(); });
+    // scorch and a jagged broken top
+    const sg = g.createLinearGradient(0, top, 0, top + 60); sg.addColorStop(0, 'rgba(20,16,20,0.75)'); sg.addColorStop(1, 'rgba(20,16,20,0)'); g.fillStyle = sg; g.fillRect(x - w / 2, top, w, 60);
+    g.fillStyle = '#6e6a70'; g.beginPath(); g.moveTo(x - w / 2, top + 2);
+    for (let i = 0; i <= 6; i++) g.lineTo(x - w / 2 + i * w / 6, top - (i % 2 ? 8 : 2) - hash2(i, x | 0) * 8);
+    g.lineTo(x + w / 2, top + 2); g.fill();
+  };
+  epiBroodSpots().forEach((q, i) => tower(q.x, q.y + 22, [46, 54, 44, 56, 40][i]));
+  g.fillStyle = '#625e66';
+  [[0.12, 0.26, 60], [0.46, 0.6, 70], [0.66, 0.88, 56]].forEach(q => {
+    g.beginPath(); g.moveTo(W * q[0], gY - 4);
+    for (let i = 0; i <= 10; i++) g.lineTo(W * (q[0] + (q[1] - q[0]) * i / 10), gY - 4 - q[2] * (0.4 + 0.6 * hash2(i, q[2])));
+    g.lineTo(W * q[1], gY - 4); g.fill();
+  });
+  // fallen blocks and rubble
+  for (let i = 0; i < 18; i++) { const x = hash2(i, 740) * W, s = 6 + hash2(i, 741) * 12; g.fillStyle = i % 2 ? '#77737a' : '#5e5a62'; g.save(); g.translate(x, gY - 6 - s / 2); g.rotate((hash2(i, 742) - 0.5) * 0.8); g.fillRect(-s, -s / 2, s * 2, s); g.restore(); }
+  epiRuinsCache = { c: c, w: W, h: gY };
+  return c;
+}
+// the wood coming back over the ruins: ivy up the towers, trees out of the rubble, flowers everywhere
+// (front false: what grows on the ruins, behind the people; true: the flowers on the ground in front)
+function epiDrawGrowth(k, W, gY, t, front) {
+  ctx.save();
+  if (!front) {
+    epiBroodSpots().forEach((q, i) => {
+      const top = q.y + 22, base = gY - 4, h = (base - top) * Math.min(1, k * 1.3);
+      ctx.strokeStyle = '#2f7a34'; ctx.lineWidth = 3;
+      for (let v = 0; v < 3; v++) {
+        const x0 = q.x - 16 + v * 14; ctx.beginPath(); ctx.moveTo(x0, base);
+        for (let y = 0; y <= h; y += 8) ctx.lineTo(x0 + Math.sin(y * 0.08 + v + i) * 6, base - y); ctx.stroke();
+        for (let y = 6; y < h; y += 10) { ctx.fillStyle = (y + v) % 3 ? '#3f9a44' : '#5ab85a'; ctx.beginPath(); ctx.ellipse(x0 + Math.sin(y * 0.08 + v + i) * 6 + (y % 20 ? 4 : -4), base - y, 5, 3, 0.5, 0, Math.PI * 2); ctx.fill(); }
+      }
+    });
+    // trees standing up out of the rubble, in blossom
+    [[0.2, 1], [0.37, 0.8], [0.74, 1.1], [0.97, 0.9]].forEach((q, i) => {
+      const g2 = Math.max(0, Math.min(1, (k - i * 0.12) / 0.6)); if (g2 <= 0) return;
+      const x = W * q[0], h = 120 * q[1] * g2, r = 46 * q[1] * g2;
+      ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - 5 * q[1], gY - 6 - h, 10 * q[1], h);
+      ctx.fillStyle = '#4a2e1a'; ctx.fillRect(x - 5 * q[1], gY - 6 - h, 3, h);
+      [[0, 0, 1], [-0.6, 0.25, 0.7], [0.6, 0.2, 0.75]].forEach(c => { ctx.fillStyle = '#3f8a3a'; ctx.beginPath(); ctx.arc(x + c[0] * r, gY - 6 - h + c[1] * r, r * c[2], 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = '#5aa84a'; ctx.beginPath(); ctx.arc(x - r * 0.25, gY - 6 - h - r * 0.25, r * 0.5, 0, Math.PI * 2); ctx.fill();
+      const bl = ['#ffb8d0', '#ffffff', '#ffe070', '#e8c0ff'][i];
+      for (let j = 0; j < 24 * g2; j++) { ctx.fillStyle = bl; ctx.fillRect(x + (hash2(j, i + 750) - 0.5) * r * 1.9, gY - 6 - h + (hash2(j, i + 751) - 0.6) * r * 1.4, 3, 3); }
+    });
+  }
+  // flowers over the ground and the rubble
+  const cols = ['#ff7fbf', '#f1c40f', '#ffffff', '#b88aff', '#ff8a5a', '#7fd0ff'];
+  const n = Math.floor((front ? 70 : 40) * k);
+  for (let i = 0; i < n; i++) {
+    const x = hash2(i, front ? 760 : 762) * W, y = front ? gY - 2 - hash2(i, 761) * 10 : gY - 10 - hash2(i, 763) * 40, sw = Math.sin(t * 0.04 + i) * 1.2;
+    ctx.fillStyle = '#3f8a3a'; ctx.fillRect(x, y, 1.5, 6);
+    ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(x + sw, y, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe070'; ctx.fillRect(x + sw - 0.8, y - 0.8, 1.6, 1.6);
+  }
+  ctx.restore();
+}
+// garden rows and fences on the ground between the cottages, once they have settled
+function epiDrawFields(k, W, gY, t) {
+  ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.5);
+  [[0.15, 0.24, '#6ab848'], [0.58, 0.64, '#d8c060'], [0.74, 0.82, '#8ac850']].forEach((q, i) => {
+    const x0 = W * q[0], x1 = W * q[1];
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x0, gY - 5, x1 - x0, 3);
+    for (let x = x0 + 3; x < x1 - 2; x += 5) { const h = 4 + Math.sin(x * 0.7) * 1.5 + k * 3; ctx.fillStyle = q[2]; ctx.fillRect(x, gY - 5 - h, 2, h); }
+    ctx.fillStyle = '#8a6a40'; for (let x = x0; x <= x1; x += 9) ctx.fillRect(x, gY - 13, 1.6, 10); ctx.fillRect(x0, gY - 11, x1 - x0, 1.4);
+  });
+  ctx.restore();
+}
+// a cottage among the ruins: whitewash and timber, a thatched roof, smoke from the chimney (k: how far it is built)
+function epiDrawCottage(x, base, sc, roof, k, t, i) {
+  ctx.save(); ctx.translate(x, base); ctx.scale(sc, sc);
+  const w = 44, h = 26 * Math.min(1, k * 1.6);
+  ctx.fillStyle = '#efe6d2'; ctx.fillRect(-w / 2, -h, w, h);
+  ctx.fillStyle = '#6a4424'; ctx.fillRect(-w / 2, -h, 3, h); ctx.fillRect(w / 2 - 3, -h, 3, h); ctx.fillRect(-w / 2, -h, w, 3); ctx.fillRect(-2, -h, 3, h);
+  if (k > 0.5) {
+    ctx.fillStyle = '#5a3a1e'; ctx.fillRect(-12, -16, 8, 16);
+    ctx.fillStyle = '#ffd88a'; ctx.fillRect(6, -18, 8, 7); ctx.fillStyle = '#6a4424'; ctx.fillRect(9.5, -18, 1, 7);
+    const rk = Math.min(1, (k - 0.5) * 2);
+    ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(-w / 2 - 6, -h); ctx.lineTo(0, -h - 24 * rk); ctx.lineTo(w / 2 + 6, -h); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,90,30,0.5)'; ctx.lineWidth = 1; for (let j = 1; j < 5; j++) { ctx.beginPath(); ctx.moveTo(-w / 2 - 6 + j * 3, -h - j * 4.4 * rk); ctx.lineTo(w / 2 + 6 - j * 3, -h - j * 4.4 * rk); ctx.stroke(); }
+    if (rk >= 1) {
+      ctx.fillStyle = '#77737a'; ctx.fillRect(10, -h - 22, 6, 12);
+      for (let j = 0; j < 4; j++) { const q = ((t * 0.01 + j / 4 + i * 0.2) % 1); ctx.fillStyle = 'rgba(235,235,240,' + 0.5 * (1 - q) + ')'; ctx.beginPath(); ctx.arc(13 + q * 10 + Math.sin(q * 6) * 3, -h - 24 - q * 34, 3 + q * 6, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  ctx.restore();
+}
+// bunting and lanterns strung between the ruined towers for the festival
+function epiDrawBunting(k, W, gY, t) {
+  const sp = epiBroodSpots().slice().sort((a, b) => a.x - b.x), cols = ['#e74c3c', '#f1c40f', '#3498db', '#9b59b6', '#2ecc71', '#ff7fbf'];
+  ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.5);
+  for (let i = 0; i < sp.length - 1; i++) {
+    const a = sp[i], b = sp[i + 1], y0 = a.y + 30, y1 = b.y + 30, my = Math.max(y0, y1) + 40;
+    ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.x, y0); ctx.quadraticCurveTo((a.x + b.x) / 2, my, b.x, y1); ctx.stroke();
+    for (let j = 1; j < 9; j++) {
+      const q = j / 9, x = (1 - q) * (1 - q) * a.x + 2 * q * (1 - q) * (a.x + b.x) / 2 + q * q * b.x, y = (1 - q) * (1 - q) * y0 + 2 * q * (1 - q) * my + q * q * y1;
+      if (j % 3 === 0) { retGlow(x, y + 6, 16, '255,200,110', 0.5 + 0.2 * Math.sin(t * 0.1 + j)); ctx.fillStyle = '#ffcc66'; ctx.fillRect(x - 3, y + 2, 6, 8); }
+      else { ctx.fillStyle = cols[(i + j) % cols.length]; ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 9); ctx.fill(); }
+    }
+  }
+  ctx.restore();
+}
+// the new maypole, with dancers going round it
+function epiDrawMaypole(E, W, gY, t) {
+  const x = W * 0.55, top = gY - 150, R = 44, rib = ['#e74c3c', '#f1c40f', '#3498db', '#9b59b6', '#2ecc71', '#ff7fbf'];
+  if (!E.dancers) E.dancers = [0, 1, 2, 3, 4, 5].map(i => proPerson({ phase: i * Math.PI / 3, scale: 1.25 }));
+  const ds = E.dancers.map((d, i) => { const a = t * 0.03 + d.phase; return { d: d, a: a, x: x + Math.cos(a) * R, depth: Math.sin(a), i: i }; });
+  const dancer = q => {
+    const hop = Math.abs(Math.sin(t * 0.18 + q.i)) * 4, fy = gY - 2 + q.depth * 5 - hop;
+    q.d.dir = -Math.sin(q.a) >= 0 ? 1 : -1; q.d.wave = true; q.d.scale = 1.2 + q.depth * 0.1;
+    drawProPerson(q.d, q.x, fy, Math.sin(t * 0.4 + q.i) * 2, 0); q.d.wave = false;
+    ctx.strokeStyle = rib[q.i % rib.length]; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, top + 4); ctx.quadraticCurveTo((x + q.x) / 2, (top + fy - 36) / 2 + 12, q.x, fy - 36 * q.d.scale); ctx.stroke();
+  };
+  ctx.save(); ctx.globalAlpha = Math.min(1, E.fest * 1.5);
+  ds.filter(q => q.depth < 0).forEach(dancer);
+  ctx.fillStyle = '#7a5230'; ctx.fillRect(x - 3, top, 6, gY - top); ctx.fillStyle = '#9a6a40'; ctx.fillRect(x - 3, top, 2, gY - top);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; ctx.fillStyle = rib[i % rib.length]; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 8, top + 4 + Math.sin(a) * 3, 3, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(x, top - 2, 3.5, 0, Math.PI * 2); ctx.fill();
+  ds.filter(q => q.depth >= 0).forEach(dancer);
+  ctx.restore();
+}
+// the old crown: gold with red stones (once it is set down, flowers grow up round it)
+function epiDrawCrown(x, y, sc, t, grow) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  if (grow !== undefined) { ctx.fillStyle = '#77737a'; ctx.fillRect(-14, 6, 28, 16); ctx.fillStyle = '#5e5a62'; ctx.fillRect(-14, 18, 28, 4); }
+  ctx.fillStyle = '#c9961a'; ctx.fillRect(-10, 0, 20, 6);
+  ctx.fillStyle = '#f1c40f'; ctx.fillRect(-10, -1, 20, 5);
+  [-10, -4, 2, 8].forEach((q, i) => { ctx.beginPath(); ctx.moveTo(q, 0); ctx.lineTo(q + 1, -8 - (i % 2) * 3); ctx.lineTo(q + 2, 0); ctx.fill(); });
+  ctx.fillStyle = '#c0392b'; ctx.fillRect(-6, 0.5, 3, 3); ctx.fillRect(3, 0.5, 3, 3); ctx.fillStyle = '#3498db'; ctx.fillRect(-1, 0.5, 2.5, 3);
+  if (Math.sin(t * 0.06) > 0.8) { ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -6, 2, 2); }
+  if (grow > 0) { const cols = ['#ff7fbf', '#ffffff', '#f1c40f']; for (let i = 0; i < 9 * grow; i++) { ctx.fillStyle = '#3f8a3a'; ctx.fillRect(-14 + i * 3.4, 4 - (i % 3) * 3, 1.4, 8); ctx.fillStyle = cols[i % 3]; ctx.beginPath(); ctx.arc(-14 + i * 3.4, 3 - (i % 3) * 3, 2.2, 0, Math.PI * 2); ctx.fill(); } }
+  ctx.restore();
+}
+// Gren, Gemma and the villagers: walking in, standing, kneeling, Gemma bringing the crown, and dancing at the festival
+function epiDrawVillagers(E, S, s, W, gY, t) {
+  const fest = E.fest > 0;
+  E.vill.slice().sort((a, b) => a.row - b.row).forEach((v, i) => {
+    let x = v.x, kneel = v.who === 'gemma' && E.crown > 0 ? 0 : E.kneel;
+    if (v.who === 'gemma' && E.crown > 0) {   // she brings the crown to Sarai, and goes back when it is set down
+      const back = E.crownSet;
+      x = v.tx + (W * 0.37 - v.tx) * forEase(E.crown) * (1 - forEase(back));
+    }
+    const fy = gY - (v.row ? 0 : 10) - (fest ? Math.abs(Math.sin(t * 0.15 + v.ph)) * 5 : 0) - (E.cheer > 0 ? Math.abs(Math.sin(t * 0.3 + v.ph)) * 6 * E.cheer : 0);
+    v.p.dir = -1; v.p.wave = fest || (S && s && s.act === 'kneel' && v.row === 0) || (s && s.say === 'VILL');
+    ctx.save();
+    if (kneel > 0) { ctx.translate(x, fy); ctx.scale(1, 1 - 0.3 * kneel); ctx.translate(-x, -fy); }
+    drawProPerson(v.p, x, fy, v.walk ? Math.sin(t * 0.3 + v.ph) * 3 : 0, v.p.wave ? Math.sin(t * 0.25 + v.ph) : 0);
+    ctx.restore();
+    v.p.wave = false;
+    if (v.who === 'gemma' && E.crown > 0 && E.crownSet < 0.5) epiDrawCrown(x - 14, fy - 46 * v.p.scale, 0.8, t);
+  });
+}
+
+// the painted portraits for the dragon queen, the dragon king and the villagers
+const epiPortraits = {};
+function epiPortrait(who) {
+  if (epiPortraits[who]) return epiPortraits[who];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (who === 'RIDQ' || who === 'RIDK') {
+    const q = who === 'RIDQ', bg = g.createLinearGradient(0, 0, 0, 128);
+    bg.addColorStop(0, q ? '#f0a8a0' : '#8ab8ff'); bg.addColorStop(1, q ? '#ffd8a0' : '#e8eeff'); g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    // the dragon's neck behind, and the rider's cloak
+    R(0, 70, 40, 58, q ? '#3fae5a' : '#3f6ad8'); R(0, 70, 40, 6, q ? '#1f6a34' : '#1f3a8a');
+    R(24, 92, 84, 36, q ? '#c0392b' : '#e8c55a'); R(24, 92, 84, 6, q ? '#8a2a1e' : '#b8952a');
+    const skin = q ? '#c58c64' : '#e8c0a0', hair = q ? '#2a1a10' : '#d8d0c0';
+    R(42, 38, 46, 54, skin); R(42, 38, 8, 54, q ? '#a8704a' : '#d0a888');
+    R(38, 30, 54, 14, hair); R(36, 34, 10, q ? 64 : 26, hair); R(84, 34, 10, q ? 64 : 26, hair);
+    if (!q) { R(46, 76, 38, 22, hair); R(52, 96, 26, 10, hair); }
+    R(50, 56, 10, 6, '#ffffff'); R(70, 56, 10, 6, '#ffffff'); R(53, 57, 5, 5, '#2a2a2a'); R(73, 57, 5, 5, '#2a2a2a');
+    R(48, 50, 14, 3, hair); R(68, 50, 14, 3, hair); R(62, 62, 5, 10, q ? '#a8704a' : '#d0a888');
+    R(56, 78, 18, 3, q ? '#a83a3a' : '#a87060');
+    // the crown
+    R(38, 18, 54, 12, '#f1c40f'); R(38, 26, 54, 4, '#c9961a');
+    [38, 50, 62, 74, 86].forEach((x, i) => R(x, 8 + (i % 2) * 4, 6, 12, '#f1c40f'));
+    R(48, 21, 6, 6, '#c0392b'); R(62, 21, 6, 6, '#3498db'); R(76, 21, 6, 6, '#2ecc71');
+  } else {
+    const bg = g.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, '#bfe2ff'); bg.addColorStop(1, '#8ab848'); g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+    // three faces: a woman, an old man, a child
+    const face = (x, y, s, skin, hair, beard, tunic) => {
+      R(x - 14 * s, y + 18 * s, 28 * s, 30 * s, tunic);
+      R(x - 10 * s, y - 10 * s, 20 * s, 26 * s, skin);
+      R(x - 11 * s, y - 14 * s, 22 * s, 7 * s, hair);
+      R(x - 6 * s, y, 4 * s, 4 * s, '#2a2a2a'); R(x + 2 * s, y, 4 * s, 4 * s, '#2a2a2a');
+      if (beard) R(x - 10 * s, y + 8 * s, 20 * s, 10 * s, beard); else R(x - 4 * s, y + 9 * s, 8 * s, 2 * s, '#a85a50');
+    };
+    face(30, 58, 1.1, '#e2b48c', '#6a4522', null, '#4a6f8c');
+    face(96, 54, 1.15, '#d9a07a', '#e0e0e0', '#e8e8e8', '#7a5a30');
+    face(64, 76, 0.85, '#f0c8a8', '#b8431f', null, '#c0392b');
+  }
+  epiPortraits[who] = c;
+  return c;
 }
 </script>
 <script>

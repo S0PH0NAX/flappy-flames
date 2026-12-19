@@ -31,12 +31,16 @@ const ASC_ANGEL_AT = { 1: 1500, 2: 1900 };   // how far into a lift its angel co
 const ASC_ANGEL_HP = 3;                  // mirror rams to break one
 const ASC_ANGEL_OUT = { 1: 5900, 2: 4500 };  // past this an angel still alive flies away (clear of them by about 3/4 of the climb)
 const ASC_GLASS_AT = 5100;               // in the third lift: the Angel's threads bind the cathedral's broken windows into a creature
-const ASC_GLASS_N = 14;                  // shards of stained glass in it; one breaks for each raise of the mirror
+const ASC_GLASS_N = 20;                  // shards of stained glass in it; one breaks for each raise of the mirror
 const ASC_GLASS_FORM = 170, ASC_GLASS_DRIFT = 120, ASC_GLASS_WARN = 110, ASC_GLASS_LOCK = 52, ASC_GLASS_SHUT = 40, ASC_GLASS_BACK = 60;
+const ASC_GLASS_GATHER = 70, ASC_GLASS_IMG = 420;   // the shards come together into a stained-glass picture of her, which drifts at him
+const ASC_GLASS_SMASH = 4;               // shards a boost through the picture breaks at once
+const ASC_LANCE_WARN = 64, ASC_LANCE_LOCK = 42, ASC_LANCE_FLY = 80, ASC_LANCE_GAP = 24;   // a shard hurled along a dashed line
+const ASC_GLASS_CYCLE = ['lance', 'image', 'surround', 'image'];
 const ASC_GLASS_COLS = ['200,40,60', '40,80,200', '40,160,90', '230,180,50', '130,60,190', '230,110,40'];
 const ASC_TILT = -0.42;                 // he flies nose up here, so his fire shoots diagonally up (fireTilt(), render-dragon.js)
 const ASC_ROPE_HP = 14;                 // flames to burn through the rope of a mooring bell
-const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500, ram: 100, angel: 600, shard: 40, glass: 1500 };
+const ASC_PTS = { free: 100, cut: 30, bell: 60, tear: 10, lift: 500, ram: 100, angel: 600, shard: 40, image: 300, glass: 1500 };
 const ASC_PALS = [{ a: '#7a4a3a', b: '#4a6a8a', c: '#c8a04a' }, { a: '#4a6a4a', b: '#8a4a6a', c: '#d8d0c0' }, { a: '#5a5a8a', b: '#a86a3a', c: '#8ab0a0' }];
 const ASC_LINES = {
   s1: 'The wind! It comes straight down! We cannot fly through that!',
@@ -64,6 +68,8 @@ const ASC_LINES = {
   glass2: 'Nothing will stop that thing closing on us. Fly clear of it!',
   glassShut: 'It is closing around us! Find the gap!',
   glassRam: 'The mirror breaks the glass! Smash it piece by piece!',
+  glassImg: 'Her image, in the glass of the cathedral! Boost through it, Cyndraxx!',
+  glassLance: 'The glowing shards are coming at us! Watch their lines!',
   glassDead: 'It is only broken glass again. Fly on, Cyndraxx!',
   t1: 'Stay on the floor, all of you. Hold on to the pews.',
   t2: 'Clement.',
@@ -133,7 +139,7 @@ function updateAscent() {
   retTick(); A.t++;
   if (A.pulse > 0) A.pulse--;
   if (A.flash > 0) A.flash *= 0.9;
-  retFly(dragon.baseX);                   // the same flight as the castle levels
+  retFly(dragon.baseX, { on: A.mon });   // the same flight as the castle levels, quicker with the mirror up
   if (dragon.y < half) { dragon.y = half; if (dragon.velocity < 0) dragon.velocity = 0; }
   if (dragon.y > deck - half - 8) { dragon.y = deck - half - 8; if (dragon.velocity > 0) dragon.velocity = 0; }   // the floor is safe to stand on (a little higher: he flies nose up, ASC_TILT)
 
@@ -298,7 +304,7 @@ function ascNewGlass(A) {
   const W = width, gY = retFloorY();
   A.glass = { st: 'form', t: 0, cx: W * 0.7, cy: gY * 0.42, R: 0, rot: 0, gap: 0, gapW: 0, n: 0, glow: 0, shards: [] };
   for (let i = 0; i < ASC_GLASS_N; i++) {
-    const r = 13 + Math.random() * 9, k = 3 + Math.floor(Math.random() * 3), pts = [];
+    const r = 18 + Math.random() * 10, k = 3 + Math.floor(Math.random() * 3), pts = [];
     for (let j = 0; j < k; j++) { const q = j / k * Math.PI * 2 + (Math.random() - 0.5) * 0.9; pts.push([Math.cos(q) * r * (0.6 + Math.random() * 0.5), Math.sin(q) * r * (0.6 + Math.random() * 0.5)]); }
     A.glass.shards.push({ x: Math.random() * W, y: height + 40 + Math.random() * 200, r: r, pts: pts, col: ASC_GLASS_COLS[i % ASC_GLASS_COLS.length], rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.04, hx: (Math.random() - 0.5) * 60, dead: false });
   }
@@ -308,12 +314,13 @@ function ascNewGlass(A) {
   sound.glassShatter(); sound.angelCry(); ascToll(0.5, 0.7);
   ascSay('glass1', 260);
 }
-function ascGlassR0(G) { return Math.min(width * 0.34, 50 + G.n * 6); }           // its ring at rest: smaller as it loses glass
-function ascGlassRs(G) { return Math.min(width * 0.42, retFloorY() * 0.3, 70 + G.n * 5); }   // round him
+function ascGlassR0(G) { return Math.min(width * 0.36, 60 + G.n * 7); }           // its ring at rest: smaller as it loses glass
+function ascGlassRs(G) { return Math.min(width * 0.44, retFloorY() * 0.32, 80 + G.n * 6); }   // round him
 function ascGlassSet(G, st) { G.st = st; G.t = 0; }
 function ascUpdateGlass(A, deck) {
   const G = A.glass, W = width, gY = retFloorY();
   G.t++; G.n = G.shards.filter(s => !s.dead).length;
+  if (G.smash && ++G.smash.t > 50) G.smash = null;
   const live = G.shards.filter(s => !s.dead);
   let follow = 0.12;
   if (G.st === 'form') {
@@ -322,7 +329,18 @@ function ascUpdateGlass(A, deck) {
   } else if (G.st === 'drift') {
     G.cx += (W * 0.72 + Math.sin(A.t * 0.015) * W * 0.04 - G.cx) * 0.04; G.cy += (Math.max(gY * 0.25, Math.min(gY * 0.6, dragon.y)) - G.cy) * 0.02;
     G.R += (ascGlassR0(G) - G.R) * 0.06; G.rot += 0.012; G.glow *= 0.92;
-    if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3)) {
+    const next = ASC_GLASS_CYCLE[(G.cyc || 0) % ASC_GLASS_CYCLE.length];
+    if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3) && next === 'image' && G.n >= 2) {
+      G.cyc = (G.cyc || 0) + 1; ascGlassSet(G, 'gather');
+      const w = ascGlassWin(G, true); G.wx = W * 0.74; G.wy = Math.max(gY * 0.3 + w.h * 0.1, Math.min(gY * 0.62, dragon.y));
+      sound.magicShimmer(0.6, 0.3); ascToll(0.4, 1.2);
+    } else if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3) && next === 'lance') {
+      G.cyc = (G.cyc || 0) + 1; ascGlassSet(G, 'lance');
+      const pick = live.slice().sort((a, b) => a.x - b.x).slice(0, G.n > 8 ? 3 : 2);   // the ones nearest him
+      G.lances = pick.map((s, i) => { s.lance = { t0: i * ASC_LANCE_GAP, ax: dragon.x, ay: dragon.y, vx: 0, vy: 0, fly: false }; return s; });
+      sound.swordRing(); ascSay('glassLance', 200);
+    } else if (G.t >= ASC_GLASS_DRIFT - Math.min(50, (ASC_GLASS_N - G.n) * 3)) {
+      G.cyc = (G.cyc || 0) + 1;
       ascGlassSet(G, 'surround');
       // the gap opens above or below him (never straight ahead: a boost does not carry him out of the ring)
       const hi = dragon.y < gY * 0.38, lo = dragon.y > gY * 0.55;
@@ -338,13 +356,47 @@ function ascUpdateGlass(A, deck) {
   } else if (G.st === 'shut') {        // and in on itself, all at once
     const u = Math.min(1, G.t / ASC_GLASS_SHUT); G.R = G.R0 * (1 - u * u); follow = 0.6; G.glow = 1;
     if (G.t >= ASC_GLASS_SHUT) { ascGlassSet(G, 'back'); ret.shake = Math.max(ret.shake, 10); sound.collapseBoom(); sound.glassShatter(); }
+  } else if (G.st === 'lance') {       // a few shards light up, aim along a dashed line, lock, and fly along it
+    let busy = false;
+    G.lances.forEach(s => {
+      const L = s.lance; if (!L) return;
+      const lt = G.t - L.t0; busy = true;
+      if (s.dead) { s.lance = null; return; }
+      if (lt < ASC_LANCE_LOCK) { L.ax += (dragon.x - L.ax) * 0.25; L.ay += (dragon.y - L.ay) * 0.25; }
+      if (lt === ASC_LANCE_LOCK) sound.swordRing();
+      if (lt === ASC_LANCE_WARN) { const d = Math.hypot(L.ax - s.x, L.ay - s.y) || 1; L.vx = (L.ax - s.x) / d * 8.5; L.vy = (L.ay - s.y) / d * 8.5; L.fly = true; sound.swordSwing(); }
+      if (L.fly) { s.x += L.vx; s.y += L.vy; s.rot += 0.3; }
+      if (lt >= ASC_LANCE_WARN + ASC_LANCE_FLY) s.lance = null;   // back into the ring
+    });
+    G.rot += 0.01; G.R += (ascGlassR0(G) - G.R) * 0.06;
+    if (!busy) { G.lances = null; ascGlassSet(G, 'drift'); }
+  } else if (G.st === 'gather' || G.st === 'image') {   // her picture: the shards come together, and it drifts at him
+    const w = ascGlassWin(G);
+    G.wy += (Math.max(gY * 0.22 + w.h * 0.5, Math.min(gY - 40 - w.h * 0.5, dragon.y)) - G.wy) * 0.012;
+    if (G.st === 'gather') { follow = 0.14; if (G.t >= ASC_GLASS_GATHER) { ascGlassSet(G, 'image'); ascSay('glassImg', 240); sound.angelCry(); } }
+    else {
+      follow = 0.5; G.wx -= 1.4 * Math.max(0.8, W / 390);
+      const boosting = isHoldingAction && holdTimer >= 3 || A.mon;
+      const over = Math.abs(dragon.x - G.wx) < w.w / 2 + 18 && Math.abs(dragon.y - G.wy) < w.h / 2 + 10;
+      if (over && boosting) { ascSmashImage(A, G, w); return; }
+      if (G.wx + w.w / 2 < dragon.x - 40 || G.t > ASC_GLASS_IMG) { G.cx = G.wx; G.cy = G.wy; ascGlassSet(G, 'back'); sound.glassShatter(); }   // it passes him by and falls apart again
+    }
+    G.cx += (G.wx - G.cx) * 0.2; G.cy += (G.wy - G.cy) * 0.2;
   } else if (G.st === 'back') {        // it bursts open and draws back off to the right
     G.R += (ascGlassR0(G) - G.R) * 0.1; G.cx += (W * 0.72 - G.cx) * 0.05; G.cy += (gY * 0.42 - G.cy) * 0.03; G.glow *= 0.9; G.rot += 0.03;
     if (G.t >= ASC_GLASS_BACK) ascGlassSet(G, 'drift');
   }
   // the shards take their places round the ring (with a gap while it closes round him)
-  const n = live.length, gapped = G.st === 'surround' || G.st === 'shut', span = gapped ? Math.PI * 2 - G.gapW : Math.PI * 2;
-  live.forEach((s, i) => {
+  const ring = live.filter(s => !(s.lance && G.t >= s.lance.t0 && G.st === 'lance'));
+  const n = ring.length, gapped = G.st === 'surround' || G.st === 'shut', span = gapped ? Math.PI * 2 - G.gapW : Math.PI * 2;
+  const pic = G.st === 'gather' || G.st === 'image', win = pic ? ascGlassWin(G) : null;
+  ring.forEach((s, i) => {
+    if (pic) {                         // its cell in the picture
+      const cols = 3, rows = Math.ceil(n / cols), c = i % cols, r = Math.floor(i / cols);
+      const tx = G.wx - win.w / 2 + (c + 0.5) * win.w / cols, ty = G.wy - win.h / 2 + (r + 0.5) * win.h / rows;
+      s.x += (tx - s.x) * follow; s.y += (ty - s.y) * follow; s.rot += (Math.round(s.rot / 6.283) * 6.283 - s.rot) * 0.1; s.set = false;
+      return;
+    }
     const th = gapped ? G.gap + G.gapW / 2 + span * (i + 0.5) / n : G.rot + i * span / n;
     const wob = G.st === 'form' ? 0 : Math.sin(A.t * 0.05 + i) * 4;
     const tx = G.cx + Math.cos(th) * (G.R + wob), ty = G.cy + Math.sin(th) * (G.R + wob);
@@ -355,22 +407,42 @@ function ascUpdateGlass(A, deck) {
   G.shards.forEach(s => { if (s.dead) { s.vy += 0.3; s.x += s.vx; s.y += s.vy; s.rot += s.spin * 8; } });
   if (G.st === 'form') return;
   // the mirror breaks glass; glass cuts him
+  // Breaking glass never hurts him: only its attacks do, and each is shown first (a lance's glow and line, the ring's red closing)
   const M = wizMirrorPos();
   live.forEach(s => {
-    if (s.dead) return;
+    if (s.dead || pic) return;
     if (A.mon && Math.hypot(s.x - M.x, s.y - M.y) < WIZ_SHIELD_R + s.r * 0.6) {   // the mirror breaks one, and is spent
-      ascBreakShard(A, G, s); A.mon = false; A.spent = true; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 24); return;
+      ascBreakShard(A, G, s); A.mon = false; A.spent = true; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 30); return;
     }
-    if (G.st !== 'back' && (s.set || G.st === 'shut') && Math.hypot(s.x - dragon.x, s.y - dragon.y) < s.r * 0.7 + 9) ascHit(s.x);   // not as it bursts back open
+    if (A.mon) return;
+    const hit = Math.hypot(s.x - dragon.x, s.y - dragon.y) < s.r * 0.6 + 8;
+    if (hit && (s.lance && s.lance.fly || G.st === 'shut')) ascHit(s.x);
   });
   if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G);
 }
-function ascBreakShard(A, G, s) {
+// the picture of her the shards make, a lancet window; smaller as glass is lost
+function ascGlassWin(G, full) {
+  const n = full ? ASC_GLASS_N : Math.max(2, G.n), h = Math.min(retFloorY() * 0.46, 230) * (0.7 + 0.3 * Math.sqrt(n / ASC_GLASS_N));
+  return { w: h * 0.56, h: h };
+}
+function ascSmashImage(A, G, w) {        // a boost through her picture breaks several shards at once
+  const live = G.shards.filter(s => !s.dead).sort((a, b) => Math.hypot(a.x - dragon.x, a.y - dragon.y) - Math.hypot(b.x - dragon.x, b.y - dragon.y));
+  live.slice(0, ASC_GLASS_SMASH).forEach(s => ascBreakShard(A, G, s, true));
+  const p = addScore(ASC_PTS.image); retText(G.wx - 40, G.wy - w.h / 2 - 16, 'SHATTERED +' + p.totalPts, '#ffe08a');
+  for (let i = 0; i < 40; i++) particles.push({ x: G.wx + (Math.random() - 0.5) * w.w, y: G.wy + (Math.random() - 0.5) * w.h, vx: (Math.random() - 0.5) * 9, vy: (Math.random() - 0.7) * 8, size: 2 + Math.random() * 4, life: 34, color: 'rgba(' + ASC_GLASS_COLS[i % ASC_GLASS_COLS.length] + ',0.9)' });
+  G.smash = { x: G.wx, y: G.wy, w: w.w, h: w.h, t: 0 };
+  sound.angelShatter(); sound.angelCry(); ret.shake = Math.max(ret.shake, 9); A.flash = 0.4;
+  A.spent = true; A.mon = false; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 50);
+  G.cx = G.wx; G.cy = G.wy; ascGlassSet(G, 'back');
+  if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G);
+}
+function ascBreakShard(A, G, s, quiet) {
   s.dead = true; s.vx = (s.x - dragon.x) * 0.05 + 2; s.vy = -3 - Math.random() * 2;
-  sound.glassShatter();
-  const p = addScore(ASC_PTS.shard); retText(s.x - 12, s.y - 20, '+' + p.totalPts, '#e6d4ff');
+  s.lance = null;
+  if (!quiet) sound.glassShatter();
+  const p = addScore(ASC_PTS.shard); if (!quiet) retText(s.x - 12, s.y - 20, '+' + p.totalPts, '#e6d4ff');
   for (let i = 0; i < 12; i++) particles.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7, size: 2 + Math.random() * 3, life: 26, color: 'rgba(' + s.col + ',0.9)' });
-  ascSay('glassRam');
+  if (!quiet) ascSay('glassRam');
 }
 function ascGlassDies(A, G) {
   const p = addScore(ASC_PTS.glass);

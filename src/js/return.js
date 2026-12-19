@@ -98,13 +98,14 @@ let saveCodeRet = null;                 // 'strings' or 'tower' from a loaded sa
 
 function resetReturn() { ret = null; }
 function retView() { return !!ret && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'RETURN'); }
-function retCinematic() { return state === 'RETURN'; }
+function retCinematic() { return state === 'RETURN' && !epiCanSing(); }   // the epilogue's festival shows the SING button
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
+  if (ret.phase === 'epi') return epiMusic();   // the fall, the broodmates and the ruins (epilogue.js)
   if (ret.scene && ret.scene.kind === 'end') return cutsceneMusicAudio;   // Phaeton's end (wizard.js)
-  if (ret.phase === 'angel') {          // the last fight (angel.js): the dubstep, then the beheading music as she breaks, Sarai's theme in the dawn
+  if (ret.phase === 'angel') {          // the last fight (angel.js): the dubstep, then the beheading music as she breaks
     const S = ret.scene;
-    if (S && S.kind === 'end') return ret.ang.gone >= 1 ? saraiMusicAudio : cutsceneMusicAudio;
+    if (S && S.kind === 'end') return cutsceneMusicAudio;   // and on through the fall (epilogue.js)
     return bgMusic2Audio;
   }
   if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
@@ -188,6 +189,7 @@ function retNext() {
   if (ret.phase === 'wizard') { wizEnter(s); return; }
   if (ret.phase === 'ascent') { ascEnter(s); return; }
   if (ret.phase === 'angel') { angEnter(s); return; }
+  if (ret.phase === 'epi') { epiEnter(s); return; }
   if (S.kind === 'court') { retCourtEnter(S, s); return; }
   if (s.act === 'hands') sound.magicShimmer(2.2, 0.3);
   else if (s.act === 'see') sound.stoneGrind();
@@ -207,6 +209,7 @@ function updateReturnScene() {
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
   if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   if (ret.phase === 'angel') { updateAngScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // angel.js
+  if (ret.phase === 'epi') { updateEpiScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // epilogue.js
   // he keeps his place, beating his wings
   const gx = S.kind === 'top' ? width * 0.24 : dragon.baseX + 20;
   let gy = S.kind === 'top' ? height * 0.36 : retFloorY() * 0.52;
@@ -224,9 +227,10 @@ function updateReturnScene() {
   }
   if (s.frames && S.t >= s.frames) retNext();
 }
-function returnTap() {
+function returnTap(x, y) {
   const S = ret && ret.scene, s = retStep();
   if (!S || !s) return;
+  if (ret.phase === 'epi') { epiTap(x, y); return; }
   if (s.say) { if (S.typed < s.text.length) S.typed = s.text.length; else retNext(); return; }
   if (!s.noSkip && S.t > 30) retNext();
 }
@@ -244,17 +248,21 @@ function retFinish(ending) {
 function retRestart(phase) { if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game, he drifts back to x0
-function retFly(x0) {
+// mirror: in the fights where the boost raises Seluna's mirror (Phaeton's chase, the climb, the Angel): `on` while it is up,
+// which makes the boost quicker (RET_MIRROR_BOOST), and once the boost is let go the snap back is stronger, so he never sticks on the right
+const RET_BOOST = 0.95, RET_MIRROR_BOOST = 1.45;
+function retFly(x0, mirror) {
   dragon.velocity += dragon.gravity;
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += 0.95; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += mirror && mirror.on ? RET_MIRROR_BOOST : RET_BOOST; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
   const far = width * 0.30;
-  if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
+  if (mirror && !isHoldingAction && dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (2.4 + (dragon.x - x0) / Math.max(1, width - x0) * 16));
+  else if (dragon.x > x0) dragon.x = Math.max(x0, dragon.x - (dragon.x > far ? 3.5 + (dragon.x - far) / (width - far) * 9 : 1.2));
   else dragon.x = Math.min(x0, dragon.x + 1.2);
   dragon.x = Math.max(dragon.size / 2, Math.min(width - 20, dragon.x));
 }

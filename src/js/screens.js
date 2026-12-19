@@ -83,7 +83,7 @@
         title = "OUT OF THE DEPTHS!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'VICTORY') {
-        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'ascent' ? "AT THE TOP OF THE SKY!" : faeEnding === 'angel' ? "THE ANGEL IS DEFEATED! VICTORY!" : faeEnding === 'helpless' ? "CYNDRAXX HAS FALLEN" : "SLAVERS DEFEATED! VICTORY!";
+        title = faeEnding === 'fey' ? "LOST IN THE FEYWILD" : faeEnding === 'ascent' ? "AT THE TOP OF THE SKY!" : faeEnding === 'angel' ? "THE ANGEL IS DEFEATED! VICTORY!" : faeEnding === 'fell' ? "THE ANGEL IS DEFEATED, THE FLOOR FELL" : faeEnding === 'helpless' ? "CYNDRAXX HAS FALLEN" : "SLAVERS DEFEATED! VICTORY!";
         buttonText = "PLAY AGAIN";
       }
 

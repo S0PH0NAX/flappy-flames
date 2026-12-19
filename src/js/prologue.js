@@ -110,6 +110,7 @@ function fireDisabled() {
 function khaleesiRidingNow() {
   if (khaleesiMounted) return false;
   if (faeSaraiDown()) return false;       // she has stepped down beside him in the glade (faerie.js)
+  if (epiSaraiDown()) return false;       // and in the ruins at the end (epilogue.js)
   if (saraiWithHim) return true;          // reunited after level 5: she rides him for good (reunion.js), with no invincibility
   if (state === 'START') return true;
   if (state === 'CAPTURE') return true;   // bound in the net together
@@ -793,6 +794,7 @@ const SING_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];   /
 
 function festCanSing() {
   if (poolCanSing()) return true;                      // Ilythra's funeral (pool.js)
+  if (epiCanSing()) return true;                       // the renewed festival at the end (epilogue.js)
   if (forCanSing() || forCanDrop() || forCanBite()) return true;   // the forest: SING, DROP, BITE (forest.js)
   const F = pro && pro.fest;
   return state === 'PLAYING' && inPrologue() && !!F && (F.phase === 'land' || F.phase === 'sing');
@@ -841,6 +843,7 @@ function playSingChime() {
 // press SING: a happy hop and wing flap, a burst of notes and hearts, the crowd cheers
 function festSing() {
   if (poolCanSing()) { poolSing(); return; }
+  if (epiCanSing()) { epiSing(); return; }
   if (forCanDrop()) { forDropSword(); return; }        // the forest (forest.js)
   if (forCanBite()) { forBite(); return; }
   if (forCanSing()) { forSing(); return; }

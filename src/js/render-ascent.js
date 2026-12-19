@@ -49,16 +49,92 @@ function ascGlassShard(s, glow, a) {
   if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + s.col + ',' + 0.45 * glow + ')'; ctx.beginPath(); s.pts.forEach((p, j) => j ? ctx.lineTo(p[0] * 1.3, p[1] * 1.3) : ctx.moveTo(p[0] * 1.3, p[1] * 1.3)); ctx.closePath(); ctx.fill(); }
   ctx.restore();
 }
+// the Angel that Weeps in stained glass, painted once per size into a lancet window
+const ascGlassPics = {};
+function ascGlassPicture(w, h) {
+  w = Math.round(w); h = Math.round(h);
+  const key = w + 'x' + h; if (ascGlassPics[key]) return ascGlassPics[key];
+  const c = document.createElement('canvas'); c.width = w + 12; c.height = h + 12;
+  const g = c.getContext('2d'); g.translate(6, 6);
+  const arch = () => { g.beginPath(); g.moveTo(0, h); g.lineTo(0, w * 0.55); g.quadraticCurveTo(0, 0, w / 2, 0); g.quadraticCurveTo(w, 0, w, w * 0.55); g.lineTo(w, h); g.closePath(); };
+  g.save(); arch(); g.clip();
+  // the ground of the window: panes of blue and violet
+  const cols = 5, rows = 9, pt = (i, j) => [i / cols * w + (i % cols ? (hash2(i, j) - 0.5) * w / cols * 0.5 : 0), j / rows * h + (j % rows ? (hash2(j, i + 40) - 0.5) * h / rows * 0.5 : 0)];
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const q = [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], v = hash2(i * 7, j * 3);
+    g.fillStyle = v < 0.45 ? '#1c3a9a' : v < 0.75 ? '#3a2a8a' : v < 0.9 ? '#2a5ab0' : '#6a2a7a';
+    g.beginPath(); q.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill();
+  }
+  const cx = w / 2, hy = h * 0.27, mr = w * 0.15;
+  // her halo
+  g.fillStyle = '#e8b840'; g.beginPath(); g.arc(cx, hy, mr * 2.1, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f6dc80'; g.beginPath(); g.arc(cx, hy, mr * 1.7, 0, Math.PI * 2); g.fill();
+  // her wings, panes of white and pale blue, with eyes in them
+  [-1, 1].forEach(sd => {
+    for (let f = 0; f < 5; f++) {
+      const a = -0.5 + f * 0.32, L = w * (0.62 - f * 0.05);
+      const x0 = cx + sd * mr * 0.8, y0 = hy + mr * 1.6, x1 = x0 + sd * Math.cos(a) * L, y1 = y0 - Math.sin(a) * L * 0.9;
+      g.fillStyle = f % 2 ? '#d8e4f4' : '#a8c4e8';
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - sd * 4, y1 - 6); g.lineTo(x1 + sd * 3, y1 + 8); g.lineTo(x0, y0 + h * 0.08); g.closePath(); g.fill();
+      if (f % 2 === 0) { const ex = x0 + (x1 - x0) * 0.7, ey = y0 + (y1 - y0) * 0.7 + 2; g.fillStyle = '#f4f0e6'; g.beginPath(); g.ellipse(ex, ey, 4.5, 2.6, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#2a5ab0'; g.beginPath(); g.arc(ex, ey, 1.8, 0, Math.PI * 2); g.fill(); }
+    }
+  });
+  // her robe
+  g.fillStyle = '#e8e2d4'; g.beginPath(); g.moveTo(cx - mr * 0.9, hy + mr * 1.2); g.lineTo(cx + mr * 0.9, hy + mr * 1.2); g.lineTo(cx + w * 0.34, h); g.lineTo(cx - w * 0.34, h); g.closePath(); g.fill();
+  g.fillStyle = '#c8c0b4'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(cx + k * mr * 0.3, hy + mr * 1.6); g.lineTo(cx + k * w * 0.12 - 2, h); g.lineTo(cx + k * w * 0.12 + 2, h); g.closePath(); g.fill(); }
+  // the green tentacles from under her mask, writhing down over the robe
+  g.lineCap = 'round';
+  for (let k = 0; k < 7; k++) {
+    const sx = cx + (k - 3) * mr * 0.28, sy = hy + mr * 1.05, L = h * (0.18 + hash2(k, 9) * 0.14), sw = (k - 3) * 0.35;
+    g.strokeStyle = '#2f7a4a'; g.lineWidth = 5 - Math.abs(k - 3) * 0.6;
+    g.beginPath(); g.moveTo(sx, sy); g.bezierCurveTo(sx + sw * 16, sy + L * 0.4, sx - sw * 14, sy + L * 0.7, sx + sw * 22, sy + L); g.stroke();
+    g.strokeStyle = '#7ad89a'; g.lineWidth = 1.2; g.stroke();
+  }
+  // her mask, weeping
+  g.fillStyle = '#f2ece0'; g.beginPath(); g.ellipse(cx, hy, mr, mr * 1.25, 0, 0, Math.PI * 2); g.fill();
+  [-1, 1].forEach(sd => {
+    const ex = cx + sd * mr * 0.42, ey = hy - mr * 0.1;
+    g.fillStyle = '#1a2440'; g.beginPath(); g.ellipse(ex, ey, mr * 0.24, mr * 0.13, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8ac0ff'; g.beginPath(); g.arc(ex, ey, mr * 0.09, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5a9ae8'; g.beginPath(); g.moveTo(ex - 1.5, ey + mr * 0.12); g.lineTo(ex + 1.5, ey + mr * 0.12); g.lineTo(ex + 1, h * 0.75 + sd * 6); g.lineTo(ex - 1, h * 0.75 + sd * 6); g.closePath(); g.fill();   // her tears run down the whole window
+  });
+  g.fillStyle = '#b8b0a4'; g.beginPath(); g.ellipse(cx, hy + mr * 0.62, mr * 0.18, mr * 0.07, 0, 0, Math.PI * 2); g.fill();
+  // the lead: the pane lines over everything, and round her
+  g.strokeStyle = '#16121e'; g.lineWidth = 2; g.lineJoin = 'round';
+  for (let i = 1; i < cols; i++) { g.beginPath(); for (let j = 0; j <= rows; j++) { const p = pt(i, j); j ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }
+  for (let j = 1; j < rows; j++) { g.beginPath(); for (let i = 0; i <= cols; i++) { const p = pt(i, j); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); }
+  g.lineWidth = 2.4; g.beginPath(); g.ellipse(cx, hy, mr, mr * 1.25, 0, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(cx, hy, mr * 2.1, 0, Math.PI * 2); g.stroke();
+  g.restore();
+  // its stone frame
+  arch(); g.strokeStyle = '#1a1622'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#b8b0c4'; g.lineWidth = 2; g.stroke();
+  ascGlassPics[key] = c;
+  return c;
+}
+function ascDrawGlassPicture(x, y, w, h, a, t) {
+  const pic = ascGlassPicture(w, h);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.globalCompositeOperation = 'lighter';     // the light through it
+  const gl = ctx.createRadialGradient(x, y, 4, x, y, h * 0.75);
+  gl.addColorStop(0, 'rgba(190,210,255,' + 0.35 * (0.8 + 0.2 * Math.sin(t * 0.1)) + ')'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x - h, y - h, h * 2, h * 2);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(pic, x - w / 2 - 6, y - h / 2 - 6, w + 12, h + 12);
+  ctx.restore();
+}
 function ascDrawGlass(A, G, t) {
   const live = G.shards.filter(s => !s.dead), formA = G.st === 'form' ? Math.min(1, G.t / 60) : 1;
+  const pic = G.st === 'gather' || G.st === 'image', picK = G.st === 'gather' ? Math.min(1, G.t / ASC_GLASS_GATHER) : pic ? 1 : 0;
   // the threads: each shard hangs from the sky, and they are bound to each other round the ring
   ctx.save();
   live.forEach((s, i) => { if (i % 2 === 0) strLine(s.x + s.hx * 0.3, -10, s.x, s.y, 0.45 * formA, t + i * 9, 0); });
   ctx.strokeStyle = 'rgba(238,246,255,' + (0.5 + 0.4 * G.glow) * formA + ')'; ctx.lineWidth = 1.4;
   ctx.beginPath();
   const gapped = G.st === 'surround' || G.st === 'shut';
-  live.forEach((s, i) => { const q = live[(i + 1) % live.length]; if (gapped && i === live.length - 1) return; ctx.moveTo(s.x, s.y); ctx.lineTo(q.x, q.y); });
-  live.forEach((s, i) => { if (i % 3 === 0) { ctx.moveTo(s.x, s.y); ctx.lineTo(G.cx, G.cy); } });
+  if (!pic) {
+    live.forEach((s, i) => { const q = live[(i + 1) % live.length]; if (gapped && i === live.length - 1) return; ctx.moveTo(s.x, s.y); ctx.lineTo(q.x, q.y); });
+    live.forEach((s, i) => { if (i % 3 === 0) { ctx.moveTo(s.x, s.y); ctx.lineTo(G.cx, G.cy); } });
+  }
   ctx.stroke();
   ctx.restore();
   // while it closes round him: the ring it will shut along, and arrows out through the gap
@@ -74,14 +150,14 @@ function ascDrawGlass(A, G, t) {
     }
     ctx.restore();
   }
-  // its heart: one of her eyes, weeping
+  // its heart: one of her eyes, weeping (hidden while it is her picture)
   const er = 10 + live.length * 0.45;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.globalAlpha = 1 - picK; ctx.globalCompositeOperation = 'lighter';
   const hg = ctx.createRadialGradient(G.cx, G.cy, 1, G.cx, G.cy, er * 3.2);
   hg.addColorStop(0, 'rgba(210,230,255,' + 0.6 * formA + ')'); hg.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = hg; ctx.fillRect(G.cx - er * 3.2, G.cy - er * 3.2, er * 6.4, er * 6.4);
   ctx.restore();
-  ctx.save(); ctx.globalAlpha = formA;
+  ctx.save(); ctx.globalAlpha = formA * (1 - picK);
   ctx.fillStyle = '#ece6da'; ctx.beginPath(); ctx.ellipse(G.cx, G.cy, er * 1.4, er * 0.75, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#6a6070'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#9fc4e8'; ctx.beginPath(); ctx.arc(G.cx + Math.max(-er * 0.5, Math.min(er * 0.5, (dragon.x - G.cx) * 0.02)), G.cy, er * 0.55, 0, Math.PI * 2); ctx.fill();
@@ -89,7 +165,41 @@ function ascDrawGlass(A, G, t) {
   ctx.fillStyle = 'rgba(200,225,255,0.85)'; const ty = G.cy + er * 0.7 + ((t * 0.8) % 30);
   ctx.beginPath(); ctx.moveTo(G.cx + 2, ty - 5); ctx.quadraticCurveTo(G.cx + 6, ty + 2, G.cx + 2, ty + 4); ctx.quadraticCurveTo(G.cx - 2, ty + 2, G.cx + 2, ty - 5); ctx.fill();
   ctx.restore();
-  live.forEach(s => ascGlassShard(s, G.glow, formA * (s.set || G.st === 'shut' || G.st === 'drift' ? 1 : 0.6)));   // dim while it moves round him, when it cannot cut
+  // the lances: a shard glowing red, its dashed line, locking, then flying along it
+  if (G.st === 'lance') live.forEach(s => {
+    const L = s.lance; if (!L) return;
+    const lt = G.t - L.t0; if (lt < 0) return;
+    const lock = lt >= ASC_LANCE_LOCK;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.r * 2.2); rg.addColorStop(0, 'rgba(255,90,80,' + (0.5 + 0.3 * Math.sin(t * 0.5)) + ')'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(s.x - s.r * 2.2, s.y - s.r * 2.2, s.r * 4.4, s.r * 4.4); ctx.restore();
+    if (!L.fly) {
+      const dx = L.ax - s.x, dy = L.ay - s.y, d = Math.hypot(dx, dy) || 1;
+      ctx.save(); ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 0.8;
+      ctx.strokeStyle = lock ? 'rgba(255,120,110,0.9)' : 'rgba(255,200,190,' + Math.min(0.7, lt / 20) + ')'; ctx.lineWidth = lock ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + dx / d * width * 1.4, s.y + dy / d * width * 1.4); ctx.stroke(); ctx.restore();
+    }
+  });
+  // while it shuts, the glass burns red: it cuts now
+  const hot = G.st === 'shut' || (G.st === 'surround' && G.t >= ASC_GLASS_LOCK);
+  if (hot) live.forEach(s => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,80,70,' + (0.25 + 0.2 * Math.sin(t * 0.6)) + ')'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 1.3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); });
+  if (picK < 1) live.forEach(s => ascGlassShard(s, G.glow, formA * (1 - picK) * (s.set || hot || G.st === 'drift' || G.st === 'lance' ? 1 : 0.6)));   // dim while it moves round him
+  if (pic) {
+    const w = ascGlassWin(G);
+    ascDrawGlassPicture(G.wx, G.wy, w.w, w.h, picK, t);
+    if (G.st === 'image') {   // a shimmering gold edge and arrows: boost through her
+      ctx.save(); ctx.strokeStyle = 'rgba(255,230,140,' + (0.5 + 0.4 * Math.sin(t * 0.25)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]); ctx.lineDashOffset = t * 0.6;
+      ctx.strokeRect(G.wx - w.w / 2 - 8, G.wy - w.h / 2 - 8, w.w + 16, w.h + 16); ctx.setLineDash([]);
+      for (let i = 0; i < 3; i++) { const x = G.wx - w.w / 2 - 34 + i * 10 + ((t * 0.8) % 10), y = G.wy; ctx.strokeStyle = 'rgba(255,236,170,' + (0.4 + i * 0.25) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 6, y - 8); ctx.lineTo(x, y); ctx.lineTo(x - 6, y + 8); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  if (G.smash) {   // the picture bursting
+    const k = G.smash.t / 50;
+    ctx.save(); ctx.globalAlpha = (1 - k) * 0.8; ctx.translate(G.smash.x, G.smash.y); ctx.scale(1 + k * 0.4, 1 + k * 0.4);
+    ascDrawGlassPicture(0, 0, G.smash.w, G.smash.h, 1 - k, t);
+    ctx.restore();
+  }
   G.shards.forEach(s => { if (s.dead && s.y < height + 40) ascGlassShard(s, 0, 0.8); });
   // how much glass is left
   if (G.st !== 'form') {
@@ -337,8 +447,11 @@ function ascDrawAngel(A, W, gY, t, o) {   // o (the last fight, render-angel.js)
   const g = ctx.createLinearGradient(0, -90, 0, 330); g.addColorStop(0, '#e9edf8'); g.addColorStop(0.35, '#97a2c4'); g.addColorStop(1, 'rgba(60,66,100,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -98); ctx.bezierCurveTo(-64, -96, -66, -20, -62, 30); ctx.bezierCurveTo(-72, 90, -100, 200, -122, 330); ctx.lineTo(122, 330); ctx.bezierCurveTo(100, 200, 72, 90, 62, 30); ctx.bezierCurveTo(66, -20, 64, -96, 0, -98); ctx.fill();
   ctx.strokeStyle = 'rgba(70,80,120,0.4)'; ctx.lineWidth = 2; ctx.beginPath(); for (let i = -3; i <= 3; i++) { ctx.moveTo(i * 15, 50); ctx.quadraticCurveTo(i * 22 + Math.sin(t * 0.02 + i) * 5, 150, i * 34, 280); } ctx.stroke();
-  // what is under the mask
-  if (op > 0) { ctx.save(); ctx.strokeStyle = '#3c5a50'; ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + i * 0.1125), l = 74 * op; ctx.lineWidth = 8 - Math.abs(i - 4) * 0.6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 30, 10 + Math.sin(a) * 38); ctx.quadraticCurveTo(Math.cos(a) * (40 + l * 0.5) + Math.sin(t * 0.05 + i) * 12, 24 + Math.sin(a) * (40 + l * 0.6), Math.cos(a + Math.sin(t * 0.04 + i * 1.3) * 0.35) * (30 + l), 18 + Math.sin(a) * (40 + l)); ctx.stroke(); } ctx.restore(); }
+  // what is under the mask: tentacles of sick green, curling out from behind it, ringed with suckers
+  if (op > 0) for (let i = 0; i < 9; i++) {
+    const f = i / 8 * 2 - 1, a = Math.PI * (0.05 + i * 0.1125), r = hash2(i, 431);
+    weepTentacle(Math.cos(a) * 28, 12 + Math.sin(a) * 34, a + f * 0.25, (70 + r * 50) * op, 13 - Math.abs(f) * 3, (f < 0 ? 1 : -1) * (2.2 + r * 1.8), i * 1.7, t);
+  }
   // the mask: cracked porcelain, gold in the cracks
   ctx.fillStyle = '#59617f'; ctx.beginPath(); ctx.ellipse(0, 0, 46, 62, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f4f1ea'; ctx.beginPath(); ctx.ellipse(-1, -1, 43, 59, 0, 0, Math.PI * 2); ctx.fill();
@@ -357,6 +470,36 @@ function ascDrawAngel(A, W, gY, t, o) {   // o (the last fight, render-angel.js)
   // a halo of needles
   ctx.strokeStyle = 'rgba(232,206,130,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -30, 78, 78, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
   for (let i = 0; i < 11; i++) { const a = Math.PI * (1.1 + i * 0.08); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 78, -30 + Math.sin(a) * 78); ctx.lineTo(Math.cos(a) * (96 + (i % 2) * 14), -30 + Math.sin(a) * (96 + (i % 2) * 14)); ctx.stroke(); }
+  ctx.restore();
+}
+// one of the Angel's tentacles (drawn like Nyarlathotep's, render-pool.js, in her colors): it leaves (x, y) along a,
+// sways, and curls in on itself toward the tip (curl: radians, its sign the way it turns)
+function weepTentacle(x, y, a, len, w, curl, ph, t) {
+  const n = 22, pts = [];
+  for (let i = 0; i <= n; i++) {
+    const v = i / n, h = a + curl * v * v * v + Math.sin(v * 5 - t * 0.05 + ph) * 0.45 * v + Math.sin(t * 0.03 + ph * 2) * 0.16;
+    pts.push({ x: x, y: y });
+    x += Math.cos(h) * len / n; y += Math.sin(h) * len / n;
+  }
+  weepTentacleAlong(pts, w, 1, curl < 0 ? -1 : 1);
+}
+// fills a tentacle along pts (w0 wide at the root to w1 at the tip): dark green flesh, a pale sheen down its back,
+// and ringed suckers on the inside of its curl (sd: which side)
+function weepTentacleAlong(pts, w0, w1, sd) {
+  const n = pts.length - 1, wAt = v => w1 + (w0 - w1) * Math.pow(1 - v, 0.9);
+  const nrm = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return { x: -dy / d, y: dx / d }; };
+  ctx.save();
+  ctx.fillStyle = '#0e1d17'; nyarTentacle(pts, w0 + 2, w1 + 1, false, 0.9);       // a dark rim
+  ctx.fillStyle = '#25443a'; nyarTentacle(pts, w0, w1, false, 0.9);
+  ctx.fillStyle = 'rgba(140,215,170,0.45)';                                       // the sheen, on the outside of the curl
+  nyarTentacle(pts.map((p, i) => { const N = nrm(i), o = -sd * wAt(i / n) * 0.26; return { x: p.x + N.x * o, y: p.y + N.y * o }; }), w0 * 0.24, 0.4, false, 0.9);
+  for (let i = 2; i < n - 2; i += 2) {
+    const ww = wAt(i / n), r = ww * 0.18, N = nrm(i), o = sd * ww * 0.25;
+    if (r < 0.7) break;
+    const px = pts[i].x + N.x * o, py = pts[i].y + N.y * o;
+    ctx.fillStyle = 'rgba(200,245,205,0.85)'; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#10241a'; ctx.beginPath(); ctx.arc(px, py, r * 0.45, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 function ascDrawClement(A, s, W, gY, t) {
