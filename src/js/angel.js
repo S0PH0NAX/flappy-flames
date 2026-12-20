@@ -9,7 +9,8 @@
 //     them). He throws iridescent spheres that drift after Cyndraxx (G.spells), which the mirror sends back (the boost
 //     held, ascMirror()) to burn up a thread; lashes a tentacle out of his head along a line that tracks him and locks
 //     (G.lash; ANG_LASH_HP flames sever it); and weeps tears down on him (the climb's tear, ret.asc.obs).
-//   'fallen' scene: the last thread snaps and he drops onto the floor, a simple man again; Brown Jenkins appears on the
+//   'fallen' scene: the last thread snaps and he drops onto the floor dead, most of his head eaten by the tentacles (he was only
+//   kept alive by her threads; drawClementDead() in render-angel.js); Brown Jenkins appears on the
 //     floor in a ring of marks, lays his master's signs on Cyndraxx's fire (G.ench: from now on every flame carries a
 //     turning glyph and hurts the Angel herself, ANG_BODY_DMG) and wards the riders under a dome (G.ward: her tears and
 //     light break on it, G.wardHits); then the Angel comes down.
@@ -55,11 +56,13 @@ const ANG_LINES = {
   shut: 'You burned that one shut! Find another!',
   half: 'She is weakening! Keep burning!',
   doom: 'She is opening every eye! Burn them all!',
-  c1: 'It is quiet. Why is it so quiet?',
-  c2: 'You are free of her, Clement.',
-  c3: 'I was a simple man. I rang the bells and swept the nave. She told me I could be more than that.',
-  c4: 'I only ever wanted somebody to listen to me.',
-  c5: 'My robe is torn. No matter. I will wear the sky instead.',
+  c2: 'You are free of her, Clement. Clement?',
+  d1: 'He is dead, Cyndraxx. Those things ate nearly all of his head.',
+  d2: 'He was dead long before we cut him down. Only her threads kept him moving.',
+  d3: 'A simple man who rang the bells and swept the nave. All he ever wanted was somebody to listen to him.',
+  c5: 'My robe is torn.',
+  c5b: 'These mortals are too frail for me to wear for long!',
+  c5c: 'No matter. I will wear the sky instead.',
   c6: 'She is coming down herself! Look at her wings, Cyndraxx, they are full of eyes!',
   c7: 'Eyes can burn. And whatever light she weeps at us, the mirror can send back.',
   jA: 'Brown Jenkins? Here, at the top of the sky?',
@@ -146,7 +149,7 @@ function angPart(part, hp) {
     for (let i = ANG_THREADS - 1; i >= 0 && missing > 0; i--) { const take = Math.min(ANG_THREAD_HP, missing); G.threads[i].hp -= take; missing -= take; if (G.threads[i].hp <= 0) G.threads[i].cut = 1; }
     G.ak = 0; G.fall = 0; G.kneel = 0;
   } else {
-    G.ak = 1; G.threads = []; G.fall = 1; G.kneel = 1; G.cx = width * 0.5; G.cy = ascDeckY() + 4;
+    G.ak = 1; G.threads = []; G.fall = 1; G.kneel = 1; G.tossed = true; G.cx = width * 0.5; G.cy = ascDeckY() + 4;
     G.jA = 1; G.ench = 1; G.ward = 1;     // Brown Jenkins is on the floor, his signs in the fire, his dome over the riders
     G.doom = G.hp <= ANG_DOOM_AT; G.said50 = G.hp <= 50;
     G.eyes.forEach(e => { e.open = 0; e.want = 0; e.dmg = 0; e.blind = false; });
@@ -415,14 +418,14 @@ function angFlames(G) {
 // ---- the scenes ----
 function angSteps(kind) {
   const L = ANG_LINES;
-  if (kind === 'fallen') return [{ act: 'drop', frames: 130, noSkip: true }, { say: 'CLEM', text: L.c1 }, { say: 'SARAI', text: L.c2 }, { say: 'CLEM', text: L.c3 }, { say: 'CLEM', text: L.c4 },
-    { say: 'WEEP', text: L.c5 }, { act: 'jenkins', frames: 110, noSkip: true }, { say: 'SARAI', text: L.jA }, { say: 'JENK', text: jenkRefused ? L.j1r : L.j1 },
+  if (kind === 'fallen') return [{ act: 'drop', frames: 170, noSkip: true }, { say: 'SARAI', text: L.c2 }, { say: 'SARAI', text: L.d1 }, { say: 'THINK', text: L.d2 }, { say: 'SARAI', text: L.d3 },
+    { say: 'WEEP', text: L.c5 }, { act: 'toss', frames: 150, noSkip: true }, { say: 'WEEP', text: L.c5b }, { say: 'WEEP', text: L.c5c }, { act: 'jenkins', frames: 110, noSkip: true }, { say: 'SARAI', text: L.jA }, { say: 'JENK', text: jenkRefused ? L.j1r : L.j1 },
     { say: 'JENK', text: L.j2 }, { act: 'enchant', frames: 170, noSkip: true }, { say: 'JENK', text: L.j3 }, { say: 'JENK', text: L.j4 }, { act: 'ward', frames: 110, noSkip: true },
     { act: 'descend', frames: 210, noSkip: true }, { say: 'SARAI', text: L.c6 }, { say: 'THINK', text: L.c7j }, { act: 'part', n: 2, frames: 2, noSkip: true }];
   return [{ act: 'shatter', frames: 150, noSkip: true }, { say: 'WEEP', text: L.e1 }, { say: 'WEEP', text: L.e2 }, { act: 'flee', frames: 110, noSkip: true },
     { say: 'SARAI', text: L.e3 }, { say: 'JENK', text: L.j5 }, { act: 'glyph', frames: 230, noSkip: true }, { say: 'WEEP', text: L.e3w }, { say: 'JENK', text: L.j6 },
     { act: 'nyar', frames: 230, noSkip: true }, { say: 'WEEP', text: L.e4w }, { act: 'rend', frames: 340, noSkip: true }, { act: 'sated', frames: 170, noSkip: true },
-    { say: 'SARAI', text: L.e5 }, { say: 'JENK', text: jenkRefused ? L.j7r : L.j7 }, { act: 'jgone', frames: 80, noSkip: true }, { say: 'CLEM', text: L.e6 },
+    { say: 'SARAI', text: L.e5 }, { say: 'JENK', text: jenkRefused ? L.j7r : L.j7 }, { act: 'jgone', frames: 80, noSkip: true }, { say: 'SARAI', text: L.e6 },
     { act: 'fall', frames: 2, noSkip: true }];
 }
 function angScene(kind) {
@@ -436,6 +439,7 @@ function angScene(kind) {
 function angEnter(s) {
   const G = ret.ang;
   if (s.act === 'drop') { G.fall = 0; G.fy0 = G.cy; sound.angelCry(); }
+  else if (s.act === 'toss') { G.toss = { x: G.cx, y: G.cy, vx: 0, vy: 0, r: 0, lift: 0 }; sound.angelCry(); }
   else if (s.act === 'jenkins') { sound.magicShimmer(1.6, 0.3); }
   else if (s.act === 'enchant') { sound.magicShimmer(2.6, 0.35); }
   else if (s.act === 'ward') { sound.magicShimmer(1.8, 0.3); ascToll(0.5, 0.9); }
@@ -482,8 +486,9 @@ function updateAngScene(S, s) {
       const ty = deck + 4, k = Math.min(1, S.t / 40);
       G.cx += (width * 0.5 - G.cx) * 0.04; G.cy = G.fy0 + (ty - G.fy0) * k * k; G.tilt *= 0.9;
       if (S.t === 40) { ret.shake = 10; sound.bonk(); angChips(G.cx, ty, 14, 5, '#b9bccb'); }
-      G.kneel = forEase((S.t - 40) / 50); G.fall = Math.min(1, S.t / 40);
-    } else { G.cx += (width * 0.5 - G.cx) * 0.05; G.cy = deck + 4; }
+      G.kneel = S.t < 40 ? 0 : 0.02 + 0.98 * forEase((S.t - 40) / 60); G.fall = Math.min(1, S.t / 40);
+    } else if (!G.toss && !G.tossed) { G.cx += (width * 0.5 - G.cx) * 0.05; G.cy = deck + 4; }
+    if (s.act === 'toss' && G.toss) angTossStep(G, S.t, deck);
     if (s.act === 'jenkins') G.jA = e;     // he comes out of a ring of marks on the floor
     if (s.act === 'enchant') {             // a sign leaves his paws and wraps round the dragon's jaws
       G.ench = u;
@@ -540,4 +545,17 @@ function angRestart() { const cp = retCheckpoint || {}; startAngel(cp.part || 1,
 function angDebugKey(code) {
   resetGame();
   startAngel(code === 'KeyR' ? 2 : 1);
+}
+
+// the Angel throws his body off the floor in disgust: a thread comes down and hooks him (0 to 40), hauls him up (to 60),
+// and flings him out past the floor's edge, tumbling down out of sight (G.toss, drawn by angDrawClement())
+function angTossStep(G, t, deck) {
+  const T = G.toss;
+  if (t < 40) T.lift = t / 40;
+  else if (t < 60) { const k = forEase((t - 40) / 20); T.y = deck + 4 - 60 * k; T.r = -k * 0.4; T.x = G.cx - 10 * k; }
+  else {
+    if (t === 60) { T.vx = 7.5; T.vy = -6; sound.teleportWhoosh(); angChips(T.x, T.y, 10, 4, '#b9bccb'); }
+    T.x += T.vx; T.y += T.vy; T.vy += 0.32; T.r += 0.13;
+    if (T.y > height + 160) { G.tossed = true; G.toss = null; }
+  }
 }

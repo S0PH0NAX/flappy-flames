@@ -135,6 +135,20 @@ function angThreadBurn(E, th, t) {          // embers along a scorched thread
 function angDrawClement(G, t) {
   const S = ret.scene, end = S && S.kind === 'end';
   const x = G.cx, y = G.cy, hx = x, hy = y - 66;
+  // cut down, he is dead: the threads were all that kept him alive
+  if (G.tossed) return;                   // the Angel flung his body off the floor
+  if (G.toss) {                           // her thread hooks him and flings him away
+    const T = G.toss, top = -20, hy0 = T.y - 30;
+    if (T.lift < 1 || T.vx === 0) {
+      const ey = top + (hy0 - top) * Math.min(1, T.lift);
+      ctx.save(); ctx.strokeStyle = 'rgba(235,240,255,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(T.x + 30, top); ctx.lineTo(T.x - 6, ey); ctx.stroke(); ctx.restore();
+      retGlow(T.x - 6, ey, 14, '220,230,255', 0.5);
+    }
+    ctx.save(); ctx.translate(T.x, T.y - 18); ctx.rotate(T.r); ctx.translate(-T.x, -(T.y - 18));
+    drawClementDead(T.x, T.y, 1, t); ctx.restore();
+    return;
+  }
+  if (G.kneel > 0) { drawClementDead(x, y, G.kneel, t); return; }
   ctx.save();
   ctx.translate(x, y - 40); ctx.rotate(G.tilt); ctx.translate(-x, -(y - 40));
   if (G.part === 1) retGlow(x, y - 40, 70, '190,170,255', 0.25 + (G.hit ? 0.2 : 0));
@@ -397,6 +411,54 @@ function angDrawRend(G, t) {
     // his eye blazes as he eats
     ctx.globalCompositeOperation = 'lighter'; ctx.shadowBlur = 0;
     sdGlow(Mo.x, Mo.y, 90, '120,255,170', 0.3 + 0.2 * Math.sin(t * 0.3));
+  }
+  ctx.restore();
+}
+
+// Clement dead on the floor: he topples onto his back (k 0 to 1), his head mostly eaten away by the tentacles, a ragged
+// hollow with a few limp grey stumps of them, a dark stain spreading. Also drawn on the falling floor (render-epilogue.js).
+function drawClementDead(x, footY, k, t) {
+  const p = 3.3, e = Math.max(0, Math.min(1, k));
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(footY));
+  // the stain under his head
+  ctx.fillStyle = 'rgba(40,6,10,' + (0.55 * e) + ')';
+  ctx.beginPath(); ctx.ellipse(-20 * p * e, 1, (3 + 5 * e) * p, 1.6 * p, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(-9 * p * e, 1, (7 + 6 * e) * p, 1.6 * p, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(0, -e * 5.6 * p);           // lying on his back, his body rests on the floor
+  ctx.rotate(-e * Math.PI / 2);           // his feet stay where they are, his head falls to the left
+  const R = (cx, cy, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(cx * p, cy * p, w * p, h * p); };
+  // robe, torn
+  R(-5, -7, 10, 7, '#5b4632'); R(-4.5, -15, 9, 8, '#5b4632'); R(1.5, -15, 3, 15, '#47362a');
+  R(-4, -2, 1, 2, '#47362a'); R(0, -5, 1, 5, '#47362a'); R(-5, -4, 1.5, 1, '#2a2018'); R(3.5, -11, 1, 2, '#2a2018');
+  R(-4.5, -9, 9, 1, '#c9b27a'); R(-2, -8, 1, 4, '#c9b27a');
+  R(-3.5, -0.5, 2.5, 1, '#3a2a1a'); R(1, -0.5, 2.5, 1, '#3a2a1a');
+  // arms flung out, limp, the hands grey
+  R(-7.5, -14, 3, 6, '#5b4632'); R(4.5, -14, 3, 6, '#5b4632');
+  R(-7.5, -8.5, 2, 2, '#b8a898'); R(5.5, -8.5, 2, 2, '#b8a898');
+  R(-4, -16, 8, 2, '#47362a');            // hood
+  // what is left of his head: the neck, a jaw, a sliver of grey fringe, and a ragged hollow where the rest was
+  R(-1.5, -17, 3, 1.5, '#c9a890');
+  R(-2.5, -18.5, 5, 1.8, '#c4a48c');      // the lower jaw
+  R(-1.2, -17.9, 2.4, 0.5, '#5a2a2a');
+  R(2, -20.5, 1, 2.5, '#9a958e');         // a tuft of the fringe at one side
+  ctx.fillStyle = '#2a0c10';             // the hollow, ragged
+  ctx.beginPath(); ctx.moveTo(-2.6 * p, -18.4 * p);
+  [[-3, -19.6], [-2.2, -20.4], [-2.6, -21.6], [-1.2, -21], [-0.6, -22.4], [0.4, -21.2], [1.4, -22], [1.8, -20.6], [2.7, -19.8], [2.4, -18.4]].forEach(q => ctx.lineTo(q[0] * p, q[1] * p));
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6a1c22'; ctx.fillRect(-1.8 * p, -19.4 * p, 3.4 * p, 0.9 * p);
+  ctx.fillStyle = '#e8dccb';             // splinters of skull at the rim
+  [[-2.6, -19.8], [-1.0, -21.2], [1.3, -21.4], [2.3, -20]].forEach(q => ctx.fillRect(q[0] * p, q[1] * p, 0.7 * p, 0.7 * p));
+  // the tentacles that ate it, dead now: grey, limp, slumping toward the floor
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const bx = (-1.6 + i * 1.1) * p, by = -20.6 * p, L = (4 + hash2(i, 881) * 3) * p * (1 - 0.35 * e);
+    const sag = e * (2 + i) * p;            // in his frame the floor is to his right once he lies down
+    ctx.strokeStyle = i % 2 ? '#7d8a80' : '#68746c'; ctx.lineWidth = (1.1 - i * 0.12) * p;
+    ctx.beginPath(); ctx.moveTo(bx, by);
+    ctx.quadraticCurveTo(bx + (i - 1.5) * p + sag * 0.6, by - L * 0.7, bx + (i - 1.5) * 1.6 * p + sag, by - L * (1 - 0.5 * e));
+    ctx.stroke();
   }
   ctx.restore();
 }

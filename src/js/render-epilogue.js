@@ -41,7 +41,6 @@ function epiDrawSkyView(E, A, S, s, W, H, gY, t) {
   }
   const deck = ascDeckY() + E.dOff;
   ascDrawDeck(A, { kind: 'top' }, deck, W, H, t);
-  if (deck < H + 40) drawClement(E.clemX, deck + 4, 1, false);
   // the broodmates: some gripping its rim, some under its torn underside, bearing it up
   E.brood.forEach((b, i) => { if (b.k > 0) epiDrawBroodmate(b, i, t, EPI_BROOD[i].below ? -0.25 : 0.1); });
   const grip = E.hold > 0.5 && s.act !== 'release';
@@ -144,7 +143,6 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
   // the cathedral's floor, set down among the ruins, with everyone who rode it
   ctx.save(); ctx.translate(W * 0.47, gY - 14); ctx.scale(0.6, 0.6);
   ascDrawDeck(A, { kind: 'top' }, 0, W, H, t);
-  drawClement(E.clemX, 4, 1, false);
   ctx.restore();
   // the ground: ash and rubble, greening
   const gg = ctx.createLinearGradient(0, gY - 30, 0, H);
