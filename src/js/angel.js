@@ -88,6 +88,8 @@ const ANG_LINES = {
 };
 
 function angOn() { return !!ret && ret.phase === 'angel'; }
+// his fire carries Brown Jenkins' signs from the 'enchant' step on: black flame with glowing edges (drawBlackBlob(), effects.js)
+function angBlackFire() { return angOn() && !!ret.ang && ret.ang.ench >= 1; }
 function angProgress() { const G = ret.ang; return (G.part - Math.max(0, G.hp) / 100) / 2; }
 function angSay(key, dur) { if (!ret.said[key]) { ret.said[key] = true; showKhaleesiBanner(ANG_LINES[key], dur || 220); } }
 function angU() { return Math.min(width / 390, retFloorY() / 620) * 1.05; }

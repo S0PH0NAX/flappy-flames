@@ -11,6 +11,7 @@ function drawWizard(R, S, s) {
   Z.walls.forEach(w => wizDrawWall(w, gY, t));
   Z.boulders.forEach(b => wizDrawBoulder(b, t));
   if (Z.horse) wizDrawHorses(Z, gY);
+  if (Z.clem) wizDrawClem(Z.clem, t);
   if (chase) wizDrawSteps(Z);
   wizDrawHim(Z, S, s, W, gY, t);
   Z.blasts.forEach(b => { if (b.t < b.fuse) wizDrawBlast(b); });
@@ -244,14 +245,46 @@ function wizDrawHorse(x, y, sc, t, col, gallop) {
   ctx.restore();
 }
 function wizDrawHorses(Z, gY) {
-  const H = Z.horse, gal = !!H.mounted || H.x > Z.x + 30, bob = gal ? Math.abs(Math.sin(H.t * 0.35)) * 3 : 0;
+  const H = Z.horse, gal = !!H.go || (!H.mounted && H.x > Z.x + 30), bob = gal ? Math.abs(Math.sin(H.t * 0.35)) * 3 : 0;
   const k = Math.min(1, gY / 520), sc = 2.8 * Math.max(0.7, k), csc = sc * 0.55;
-  const grey = { main: '#9aa0a8', light: '#c8cdd4', dark: '#5a6068', mane: '#e8e8ee' }, black = { main: '#1c1a22', light: '#3a3644', dark: '#0c0b10', mane: '#2a2632' };
+  if (H.ash >= 1) { wizDrawAsh(H.x + 19 * sc, gY, sc, H.t); return; }
   const x2 = H.x, x1 = H.x + 38 * sc;   // the black horse for Phaeton, the king's grey ahead of it
+  const grey = { main: '#9aa0a8', light: '#c8cdd4', dark: '#5a6068', mane: '#e8e8ee' }, black = { main: '#1c1a22', light: '#3a3644', dark: '#0c0b10', mane: '#2a2632' };
+  const b = H.burn || 0, ash = H.ash || 0, char = { main: '#1a1210', light: '#3a2418', dark: '#0a0606', mane: '#ff7a30' };
+  ctx.save();
+  ctx.globalAlpha = (1 - b) * (1 - ash);
   wizDrawHorse(x2, gY - bob, sc, H.t + 1, black, gal);
   if (H.mounted) drawPhaeton(x2 - 2 * sc, gY - bob - 18 * sc, csc * 1.1, 0, H.t, 1);
   wizDrawHorse(x1, gY - bob, sc, H.t, grey, gal);
   drawCreon(x1 - 1 * sc, gY - bob - 24 * sc - 16 * csc, csc, true, H.t);
+  if (b > 0) {                             // charred black as the fire takes them, sinking into ash
+    ctx.globalAlpha = b * (1 - ash);
+    ctx.translate(0, ash * 20 * sc);
+    wizDrawHorse(x2, gY - bob, sc, H.t + 1, char, false); wizDrawHorse(x1, gY - bob, sc, H.t, char, false);
+    ctx.fillStyle = '#120a08'; ctx.fillRect(x2 - 6 * sc, gY - 40 * sc, 8 * sc, 16 * sc); ctx.fillRect(x1 - 5 * sc, gY - 44 * sc, 8 * sc, 20 * sc);   // what is left of the riders
+  }
+  ctx.restore();
+  if (b > 0) {
+    if (ash > 0) wizDrawAsh(H.x + 19 * sc, gY, sc * ash, H.t);
+    for (let i = 0; i < 9; i++) { const fx = x2 - 14 * sc + i * 7 * sc, fh = (18 + hash2(i, 31) * 22) * sc * 0.5 * (1 - 0.6 * ash); drawFlame(fx, gY - 6 - hash2(i, 32) * 30 * sc * 0.6, fh * 0.6, fh, i * 5 + Math.floor(H.t / 3), Math.min(1, b * 1.5)); }
+    retGlow(H.x + 19 * sc, gY - 30, 90 * sc * 0.6, '255,140,60', 0.5 * b * (1 - 0.7 * ash));
+  }
+}
+// what is left of them: a low heap of ash with embers, smoking
+function wizDrawAsh(x, gY, sc, t) {
+  ctx.fillStyle = '#1a1412'; ctx.beginPath(); ctx.ellipse(x, gY, 34 * sc, 6 * sc, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#3a302a'; ctx.beginPath(); ctx.ellipse(x - 6 * sc, gY, 18 * sc, 4 * sc, 0, Math.PI, 0); ctx.fill();
+  for (let i = 0; i < 7; i++) { const a = 0.4 + 0.6 * Math.sin(t * 0.08 + i * 2); ctx.fillStyle = 'rgba(255,' + (90 + i * 15) + ',40,' + a + ')'; ctx.fillRect(x + (hash2(i, 33) - 0.5) * 50 * sc, gY - 2 - hash2(i, 34) * 4 * sc, 2.5, 2.5); }
+}
+// Clement, come for the chase: in a column of light, his tentacles out of his head; flying off toward the clouds
+function wizDrawClem(C, t) {
+  const k = forEase(C.k), x = C.x, y = C.y;
+  if (C.fly < 40) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(x - 30, 0, x + 30, 0); g.addColorStop(0, 'rgba(200,180,255,0)'); g.addColorStop(0.5, 'rgba(225,210,255,' + 0.5 * (1 - k * 0.6) * (1 - C.fly / 40) + ')'); g.addColorStop(1, 'rgba(200,180,255,0)'); ctx.fillStyle = g; ctx.fillRect(x - 30, 0, 60, y + 10); ctx.restore(); }
+  retGlow(x, y - 40, 80, '190,170,255', 0.35 * k);
+  ctx.save(); ctx.globalAlpha = k;
+  drawClemTentacles(x, y - 66, 70 + 10 * Math.sin(t * 0.05), k, t, 0.8, 7);
+  drawClement(x, y, k, C.fly > 0 || k > 0.6);
+  ctx.restore();
 }
 
 // one bar for both parts: the crown, then the chase

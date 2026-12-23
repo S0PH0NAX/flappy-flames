@@ -60,8 +60,18 @@ const WIZ_LINES = {
   e6: 'You could have let it take me. I would have let it take you. I do not understand you.',
   e7: 'No. You never did. Take your king and go, Phaeton.',
   e8: 'Phaeton! The horses! We ride north to my brother, tonight!',
-  e9: 'Let them run. Only Clement is left.',
-  e10: 'Every thread goes up into the clouds. That is where he waits.',
+  m1: 'I did not want to see them enslaved to the Angel that Weeps, but these are cowardly, corrupt men who will only seek to amass power by any means if we let them live.',
+  m2: 'Your will is my command, Sarai.',
+  m3: 'Mercy! Mercy, Dragon Queen! Spare us and we will serve you all our days!',
+  m4: 'Spare us, and I swear to serve you. My knowledge is yours, every page of it.',
+  m5: 'Their lives are in my jaws.',
+  k1: 'It is done. They will never rule anyone again.',
+  k2: 'They would have been good vessels for the seed of the Angel.',
+  s1: 'Ride north and keep your oath. Break it, and he will find you.',
+  s2: 'No matter. I will find them and use them as hosts to bring forth the Angel that Weeps.',
+  c1: 'Clement! He is alive, and her threads are still in him.',
+  c2: 'Come then, dragon. My angels have been waiting for you.',
+  c3: 'He is flying away toward the clouds! After him, Cyndraxx!',
   d1: 'Cyndraxx! No, no, get up!',
   d2: 'A dragon is only a large animal, girl. I did tell the king.',
   d3: 'I\'m helpless against magic. I wish I had a wizard as an ally.'
@@ -468,8 +478,33 @@ function wizSteps(kind) {
     { act: 'die', frames: 220, noSkip: true }, { act: 'card', card: WIZ_DEATH_CARD, frames: 320 }, { act: 'finish', frames: 2, noSkip: true }];
   return [{ act: 'fall', frames: 130, noSkip: true }, { say: 'PHAE', text: L.e1 }, { act: 'thread', frames: 160, noSkip: true }, { say: 'PHAE', text: L.e2 }, { say: 'WEEP', text: L.e3 },
     { say: 'SARAI', text: L.e4 }, { act: 'sever', frames: 120, noSkip: true }, { say: 'SARAI', text: L.e5 }, { say: 'PHAE', text: L.e6 }, { say: 'SARAI', text: L.e7 },
-    { act: 'horses', frames: 170, noSkip: true }, { say: 'CREON', text: L.e8, afraid: true }, { act: 'ride', frames: 210, noSkip: true },
-    { say: 'SARAI', text: L.e9 }, { say: 'CYN', text: L.e10 }, { act: 'ascent', frames: 70, noSkip: true }];   // the climb (ascent.js)
+    { act: 'horses', frames: 170, noSkip: true }, { say: 'CREON', text: L.e8, afraid: true }, { act: 'mount', frames: 50, noSkip: true },
+    { say: 'SARAI', text: L.m1 }, { say: 'CYN', text: L.m2 }, { act: 'loom', frames: 90, noSkip: true },
+    { say: 'CREON', text: L.m3, afraid: true }, { say: 'PHAE', text: L.m4 },
+    { say: 'THINK', text: L.m5, choice: [{ id: 'kill', label: 'KILL THEM', col: '#c0392b', edge: '#7f241b' }, { id: 'live', label: 'LET THEM LIVE', col: '#27ae60', edge: '#1b7a43' }] }];
+}
+// after the choice: he burns them where they sit, or lets them ride away; then Clement comes, and the chase (clem-chase.js)
+function wizChoiceSteps(id) {
+  const L = WIZ_LINES;
+  const after = [{ act: 'clem', frames: 130, noSkip: true }, { say: 'CLEM', text: id === 'kill' ? L.k2 : L.s2 }, { say: 'SARAI', text: L.c1 }, { say: 'CLEM', text: L.c2 },
+    { act: 'clemFly', frames: 70, noSkip: true }, { say: 'SARAI', text: L.c3 }, { act: 'chase', frames: 60, noSkip: true }];
+  return (id === 'kill' ? [{ act: 'burn', frames: 210, noSkip: true }, { say: 'SARAI', text: L.k1 }]
+    : [{ act: 'ride', frames: 210, noSkip: true }, { say: 'SARAI', text: L.s1 }]).concat(after);
+}
+function wizChoose(id) {
+  const S = ret.scene;
+  S.steps = S.steps.slice(0, S.i + 1).concat(wizChoiceSteps(id));
+  S.buttons = null;
+  ret.wiz.killed = id === 'kill';
+  kingsFate = id === 'kill' ? 'killed' : 'spared';      // for the story scroll (story.js)
+  retNext();
+}
+// K / L at the choice: KILL THEM / LET THEM LIVE
+function wizKey(code) {
+  const S = ret && ret.scene, s = S && ret.phase === 'wizard' ? retStep() : null;
+  if (!s || !s.choice || S.typed < s.text.length || (code !== 'KeyK' && code !== 'KeyL')) return false;
+  wizChoose(code === 'KeyK' ? 'kill' : 'live');
+  return true;
 }
 function wizScene(kind) {
   state = 'RETURN';
@@ -491,10 +526,15 @@ function wizEnter(s) {
   else if (s.act === 'horses') sound.stoneGrind();
   else if (s.act === 'crash') { sound.collapseBoom(); ret.shake = 10; }
   else if (s.act === 'finish') retFinish('helpless');
-  else if (s.act === 'ascent') sound.teleportWhoosh();
+  else if (s.act === 'loom') { sound.whoosh(); }
+  else if (s.act === 'burn') { sound.fireRoar(); sound.collapseBoom(); }
+  else if (s.act === 'ride') { if (Z.horse) Z.horse.go = true; sound.stoneGrind(); }
+  else if (s.act === 'clem') { Z.clem = { k: 0, x: width * 0.74, y: retFloorY() * 0.55, fly: 0 }; sound.teleportWhoosh(); sound.magicShimmer(1.8, 0.3); }
+  else if (s.act === 'clemFly') { sound.angelCry(); }
+  else if (s.act === 'chase') sound.teleportWhoosh();
 }
 function updateWizScene(S, s) {
-  if (s.act === 'ascent' && S.t >= 68) { startAscent(true); return; }
+  if (s.act === 'chase' && S.t >= 58) { startClemChase(true); return; }   // Clement's chase, then the climb (clem-chase.js)
   const Z = ret.wiz, gY = retFloorY(), u = s.frames ? Math.min(1, S.t / s.frames) : 0, e = forEase(u);
   Z.t++;
   if (Z.part === 2) { Z.v *= 0.95; ret.scroll += Z.v; backgroundParallaxX += Z.v * 0.1; } else { ret.scroll += 0.6; ret.rot -= 0.008; }
@@ -503,8 +543,12 @@ function updateWizScene(S, s) {
   Z.stones.forEach(q => { q.a += 0.012; });
   Z.cast = Math.max(0, Z.cast - 0.03);
   const dead = S.kind === 'helpless';
-  if (!dead) {                             // he keeps his place, beating his wings
-    dragon.x += (width * 0.22 - dragon.x) * 0.06; dragon.y += (gY * 0.5 + Math.sin(S.clock * 0.05) * 7 - dragon.y) * 0.07;
+  if (!dead) {                             // he keeps his place, beating his wings; at the choice he hangs over the two of them
+    if (s.act === 'loom' || s.act === 'burn' || (s.choice && Z.horse) || (Z.loomK > 0 && s.say && !Z.clem)) Z.loomK = Math.min(1, (Z.loomK || 0) + 0.025);
+    else Z.loomK = Math.max(0, (Z.loomK || 0) - 0.03);
+    const lk = forEase(Z.loomK || 0), hx = Z.horse ? Z.horse.x : width * 0.5;
+    const gx = width * 0.22 + (hx + 6 - width * 0.22) * lk, gy0 = gY * 0.5 + (gY * 0.4 - gY * 0.5) * lk;
+    dragon.x += (gx - dragon.x) * 0.06; dragon.y += (gy0 + Math.sin(S.clock * 0.05) * 7 - dragon.y) * 0.07;
     dragon.velocity = 0; if (S.clock % 30 === 0) dragon.wingState = 1;
   }
   if (S.kind === 'flee') {
@@ -531,7 +575,24 @@ function updateWizScene(S, s) {
       if (!Z.horse) Z.horse = { x: width + 160, t: 0, mounted: false };
       Z.horse.x += (Z.x + 4 - Z.horse.x) * 0.05;
     }
-    if (s.act === 'ride') { Z.horse.mounted = true; Z.horse.x += Math.min(7, 0.5 + S.t * 0.06); }
+    if (s.act === 'mount') Z.horse.mounted = true;
+    if (s.act === 'ride') { Z.horse.mounted = true; Z.horse.go = true; Z.horse.x += Math.min(7, 0.5 + S.t * 0.06); }
+    if (s.act === 'burn') {                // a torrent of fire down onto them, and nothing left but ash
+      const H = Z.horse, sc = 2.8 * Math.max(0.7, Math.min(1, gY / 520)), tx = H.x + 19 * sc;
+      if (S.t > 14 && S.t < 120 && S.t % 3 === 0) {
+        if (S.t % 30 === 0) sound.fireRoar();
+        const m = dragonMouthOffset(), ty = gY - 40 - Math.random() * 40, a = Math.atan2(ty - dragon.y, tx + (Math.random() - 0.5) * 90 - dragon.x);
+        flames.push({ x: dragon.x + m.x, y: dragon.y + m.y, vx: Math.cos(a) * 13, vy: Math.sin(a) * 13, dragX: 1, gravity: 0, size: 20, life: 26, maxLife: 60, color: S.t % 6 ? '#ff9f43' : '#f1c40f', shotId: 0 });
+      }
+      if (S.t > 30) H.burn = Math.min(1, (S.t - 30) / 70);
+      if (S.t > 80) H.ash = Math.min(1, (S.t - 80) / 70);
+      if (S.t === 40) { ret.shake = 8; sound.collapseBoom(); }
+      if (S.t > 30 && S.t < 160 && S.t % 4 === 0) particles.push({ x: tx + (Math.random() - 0.5) * 110, y: gY - Math.random() * 90, vx: (Math.random() - 0.5) * 1.5, vy: -1 - Math.random() * 2, size: 2 + Math.random() * 3, life: 40, color: Math.random() < 0.5 ? '#ff9f43' : '#3a3030' });
+    }
+    if (Z.clem) {                          // Clement in his column of light, then away up toward the clouds
+      const C = Z.clem; C.k = Math.min(1, C.k + 0.015);
+      if (s.act === 'clemFly' || C.fly > 0) { C.fly++; C.x += (width + 80 - C.x) * 0.03; C.y -= 1 + C.fly * 0.12; }
+    }
     if (Z.horse) Z.horse.t++;
   } else if (dead) {
     if (s.act === 'crash') {               // down onto the ground, wings broken

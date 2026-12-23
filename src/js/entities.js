@@ -20,7 +20,8 @@
       const maxGap = 310;
       const gapHeight = Math.floor(Math.random() * (maxGap - minGap + 1)) + minGap;
 
-      const minVisualTowerHeight = Math.max(30, lastSpawnedBattlementHeight);
+      const nobleDue = currentLevel === 2 && level2Nobles === 0 && levelTimerSeconds >= L2_NOBLE_BY;
+      const minVisualTowerHeight = Math.max(nobleDue ? 60 : 30, lastSpawnedBattlementHeight);   // (a tower tall enough for the noble to stand on)
 
       const minTop = 40;
       const maxTopFromGaps = Math.max(40, height - groundHeight - gapHeight - 40);
@@ -145,9 +146,10 @@
 
       if (!hasKhaleesiOnTower && (height - groundHeight - newObs.bottomY) > 30) {
         let allowRoyal = false;
-        if (currentLevel === 2 && !level2RoyalSpawned && Math.random() < 0.12) {
-          allowRoyal = true;
-          level2RoyalSpawned = true;
+        // level 2: one noble for certain (by half way at the latest), and perhaps a second in the second half
+        if (currentLevel === 2) {
+          allowRoyal = nobleDue || (level2Nobles === 0 && Math.random() < 0.12) || (level2Nobles === 1 && levelTimerSeconds >= L2_NOBLE_BY && Math.random() < 0.04);
+          if (allowRoyal && !khaleesiMounted) level2Nobles++;
         } else if (currentLevel >= 3 && currentLevel < 5 && Math.random() < 0.04) {
           allowRoyal = true;   // no royals in level 5
         }
@@ -230,7 +232,7 @@ function shootFire() {
       const fireworkColors = ['#f1c40f', '#e74c3c', '#ff7675', '#ff9f43', '#ffffff'];
 
       for (let i = 0; i < 6; i++) {
-        const color = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+        const black = angBlackFire(), color = black ? (i % 2 ? '#a070ff' : '#6dffb4') : fireworkColors[Math.floor(Math.random() * fireworkColors.length)];   // Brown Jenkins' black fire (angel.js)
         const tilt = fireTilt(), m = dragonMouthOffset();
         let fvx = 16.0 + Math.random() * 8.0, fvy = 1.0 + (Math.random() - 0.4) * 3.0;
         if (tilt) { const c = Math.cos(tilt), sn = Math.sin(tilt); [fvx, fvy] = [fvx * c - fvy * sn, fvx * sn + fvy * c]; }
@@ -245,6 +247,7 @@ function shootFire() {
           life: 110,
           maxLife: 110,
           color: color,
+          black: black,
           shotId: fireShotCounter
         });
       }

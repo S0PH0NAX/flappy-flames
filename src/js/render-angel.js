@@ -257,12 +257,13 @@ function angDrawEnchant(G, S, s, t, deck) {
 // every flame of his breath carries a turning sign
 function angDrawSpellFire(t) {
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < flames.length; i += 2) {
+  for (let i = 0; i < flames.length; i++) {
     const f = flames[i], k = f.life / (f.maxLife || 30);
     if (k <= 0) continue;
-    const r = 7 + (1 - k) * 8;
-    ctx.globalAlpha = Math.min(1, k * 1.6);
-    sdSigil(f.x, f.y, r, t * 0.12 + i, 0.85, i % 4 ? SD_GREEN : SD_VIOLET);
+    // glyph circles turning round the black flame, orbiting it as it flies
+    const r = 9 + (1 - k) * 10, o = t * 0.09 + i * 1.7, ox = Math.cos(o) * (6 + 6 * (1 - k)), oy = Math.sin(o) * (5 + 6 * (1 - k));
+    ctx.globalAlpha = Math.min(1, k * 1.8);
+    sdSigil(f.x + ox, f.y + oy, r, t * 0.12 + i, 0.9, i % 3 ? SD_VIOLET : SD_GREEN);
   }
   ctx.restore();
 }

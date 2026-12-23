@@ -11,18 +11,10 @@
       const canvasX = (clientX - rect.left) * scaleX;
       const canvasY = (clientY - rect.top) * scaleY;
 
-      const pSize = 140;
-      const pY = LEVEL_DIALOGUE_PY;
-      const isIntroStyle = !!LEVEL_SPEECH[levelDialogueType];
-      const statsBoxY = isIntroStyle ? (pY + pSize + 20) : (pY + pSize + 40);
-      const statsBoxH = isIntroStyle ? levelSpeechHeight(levelDialogueType) : 175;
-
-      const btnW = 220;
-      const btnH = 46;
-      const btnX = (width - btnW) / 2;
-      const btnY = statsBoxY + statsBoxH + 20;
+      const { btnW, btnH, btnX, btnY } = levelDialogueButton();   // screens.js
 
       if (canvasX >= btnX && canvasX <= btnX + btnW && canvasY >= btnY && canvasY <= btnY + btnH) {
+        storyScroll = null;
         if (levelDialogueType === 'VICTORY') {
           resetGame();
           state = 'PLAYING';
@@ -165,9 +157,8 @@
           const inReu = !!reunion;                              // ...and over the castle heights
           const forInfo = forest ? forRestartInfo() : null;     // ...and in the forest, that part of it (forest.js)
           const retPh = ret ? ret.phase : null;                 // ...and back at the castle, that part of it (return.js)
-          const cp = restartIsCheckpoint(), mir = seluMirror, ml = maxLives, ref = jenkRefused;   // a checkpoint restart keeps Seluna's mirror and the heart containers
-          resetGame();
-          if (cp) { seluMirror = mir; jenkRefused = ref; maxLives = ml; lives = ml; }
+          if (restartIsCheckpoint()) resetToCheckpoint();       // keeps the noble heads, the mirror and the heart containers (ui.js)
+          else resetGame();
           if (retPh) retRestart(retPh);
           else if (forInfo) forRestart(forInfo);
           else if (proLvl !== null) startPrologueLevel(proLvl);
@@ -223,7 +214,7 @@
 
       if (state === 'LEVEL_DIALOGUE') {
         if (clientX !== undefined && clientY !== undefined) {
-          checkLevelDialogueClick(clientX, clientY);
+          if (!checkLevelDialogueClick(clientX, clientY)) storyGrab(clientY);   // a drag moves the story scroll (story.js)
         }
         return;
       }
@@ -309,6 +300,7 @@
     }
 
     function handleActionRelease() {
+      storyDrop();
       if (dungeon) dunRelease();                       // the dungeon: let go to hide
       isHoldingAction = false;
       holdTimer = 0;
@@ -357,8 +349,10 @@ window.addEventListener('keydown', (e) => {
   if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI', 'KeyU'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
   if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }
   if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
+  if (state === 'RETURN' && !e.repeat && wizKey(e.code)) return;   // K / L: KILL THEM / LET THEM LIVE (wizard.js)
   if (state === 'RETURN' && !e.repeat && epiKey(e.code)) return;   // R / L: KEEP TRYING / LET IT GO (epilogue.js)   // debug: the last fight (angel.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
+  if (e.altKey && ['KeyG', 'KeyH'].includes(e.code) && !e.repeat) { e.preventDefault(); ccDebugKey(e.code === 'KeyH'); return; }   // debug: Clement's chase, Phaeton's choice (clem-chase.js)
   if (e.shiftKey && ['KeyB', 'KeyH', 'KeyM', 'KeyX'].includes(e.code) && !e.repeat) { treeDebugKey(e.code); return; }   // debug: the Mother Tree (tree.js)
   if (e.shiftKey && (e.code === 'KeyA' || e.code === 'KeyE') && !e.repeat) { startFaerie(e.code === 'KeyE' ? 'choice' : undefined); return; }   // debug: the faerie theater (Shift+A), the choice at the gate (Shift+E)
   if (state === 'FOREST' && !e.repeat && forestKey(e.code)) return;   // R / L = the first / second button: the owlbear, the faerie gate (forest.js)
@@ -610,6 +604,7 @@ window.addEventListener('keydown', (e) => {
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
         else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
         else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
+        else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
         else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
         else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
         else if (saveCodeRet) startStrings(false);

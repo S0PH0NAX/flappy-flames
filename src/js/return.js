@@ -108,12 +108,13 @@ function retMusic() {
     if (S && S.kind === 'end') return cutsceneMusicAudio;   // and on through the fall (epilogue.js)
     return bgMusic2Audio;
   }
+  if (ret.phase === 'clem') return seluMusicAudio;   // Clement's chase (clem-chase.js)
   if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
-function retBadge() { return ret.phase === 'epi' ? 'HOME' : ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
-function retProgress() { return ret.phase === 'epi' ? epiFlyProgress() : ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+function retBadge() { return ret.phase === 'clem' ? 'CHASE' : ret.phase === 'epi' ? 'HOME' : ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'clem' ? ccProgress() : ret.phase === 'epi' ? epiFlyProgress() : ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
 
 function retClear() {
   resetForest(); resetReunion();
@@ -187,6 +188,7 @@ function retNext() {
   S.i++; S.t = 0; S.typed = 0;
   const s = retStep();
   if (ret.phase === 'wizard') { wizEnter(s); return; }
+  if (ret.phase === 'clem') { ccEnter(s); return; }
   if (ret.phase === 'ascent') { ascEnter(s); return; }
   if (ret.phase === 'angel') { angEnter(s); return; }
   if (ret.phase === 'epi') { epiEnter(s); return; }
@@ -206,6 +208,7 @@ function updateReturnScene() {
   if (s.say) S.typed = Math.min(s.text.length, S.typed + 0.9);
   if (ret.shake > 0) ret.shake *= 0.92;
   if (S.kind === 'court') { retCourtUpdate(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }
+  if (ret.phase === 'clem') { updateCcScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // clem-chase.js
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
   if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   if (ret.phase === 'angel') { updateAngScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // angel.js
@@ -231,6 +234,12 @@ function returnTap(x, y) {
   const S = ret && ret.scene, s = retStep();
   if (!S || !s) return;
   if (ret.phase === 'epi') { epiTap(x, y); return; }
+  if (s.say && s.choice && S.typed >= s.text.length) {   // KILL THEM / LET THEM LIVE after Phaeton (wizard.js)
+    if (x === undefined || !S.buttons) return;
+    const hit = S.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (hit && ret.phase === 'wizard') wizChoose(hit.id);
+    return;
+  }
   if (s.say) { if (S.typed < s.text.length) S.typed = s.text.length; else retNext(); return; }
   if (!s.noSkip && S.t > 30) retNext();
 }
@@ -245,7 +254,7 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'epi') epiRestart(); else if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'clem') startClemChase(false, true); else if (phase === 'epi') epiRestart(); else if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game (BOOST_ACCEL and boostPullBack() in config.js), he drifts back to x0
 function retFly(x0) {
@@ -724,7 +733,7 @@ function towRunePos(r, i) {
   const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
   return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
 }
-function updateReturn() { if (ret.phase === 'epi') updateEpiFlight(); else if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+function updateReturn() { if (ret.phase === 'clem') updateClemChase(); else if (ret.phase === 'epi') updateEpiFlight(); else if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
 
 // debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
 function retDebugKey(code) {

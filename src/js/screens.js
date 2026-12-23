@@ -33,13 +33,20 @@
       return speechBoxHeight(sp.lines.length, sp.px, sp.lineH);
     }
 
+    // the button on these screens (input.js reads it too)
+    function levelDialogueButton() {
+      if (storyScreen()) return storyLayout();
+      return { btnW: 220, btnH: 46, btnX: (width - 220) / 2, btnY: LEVEL_DIALOGUE_PY + 140 + 20 + levelSpeechHeight(levelDialogueType) + 20 };
+    }
+
     function renderLevelDialogue() {
       ctx.fillStyle = 'rgba(10, 10, 20, 0.92)';
       ctx.fillRect(0, 0, width, height);
 
-      const pSize = 140;
+      const L = storyScreen() ? storyLayout() : null;      // the story scroll (story.js), or Sarai's speech
+      const pSize = L ? L.pSize : 140;
       const pX = (width - pSize) / 2;
-      const pY = LEVEL_DIALOGUE_PY;
+      const pY = L ? L.pY : LEVEL_DIALOGUE_PY;
       const activeFrame = (Math.floor(Date.now() / 5000) % 2 === 0) ? khaleesiFrame1 : khaleesiFrame2;
 
       ctx.fillStyle = '#11161d';
@@ -90,58 +97,17 @@
       fitFont(title, 22, width - 24);
       ctx.fillText(title, width / 2, pY - 20);
 
-      let statsBoxY, statsBoxH;
-
-      if (LEVEL_SPEECH[levelDialogueType]) {
-        const sp = LEVEL_SPEECH[levelDialogueType];
-        statsBoxY = pY + pSize + 20;
-        statsBoxH = drawSpeechBox(sp.lines, width / 2, statsBoxY, sp.px, sp.lineH).h;
-
-      } else {
+      if (L) {
         ctx.fillStyle = '#2ecc71';
         ctx.font = 'bold 15px "Proxima Nova", sans-serif';
-        ctx.fillText('I LOVE YOU SO MUCH CYNDRAXX!', width / 2, pY + pSize + 25);
-
-        statsBoxY = pY + pSize + 40;
-        const statsBoxW = width - 60;
-        statsBoxH = 175;
-        const statsBoxX = 30;
-
-        ctx.fillStyle = '#11161d';
-        ctx.fillRect(statsBoxX, statsBoxY, statsBoxW, statsBoxH);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#f1c40f';
-        ctx.strokeRect(statsBoxX, statsBoxY, statsBoxW, statsBoxH);
-
-        const lMargin = statsBoxX + 18;
-        const rMargin = statsBoxX + statsBoxW - 18;
-
-        const lines = [
-          { label: "🏰 Towers Burned:", val: `${gameStats.burnedTowers}` },
-          { label: "⚔️ Peasants Slain:", val: `${gameStats.villagersKilled}` },
-          { label: "🏹 Archers Defeated:", val: `${gameStats.archersKilled}` },
-          { label: "💥 Trebuchets Wrecked:", val: `${gameStats.trebuchetsDestroyed}` },
-          { label: "👑 Nobles Beheaded:", val: `${gameStats.kingsBeheaded + gameStats.queensBeheaded}` },
-          { label: "👸 Queen Sarai Rescues:", val: `${gameStats.khaleesiRescues}` }
-        ];
-
-        lines.forEach((item, idx) => {
-          const curY = statsBoxY + 24 + (idx * 24);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 14px "Proxima Nova", sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(item.label, lMargin, curY);
-
-          ctx.fillStyle = '#f1c40f';
-          ctx.textAlign = 'right';
-          ctx.fillText(item.val, rMargin, curY);
-        });
+        ctx.fillText('I LOVE YOU SO MUCH CYNDRAXX!', width / 2, pY + pSize + 22);
+        drawStoryScroll(L);
+      } else {
+        const sp = LEVEL_SPEECH[levelDialogueType];
+        drawSpeechBox(sp.lines, width / 2, pY + pSize + 20, sp.px, sp.lineH);
       }
 
-      const btnW = 220;
-      const btnH = 46;
-      const btnX = (width - btnW) / 2;
-      const btnY = statsBoxY + statsBoxH + 20;
+      const { btnW, btnH, btnX, btnY } = levelDialogueButton();
 
       ctx.fillStyle = '#2ecc71';
       ctx.fillRect(btnX, btnY, btnW, btnH);

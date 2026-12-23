@@ -328,7 +328,7 @@ function dunThink(key, text, dur) {
 function dunFindCover() {
   const D = dungeon, s = D.s;
   let best = null, bd = DUN_COVER_RANGE;
-  const fam = D.rc && rcEscorting(D);                 // with a family in tow she makes for cover big enough for them all (rescue.js)
+  const fam = D.rc && D.families.some(f => f.st === 'follow');   // with a family in tow she makes for cover big enough for them all (rescue.js)
   if (s.stair >= 0) return null;                       // nothing to hide behind on a stair
   D.cover.forEach(c => {
     if (Math.abs(c.y - s.y) > 3) return;
@@ -339,7 +339,7 @@ function dunFindCover() {
       for (let x = a; x <= b; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return;
     }
     const d = Math.max(0, Math.abs(c.x - s.x) - (c.kind === 'table' ? c.w / 2 - 18 : 0));   // anywhere under a long table
-    const dd = fam && !RC_BIG[c.kind] ? d + 120 : d;
+    const dd = fam && !RC_BIG[c.kind] && d > 26 ? d + 120 : d;   // (but a pillar she stands beside always hides her)
     if (dd < bd) { bd = dd; best = c; }
   });
   return best;

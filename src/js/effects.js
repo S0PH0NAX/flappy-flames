@@ -103,6 +103,7 @@
 
     // The dragon's breath: a soft, additive, motion-stretched fireball instead of a hard square.
     function drawBreathBlob(f, lifeRatio, size) {
+      if (f.black) { drawBlackBlob(f, lifeRatio, size); return; }
       const c = hexToRgb(f.color);
       const flick = 1 + Math.sin(Date.now() / 45 + f.x * 0.13 + f.y) * 0.1;
       const r = Math.max(3, size * 0.95 * flick);
@@ -123,6 +124,35 @@
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Brown Jenkins' fire in the last fight (angel.js): a core of black flame with edges glowing violet and green
+    function drawBlackBlob(f, lifeRatio, size) {
+      const c = hexToRgb(f.color);
+      const flick = 1 + Math.sin(Date.now() / 45 + f.x * 0.13 + f.y) * 0.12;
+      const r = Math.max(4, size * 1.05 * flick);
+      const a = Math.min(1, 0.2 + lifeRatio * 0.95);
+      ctx.save();
+      ctx.translate(f.x + size / 2, f.y + size / 2);
+      ctx.rotate(Math.atan2(f.vy, f.vx));
+      ctx.translate(-r * 0.7, 0);
+      ctx.scale(2.0, 1);
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.25);
+      g.addColorStop(0, rgbaStr(c, 0));
+      g.addColorStop(0.45, rgbaStr(c, a * 0.85));
+      g.addColorStop(0.7, rgbaStr([235, 220, 255], a * 0.35));
+      g.addColorStop(1, rgbaStr(c, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      const k = ctx.createRadialGradient(r * 0.1, 0, 0, 0, 0, r * 0.78);
+      k.addColorStop(0, 'rgba(2,0,6,' + a * 0.96 + ')');
+      k.addColorStop(0.75, 'rgba(10,2,22,' + a * 0.88 + ')');
+      k.addColorStop(1, 'rgba(14,4,30,0)');
+      ctx.fillStyle = k;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 

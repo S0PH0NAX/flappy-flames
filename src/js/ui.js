@@ -39,6 +39,7 @@
       celebrationAngle = 0;
       celebrationFadeAlpha = 0;
       state = 'LEVEL_CELEBRATE';
+      storyScroll = null;        // the story scroll unrolls from the top (story.js)
       fwReset();                 // a clean sky for the player's fireworks (fireworks.js)
       lives = maxLives;          // clearing a level refills every heart
       updateHeartsDisplay();
@@ -89,7 +90,7 @@
       if (bossState) bossState.active = false;
 
       level2KhaleesiSpawned = false;
-      level2RoyalSpawned = false;
+      level2Nobles = 0;
 
       state = 'PLAYING';
       updateLevelBadgeUI();
@@ -180,8 +181,8 @@
 
     function generateSaveCode() {
       const p = Math.min(Math.max(0, Math.floor(score)), 36 ** 5 - 1);
-      const k = Math.min(gameStats.kingsBeheaded, 35);
-      const q = Math.min(gameStats.queensBeheaded, 35);
+      const k = Math.min(royalHeadTypes.filter(t => t === 'KING').length, 35);    // the noble heads he holds now: these are the continues
+      const q = Math.min(royalHeadTypes.filter(t => t === 'QUEEN').length, 35);
       const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
       const v = Math.min(gameStats.villagersKilled, SAVE_REFUSED_STEP - 1) + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
@@ -240,7 +241,7 @@
       const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES[3]]: 3, [FOR_CODES.boss]: 'boss' };
       const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
       if (forCode !== null) savedLvl = 5;
-      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
+      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
       if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       if (cityCode || poolCode) savedLvl = 4;
@@ -290,117 +291,59 @@
 
     function generateSharePostGraphic() {
       if (!shareCanvas) return;
-      shareCanvas.width = 800;
-      shareCanvas.height = 800;
+      const sw = 1080, sh = 1350;            // a portrait post
+      shareCanvas.width = sw;
+      shareCanvas.height = sh;
+      const g = shareCanvas.getContext('2d');
+      const font = '"Proxima Nova", sans-serif';
 
-      const sCtx = shareCanvas.getContext('2d');
-      const sw = 800;
-      const sh = 800;
+      const sky = g.createLinearGradient(0, 0, 0, sh);
+      sky.addColorStop(0, '#0d0d26'); sky.addColorStop(0.7, '#241738'); sky.addColorStop(1, '#3a1c40');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, sw, sh);
+      g.strokeStyle = '#f1c40f'; g.lineWidth = 12; g.strokeRect(22, 22, sw - 44, sh - 44);
+      g.strokeStyle = '#e74c3c'; g.lineWidth = 4; g.strokeRect(36, 36, sw - 72, sh - 72);
 
-      sCtx.clearRect(0, 0, sw, sh);
-
-      const skyGradient = sCtx.createLinearGradient(0, 0, 0, sh);
-      skyGradient.addColorStop(0, '#0d0d26');
-      skyGradient.addColorStop(0.7, '#241738');
-      skyGradient.addColorStop(1, '#3a1c40');
-      sCtx.fillStyle = skyGradient;
-      sCtx.fillRect(0, 0, sw, sh);
-
-      sCtx.strokeStyle = '#f1c40f';
-      sCtx.lineWidth = 10;
-      sCtx.strokeRect(20, 20, sw - 40, sh - 40);
-
-      sCtx.strokeStyle = '#e74c3c';
-      sCtx.lineWidth = 4;
-      sCtx.strokeRect(30, 30, sw - 60, sh - 60);
-
-      sCtx.fillStyle = '#f1c40f';
-      sCtx.font = 'bold 36px "Proxima Nova", sans-serif';
-      sCtx.textAlign = 'center';
-      sCtx.fillText("FLAPPY DRAGON CONQUEROR", sw / 2, 85);
-
-      sCtx.fillStyle = '#ffffff';
-      sCtx.font = 'bold 24px "Proxima Nova", sans-serif';
-      sCtx.fillText(`CYNDRAXX'S VICTORY STATS (LEVEL ${Math.min(FINAL_LEVEL, currentLevel)})`, sw / 2, 125);
-
-      const cardX = 60, cardY = 160, cardW = 680, cardH = 340;
-      sCtx.fillStyle = '#11161d';
-      sCtx.fillRect(cardX, cardY, cardW, cardH);
-      sCtx.strokeStyle = '#f1c40f';
-      sCtx.lineWidth = 3;
-      sCtx.strokeRect(cardX, cardY, cardW, cardH);
-
-      const pX = 90, pY = 190, pSize = 120;
+      // Sarai, the title, and the story so far on its scroll (story.js)
+      const pS = 170, pX = 70, pY = 70;
       const kImg = (Math.floor(Date.now() / 5000) % 2 === 0) ? khaleesiFrame1 : khaleesiFrame2;
-      sCtx.fillStyle = '#1e272e';
-      sCtx.fillRect(pX, pY, pSize, pSize);
-      if (kImg.complete && kImg.naturalWidth !== 0) {
-        sCtx.drawImage(kImg, pX, pY, pSize, pSize);
-      }
-      sCtx.strokeStyle = '#f1c40f';
-      sCtx.lineWidth = 3;
-      sCtx.strokeRect(pX, pY, pSize, pSize);
+      g.fillStyle = '#1e272e'; g.fillRect(pX, pY, pS, pS);
+      if (kImg.complete && kImg.naturalWidth !== 0) g.drawImage(kImg, pX, pY, pS, pS);
+      g.strokeStyle = '#f1c40f'; g.lineWidth = 5; g.strokeRect(pX, pY, pS, pS);
+      g.textAlign = 'left';
+      g.fillStyle = '#f1c40f'; g.font = 'bold 48px ' + font;
+      g.fillText('FLAPPY DRAGON CONQUEROR', pX + pS + 34, pY + 72, sw - pX * 2 - pS - 34);
+      g.fillStyle = '#ffffff'; g.font = 'bold 34px ' + font;
+      g.fillText('The tale of Sarai and Cyndraxx', pX + pS + 34, pY + 126, sw - pX * 2 - pS - 34);
 
-      const kingsTxt = gameStats.kingsBeheaded === 1 ? '1 king' : `${gameStats.kingsBeheaded} kings`;
-      const queensTxt = gameStats.queensBeheaded === 1 ? '1 queen' : `${gameStats.queensBeheaded} queens`;
-      
-      sCtx.fillStyle = '#2ecc71';
-      sCtx.font = 'bold 22px "Proxima Nova", sans-serif';
-      sCtx.textAlign = 'left';
-      sCtx.fillText(`I'm so proud of my Cyndraxx.`, 240, 215);
-      sCtx.fillText(`Cyndraxx earned ${score} points, burned`, 240, 248);
-      sCtx.fillText(`${gameStats.burnedTowers} towers, killed ${gameStats.villagersKilled} villagers,`, 240, 281);
-      sCtx.fillText(`and beheaded ${kingsTxt} and ${queensTxt}!`, 240, 314);
+      drawStoryShare(g, 60, 270, sw - 120, 880);
 
-      sCtx.strokeStyle = '#e74c3c';
-      sCtx.lineWidth = 2;
-      sCtx.beginPath();
-      sCtx.moveTo(90, 345);
-      sCtx.lineTo(710, 345);
-      sCtx.stroke();
-
-      const statsY = 380;
-      sCtx.fillStyle = '#ffffff';
-      sCtx.font = 'bold 22px "Proxima Nova", sans-serif';
-
-      sCtx.fillText(`🔥 SCORE EARNED:`, 110, statsY);
-      sCtx.fillStyle = '#f1c40f';
-      sCtx.textAlign = 'right';
-      sCtx.fillText(`${score} PTS`, 690, statsY);
-
-      sCtx.fillStyle = '#ffffff';
-      sCtx.textAlign = 'left';
-      sCtx.fillText(`🏰 TOWERS BURNED:`, 110, statsY + 38);
-      sCtx.fillStyle = '#f1c40f';
-      sCtx.textAlign = 'right';
-      sCtx.fillText(`${gameStats.burnedTowers} TOWERS`, 690, statsY + 38);
-
-      sCtx.fillStyle = '#ffffff';
-      sCtx.textAlign = 'left';
-      sCtx.fillText(`⚔️ VILLAGERS SLAIN:`, 110, statsY + 76);
-      sCtx.fillStyle = '#f1c40f';
-      sCtx.textAlign = 'right';
-      sCtx.fillText(`${gameStats.villagersKilled} VILLAGERS`, 690, statsY + 76);
-
-      const ctaY = 540;
-      sCtx.fillStyle = '#161d27';
-      sCtx.fillRect(60, ctaY, 680, 180);
-      sCtx.strokeStyle = '#3498db';
-      sCtx.lineWidth = 2;
-      sCtx.strokeRect(60, ctaY, 680, 180);
-
-      sCtx.fillStyle = '#ffffff';
-      sCtx.font = 'bold 28px "Proxima Nova", sans-serif';
-      sCtx.textAlign = 'center';
-      sCtx.fillText("🐉 CAN YOU BEAT THIS RUN?", sw / 2, ctaY + 75);
-      sCtx.fillStyle = '#f1c40f';
-      sCtx.font = 'bold 20px "Proxima Nova", sans-serif';
-      sCtx.fillText("FLAPPY DRAGON CONQUEROR", sw / 2, ctaY + 120);
+      g.textAlign = 'center';
+      g.fillStyle = '#f1c40f'; g.font = 'bold 44px ' + font;
+      g.fillText(`SCORE ${score}`, sw / 2, 1220);
+      g.fillStyle = '#ffffff'; g.font = 'bold 36px ' + font;
+      g.fillText('🐉 CAN YOU FLY FARTHER?', sw / 2, 1278);
 
       shareModal.style.display = 'flex';
     }
 
+    // RESTART CHECKPOINT (input.js): a clean start that keeps what this run has won: the noble heads (his continues),
+    // the counts, the heart containers, Seluna's mirror and the choices behind him. The score starts again.
+    function resetToCheckpoint() {
+      const heads = royalHeadTypes.slice(), nobles = royalHeadNobles.slice(), n = royalHeads, stats = Object.assign({}, gameStats);
+      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, ml = maxLives;
+      resetGame();
+      royalHeads = n; royalHeadTypes = heads; royalHeadNobles = nobles;
+      Object.assign(gameStats, stats);
+      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate;
+      if (trip) { naveReturnTrip = true; saraiWithHim = true; }   // the way back through the nave with Sarai (reunion.js)
+      maxLives = ml; lives = ml;
+      updateHeartsDisplay();
+    }
+
     function resetGame() {
+      kingsFate = null;
+      storyScroll = null;
       bossIntro = null;
       resetForest();
       pro = null;
@@ -431,7 +374,7 @@
       currentLevel = 1;
       levelTimerSeconds = 0;
       level2KhaleesiSpawned = false;
-      level2RoyalSpawned = false;
+      level2Nobles = 0;
 
       gameStats.burnedTowers = 0;
       gameStats.villagersKilled = 0;

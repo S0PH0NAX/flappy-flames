@@ -200,6 +200,10 @@
     #game-container.cinematic .bottom-controls-bar {
       visibility: hidden;
     }
+    /* the level-end story scroll: no control buttons */
+    #game-container.story-screen .bottom-controls-bar {
+      visibility: hidden;
+    }
     /* the breeding pool fight: no points; its dialogue uses the score's strip */
     #game-container.no-score .score-display {
       visibility: hidden;
@@ -257,14 +261,14 @@
       opacity: 0.35;
       filter: grayscale(1);
     }
-    /* the pause button: small and square (sound is in the pause menu) */
+    /* the pause button: square, a little taller than the other buttons so it is easy to press (sound is in the pause menu) */
     .pause-square-btn {
       flex: 0 0 auto;
-      width: 46px;
-      height: 46px;
-      min-height: 46px;
+      width: 76px;
+      height: 76px;
+      min-height: 76px;
       padding: 0;
-      font-size: 20px;
+      font-size: 30px;
       line-height: 1;
     }
     .modal-overlay {

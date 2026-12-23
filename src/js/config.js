@@ -141,7 +141,8 @@
     const FINAL_LEVEL = 5;
 
     let level2KhaleesiSpawned = false;
-    let level2RoyalSpawned = false;
+    let level2Nobles = 0;             // nobles seen in this run of level 2: always one, at most two (entities.js)
+    const L2_NOBLE_BY = 84;           // seconds: none yet by now and the next tower brings one, so it is in sight by half way (90 s)
 
     let celebrationTimer = 0;
     let celebrationAngle = 0;
