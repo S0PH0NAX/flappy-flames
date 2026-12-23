@@ -448,7 +448,6 @@ function drawFaerieScene() {
       if (S.camK > 0 && ox > -90) drawOwlbear(ox, gY + 16, 0.62, { pose: S.cheer > 0.6 ? 'rise' : 'run', run: 0, t: t, face: 1, rise: S.cheer > 0.6 ? 0.5 : 0, roar: 0 });
     }
     if (S.page === 1) fwDraw();      // his fireworks, bursting over the stage (fireworks.js)
-    drawFaeProcession(S, s, t);
     drawFaeRoyals(S, s, t);
     drawFaeLog();
     if (S.camK > 0) {
@@ -457,6 +456,7 @@ function drawFaerieScene() {
       for (let i = 0; i < 6; i++) forLeafPad(ctx, b.x1 + 8 - i * 22, b.y + 10 + (i % 2) * 5, 13, ['#24503c', '#2f6448', '#173a2c'], i * 7, false, false);
     }
     drawFaePair(S, s, t);
+    drawFaeProcession(S, s, t);      // the fey pass in front of the log and the pair on it
     S.petals.forEach(p => { ctx.save(); ctx.globalAlpha = Math.min(1, p.life / 30); faeE(p.x, p.y, 4, 2.4, ['#ffc8ec', '#fff0c0', '#c8d8ff', '#ff9ab8'][p.c], p.life * 0.09); ctx.restore(); });
     if (S.camK > 0) { drawFaeAudience(S, t, false); drawFaeAudience(S, t, true); }
     drawFaeFireflies(t, 24, 1 - S.dawn);

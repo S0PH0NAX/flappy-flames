@@ -15,6 +15,7 @@ Single-page canvas game. Open `index.html` directly (double-click / `file:///` w
   - `old-versions/` — earlier builds and snippets. They expect assets in the root folder, so they won't play sound or show art.
   - `google-play-package/` — the old Android build (.aab/.apk), **including `signing.keystore`**. Keep it: you need that key to publish updates.
   - `store-listing/` — store screenshots.
+  - `dialogue/` — `Flappy Dragon Conqueror - Script.docx`, every line of the game in story order, numbered, for the user's edit; `script-lines.json` maps each number to the original text (find that text in `src/js/` to apply an edit); `tools/` rebuilds it (the game's scripts run under `osascript -l JavaScript` with a mock page; paths inside point at a scratchpad).
   - `source-packs/` — downloaded SFX packs, extracted folders, source art (.psd).
   - `source-art/` — full-size originals of the storybook pictures and noble portraits (the old king/queen portraits are in `unused-assets/`).
   - `unused-assets/` — images and sounds the game doesn't reference. Move one back into `assets/` if you start using it.
