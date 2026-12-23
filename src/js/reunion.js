@@ -195,9 +195,9 @@ function updateReunion() {
 
   // the landing tower and Sarai's tower
   if (!R.land && R.time >= R.nextLandAt) {
-    const wx = R.scroll + width + 340;
-    R.land = { wx: wx, announced: false };
-    R.towers = R.towers.filter(T => T.wx < wx - 420);
+    // well past the last tower, which scrolls away on its own: nothing is ever removed on screen
+    const last = R.towers.reduce((m, T) => Math.max(m, T.wx), 0);
+    R.land = { wx: Math.max(R.scroll + width + 340, last + 420), announced: false };
   }
   if (R.land) {
     const g = reuLandGeom();
@@ -206,7 +206,7 @@ function updateReunion() {
     const onLand = Rt > g.x && L < g.x + g.w && B > g.y - 6;
     const onSarai = Rt > g.sx && L < g.sx + g.sw && B > g.sy;
     if (onLand || onSarai) startReunionScene();
-    else if (g.sx + g.sw < dragon.x - 80) {
+    else if (g.sx + g.sw < Math.min(dragon.x - 80, -60)) {   // flown past, and off the screen
       R.land = null;
       R.nextLandAt = R.time + 6;
       reuThought(REU_LINES.missed, 300);

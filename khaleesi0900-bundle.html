@@ -2138,6 +2138,42 @@ knightHit() {
 
     const CODE_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const SAVE_CODE_BOSS = 11;   // level character "B": the code starts the siege-tower boss
+    // the missions with no level number of their own: Sarai's stealth missions, the angels' nave, the castle heights, and
+    // the second halves of the long fights. Loading one starts that mission (startMissionFromCode()).
+    const MISSION_CODES = {
+      dungeon: 6, vigil: 7, banquet: 8,          // "6" "7" "8": Sarai's stealth missions (dungeon.js, rescue.js, banquet.js)
+      nave: 9, naveBack: 34,                     // "9" the angels' nave, "Y" the visit back to it with Sarai (nave.js)
+      heights: 10, heightsDone: 35,              // "A" the castle heights, "Z" the same with the nave already behind him (reunion.js)
+      duel: 29,                                  // "T" the possessed queen (seluna-duel.js)
+      chase: 30, wings: 32,                      // "U" Phaeton's chase (wizard.js), "W" the Angel herself (angel.js)
+      home: 33                                   // "X" the flight over the renewed kingdom (epilogue.js)
+    };
+    const MISSION_LEVEL = { dungeon: 3, vigil: 4, duel: 4 };   // the level number each counts as; the rest are 5
+    let saveCodeMission = null;  // set by loadSaveCode(): a MISSION_CODES name
+
+    // the mission he is in now, or null where the older codes below already say it
+    function currentMission() {
+      if (dungeon) return dungeon.rc ? 'vigil' : dungeon.bq ? 'banquet' : 'dungeon';
+      if (nave) return naveReturnTrip ? 'naveBack' : 'nave';
+      if (reunion) return naveDone ? 'heightsDone' : 'heights';
+      if (pool && pool.duel) return 'duel';
+      if (ret && ret.phase === 'wizard' && ret.wiz && ret.wiz.part === 2) return 'chase';
+      if (ret && ret.phase === 'angel' && ret.ang && ret.ang.part === 2) return 'wings';
+      if (ret && ret.phase === 'epi') return 'home';
+      return null;
+    }
+    function startMissionFromCode(m) {
+      if (m === 'dungeon') startDungeon(false);
+      else if (m === 'vigil') startRescue(false);
+      else if (m === 'banquet') startBanquet(false);
+      else if (m === 'nave') startNaveLevel(false, false);
+      else if (m === 'naveBack') { naveReturnTrip = true; saraiWithHim = true; startNaveLevel(false, false); }
+      else if (m === 'heights' || m === 'heightsDone') { naveDone = m === 'heightsDone'; startReunion(false); }
+      else if (m === 'duel') { poolCheckpoint = { duel: true, hp: SD_HP }; startPool(false, true); }
+      else if (m === 'chase') startWizard(2);
+      else if (m === 'wings') startAngel(2);
+      else if (m === 'home') epiRestart();
+    }
     let saveCodeBoss = false;    // set by loadSaveCode() when the code is a boss code
     let saveCodeCave = 0;        // ...or the cave level (1 or 2) for a cave code, 3 Sherazzendar, 4 the breeding pool
 
@@ -2191,6 +2227,8 @@ knightHit() {
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
       if (typeof ret !== 'undefined' && ret) lvl = RET_CODES[ret.phase];   // the return to the castle: L N (return.js)
+      const mission = currentMission();
+      if (mission) lvl = MISSION_CODES[mission];
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -2242,6 +2280,8 @@ knightHit() {
       const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
       if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
+      const misCode = clean.length === 12 ? Object.keys(MISSION_CODES).find(m => MISSION_CODES[m] === lvlVal) || null : null;
+      if (misCode) savedLvl = MISSION_LEVEL[misCode] || 5;
       if (cityCode || poolCode) savedLvl = 4;
 
       resetGame();
@@ -2271,6 +2311,7 @@ knightHit() {
       saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
       saveCodeForest = forCode;
       saveCodeRet = retCode;
+      saveCodeMission = misCode;
       return true;
     }
 
@@ -3306,6 +3347,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
         else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
         else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
         else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
@@ -19465,7 +19507,8 @@ function drowSpeed() {
   if (D.phase === 'reveal') return 1.0;
   if (!D.terrace) return DROW_SPEED;
   const x = D.terrace.wx - D.scroll;
-  const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+  let k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+  if (D.terrace.missed) k *= Math.max(0, 1 - D.terrace.missed / 90);   // flown past: back up to speed
   return DROW_SPEED + (DROW_APPROACH_SPEED - DROW_SPEED) * k;
 }
 
@@ -19586,9 +19629,9 @@ function updateDrow() {
 
   // the queen's terrace
   if (!D.terrace && D.time >= D.nextTerraceAt) {
-    const wx = D.scroll + width + 340;
-    D.terrace = { wx: wx, announced: false };
-    D.structs = D.structs.filter(s => s.wx < wx - 520);
+    // well past the last structure, which scrolls away on its own: nothing already in the city is ever removed on screen
+    const last = D.structs.reduce((m, s) => Math.max(m, s.wx), 0);
+    D.terrace = { wx: Math.max(D.scroll + width + 340, last + 520), announced: false, missed: 0 };
   }
   if (D.terrace) {
     const T = D.terrace, g = drowTerraceGeom();
@@ -19597,8 +19640,11 @@ function updateDrow() {
     const onDeck = R > g.x && L < g.x + g.w && B > g.y - 4 && Tp < g.y + g.deckH;
     const onPillar = R > g.px && L < g.px + g.pw && B > g.y;
     if (onDeck || onPillar) startDrowParley();
-    else if (g.x + g.w < dragon.x - 80) {
-      D.terrace = null;
+    else if (T.missed) {
+      T.missed++;
+      if (g.x + g.w < -220) { D.terrace = null; D.nextTerraceAt = Math.max(D.nextTerraceAt, D.time + 1); }   // the palace has scrolled off the screen
+    } else if (g.x + g.w < dragon.x - 80) {
+      T.missed = 1;                                    // it stays in view until it has scrolled away
       D.nextTerraceAt = D.time + 9;
       drowThought(DROW_LINES.missed, 300);
     }
@@ -20182,7 +20228,7 @@ function drawDrowClimbers() {
   const D = drow, gY = drowFloorY();
   D.structs.forEach(s => {
     const x = s.wx - D.scroll;
-    if (x < -80 || x > width + 80 || s.upTop === undefined) return;
+    if (x < -130 || x > width + 130 || s.upTop === undefined) return;
     const r = hash2(s.seed, 21);
     const h = gY - s.upTop, tip = h * 0.22, ledge = s.upTop + tip;
     if (r < 0.5) {                                     // a climber on the wall
@@ -20252,7 +20298,7 @@ function drawDrowPalace(G, T) {
   drawSpiderSteed(g.px - 26, gY + 3, 1.2, 0, 1, 'knight', { look: true });
   drawSpiderSteed(g.px + g.pw + 26, gY + 3, 1.2, 0, -1, 'knight', { look: true });
   // LAND HERE while flying in
-  if (!G && state === 'PLAYING' && D.terrace.announced) {
+  if (!G && state === 'PLAYING' && D.terrace.announced && !D.terrace.missed) {
     const ax = g.x + g.w * 0.3;
     const ay = g.y - 60 - Math.abs(Math.sin(Date.now() / 220)) * 10;
     ctx.save();
@@ -28427,9 +28473,9 @@ function updateReunion() {
 
   // the landing tower and Sarai's tower
   if (!R.land && R.time >= R.nextLandAt) {
-    const wx = R.scroll + width + 340;
-    R.land = { wx: wx, announced: false };
-    R.towers = R.towers.filter(T => T.wx < wx - 420);
+    // well past the last tower, which scrolls away on its own: nothing is ever removed on screen
+    const last = R.towers.reduce((m, T) => Math.max(m, T.wx), 0);
+    R.land = { wx: Math.max(R.scroll + width + 340, last + 420), announced: false };
   }
   if (R.land) {
     const g = reuLandGeom();
@@ -28438,7 +28484,7 @@ function updateReunion() {
     const onLand = Rt > g.x && L < g.x + g.w && B > g.y - 6;
     const onSarai = Rt > g.sx && L < g.sx + g.sw && B > g.sy;
     if (onLand || onSarai) startReunionScene();
-    else if (g.sx + g.sw < dragon.x - 80) {
+    else if (g.sx + g.sw < Math.min(dragon.x - 80, -60)) {   // flown past, and off the screen
       R.land = null;
       R.nextLandAt = R.time + 6;
       reuThought(REU_LINES.missed, 300);
@@ -31366,7 +31412,7 @@ function forUpdateStump() {
   if (Math.abs(dragon.x - g.x) < g.w / 2 + half && dragon.y + half > g.y) {
     dragon.y = g.y - half; if (dragon.velocity > 0) dragon.velocity = 0;
   }
-  if (g.x + g.w / 2 < dragon.x - 90) {
+  if (g.x + g.w / 2 < Math.min(dragon.x - 90, -60)) {   // flown past, and off the screen
     F.stump = null;
     F.nextStumpAt = F.time + 5;
     showKhaleesiBanner(FOR_LINES.missed, 240);
@@ -31586,7 +31632,7 @@ function forUpdateOwlSite() {
   const onBranch = dragon.x + half > g.bx0 && dragon.x - half < g.bx1 && dragon.y + half > g.by - g.bt - 6 && dragon.y - half < g.by + g.bt;
   const onTrunk = dragon.x + half > g.tx - g.tw / 2 && dragon.x - half < g.tx + g.tw / 2;
   if (onBranch || onTrunk) { startOwlScene(); return; }
-  if (g.tx + g.tw / 2 < dragon.x - 60) {
+  if (g.tx < -320) {                                  // flown past, and off the screen
     F.owlSite = null;
     F.nextOwlAt = F.time + 5;
     showKhaleesiBanner(FOR_LINES.owlMissed, 240);
@@ -40708,7 +40754,7 @@ function updateEpiFlight() {
     }
   });
   if (state !== 'PLAYING' || F.landed) return;
-  if (F.fest && F.fest.wx - F.sx + F.fest.w < dragon.x - 60) {    // missed it: round again
+  if (F.fest && F.fest.wx - F.sx + F.fest.w < Math.min(dragon.x - 60, -60)) {    // missed it: round again
     F.fest.wx = F.sx + W + 520; F.festPasses++; showKhaleesiBanner(EPI_FLY_MISS_LINE, 220);
   }
   F.ents = F.ents.filter(e => e.wx - F.sx + e.w > -120);

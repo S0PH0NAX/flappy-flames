@@ -602,6 +602,7 @@ window.addEventListener('keydown', (e) => {
         pauseModal.style.display = 'none';
         state = 'PLAYING';
         if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+        else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
         else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
         else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
         else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)

@@ -99,7 +99,8 @@ function drowSpeed() {
   if (D.phase === 'reveal') return 1.0;
   if (!D.terrace) return DROW_SPEED;
   const x = D.terrace.wx - D.scroll;
-  const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+  let k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+  if (D.terrace.missed) k *= Math.max(0, 1 - D.terrace.missed / 90);   // flown past: back up to speed
   return DROW_SPEED + (DROW_APPROACH_SPEED - DROW_SPEED) * k;
 }
 
@@ -220,9 +221,9 @@ function updateDrow() {
 
   // the queen's terrace
   if (!D.terrace && D.time >= D.nextTerraceAt) {
-    const wx = D.scroll + width + 340;
-    D.terrace = { wx: wx, announced: false };
-    D.structs = D.structs.filter(s => s.wx < wx - 520);
+    // well past the last structure, which scrolls away on its own: nothing already in the city is ever removed on screen
+    const last = D.structs.reduce((m, s) => Math.max(m, s.wx), 0);
+    D.terrace = { wx: Math.max(D.scroll + width + 340, last + 520), announced: false, missed: 0 };
   }
   if (D.terrace) {
     const T = D.terrace, g = drowTerraceGeom();
@@ -231,8 +232,11 @@ function updateDrow() {
     const onDeck = R > g.x && L < g.x + g.w && B > g.y - 4 && Tp < g.y + g.deckH;
     const onPillar = R > g.px && L < g.px + g.pw && B > g.y;
     if (onDeck || onPillar) startDrowParley();
-    else if (g.x + g.w < dragon.x - 80) {
-      D.terrace = null;
+    else if (T.missed) {
+      T.missed++;
+      if (g.x + g.w < -220) { D.terrace = null; D.nextTerraceAt = Math.max(D.nextTerraceAt, D.time + 1); }   // the palace has scrolled off the screen
+    } else if (g.x + g.w < dragon.x - 80) {
+      T.missed = 1;                                    // it stays in view until it has scrolled away
       D.nextTerraceAt = D.time + 9;
       drowThought(DROW_LINES.missed, 300);
     }

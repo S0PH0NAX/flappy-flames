@@ -439,7 +439,7 @@ function updateEpiFlight() {
     }
   });
   if (state !== 'PLAYING' || F.landed) return;
-  if (F.fest && F.fest.wx - F.sx + F.fest.w < dragon.x - 60) {    // missed it: round again
+  if (F.fest && F.fest.wx - F.sx + F.fest.w < Math.min(dragon.x - 60, -60)) {    // missed it: round again
     F.fest.wx = F.sx + W + 520; F.festPasses++; showKhaleesiBanner(EPI_FLY_MISS_LINE, 220);
   }
   F.ents = F.ents.filter(e => e.wx - F.sx + e.w > -120);

@@ -140,6 +140,42 @@
 
     const CODE_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const SAVE_CODE_BOSS = 11;   // level character "B": the code starts the siege-tower boss
+    // the missions with no level number of their own: Sarai's stealth missions, the angels' nave, the castle heights, and
+    // the second halves of the long fights. Loading one starts that mission (startMissionFromCode()).
+    const MISSION_CODES = {
+      dungeon: 6, vigil: 7, banquet: 8,          // "6" "7" "8": Sarai's stealth missions (dungeon.js, rescue.js, banquet.js)
+      nave: 9, naveBack: 34,                     // "9" the angels' nave, "Y" the visit back to it with Sarai (nave.js)
+      heights: 10, heightsDone: 35,              // "A" the castle heights, "Z" the same with the nave already behind him (reunion.js)
+      duel: 29,                                  // "T" the possessed queen (seluna-duel.js)
+      chase: 30, wings: 32,                      // "U" Phaeton's chase (wizard.js), "W" the Angel herself (angel.js)
+      home: 33                                   // "X" the flight over the renewed kingdom (epilogue.js)
+    };
+    const MISSION_LEVEL = { dungeon: 3, vigil: 4, duel: 4 };   // the level number each counts as; the rest are 5
+    let saveCodeMission = null;  // set by loadSaveCode(): a MISSION_CODES name
+
+    // the mission he is in now, or null where the older codes below already say it
+    function currentMission() {
+      if (dungeon) return dungeon.rc ? 'vigil' : dungeon.bq ? 'banquet' : 'dungeon';
+      if (nave) return naveReturnTrip ? 'naveBack' : 'nave';
+      if (reunion) return naveDone ? 'heightsDone' : 'heights';
+      if (pool && pool.duel) return 'duel';
+      if (ret && ret.phase === 'wizard' && ret.wiz && ret.wiz.part === 2) return 'chase';
+      if (ret && ret.phase === 'angel' && ret.ang && ret.ang.part === 2) return 'wings';
+      if (ret && ret.phase === 'epi') return 'home';
+      return null;
+    }
+    function startMissionFromCode(m) {
+      if (m === 'dungeon') startDungeon(false);
+      else if (m === 'vigil') startRescue(false);
+      else if (m === 'banquet') startBanquet(false);
+      else if (m === 'nave') startNaveLevel(false, false);
+      else if (m === 'naveBack') { naveReturnTrip = true; saraiWithHim = true; startNaveLevel(false, false); }
+      else if (m === 'heights' || m === 'heightsDone') { naveDone = m === 'heightsDone'; startReunion(false); }
+      else if (m === 'duel') { poolCheckpoint = { duel: true, hp: SD_HP }; startPool(false, true); }
+      else if (m === 'chase') startWizard(2);
+      else if (m === 'wings') startAngel(2);
+      else if (m === 'home') epiRestart();
+    }
     let saveCodeBoss = false;    // set by loadSaveCode() when the code is a boss code
     let saveCodeCave = 0;        // ...or the cave level (1 or 2) for a cave code, 3 Sherazzendar, 4 the breeding pool
 
@@ -193,6 +229,8 @@
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
       if (typeof ret !== 'undefined' && ret) lvl = RET_CODES[ret.phase];   // the return to the castle: L N (return.js)
+      const mission = currentMission();
+      if (mission) lvl = MISSION_CODES[mission];
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
       return code.slice(0, 4) + '-' + code.slice(4, 8) + '-' + code.slice(8);
@@ -244,6 +282,8 @@
       const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
       if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
+      const misCode = clean.length === 12 ? Object.keys(MISSION_CODES).find(m => MISSION_CODES[m] === lvlVal) || null : null;
+      if (misCode) savedLvl = MISSION_LEVEL[misCode] || 5;
       if (cityCode || poolCode) savedLvl = 4;
 
       resetGame();
@@ -273,6 +313,7 @@
       saveCodeCave = colCode ? 5 : poolCode ? 4 : (cityCode ? 3 : caveCode);
       saveCodeForest = forCode;
       saveCodeRet = retCode;
+      saveCodeMission = misCode;
       return true;
     }
 

@@ -955,7 +955,7 @@ function forUpdateStump() {
   if (Math.abs(dragon.x - g.x) < g.w / 2 + half && dragon.y + half > g.y) {
     dragon.y = g.y - half; if (dragon.velocity > 0) dragon.velocity = 0;
   }
-  if (g.x + g.w / 2 < dragon.x - 90) {
+  if (g.x + g.w / 2 < Math.min(dragon.x - 90, -60)) {   // flown past, and off the screen
     F.stump = null;
     F.nextStumpAt = F.time + 5;
     showKhaleesiBanner(FOR_LINES.missed, 240);
@@ -1175,7 +1175,7 @@ function forUpdateOwlSite() {
   const onBranch = dragon.x + half > g.bx0 && dragon.x - half < g.bx1 && dragon.y + half > g.by - g.bt - 6 && dragon.y - half < g.by + g.bt;
   const onTrunk = dragon.x + half > g.tx - g.tw / 2 && dragon.x - half < g.tx + g.tw / 2;
   if (onBranch || onTrunk) { startOwlScene(); return; }
-  if (g.tx + g.tw / 2 < dragon.x - 60) {
+  if (g.tx < -320) {                                  // flown past, and off the screen
     F.owlSite = null;
     F.nextOwlAt = F.time + 5;
     showKhaleesiBanner(FOR_LINES.owlMissed, 240);

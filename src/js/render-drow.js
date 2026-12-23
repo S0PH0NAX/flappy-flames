@@ -368,7 +368,7 @@ function drawDrowClimbers() {
   const D = drow, gY = drowFloorY();
   D.structs.forEach(s => {
     const x = s.wx - D.scroll;
-    if (x < -80 || x > width + 80 || s.upTop === undefined) return;
+    if (x < -130 || x > width + 130 || s.upTop === undefined) return;
     const r = hash2(s.seed, 21);
     const h = gY - s.upTop, tip = h * 0.22, ledge = s.upTop + tip;
     if (r < 0.5) {                                     // a climber on the wall
@@ -438,7 +438,7 @@ function drawDrowPalace(G, T) {
   drawSpiderSteed(g.px - 26, gY + 3, 1.2, 0, 1, 'knight', { look: true });
   drawSpiderSteed(g.px + g.pw + 26, gY + 3, 1.2, 0, -1, 'knight', { look: true });
   // LAND HERE while flying in
-  if (!G && state === 'PLAYING' && D.terrace.announced) {
+  if (!G && state === 'PLAYING' && D.terrace.announced && !D.terrace.missed) {
     const ax = g.x + g.w * 0.3;
     const ay = g.y - 60 - Math.abs(Math.sin(Date.now() / 220)) * 10;
     ctx.save();
