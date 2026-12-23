@@ -132,6 +132,8 @@ function treeShafts(W, H, t) {
   ctx.restore();
 }
 
+// the points along a stretch where its outline bends: the ragged edge's own steps, and the elbows
+const TREE_US = [1, 2, 3, 4, 5, 6, 7, 8].map(q => q / 9).concat([TREE_ELBOW, 1 - TREE_ELBOW]).sort((a, b) => a - b);
 // a ring of boughs. Each run of wood is one gnarled limb bent round the trunk, with banks of leaves along its top
 function treeDrawRing(F, T, r, W, H) {
   const y = treeY(treeAlt(r.i) + TREE_TH), bot = y + TREE_TH, t = F.t; if (y > H + 60 + TREE_LIFT || bot < -120 - TREE_LIFT) return;
@@ -143,27 +145,32 @@ function treeDrawRing(F, T, r, W, H) {
     if (a1 <= a0) return;
     const L = r.segs[(j + 5) % 6], N = r.segs[(j + 1) % 6], endL = L.k === '.' && a0 === mid - st / 2, endR = N.k === '.' && a1 === mid + st / 2;
     const rot = g.k === 'X' ? 1 : g.rot, fire = g.lit ? g.burn : 0;
-    // the ragged edge is keyed to the place along the bough, smoothly, so it does not shimmer as the bough turns or
-    // as its end slides past the edge of the trunk (that made the boughs flicker)
-    const n = 14, up = [], dn = [], O = a => treeOffA(r, a), base = r.a + j * st;
-    const rag = (a, k) => { let u = ((a - base) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); u = u / st * 9 + j * 13; const f = Math.floor(u), e = u - f; return hash2(f, k) * (1 - e) + hash2(f + 1, k) * e - 0.5; };
-    for (let q = 0; q <= n; q++) {
-      const a = a0 + (a1 - a0) * q / n, o = O(a);
-      up.push([X(a), y - 2 + o + rag(a, r.i + 3) * 5]); dn.push([X(a), bot + o + rag(a, r.i + 7) * 8]);
-    }
+    // everything is placed by u, how far along this stretch (0 to 1), at points fixed to the wood, so nothing shimmers as
+    // the bough turns. (Going back from the angle to the stretch, a rounding error at an end could land in the gap beside
+    // it, and the tip jumped to the gap's height for a frame.)
+    const uOf = a => Math.max(0, Math.min(1, (a - mid) / st + 0.5)), O = a => treeOffU(r, j, uOf(a)), u0 = uOf(a0), u1 = uOf(a1);
+    const rag = (u, k) => { u = (j + u) * 9; const f = Math.floor(u), e = u - f; return hash2(f % 54, k) * (1 - e) + hash2((f + 1) % 54, k) * e - 0.5; };
+    // two stretches that join share one whole-pixel edge: no hairline between them
+    const seam = q => Math.round(X(r.a + (q % 6) * st)), us = [u0], up = [], dn = [];
+    TREE_US.forEach(u => { if (u > u0 + 1e-6 && u < u1 - 1e-6) us.push(u); });
+    us.push(u1);
+    const n = us.length - 1;
+    us.forEach((u, q) => {
+      const x = q === 0 && u === 0 && !endL ? seam(j) : q === n && u === 1 && !endR ? seam(j + 1) : X(mid + (u - 0.5) * st), o = treeOffU(r, j, u);
+      up.push([x, y - 2 + o + rag(u, r.i + 3) * 5]); dn.push([x, bot + o + rag(u, r.i + 7) * 8]);
+    });
     ctx.save();
     if (fire > 0.4) ctx.globalAlpha = 1 - (fire - 0.4) / 0.6;
     if (g.torn) { ctx.globalAlpha = 1 - g.burn; ctx.translate(0, g.burn * g.burn * 120); }
     if (g.k === 'X') treeDrawVines(g, r, j, mid, st, X, bot, t);
     const path = d => { ctx.beginPath(); up.forEach((p, q) => q ? ctx.lineTo(p[0], p[1] - d) : ctx.moveTo(p[0], p[1] - d)); if (endR) ctx.quadraticCurveTo(X(a1) + 16 + d, (up[n][1] + dn[n][1]) / 2, dn[n][0], dn[n][1] + d); for (let q = n; q >= 0; q--) ctx.lineTo(dn[q][0], dn[q][1] + d); if (endL) ctx.quadraticCurveTo(X(a0) - 16 - d, (up[0][1] + dn[0][1]) / 2, up[0][0], up[0][1] - d); ctx.closePath(); };
     ctx.save(); ctx.translate(0, 10); path(0); ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.fill(); ctx.restore();
-    if (g.k === 'H' && g.twig) treeDrawTwig(r, j, g, rot, t, true);
     path(2); ctx.fillStyle = '#150d08'; ctx.fill();
     const gr = ctx.createLinearGradient(0, y, 0, bot);
     gr.addColorStop(0, lerpColor('#b08a62', '#4a3450', rot)); gr.addColorStop(0.3, lerpColor('#7c5b3e', '#2c1c30', rot)); gr.addColorStop(1, lerpColor('#3c2818', '#120a14', rot));
     path(0); ctx.fillStyle = gr; ctx.fill();
     ctx.strokeStyle = 'rgba(15,8,5,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let q = 0; q < 3; q++) { ctx.moveTo(up[0][0], up[0][1] + 10 + q * 7); for (let m = 1; m <= n; m++) ctx.lineTo(up[m][0], up[m][1] + 10 + q * 7 + rag(a0 + (a1 - a0) * m / n, r.i * 6 + j + q * 5) * 4); }
+    for (let q = 0; q < 3; q++) { ctx.moveTo(up[0][0], up[0][1] + 10 + q * 7); for (let m = 1; m <= n; m++) ctx.lineTo(up[m][0], up[m][1] + 10 + q * 7 + rag(us[m], r.i * 6 + 40 + q * 5) * 4); }
     ctx.stroke();
     if (rot > 0.2) {                                     // pustules of blight
       for (let q = 0; q < 6; q++) { const a = mid + (hash2(q, r.i * 6 + j) - 0.5) * st * 0.9, c = Math.cos(a); if (a <= a0 || a >= a1) continue; const yy = y + O(a) + 6 + hash2(q + 8, j) * 18, p = 3 + 1.2 * Math.sin(t * 0.08 + q);
@@ -177,7 +184,6 @@ function treeDrawRing(F, T, r, W, H) {
       ctx.globalAlpha = 1;
     }
     ctx.restore();
-    if (g.k === 'H' && g.twig) treeDrawTwig(r, j, g, rot, t, false);
     if (g.k === 'H') [[endL, a0], [endR, a1]].forEach(([e, a]) => { if (e) retGlow(X(a), (y + bot) / 2 + O(a), 24, '255,220,130', 0.5); });   // fireflies at the open ends, so a gap is easy to see coming
     if (g.lit) for (let q = 0; q < 6; q++) { const a = a0 + (a1 - a0) * (q + 0.5) / 6; drawFlame(X(a), bot + O(a) + 8, 30 * Math.cos(a) + 6, 58 + 20 * Math.sin(t * 0.2 + q), q * 1.7 + j, 1 - fire * 0.5); }
   });
@@ -224,28 +230,6 @@ function treeDrawCount(T, W) {
   ctx.restore();
 }
 
-// a side branch: a tapering limb that bends once, and a bank of leaves at its tip (back: the shadow and the limb, drawn
-// behind the bough; front: the leaves over it)
-function treeDrawTwig(r, j, g, rot, t, back) {
-  const P = treeTwigPts(r, j); if (!P) return;
-  const w = g.twig, c = Math.cos(r.a + (j + w.u) * Math.PI / 3), c2 = Math.cos(r.a + (j + w.u) * Math.PI / 3 + w.da), fade = Math.min(1, (Math.min(c, c2) - 0.08) / 0.18);
-  ctx.save(); ctx.globalAlpha *= Math.max(0, fade);
-  if (back) {
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const line = (lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); ctx.lineTo(P[1][0], P[1][1]); ctx.lineTo(P[2][0], P[2][1]); ctx.stroke(); };
-    line(13, '#150d08'); line(10, lerpColor('#7c5b3e', '#2c1c30', rot));
-    ctx.strokeStyle = lerpColor('#b08a62', '#4a3450', rot); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(P[0][0] - 2, P[0][1]); ctx.lineTo(P[1][0] - 2, P[1][1]); ctx.stroke();
-    // a fork and a broken stub
-    const fx = (P[1][0] + P[2][0]) / 2, fy = (P[1][1] + P[2][1]) / 2, s = w.down ? 1 : -1;
-    ctx.strokeStyle = '#3c2818'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + (P[2][0] - P[1][0]) * 0.3, fy + s * 16); ctx.stroke();
-    ctx.restore(); return;
-  }
-  const lw = 74 * c + 10, x = P[2][0], y = P[2][1] - (w.down ? 14 : 30), a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * (1 - rot * 0.85);
-  ctx.drawImage(treeLeaves(w.v), x - lw / 2, y, lw, 38);
-  if (g.bloom > 0) { ctx.globalAlpha = a0 * g.bloom; ctx.drawImage(treeBlooms(w.v, g.col), x - lw / 2, y, lw, 38); }
-  ctx.restore();
-}
 // a big blight cluster: a dark swollen mass with thorns and glowing lumps, each lump a target
 function treeDrawCluster(c, t) {
   treeClusterPos(c);

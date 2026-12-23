@@ -22,9 +22,9 @@ const TREE_BURN = 60;                   // frames for it to burn away
 const TREE_ROT = 0.0016;                // how fast a creature sickens the healthy wood it sits on (it recovers once the creature is gone)
 const TREE_PTS = { ring: 20, bough: 40, owl: 20, top: 1000, lump: 30, cluster: 120 };
 // the boughs are grown like the forest's limbs, not flat bands: each stretch sits up to TREE_LIFT px above or below its
-// ring's level, and bends to meet its neighbor over the last TREE_ELBOW of its length (bevelled bonsai elbows); a
-// healthy stretch may grow a side branch (g.twig, TREE_TWIG), solid wood with a bank of leaves at its tip
-const TREE_LIFT = 42, TREE_ELBOW = 0.26, TREE_TWIG = 0.5;
+// ring's level, and bends to meet its neighbor over the last TREE_ELBOW of its length (bevelled bonsai elbows).
+// (They had small side branches once: too small to see, and he got trapped behind them as they turned.)
+const TREE_LIFT = 42, TREE_ELBOW = 0.26;
 // big blight clusters, each a mass of glowing lumps (TREE_LUMP_HP flames each, and each lump counts as blight):
 // hanging under a healthy bough of ring r, or grown on the trunk itself above ring r (they turn with the trunk, so only
 // the ones facing him can be burned). They sicken the wood round them and spit spores at him.
@@ -103,8 +103,7 @@ function startTree(intro, resume) {
   F.tree = { cam: 0, rot: 0, passed: cp ? cp.passed : 0, left: 0, total: 0, marks: cp ? cp.marks : 0, idle: 0, sayCool: 0, pulse: 0, pods: [], nextPod: 320,
     rings: TREE_RINGS.map((d, i) => ({ d: d, i: i, a: hash2(i, 13) * 6,
       segs: d.s.split('').map((k, j) => ({ k: k, rot: k === 'X' ? 1 : 0, hang: k === 'X' ? 1 : 0, heat: 0, lit: false, torn: false, burn: 0, bloom: 0, bloomTo: 0, col: Math.floor(hash2(i, j + 30) * 5),
-        lv: i ? Math.round((hash2(i, j + 50) * 2 - 1) * TREE_LIFT) : 0,
-        twig: k === 'H' && i && hash2(i, j + 70) < TREE_TWIG ? { u: 0.32 + hash2(i, j + 71) * 0.36, da: (0.16 + hash2(i, j + 72) * 0.12) * (hash2(i, j + 73) < 0.5 ? 1 : -1), h: 46 + hash2(i, j + 74) * 26, down: false, v: (i + j) % 4 } : null })) })),
+        lv: i ? Math.round((hash2(i, j + 50) * 2 - 1) * TREE_LIFT) : 0 })) })),
     clusters: [],
     owl: forOwlAlly ? { x: width * 0.72, alt: 120, run: 0, roar: 0, st: 'climb', t: 0, cool: 200, target: null, seg: null } : null };
   const T = F.tree;
@@ -123,8 +122,6 @@ function startTree(intro, resume) {
     T.clusters.push({ ring: r, trunk: !!d.trunk, j: H.length ? H[n % H.length] : 0, u: 0.5, alt: treeAlt(d.r) + TREE_TH + 118, a: hash2(n, 90) * Math.PI * 2,
       lumps: Array(d.n).fill(TREE_LUMP_HP), n: d.n, R: 16 + d.n * 5, t: n * 37, cool: 200 + n * 40, open: 0, flash: 0, x: -999, y: -999, vis: false, seed: n });
   });
-  // a side branch only hangs down from a bough with nothing else hanging there
-  T.rings.forEach(r => r.segs.forEach((g, j) => { if (g.twig && hash2(r.i, j + 75) < 0.35 && !F.creatures.some(c => c.ring === r && c.seg === j) && !T.clusters.some(c => !c.trunk && c.ring === r && c.j === j)) g.twig.down = true; }));
   T.total = T.left = treeLeft();
   if (cp) {                              // the tree as it was: what was burned stays burned
     T.rings.forEach((r, i) => r.segs.forEach((g, j) => { g.k = cp.rings[i][j]; }));
@@ -166,6 +163,7 @@ function treeSegU(r, x) {             // which stretch is at x, and how far alon
 // to meet its neighbor halfway (or staying level out to a tip at a gap)
 function treeOffU(r, j, u) {
   const g = r.segs[j], b = g.lv || 0, L = r.segs[(j + 5) % 6], N = r.segs[(j + 1) % 6];
+  if (g.k === '.') return (u < 0.5 ? L : N).lv || 0;     // in a gap: level with the tip beside it, so he bumps the tip where it is drawn
   const jl = L.k === '.' ? b : ((L.lv || 0) + b) / 2, jr = N.k === '.' ? b : ((N.lv || 0) + b) / 2;
   if (u < TREE_ELBOW) return jl + (b - jl) * u / TREE_ELBOW;
   if (u > 1 - TREE_ELBOW) return b + (jr - b) * (u - 1 + TREE_ELBOW) / TREE_ELBOW;
@@ -173,14 +171,6 @@ function treeOffU(r, j, u) {
 }
 function treeOffAt(r, x) { const q = treeSegU(r, x); return treeOffU(r, q.j, q.u); }
 function treeOffA(r, a) { const st = Math.PI / 3; let u = (a - r.a) % (Math.PI * 2); if (u < 0) u += Math.PI * 2; const j = Math.min(5, Math.floor(u / st)); return treeOffU(r, j, u / st - j); }
-// a side branch: screen points base, elbow, tip (null round the back)
-function treeTwigPts(r, j) {
-  const g = r.segs[j], w = g.twig; if (!w) return null;
-  const st = Math.PI / 3, a = r.a + (j + w.u) * st, cx = width / 2, RR = treeRR();
-  if (Math.cos(a) < 0.08 || Math.cos(a + w.da) < 0.08) return null;
-  const off = treeOffU(r, j, w.u), base = w.down ? treeY(treeAlt(r.i)) + off - 2 : treeY(treeAlt(r.i) + TREE_TH) + off + 2, s = w.down ? 1 : -1;
-  return [[cx + RR * Math.sin(a), base], [cx + RR * Math.sin(a + w.da * 0.45), base + s * w.h * 0.82], [cx + RR * Math.sin(a + w.da), base + s * w.h]];
-}
 function treeSolid(g) { return g.k !== '.'; }
 function treeBlock(r, x, pad) {
   for (const dx of [0, -pad, pad]) { const g = treeSegAt(r, x + dx); if (treeSolid(g)) return g; }
@@ -332,7 +322,6 @@ function treeRings(half) {
     const top0 = treeY(treeAlt(r.i) + TREE_TH);
     if (top0 > height + 60 + TREE_LIFT || top0 + TREE_TH < -160 - TREE_LIFT) return;
     const y = dragon.y, off = treeOffAt(r, dragon.x), top = top0 + off, bot = top + TREE_TH;
-    treeTwigHit(r, half);
     // the thorny vines under a rotten bough
     const v = treeSegAt(r, dragon.x);
     if (v.k === 'X' && !v.lit && !v.torn && v.hang > 0.6 && y - half < bot + TREE_HANG * 0.85 && y > bot - 6 && invulnerableTimer <= 0) { triggerHit(); dragon.velocity = 4.5; }
@@ -397,22 +386,6 @@ function treeCreatures() {
   F.creatures = F.creatures.filter(c => !c.dead);
 }
 
-// a side branch is solid healthy wood: he bumps off it (it never costs a heart)
-function treeTwigHit(r, half) {
-  r.segs.forEach((g, j) => {
-    const P = g.twig && treeTwigPts(r, j); if (!P) return;
-    for (let q = 0; q < 2; q++) {
-      const [x0, y0] = P[q], [x1, y1] = P[q + 1], dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
-      const k = Math.max(0, Math.min(1, ((dragon.x - x0) * dx + (dragon.y - y0) * dy) / L2)), px = x0 + dx * k, py = y0 + dy * k;
-      const ex = dragon.x - px, ey = dragon.y - py, d = Math.hypot(ex, ey), need = half + (q ? 3.5 : 5);
-      if (d >= need) continue;
-      const nx = d > 0.01 ? ex / d : 0, ny = d > 0.01 ? ey / d : -1;
-      dragon.x += nx * (need - d); dragon.y += ny * (need - d);
-      const vn = dragon.velocity * ny;
-      if (vn < 0) { if (Math.abs(dragon.velocity) > 2.6) sound.bonk(); dragon.velocity -= dragon.velocity * ny * ny * 1.2; }
-    }
-  });
-}
 
 // ---- the big blight clusters ----
 // where a cluster is on screen, and whether it faces him (round the back it can't be seen, burned or touched)
