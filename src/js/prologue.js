@@ -350,8 +350,9 @@ function updatePrologue() {
   if (!P.wall) {
     P.spawnGap -= shift;
     if (P.spawnGap <= 0) {
-      const w = proSpawn(proNextKind(), width + 30);
-      P.spawnGap = w + (currentLevel === PRO_MEADOW ? proRand(160, 340) : proRand(20, 90));
+      const kind = proNextKind(), ahead = kind === 'festival' ? 170 : 0;   // the festival levels the ground 190 px before it: keep that off the screen
+      const w = proSpawn(kind, width + 30 + ahead);
+      P.spawnGap = ahead + w + (currentLevel === PRO_MEADOW ? proRand(160, 340) : proRand(20, 90));
     }
   }
 

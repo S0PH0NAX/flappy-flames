@@ -254,7 +254,8 @@ function forSpeed() {
   const site = F.phase === 'carry' ? F.stump : (F.owlFreed || F.owlLeft ? null : F.owlSite);
   if (site) {
     const x = site.wx - F.scroll;
-    const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+    let k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+    if (site.missed) k *= Math.max(0, 1 - site.missed / 90);   // flown past: back up to speed
     v += (FOR_APPROACH_SPEED - v) * k;
   }
   return v;
@@ -268,7 +269,7 @@ function forFly(speed, drift) {
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.9 : F.hulk ? 0.9 : BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.9 : BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
@@ -955,8 +956,11 @@ function forUpdateStump() {
   if (Math.abs(dragon.x - g.x) < g.w / 2 + half && dragon.y + half > g.y) {
     dragon.y = g.y - half; if (dragon.velocity > 0) dragon.velocity = 0;
   }
-  if (g.x + g.w / 2 < Math.min(dragon.x - 90, -60)) {   // flown past, and off the screen
-    F.stump = null;
+  if (F.stump.missed) {                                // the grove's trees, up to 0.41 W past the stump, scroll off before it goes
+    F.stump.missed++;
+    if (g.x + width * 0.41 < -160) { F.stump = null; F.nextStumpAt = Math.max(F.nextStumpAt, F.time + 1); }
+  } else if (g.x + g.w / 2 < Math.min(dragon.x - 90, -60)) {   // flown past
+    F.stump.missed = 1;
     F.nextStumpAt = F.time + 5;
     showKhaleesiBanner(FOR_LINES.missed, 240);
   }

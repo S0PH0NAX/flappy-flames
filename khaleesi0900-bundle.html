@@ -11156,8 +11156,9 @@ function updatePrologue() {
   if (!P.wall) {
     P.spawnGap -= shift;
     if (P.spawnGap <= 0) {
-      const w = proSpawn(proNextKind(), width + 30);
-      P.spawnGap = w + (currentLevel === PRO_MEADOW ? proRand(160, 340) : proRand(20, 90));
+      const kind = proNextKind(), ahead = kind === 'festival' ? 170 : 0;   // the festival levels the ground 190 px before it: keep that off the screen
+      const w = proSpawn(kind, width + 30 + ahead);
+      P.spawnGap = ahead + w + (currentLevel === PRO_MEADOW ? proRand(160, 340) : proRand(20, 90));
     }
   }
 
@@ -30711,7 +30712,8 @@ function forSpeed() {
   const site = F.phase === 'carry' ? F.stump : (F.owlFreed || F.owlLeft ? null : F.owlSite);
   if (site) {
     const x = site.wx - F.scroll;
-    const k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+    let k = Math.max(0, Math.min(1, (width + 300 - x) / 300));
+    if (site.missed) k *= Math.max(0, 1 - site.missed / 90);   // flown past: back up to speed
     v += (FOR_APPROACH_SPEED - v) * k;
   }
   return v;
@@ -30725,7 +30727,7 @@ function forFly(speed, drift) {
   dragon.y += dragon.velocity;
   if (isHoldingAction) {
     holdTimer++;
-    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.9 : F.hulk ? 0.9 : BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
+    if (holdTimer > 4 && holdTimer < 45) { dragon.vx += heavy ? 0.9 : BOOST_ACCEL; dragon.wingState = 0.8; sound.whoosh(); }
   }
   dragon.x += dragon.vx;
   dragon.vx *= 0.90;
@@ -31412,8 +31414,11 @@ function forUpdateStump() {
   if (Math.abs(dragon.x - g.x) < g.w / 2 + half && dragon.y + half > g.y) {
     dragon.y = g.y - half; if (dragon.velocity > 0) dragon.velocity = 0;
   }
-  if (g.x + g.w / 2 < Math.min(dragon.x - 90, -60)) {   // flown past, and off the screen
-    F.stump = null;
+  if (F.stump.missed) {                                // the grove's trees, up to 0.41 W past the stump, scroll off before it goes
+    F.stump.missed++;
+    if (g.x + width * 0.41 < -160) { F.stump = null; F.nextStumpAt = Math.max(F.nextStumpAt, F.time + 1); }
+  } else if (g.x + g.w / 2 < Math.min(dragon.x - 90, -60)) {   // flown past
+    F.stump.missed = 1;
     F.nextStumpAt = F.time + 5;
     showKhaleesiBanner(FOR_LINES.missed, 240);
   }
@@ -32599,11 +32604,26 @@ function forDrawBloom(c, t) {
   const d = (c.t * 0.4) % 14;
   ctx.fillStyle = 'rgba(200,255,106,0.7)'; ctx.beginPath(); ctx.arc(r * 0.2, r * 0.3 + d, 1.6, 0, Math.PI * 2); ctx.fill();
 }
+// the magenta glow round a flying thorn, trailing behind it (painted once at 2x; the spores glow green)
+let forThornGlowC = null;
+function forThornGlow() {
+  if (forThornGlowC) return forThornGlowC;
+  const c = document.createElement('canvas'); c.width = 120; c.height = 72;
+  const g = c.getContext('2d');
+  g.translate(68, 36); g.scale(1, 0.62);
+  const gr = g.createRadialGradient(0, 0, 2, 0, 0, 52);
+  gr.addColorStop(0, 'rgba(255,130,235,0.95)'); gr.addColorStop(0.4, 'rgba(235,50,200,0.55)'); gr.addColorStop(1, 'rgba(170,20,160,0)');
+  g.fillStyle = gr; g.fillRect(-68, -58, 120, 116);
+  return (forThornGlowC = c);
+}
 function forDrawShots(F) {
   F.thorns.forEach(th => {
     ctx.save(); ctx.translate(th.x, th.y); ctx.rotate(Math.atan2(th.vy, th.vx));
-    ctx.fillStyle = '#1e1218'; ctx.beginPath(); ctx.moveTo(-9, -2.4); ctx.lineTo(9, 0); ctx.lineTo(-9, 2.4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b8d86a'; ctx.beginPath(); ctx.moveTo(3, -0.8); ctx.lineTo(9, 0); ctx.lineTo(3, 0.8); ctx.fill();
+    const pulse = 0.85 + 0.15 * Math.sin(F.t * 0.3 + th.life);
+    ctx.globalAlpha = pulse; ctx.drawImage(forThornGlow(), -34, -18, 60, 36); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1e1218'; ctx.strokeStyle = '#ff9ae8'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(11, 0); ctx.lineTo(-10, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(4, -1); ctx.lineTo(11, 0); ctx.lineTo(4, 1); ctx.fill();
     ctx.restore();
   });
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -33398,7 +33418,7 @@ function drawForestScene() {
     if (Sw) forDrawSword(Sw.wx - F.scroll, Sw.y, Sw.a, FOR_SWORD_SC, F.t, Sw.stuck ? forStumpGeom().y + 3 : undefined, 1 - (S && S.kind === 'grove' ? S.grow : 0));
     forDrawGrowTree(F, S && S.kind === 'grove' ? S : null);
     if (S && S.kind === 'grove') forDrawGroveDryads(S);
-    if (F.phase === 'carry' && state === 'PLAYING') { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
+    if (F.phase === 'carry' && state === 'PLAYING' && !F.stump.missed) { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
   }
   if (F.owlSite && !F.owlFreed && !F.owlLeft && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
   forDrawHearts(F);

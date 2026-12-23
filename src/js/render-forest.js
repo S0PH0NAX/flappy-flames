@@ -555,11 +555,26 @@ function forDrawBloom(c, t) {
   const d = (c.t * 0.4) % 14;
   ctx.fillStyle = 'rgba(200,255,106,0.7)'; ctx.beginPath(); ctx.arc(r * 0.2, r * 0.3 + d, 1.6, 0, Math.PI * 2); ctx.fill();
 }
+// the magenta glow round a flying thorn, trailing behind it (painted once at 2x; the spores glow green)
+let forThornGlowC = null;
+function forThornGlow() {
+  if (forThornGlowC) return forThornGlowC;
+  const c = document.createElement('canvas'); c.width = 120; c.height = 72;
+  const g = c.getContext('2d');
+  g.translate(68, 36); g.scale(1, 0.62);
+  const gr = g.createRadialGradient(0, 0, 2, 0, 0, 52);
+  gr.addColorStop(0, 'rgba(255,130,235,0.95)'); gr.addColorStop(0.4, 'rgba(235,50,200,0.55)'); gr.addColorStop(1, 'rgba(170,20,160,0)');
+  g.fillStyle = gr; g.fillRect(-68, -58, 120, 116);
+  return (forThornGlowC = c);
+}
 function forDrawShots(F) {
   F.thorns.forEach(th => {
     ctx.save(); ctx.translate(th.x, th.y); ctx.rotate(Math.atan2(th.vy, th.vx));
-    ctx.fillStyle = '#1e1218'; ctx.beginPath(); ctx.moveTo(-9, -2.4); ctx.lineTo(9, 0); ctx.lineTo(-9, 2.4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b8d86a'; ctx.beginPath(); ctx.moveTo(3, -0.8); ctx.lineTo(9, 0); ctx.lineTo(3, 0.8); ctx.fill();
+    const pulse = 0.85 + 0.15 * Math.sin(F.t * 0.3 + th.life);
+    ctx.globalAlpha = pulse; ctx.drawImage(forThornGlow(), -34, -18, 60, 36); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1e1218'; ctx.strokeStyle = '#ff9ae8'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(11, 0); ctx.lineTo(-10, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(4, -1); ctx.lineTo(11, 0); ctx.lineTo(4, 1); ctx.fill();
     ctx.restore();
   });
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1354,7 +1369,7 @@ function drawForestScene() {
     if (Sw) forDrawSword(Sw.wx - F.scroll, Sw.y, Sw.a, FOR_SWORD_SC, F.t, Sw.stuck ? forStumpGeom().y + 3 : undefined, 1 - (S && S.kind === 'grove' ? S.grow : 0));
     forDrawGrowTree(F, S && S.kind === 'grove' ? S : null);
     if (S && S.kind === 'grove') forDrawGroveDryads(S);
-    if (F.phase === 'carry' && state === 'PLAYING') { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
+    if (F.phase === 'carry' && state === 'PLAYING' && !F.stump.missed) { const g = forStumpGeom(); if (g.x < W + 20) forDrawMarker(g.x, g.y - 40, 'DROP HERE', F.t); }
   }
   if (F.owlSite && !F.owlFreed && !F.owlLeft && state === 'PLAYING') { const g = forOwlGeom(); if (g.tx < W + 120) forDrawMarker((g.bx0 + g.bx1) / 2, g.by - 30, 'LAND HERE', F.t); }
   forDrawHearts(F);
