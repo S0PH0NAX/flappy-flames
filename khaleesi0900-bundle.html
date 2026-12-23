@@ -361,6 +361,14 @@
     .credits-list p { margin: 0 0 9px; }
     .credits-list b { color: #fff; }
     .credits-list a { color: #7fc8ff; }
+    .award { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #333; color: #8a8a94; }
+    .award-icon { flex: 0 0 34px; height: 34px; line-height: 34px; text-align: center; font-size: 17px; border-radius: 50%; background: #20222e; opacity: 0.45; }
+    .award b { color: #b4b4c0; }
+    .award i { font-style: normal; color: #7fae4a; margin-left: 6px; white-space: nowrap; }
+    .award.on { color: #ddd; }
+    .award.on b { color: #f1c40f; }
+    .award.on .award-icon { background: radial-gradient(circle at 35% 30%, #fff0b0, #e8b83a 60%, #a8761a); opacity: 1; }
+    .awards-note { font-size: 11px; line-height: 1.4; color: #aaa; margin: 0 0 12px; }
     .credits-list .credits-lic { font-size: 11px; color: #999; margin-top: 12px; }
   </style>
 </head>
@@ -452,6 +460,15 @@
           <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a></p>
         </div>
         <button id="closeCreditsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
+      </div>
+    </div>
+
+    <div id="awardsModal" class="modal-overlay" style="display: none;">
+      <div class="modal-box credits-box">
+        <div class="modal-title">AWARDS</div>
+        <div id="awardsList" class="credits-list"></div>
+        <p id="awardsNote" class="awards-note"></p>
+        <button id="closeAwardsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
       </div>
     </div>
 
@@ -2191,6 +2208,8 @@ knightHit() {
     const SAVE_MIRROR_STEP = 7776;
     // ...and whether he refused Brown Jenkins (jenkRefused, boss-fall.js): value += SAVE_REFUSED_STEP, villagers capped below it
     const SAVE_REFUSED_STEP = 3888;
+    // ...and how the vigil ended (vigilSaved, rescue.js): + SAVE_VIGIL_STEP if some families were left behind, twice that if all were
+    const SAVE_VIGIL_STEP = 1296;
     //   score (5) · kings (1) · queens (1) · villagers (3) · level (1, "B" = boss) · check (1)
     // Old 6- and 7-character codes still load.
     function codeEncode(n, len) {
@@ -2218,7 +2237,7 @@ knightHit() {
       const k = Math.min(royalHeadTypes.filter(t => t === 'KING').length, 35);    // the noble heads he holds now: these are the continues
       const q = Math.min(royalHeadTypes.filter(t => t === 'QUEEN').length, 35);
       const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
-      const v = Math.min(gameStats.villagersKilled, SAVE_REFUSED_STEP - 1) + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
+      const v = Math.min(gameStats.villagersKilled, SAVE_VIGIL_STEP - 1) + (vigilSaved >= 3 ? 0 : vigilSaved ? 1 : 2) * SAVE_VIGIL_STEP + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
       if (inPrologue() || state === 'CAPTURE') lvl = currentLevel === PRO_MEADOW ? PRO_CODE_MEADOW : PRO_CODE_VILLAGE;
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
@@ -2237,7 +2256,7 @@ knightHit() {
     function loadSaveCode(codeStr) {
       if (!codeStr) return false;
       const clean = codeStr.toUpperCase().replace(/[^0-9A-Z]/g, '');
-      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false;
+      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false, savedVigil = 3;
 
       if (clean.length === 12) {
         const body = clean.slice(0, 11);
@@ -2253,6 +2272,8 @@ knightHit() {
           savedVillagers = savedVillagers % SAVE_MIRROR_STEP;
           savedRefused = savedVillagers >= SAVE_REFUSED_STEP;
           savedVillagers = savedVillagers % SAVE_REFUSED_STEP;
+          savedVigil = [3, 2, 0][Math.floor(savedVillagers / SAVE_VIGIL_STEP)];
+          savedVillagers = savedVillagers % SAVE_VIGIL_STEP;
         }
         lvlVal = codeDecode(body[10]);
       } else if (clean.length === 6 || clean.length === 7) {
@@ -2302,6 +2323,8 @@ knightHit() {
       maxLives = 3 + savedHearts;     // heart containers from the cathedral and Brown Jenkins
       lives = maxLives;
       jenkRefused = savedRefused;
+      vigilSaved = savedVigil;
+      awLoadRun(clean);
       seluMirror = savedMirror;       // the dark mirror from Ilythra's funeral, for Clement
 
       updateLevelBadgeUI();
@@ -2318,6 +2341,7 @@ knightHit() {
     function saveGame() {
       const code = generateSaveCode();
       localStorage.setItem('flappyFlameSaveShort', code);
+      awSaveRun(code);
       if (typeof saveCodeDisplay !== 'undefined' && saveCodeDisplay) {
         saveCodeDisplay.innerText = code;
       }
@@ -2367,20 +2391,23 @@ knightHit() {
     }
 
     // RESTART CHECKPOINT (input.js): a clean start that keeps what this run has won: the noble heads (his continues),
-    // the counts, the heart containers, Seluna's mirror and the choices behind him. The score starts again.
+    // the counts, the heart containers, Seluna's mirror and the choices behind him, and the score.
     function resetToCheckpoint() {
       const heads = royalHeadTypes.slice(), nobles = royalHeadNobles.slice(), n = royalHeads, stats = Object.assign({}, gameStats);
-      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, ml = maxLives;
+      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, sc = score, aw = awRun, vig = vigilSaved, ml = maxLives;
       resetGame();
       royalHeads = n; royalHeadTypes = heads; royalHeadNobles = nobles;
       Object.assign(gameStats, stats);
-      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate;
+      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate; vigilSaved = vig;
+      score = sc; scoreDisplay.innerText = score;   // the score stays; the unbroken streak does not (awards.js)
+      awRun = aw; awCheckpointUsed();
       if (trip) { naveReturnTrip = true; saraiWithHim = true; }   // the way back through the nave with Sarai (reunion.js)
       maxLives = ml; lives = ml;
       updateHeartsDisplay();
     }
 
     function resetGame() {
+      awReset();
       kingsFate = null;
       storyScroll = null;
       bossIntro = null;
@@ -2443,6 +2470,7 @@ knightHit() {
       metClement = false;
       seluMirror = false;
       jenkRefused = false;
+      vigilSaved = 3;
       faeEnding = null;
       naveDone = false;
       naveReturnTrip = false;
@@ -2757,6 +2785,7 @@ function shootFire() {
       const canvasY = (clientY - rect.top) * scaleY;
 
       const { btnW, btnH, btnX, btnY } = levelDialogueButton();   // screens.js
+      if (awStripTap(canvasX, canvasY)) return true;              // the awards (awards.js)
 
       if (canvasX >= btnX && canvasX <= btnX + btnW && canvasY >= btnY && canvasY <= btnY + btnH) {
         storyScroll = null;
@@ -2846,7 +2875,12 @@ function shootFire() {
           return true;
         }
 
-        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH) {
+        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH && clickX <= btnX + halfW) {   // AWARDS, beside CREDITS
+          awOpen();
+          return true;
+        }
+
+        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH && clickX >= soundBtnX) {
           creditsModal.style.display = 'flex';
           creditsModal.querySelector('.credits-list').scrollTop = 0;
           return true;
@@ -3250,6 +3284,9 @@ window.addEventListener('keydown', (e) => {
       // back to the pause menu, not straight into the game
     });
 
+    const awardsModal = document.getElementById('awardsModal');
+    isolateBtnTouch(document.getElementById('closeAwardsBtn'), () => { awardsModal.style.display = 'none'; });   // back to the screen it was opened from
+    ['touchstart', 'touchend', 'mousedown'].forEach(ev => awardsModal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
     isolateBtnTouch(closeCreditsBtn, () => {
       creditsModal.style.display = 'none';      // back to the pause menu
     });
@@ -7212,6 +7249,11 @@ function drawBattlementDecor(b, bY, charred) {
     const LEVEL_DIALOGUE_PY = 150;   // portrait top; keeps the title below the score and hearts (input.js uses it for the button)
 
     // Sarai's words on the level-start / level-1-clear dialogue (input.js sizes the button tap area from these)
+    const RESCUE_SPEECH = {           // by how many families she led out of the vigil (rescue.js)
+      all: ['The families are safe, my love.', 'But something wakes in Clement.', 'Wherever you are, Cyndraxx,', 'come back to me.'],
+      some: ['Some of them are safe, my love.', 'I had to leave the others kneeling,', 'and something wakes in Clement.', 'Cyndraxx, come back to me.'],
+      none: ['I left them kneeling there, my love.', 'I could not bring one family out,', 'and something wakes in Clement.', 'Cyndraxx, come back to me.']
+    };
     const LEVEL_SPEECH = {
       INTRO: { px: 15, lineH: 22, lines: [
         'My brave Cyndraxx, burn their',
@@ -7226,11 +7268,7 @@ function drawBattlementDecor(b, bY, charred) {
         'I am free, my love! Find me on',
         'the battlements, and we will burn',
         'their towers together.'] },
-      RESCUE_CLEAR: { px: 14, lineH: 21, lines: [
-        'The families are safe, my love.',
-        'But something wakes in Clement.',
-        'Wherever you are, Cyndraxx,',
-        'come back to me.'] },
+      RESCUE_CLEAR: { px: 14, lineH: 21, get lines() { return RESCUE_SPEECH[vigilSaved >= 3 ? 'all' : vigilSaved ? 'some' : 'none']; } },
       BANQUET_CLEAR: { px: 14, lineH: 21, lines: [
         'Their feast is ended, Cyndraxx.',
         'I wait for you on the high parapet.',
@@ -7286,7 +7324,7 @@ function drawBattlementDecor(b, bY, charred) {
         title = "SIEGE TOWER DESTROYED!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'RESCUE_CLEAR') {
-        title = "SARAI SAVED THE FAMILIES!";
+        title = vigilSaved >= 3 ? "SARAI SAVED THE FAMILIES!" : vigilSaved ? "SARAI SAVED SOME OF THE FAMILIES" : "SARAI ESCAPED THE CATHEDRAL";
         buttonText = "START LEVEL 4";
       } else if (levelDialogueType === 'LEVEL4_CLEAR') {
         title = "LEVEL 4 CONQUERED!";
@@ -7315,6 +7353,7 @@ function drawBattlementDecor(b, bY, charred) {
         drawSpeechBox(sp.lines, width / 2, pY + pSize + 20, sp.px, sp.lineH);
       }
 
+      awDrawStrip();                                       // the awards (awards.js)
       const { btnW, btnH, btnX, btnY } = levelDialogueButton();
 
       ctx.fillStyle = '#2ecc71';
@@ -7508,20 +7547,24 @@ function drawBattlementDecor(b, bY, charred) {
       ctx.fillText('SHARE POST 📸', width / 2, shareBtnY + tY);
 
       // CREDITS (the credits screen, #creditsModal in index.html)
-      ctx.fillStyle = '#34495e';
-      ctx.fillRect(btnX, creditsBtnY, btnW, btnH);
+      // and AWARDS (awards.js), side by side
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(btnX, creditsBtnY, btnW, btnH);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('CREDITS', width / 2, creditsBtnY + tY);
+      [['AWARDS', btnX, '#b8860b'], ['CREDITS', soundBtnX, '#34495e']].forEach(([label, x, col]) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, creditsBtnY, halfW, btnH);
+        ctx.strokeRect(x, creditsBtnY, halfW, btnH);
+        ctx.fillStyle = '#ffffff';
+        fitFont(label, 15, halfW - 10);
+        ctx.fillText(label, x + halfW / 2, creditsBtnY + tY - 1);
+      });
     }
 
     
     // the pause menu's six buttons, below the noble heads (which end at height / 2 - 112)
     function pauseBtnLayout() {
-      const btnW = 240, btnH = 50, btnGap = 12;
+      const short = height < 720;                          // short phones: tighter rows, so the last one clears the FIRE and MODE buttons
+      const btnW = 240, btnH = short ? 44 : 50, btnGap = short ? 8 : 12;
       const btnX = (width - btnW) / 2;
       const resumeBtnY = height / 2 - 100;
       const y = i => resumeBtnY + i * (btnH + btnGap);
@@ -10425,6 +10468,7 @@ function setFireButtonDrop(on) {
 function treasureMultiplier() { return treasureMultTimer > 0 ? treasureMult : 1; }
 
 function grantTreasure(bonus, mult, secs, x, y, label) {
+  awCount('treasure');
   score += bonus;
   scoreDisplay.innerText = score;
   if (mult >= treasureMult || treasureMultTimer <= 0) treasureMult = mult;
@@ -10926,7 +10970,7 @@ function khaleesiRidingNow() {
 function updateFireButtonLock() {
   const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || forestCinematic() || retCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
-  container.classList.toggle('story-screen', storyScreen());   // the level-end scroll hides the control buttons (story.js)
+  container.classList.toggle('story-screen', state === 'LEVEL_DIALOGUE');   // the level-end screens hide the control buttons (story.js)
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
   updateSingButton();
@@ -11268,6 +11312,7 @@ function proUpdateRings(shift) {
 
 function proCollectRing(r) {
   r.got = 1;
+  awCount('petals');
   proScore(PRO_PTS_RING, 'PETALS', r.x, r.y - PRO_RING_R - 10, '#ff9ecf');
   playSingChime();
   for (let i = 0; i < 26; i++) {
@@ -16726,6 +16771,7 @@ function updateCave() {
     const h = caveTorchHead(tc);
     if (flames.some(f => Math.abs(f.x - h.x) < 30 && Math.abs(f.y - h.y) < 30)) {
       tc.lit = true;
+      awCount('torches');
       sound.fireRoar();
       const r = addScore(10);
       floatingTexts.push({ x: h.x - 30, y: h.y - 20, text: 'TORCH LIT +' + r.totalPts, color: '#ffcf5a', alpha: 1.0, vy: -1.2 });
@@ -17778,6 +17824,8 @@ function startNaveLevel(fromWindow, intro, resume) {
 const NAVE_CLEM_LINES = {
   c1: 'You again, beast of fire! You burn my faithful in their towers, and now you crash into the house of the holy and defile my sacred cathedral.',
   flock: 'And your witch crept into my house by night and stole my flock from me. Every family I was keeping for the Angel, gone.',   // the vigil (rescue.js)
+  flockSome: 'And your witch crept into my house by night and stole from my flock. Families I was keeping for the Angel, gone.',
+  flockNone: 'And your witch crept into my house by night, a thief among my faithful. But my flock stayed with me. They belong to the Angel now.',
   c2: 'Cursed be your wings. Cursed be your fire. Cursed be the witch who rides you. You will not leave this holy place alive.',
   c3: 'You who dwell within me, I call on you now. Awaken! Breathe your life into the stone and let my angels rise!',
   c4: 'I welcome your power. Change me. Change me Oh Angel that Weeps.',
@@ -17790,10 +17838,11 @@ const NAVE_CLEM_LINES = {
 };
 const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
 function naveIntroSteps() {
+  const flock = vigilSaved >= 3 ? NAVE_CLEM_LINES.flock : vigilSaved ? NAVE_CLEM_LINES.flockSome : NAVE_CLEM_LINES.flockNone;
   if (seluMirror) return [
     { act: 'enter', frames: 95 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
-    { say: 'CLEM', text: NAVE_CLEM_LINES.flock },
+    { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
     { say: 'CYN', text: NAVE_CLEM_LINES.m1 },
     { act: 'give', frames: 130 },                     // the mirror floats from him to Clement and fills the view
@@ -17809,7 +17858,7 @@ function naveIntroSteps() {
   return [
     { act: 'enter', frames: 95 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
-    { say: 'CLEM', text: NAVE_CLEM_LINES.flock },
+    { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c3 },
     { act: 'burst', frames: 210 },
@@ -27159,6 +27208,9 @@ const RC_LINES = {
   caughtFam: 'A FAMILY WAS SEEN. THEY ARE TAKEN BACK.',
   e1: 'Empty. Every chapel empty. My flock is stolen from me.',
   e1b: 'Gone. Some of my flock are gone, stolen from me in the night.',
+  e1c: 'Someone has walked in my house tonight. I can smell the night air on the stones.',
+  e2b: 'They are being taken from me, my Angel, one family after another. What would you have me do?',
+  e2c: 'A thief came for my flock, my Angel, and she will come again. What would you have me do?',
   e2: 'They are gone, my Angel. Every one of them. What would you have me do?',
   e3: 'Open yourself to me, little priest. Let me weep through your eyes.',
   e4: 'Yes... yes. I am yours.'
@@ -27195,6 +27247,9 @@ const RC_MAP = {
 Object.assign(DUN_COVER_W, { pew: 130, tomb: 96, confess: 74, pillar: 34, font: 44 });
 Object.assign(DUN_COVER_H, { pew: 40, tomb: 44, confess: 100, pillar: 420, font: 46 });
 
+// how many families she led out (3: all of them): what Clement, Sarai and the story scroll say afterward. Kept through
+// checkpoints and save codes (which only tell all, some and none apart: ui.js)
+let vigilSaved = 3;
 function startRescue(withIntro) { startDungeon(withIntro, false, true); }
 function rcMusic() { return dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON') ? 'sad' : null; }
 function rcAt(D) { return !!D && !!D.rc; }
@@ -27247,11 +27302,12 @@ function rcWakeSteps() {
   ];
 }
 function rcEndSteps() {
+  const n = dungeon ? rcSafeCount(dungeon) : vigilSaved, all = n >= RC_FAMILIES.length;
   return [
     { act: 'out', frames: 110 },                       // out through the north door into the night
     { act: 'clemEnd', frames: 200 },                   // inside: Clement comes to an empty chapel
-    { say: 'CLEM', text: dungeon && rcSafeCount(dungeon) < RC_FAMILIES.length ? RC_LINES.e1b : RC_LINES.e1 },
-    { say: 'CLEM', text: RC_LINES.e2 },
+    { say: 'CLEM', text: all ? RC_LINES.e1 : n ? RC_LINES.e1b : RC_LINES.e1c },
+    { say: 'CLEM', text: all ? RC_LINES.e2 : n ? RC_LINES.e2b : RC_LINES.e2c },
     { say: 'WEEP', text: RC_LINES.e3 },
     { say: 'CLEM', text: RC_LINES.e4 },
     { act: 'weep', frames: 200, noSkip: true },        // his eyes weep; every statue's eyes kindle
@@ -27329,6 +27385,7 @@ function rcSkipAct(D, s) {
 function rcCamOn(x, k) { const vw = dunViewW(); return Math.max(0, Math.min(DUN_LEN - vw, x - vw * (k === undefined ? 0.5 : k))); }
 
 function rcFinish() {
+  if (dungeon) vigilSaved = rcSafeCount(dungeon);
   dungeon = null;
   obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
   flames = []; particles = []; floatingTexts = [];
@@ -28309,6 +28366,9 @@ const REU_LINES = {
   flee: 'Let us give it all up, Cyndraxx. We could fly away, flee into the forest and never fight again.',
   wrong: 'I was wrong to take up the flag of liberation. I\'m only one person, I can\'t take care of that many. I only want to care for you, dear dragon.',
   silent: 'Cyndraxx gives no answer. His life is not his own. It is bound to Nyarlathotep.',
+  // if he refused Brown Jenkins (jenkRefused): there is no debt
+  silentR: 'Cyndraxx gives no answer. He died in the dark once, and something sent him back, and he does not know why.',
+  doubt2R: 'If we lose ourselves in the deep forest, will Brown Jenkins come for me again? I refused his master. I do not know what that costs.',
   doubt1: 'Could I flee with her, and leave all of it behind?',
   doubt2: 'If we lose ourselves in the deep forest, will Nyarlathotep and Brown Jenkins find us? I do not know.',
   goBack: 'No. Not yet. The power that dwells in the slavers\' cathedral still lives, the thing that changed Clement. If we run, it will follow us into any forest. We must go back and confront it, together.',
@@ -28509,9 +28569,9 @@ function reuSteps() {
   return steps.concat([
     { say: 'SARAI', text: REU_LINES.flee },
     { say: 'SARAI', text: REU_LINES.wrong },
-    { say: 'NARR', text: REU_LINES.silent },
+    { say: 'NARR', text: jenkRefused ? REU_LINES.silentR : REU_LINES.silent },
     { say: 'THINK', text: REU_LINES.doubt1 },
-    { say: 'THINK', text: REU_LINES.doubt2 },
+    { say: 'THINK', text: jenkRefused ? REU_LINES.doubt2R : REU_LINES.doubt2 },
     ...(naveDone ? [] : [                        // he never went into the level 5 cathedral: she takes him back there (nave.js)
       { say: 'SARAI', text: REU_LINES.goBack },
       { say: 'THINK', text: REU_LINES.goBack2 },
@@ -34318,6 +34378,7 @@ function fwLaunch(power) {
   const F = fireworks;
   if (F.cool > 0 || !fwCanLaunch()) return;
   F.cool = FW_COOL;
+  awCount('fireworks');
   const m = fwMouth();
   fwLaunchFrom(m.x, m.y, power, false);
   dragon.wingState = 1;
@@ -36052,7 +36113,7 @@ function updateStrings() {
         f.used = true; f.life = Math.min(f.life, 4);
         if (++p.heat >= STR_BODY_HP) {
           p.st = 'burned'; p.vy = 0; p.th.forEach(q => { if (!q.cut) { q.cut = 0.01; q.cy = hy; } });
-          R.burned++;
+          R.burned++; awRun.n.burned = (awRun.n.burned || 0) + 1;
           score = Math.max(0, score - STR_PTS.burned); scoreDisplay.innerText = score;
           retText(p.x - 30, hy - 14, 'BURNED -' + STR_PTS.burned, '#ff6a4a');
           sound.hit();
@@ -43141,7 +43202,9 @@ const STORY_TALE = [
       ? 'In the drow city he fought beside Queen Seluna at the lake of tears. Her spider Ilythra died there, and the Angel that Weeps took hold of the queen until Nyarlathotep tore it out of her. She gave him a dark mirror.'
       : 'In the drow city Queen Seluna begged his help against the Angel that Weeps. He said it was not his concern, and she banished him to the surface.' },
   { id: 'rescue', title: 'The Vigil',
-    long: 'Sarai crept into Clement’s cathedral by night, where families knelt as if asleep, and led them home. Clement found his chapels empty, and the Angel that Weeps answered his prayer.' },
+    long: () => 'Sarai crept into Clement’s cathedral by night, where families knelt as if asleep' + (vigilSaved >= 3
+      ? ', and led them home. Clement found his chapels empty, and the Angel that Weeps answered his prayer.'
+      : (vigilSaved ? '. She led some of them home, and had to leave the rest behind.' : '. She came out into the night alone.') + ' Clement knew that a thief had been in his house, and the Angel that Weeps answered his prayer.') },
   { id: 'l4', title: 'The Emerald Night',
     long: 'Under an emerald sky Cyndraxx melted the armored knights and flew on through the arrows.' },
   { id: 'banquet', title: 'The Feast',
@@ -43234,6 +43297,7 @@ function storyNow() {
       CAVE_CLEAR: 'rescue', RESCUE_CLEAR: 'l4', LEVEL4_CLEAR: 'banquet', BANQUET_CLEAR: 'l5' }[levelDialogueType];
     if (next) return next;
   }
+  if (bossFall || jenkinsRejected) return 'jenkins';     // the pit, his death, Brown Jenkins
   if (ret) return ret.phase;
   if (forest) return forest.phase === 'boss' ? 'dryad' : forest.phase === 'play' ? 'forest' + forest.lvl : forest.phase;
   if (colossus) return 'colossus';
@@ -43306,7 +43370,7 @@ function storyLayout() {
   const btnW = 220, btnH = 46, btnY = height - btnH - 22;
   const pSize = 84, pY = 132, boxY = pY + pSize + 34;
   const boxW = Math.min(width - 20, 420);
-  return { btnW, btnH, btnX: (width - btnW) / 2, btnY, pSize, pY, boxX: (width - boxW) / 2, boxY, boxW, boxH: btnY - 14 - boxY };
+  return { btnW, btnH, btnX: (width - btnW) / 2, btnY, pSize, pY, boxX: (width - boxW) / 2, boxY, boxW, boxH: btnY - 22 - AW_STRIP_H - boxY };
 }
 function drawStoryScroll(L) {
   if (!storyScroll) storyScroll = { t: 0, y: 0, max: 0, dragY: null, held: 0, lines: null, w: 0 };
@@ -43390,6 +43454,220 @@ function drawStoryShare(g, x, y, w, h) {
   g.fillText(title, cx, y0, box.w);
   g.fillStyle = '#3a2412'; g.font = px + 'px ' + STORY_FONT;
   lines.forEach((l, i) => g.fillText(l, cx, y0 + (i + 1.6) * lh));
+}
+</script>
+<script>
+// awards.js — awards and the unbroken bonus.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+//
+// awStep() runs once per game step (loop() in main.js) and watches the game: which chapter of the story is being played
+// (storyNow(), story.js), hearts lost, Sarai caught, and the things the awards are for. A few places report to it with
+// awCount(). When the chapter moves forward, awChapterDone() pays the unbroken bonus: AW_BONUS points for every chapter
+// in a row finished without a checkpoint restart, growing up to AW_BONUS_MAX. A checkpoint (resetToCheckpoint(), ui.js)
+// ends the streak; a noble head spent to continue does not. An award pays its points once in a run, and stays lit on this
+// device for good (localStorage). They are shown on the level-end screens (awDrawStrip(), called from screens.js), as a
+// small message in flight (awDrawToast()), and in full on #awardsModal (a tap on the strip, or the pause menu's AWARDS).
+
+const AW_BONUS = 250, AW_BONUS_MAX = 1500;
+const AW_STRIP_H = 106;
+const AWARDS = [   // in the order of the story; hide: named only once it is earned
+  { id: 'petals', icon: '🌸', name: 'PETAL DANCER', text: 'Fly through 10 petal rings', pts: 300 },
+  { id: 'fireworks', icon: '🎆', name: 'SKY PAINTER', text: 'Send up 25 fireworks', pts: 300 },
+  { id: 'crowns', icon: '👑', name: 'CROWN COLLECTOR', text: 'Hold 5 noble heads at once', pts: 1000 },
+  { id: 'treasure', icon: '💰', name: 'TREASURE HOARD', text: 'Claim 3 treasures from chests', pts: 500 },
+  { id: 'rider', icon: '🐉', name: 'DRAGON QUEEN RIDES', text: 'Reach Sarai on her tower and ride together', pts: 500 },
+  { id: 'untouched', icon: '💎', name: 'UNTOUCHED', text: 'Finish a level or a boss without losing a heart', pts: 1500 },
+  { id: 'lastheart', icon: '❤️', name: 'LAST HEART', text: 'Win a boss fight with one heart left', pts: 1000 },
+  { id: 'unbroken', icon: '⛓️', name: 'UNBROKEN', text: 'Finish 5 chapters in a row without a checkpoint', pts: 1500 },
+  { id: 'shadow', icon: '🗡️', name: 'SHADOW', text: 'Finish one of Sarai’s stealth missions without being caught', pts: 1500 },
+  { id: 'torches', icon: '🔥', name: 'TORCHBEARER', text: 'Light 20 torches in the caves', pts: 500 },
+  { id: 'families', icon: '🕊️', name: 'KEEPER OF THE FLOCK', text: 'Lead every family out of the vigil', pts: 1000 },
+  { id: 'shield', icon: '🛡️', name: 'GOLDEN SCALES', text: 'Tear the shield from a gold knight', pts: 500 },
+  { id: 'inferno', icon: '⛪', name: 'PURITY OF FIRE', text: 'Set the whole cathedral ablaze', pts: 1000 },
+  { id: 'owlbear', icon: '🦉', name: 'FRIEND OF THE WOOD', text: 'Free the owlbear', pts: 500 },
+  { id: 'threads', icon: '✂️', name: 'LIBERATOR', text: 'Free the puppet castle and burn nobody', pts: 1500 },
+  { id: 'angels', icon: '🗿', name: 'STONE BREAKER', text: 'Shatter 6 stone angels in one chase', pts: 1000 },
+  { id: 'legend', icon: '⭐', name: 'LEGEND', text: 'Reach 100,000 points', pts: 0 },
+  { id: 'dream', icon: '🧚', name: 'THE LONG DREAM', text: 'Find the way out of the war', pts: 2000, hide: true },
+  { id: 'kingdom', icon: '🌳', name: 'THE RENEWED KINGDOM', text: 'Bring everyone home', pts: 3000, hide: true },
+  { id: 'flawless', icon: '🏆', name: 'FLAWLESS REIGN', text: 'Finish the whole story without a checkpoint', pts: 5000 }
+];
+const AW_NEED = { petals: 10, fireworks: 25, treasure: 3, torches: 20 };          // awCount()
+const AW_STEALTH = ['dungeon', 'rescue', 'banquet'];
+const AW_BOSSES = ['boss', 'colossus', 'dryad', 'wizard', 'angel'];
+const AW_FLIGHTS = ['l1', 'l2', 'l3', 'l4', 'l5', 'cave', 'nave', 'forest1', 'forest2', 'tree', 'strings', 'tower', 'clem', 'ascent'].concat(AW_BOSSES);
+
+let awEver = {};                 // every award earned on this device
+try { JSON.parse(localStorage.getItem('flappyFlameAwards') || '[]').forEach(id => { awEver[id] = true; }); } catch (e) { awEver = {}; }
+let awRun = awNewRun();
+let awToasts = [];               // { icon, text, t }
+
+function awNewRun() {
+  return { got: {}, n: {}, streak: 0, clean: true, chapter: null, hit: false, caught: false, lives: 0, max: 0, keep: null,
+    fresh: [], bonus: 0, dialogue: false };        // fresh, bonus: since the last level-end screen
+}
+function awReset() { awRun = awNewRun(); awToasts = []; }
+function awCheckpointUsed() { awRun.streak = 0; awRun.clean = false; awRun.hit = true; }
+
+function awPay(pts) { score += pts; scoreDisplay.innerText = score; }
+function awEarn(id) {
+  const R = awRun, A = AWARDS.find(a => a.id === id);
+  if (R.got[id]) return;
+  R.got[id] = true;
+  if (A.pts) awPay(A.pts);
+  R.fresh.push(id);
+  awToasts.push({ icon: A.icon, text: A.name + (A.pts ? '  +' + A.pts : ''), t: 0 });
+  sound.magicShimmer(1.2, 0.25);
+  if (!awEver[id]) { awEver[id] = true; try { localStorage.setItem('flappyFlameAwards', JSON.stringify(Object.keys(awEver))); } catch (e) { /* private browsing: this run only */ } }
+}
+function awCount(id) { const n = awRun.n[id] = (awRun.n[id] || 0) + 1; if (n >= AW_NEED[id]) awEarn(id); }
+
+// a chapter is finished
+function awChapterDone(id) {
+  const R = awRun;
+  if (faeEnding === 'helpless') return;            // Phaeton killed him: nothing was won
+  R.streak++;
+  const b = Math.min(AW_BONUS_MAX, AW_BONUS * R.streak);
+  awPay(b); R.bonus += b;
+  awToasts.push({ icon: '⛓️', text: 'UNBROKEN x' + R.streak + '  +' + b, t: 0 });
+  if (R.streak >= 5) awEarn('unbroken');
+  if (!R.hit && AW_FLIGHTS.includes(id)) awEarn('untouched');
+  if (R.lives === 1 && AW_BOSSES.includes(id)) awEarn('lastheart');
+  if (AW_STEALTH.includes(id) && !R.caught) awEarn('shadow');
+  if (id === 'rescue' && vigilSaved >= 3) awEarn('families');
+  if (id === 'forest1' && forOwlAlly) awEarn('owlbear');
+  if (id === 'strings' && !R.n.burned) awEarn('threads');
+}
+function awBegin(id) {
+  const R = awRun;
+  R.chapter = id; R.hit = false; R.caught = false; R.lives = lives; R.max = maxLives;
+  if (id === 'strings') R.n.burned = 0;
+}
+
+function awStep() {
+  if (state === 'SPLASH' || state === 'START' || state === 'PAUSED') return;
+  const R = awRun, now = storyNow();
+  if (R.chapter === null) awBegin(now);
+  else if (now !== R.chapter) {
+    const was = R.chapter;
+    if (now === 'nave' && was === 'l5') { R.keep = R.hit; awBegin(now); }          // into the cathedral: level 5 goes on afterward
+    else {
+      if (was === 'nave' || storyIndex(now) > storyIndex(was)) awChapterDone(was);
+      awBegin(now);
+      if (was === 'nave' && now === 'l5') R.hit = !!R.keep;
+    }
+  }
+  if (state === 'PLAYING' || state === 'BOSS') {
+    if (lives < R.lives && maxLives === R.max) R.hit = true;
+    R.lives = lives; R.max = maxLives;
+    if (dungeon && dungeon.caught) R.caught = true;
+    if (khaleesiMounted) awEarn('rider');
+    if (goldShield.held) awEarn('shield');
+    if (royalHeads >= 5) awEarn('crowns');
+    if (nave && nave.burned >= NAVE_BURN_DOWN) awEarn('inferno');
+    if (ret && ret.cc && ret.cc.broken >= 6) awEarn('angels');
+  } else if (state === 'GAMEOVER') R.hit = true;
+  if (score >= 100000) awEarn('legend');
+  if (state === 'LEVEL_DIALOGUE') {
+    if (levelDialogueType === 'VICTORY') {
+      if (faeEnding === 'fey') awEarn('dream');
+      if (faeEnding === 'angel') awEarn('kingdom');
+      if (faeEnding === 'angel' && R.clean) awEarn('flawless');
+    }
+    R.dialogue = true; awToasts = [];                // the screen itself shows them
+  } else if (R.dialogue) { R.dialogue = false; R.fresh = []; R.bonus = 0; }
+  if (awToasts.length && ++awToasts[0].t > 170) awToasts.shift();
+}
+
+// a save code only holds the game itself, so what belongs to the awards is kept beside it on this device
+function awSaveRun(code) {
+  try {
+    const M = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').filter(m => m.code !== code);
+    M.unshift({ code: code, got: awRun.got, n: awRun.n, streak: awRun.streak, clean: awRun.clean });
+    localStorage.setItem('flappyFlameAwardRuns', JSON.stringify(M.slice(0, 20)));
+  } catch (e) { /* no storage */ }
+}
+function awLoadRun(clean) {
+  awRun.clean = false;
+  try {
+    const m = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').find(q => q.code.replace(/-/g, '') === clean);
+    if (m) Object.assign(awRun, { got: m.got, n: m.n, streak: m.streak, clean: m.clean });
+  } catch (e) { /* no storage */ }
+}
+
+// ---- drawing ----
+function awMedal(x, y, r, a, t) {                    // t: a glow, for one just earned
+  const on = !!awEver[a.id];
+  ctx.save();
+  if (t !== undefined) { ctx.fillStyle = 'rgba(255,225,120,' + (0.35 + 0.25 * Math.sin(t * 0.12)) + ')'; ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (on) { const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, 1, x, y, r); g.addColorStop(0, '#fff0b0'); g.addColorStop(0.6, '#e8b83a'); g.addColorStop(1, '#a8761a'); ctx.fillStyle = g; } else ctx.fillStyle = '#20222e';
+  ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = on ? '#fff3c8' : '#474a5c'; ctx.stroke();
+  ctx.globalAlpha = on ? 1 : 0.28;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
+  ctx.font = (on || !a.hide ? '' : 'bold ') + Math.round(r * 1.15) + 'px "Proxima Nova", sans-serif';
+  ctx.fillText(on || !a.hide ? a.icon : '?', x, y + 1);
+  ctx.restore();
+}
+// where the strip goes on a level-end screen: above the button on the story scroll's, below it on Sarai's
+function awStripBox() {
+  const B = levelDialogueButton(), w = Math.min(width - 20, 420), x = (width - w) / 2;
+  const y = storyScreen() ? B.btnY - 12 - AW_STRIP_H : Math.min(B.btnY + B.btnH + 24, height - 12 - AW_STRIP_H);
+  return { x: x, y: y, w: w, h: AW_STRIP_H };
+}
+let awStripT = 0;
+function awDrawStrip() {
+  const R = awRun, B = awStripBox(), n = AWARDS.filter(a => awEver[a.id]).length;
+  awStripT++;
+  ctx.save();
+  ctx.fillStyle = 'rgba(24,22,36,0.94)'; ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.rect(B.x, B.y, B.w, B.h); ctx.fill(); ctx.stroke();
+  ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#f1c40f';
+  ctx.fillText('AWARDS  ' + n + ' / ' + AWARDS.length, B.x + 12, B.y + 18);
+  ctx.textAlign = 'right'; ctx.fillStyle = R.bonus ? '#8dffb0' : '#a9adc0';
+  ctx.fillText(R.bonus ? 'UNBROKEN x' + R.streak + '  +' + R.bonus : 'TAP TO SEE ALL', B.x + B.w - 12, B.y + 18);
+  const cols = 10, gap = (B.w - 16) / cols, r = Math.min(13, gap / 2 - 2.5);
+  AWARDS.forEach((a, i) => awMedal(B.x + 8 + gap * (i % cols + 0.5), B.y + 41 + Math.floor(i / cols) * 30, r, a, R.fresh.includes(a.id) ? awStripT : undefined));
+  // the ones just earned, one after another
+  const F = R.fresh.length ? AWARDS.find(a => a.id === R.fresh[Math.floor(awStripT / 150) % R.fresh.length]) : null;
+  const txt = F ? 'NEW: ' + F.name + (F.pts ? '  +' + F.pts : '') : R.bonus ? 'TAP TO SEE ALL' : '';
+  ctx.textAlign = 'center'; ctx.fillStyle = F ? '#ffe9a0' : '#a9adc0';
+  ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.fillText(txt, B.x + B.w / 2, B.y + B.h - 6);
+  ctx.restore();
+}
+function awStripTap(x, y) {
+  const B = awStripBox();
+  if (x < B.x || x > B.x + B.w || y < B.y || y > B.y + B.h) return false;
+  awOpen();
+  return true;
+}
+// in flight: a small gold ribbon just above the buttons
+function awDrawToast() {
+  const T = awToasts[0];
+  if (!T || state === 'PAUSED' || state === 'CUTSCENE' || state === 'LEVEL_DIALOGUE') return;
+  const k = Math.min(1, T.t / 14, (170 - T.t) / 20), y = height - groundHeight - 84 + (1 - k) * 14;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, k);
+  ctx.font = 'bold 13px "Proxima Nova", sans-serif';
+  const txt = T.icon + '  ' + T.text, w = Math.min(width - 16, ctx.measureText(txt).width + 28), x = (width - w) / 2;
+  ctx.fillStyle = 'rgba(24,20,10,0.9)'; ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.rect(x, y, w, 28); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe9a0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, width / 2, y + 15);
+  ctx.restore();
+}
+
+// the full list (#awardsModal in index.html)
+function awOpen() {
+  const L = document.getElementById('awardsList');
+  L.innerHTML = AWARDS.map(a => {
+    const on = !!awEver[a.id], need = AW_NEED[a.id], n = awRun.n[a.id] || 0;
+    return '<div class="award' + (on ? ' on' : '') + '"><span class="award-icon">' + (on || !a.hide ? a.icon : '?') + '</span><span><b>' + (on || !a.hide ? a.name : 'A SECRET ENDING') + '</b><br>' +
+      (on || !a.hide ? a.text : 'Finish the story to find it') + (!on && need && n ? ': ' + n + ' so far' : '') + (a.pts ? '<i>+' + a.pts + '</i>' : '') + '</span></div>';
+  }).join('');
+  document.getElementById('awardsNote').textContent = 'Unbroken bonus: each chapter in a row without a checkpoint pays more, up to ' + AW_BONUS_MAX + '. Noble heads do not break it. Now: ' + awRun.streak + ' in a row.';
+  document.getElementById('awardsModal').style.display = 'flex';
+  L.scrollTop = 0;
 }
 </script>
 <script>
@@ -44211,9 +44489,11 @@ function drawStoryShare(g, x, y, w, h) {
       if (steps < 1) return;                // faster screen (90/120 Hz): nothing due yet, skip this refresh
       if (steps > MAX_STEPS_PER_FRAME) { steps = MAX_STEPS_PER_FRAME; clockAcc = 0; }
       else clockAcc -= steps * GAME_STEP_MS;
-      for (let i = 1; i < steps; i++) { update(); renderLogicOnly(); }
+      for (let i = 1; i < steps; i++) { update(); awStep(); renderLogicOnly(); }
       update();
+      awStep();                             // the awards watch every step (awards.js)
       render();
+      awDrawToast();                        // here, since many scenes leave render() early
     }
 
     loop();

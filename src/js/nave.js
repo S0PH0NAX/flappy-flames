@@ -118,6 +118,8 @@ function startNaveLevel(fromWindow, intro, resume) {
 const NAVE_CLEM_LINES = {
   c1: 'You again, beast of fire! You burn my faithful in their towers, and now you crash into the house of the holy and defile my sacred cathedral.',
   flock: 'And your witch crept into my house by night and stole my flock from me. Every family I was keeping for the Angel, gone.',   // the vigil (rescue.js)
+  flockSome: 'And your witch crept into my house by night and stole from my flock. Families I was keeping for the Angel, gone.',
+  flockNone: 'And your witch crept into my house by night, a thief among my faithful. But my flock stayed with me. They belong to the Angel now.',
   c2: 'Cursed be your wings. Cursed be your fire. Cursed be the witch who rides you. You will not leave this holy place alive.',
   c3: 'You who dwell within me, I call on you now. Awaken! Breathe your life into the stone and let my angels rise!',
   c4: 'I welcome your power. Change me. Change me Oh Angel that Weeps.',
@@ -130,10 +132,11 @@ const NAVE_CLEM_LINES = {
 };
 const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
 function naveIntroSteps() {
+  const flock = vigilSaved >= 3 ? NAVE_CLEM_LINES.flock : vigilSaved ? NAVE_CLEM_LINES.flockSome : NAVE_CLEM_LINES.flockNone;
   if (seluMirror) return [
     { act: 'enter', frames: 95 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
-    { say: 'CLEM', text: NAVE_CLEM_LINES.flock },
+    { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
     { say: 'CYN', text: NAVE_CLEM_LINES.m1 },
     { act: 'give', frames: 130 },                     // the mirror floats from him to Clement and fills the view
@@ -149,7 +152,7 @@ function naveIntroSteps() {
   return [
     { act: 'enter', frames: 95 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
-    { say: 'CLEM', text: NAVE_CLEM_LINES.flock },
+    { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c3 },
     { act: 'burst', frames: 210 },

@@ -120,7 +120,7 @@ function khaleesiRidingNow() {
 function updateFireButtonLock() {
   const cine = (state === 'CAPTURE' && !!(pro && pro.cap && pro.cap.t >= CAP_CLOSE)) || festStory() || wedCinematic() || dungeonCinematic() || cathCinematic() || naveIntroBusy() || drowCinematic() || poolCinematic() || bossFallCinematic() || reunionCinematic() || colCinematic() || forestCinematic() || retCinematic() || state === 'SURFACE';
   if (cine !== cinematicShown) { cinematicShown = cine; container.classList.toggle('cinematic', cine); }
-  container.classList.toggle('story-screen', storyScreen());   // the level-end scroll hides the control buttons (story.js)
+  container.classList.toggle('story-screen', state === 'LEVEL_DIALOGUE');   // the level-end screens hide the control buttons (story.js)
   const noScore = poolHideScore();                     // the breeding pool fight shows no points (pool.js)
   if (noScore !== noScoreShown) { noScoreShown = noScore; container.classList.toggle('no-score', noScore); }
   updateSingButton();
@@ -462,6 +462,7 @@ function proUpdateRings(shift) {
 
 function proCollectRing(r) {
   r.got = 1;
+  awCount('petals');
   proScore(PRO_PTS_RING, 'PETALS', r.x, r.y - PRO_RING_R - 10, '#ff9ecf');
   playSingChime();
   for (let i = 0; i < 26; i++) {

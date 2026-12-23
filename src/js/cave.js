@@ -182,6 +182,7 @@ function updateCave() {
     const h = caveTorchHead(tc);
     if (flames.some(f => Math.abs(f.x - h.x) < 30 && Math.abs(f.y - h.y) < 30)) {
       tc.lit = true;
+      awCount('torches');
       sound.fireRoar();
       const r = addScore(10);
       floatingTexts.push({ x: h.x - 30, y: h.y - 20, text: 'TORCH LIT +' + r.totalPts, color: '#ffcf5a', alpha: 1.0, vy: -1.2 });

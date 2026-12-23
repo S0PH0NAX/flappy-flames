@@ -74,6 +74,9 @@ const RC_LINES = {
   caughtFam: 'A FAMILY WAS SEEN. THEY ARE TAKEN BACK.',
   e1: 'Empty. Every chapel empty. My flock is stolen from me.',
   e1b: 'Gone. Some of my flock are gone, stolen from me in the night.',
+  e1c: 'Someone has walked in my house tonight. I can smell the night air on the stones.',
+  e2b: 'They are being taken from me, my Angel, one family after another. What would you have me do?',
+  e2c: 'A thief came for my flock, my Angel, and she will come again. What would you have me do?',
   e2: 'They are gone, my Angel. Every one of them. What would you have me do?',
   e3: 'Open yourself to me, little priest. Let me weep through your eyes.',
   e4: 'Yes... yes. I am yours.'
@@ -110,6 +113,9 @@ const RC_MAP = {
 Object.assign(DUN_COVER_W, { pew: 130, tomb: 96, confess: 74, pillar: 34, font: 44 });
 Object.assign(DUN_COVER_H, { pew: 40, tomb: 44, confess: 100, pillar: 420, font: 46 });
 
+// how many families she led out (3: all of them): what Clement, Sarai and the story scroll say afterward. Kept through
+// checkpoints and save codes (which only tell all, some and none apart: ui.js)
+let vigilSaved = 3;
 function startRescue(withIntro) { startDungeon(withIntro, false, true); }
 function rcMusic() { return dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON') ? 'sad' : null; }
 function rcAt(D) { return !!D && !!D.rc; }
@@ -162,11 +168,12 @@ function rcWakeSteps() {
   ];
 }
 function rcEndSteps() {
+  const n = dungeon ? rcSafeCount(dungeon) : vigilSaved, all = n >= RC_FAMILIES.length;
   return [
     { act: 'out', frames: 110 },                       // out through the north door into the night
     { act: 'clemEnd', frames: 200 },                   // inside: Clement comes to an empty chapel
-    { say: 'CLEM', text: dungeon && rcSafeCount(dungeon) < RC_FAMILIES.length ? RC_LINES.e1b : RC_LINES.e1 },
-    { say: 'CLEM', text: RC_LINES.e2 },
+    { say: 'CLEM', text: all ? RC_LINES.e1 : n ? RC_LINES.e1b : RC_LINES.e1c },
+    { say: 'CLEM', text: all ? RC_LINES.e2 : n ? RC_LINES.e2b : RC_LINES.e2c },
     { say: 'WEEP', text: RC_LINES.e3 },
     { say: 'CLEM', text: RC_LINES.e4 },
     { act: 'weep', frames: 200, noSkip: true },        // his eyes weep; every statue's eyes kindle
@@ -244,6 +251,7 @@ function rcSkipAct(D, s) {
 function rcCamOn(x, k) { const vw = dunViewW(); return Math.max(0, Math.min(DUN_LEN - vw, x - vw * (k === undefined ? 0.5 : k))); }
 
 function rcFinish() {
+  if (dungeon) vigilSaved = rcSafeCount(dungeon);
   dungeon = null;
   obstacles = []; battlements = []; archers = []; knights = []; trebuchets = []; arrows = []; trebuchetBoulders = [];
   flames = []; particles = []; floatingTexts = [];

@@ -12,6 +12,7 @@
       const canvasY = (clientY - rect.top) * scaleY;
 
       const { btnW, btnH, btnX, btnY } = levelDialogueButton();   // screens.js
+      if (awStripTap(canvasX, canvasY)) return true;              // the awards (awards.js)
 
       if (canvasX >= btnX && canvasX <= btnX + btnW && canvasY >= btnY && canvasY <= btnY + btnH) {
         storyScroll = null;
@@ -101,7 +102,12 @@
           return true;
         }
 
-        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH) {
+        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH && clickX <= btnX + halfW) {   // AWARDS, beside CREDITS
+          awOpen();
+          return true;
+        }
+
+        if (clickY >= creditsBtnY && clickY <= creditsBtnY + btnH && clickX >= soundBtnX) {
           creditsModal.style.display = 'flex';
           creditsModal.querySelector('.credits-list').scrollTop = 0;
           return true;
@@ -505,6 +511,9 @@ window.addEventListener('keydown', (e) => {
       // back to the pause menu, not straight into the game
     });
 
+    const awardsModal = document.getElementById('awardsModal');
+    isolateBtnTouch(document.getElementById('closeAwardsBtn'), () => { awardsModal.style.display = 'none'; });   // back to the screen it was opened from
+    ['touchstart', 'touchend', 'mousedown'].forEach(ev => awardsModal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
     isolateBtnTouch(closeCreditsBtn, () => {
       creditsModal.style.display = 'none';      // back to the pause menu
     });

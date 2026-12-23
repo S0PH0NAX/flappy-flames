@@ -4,6 +4,11 @@
     const LEVEL_DIALOGUE_PY = 150;   // portrait top; keeps the title below the score and hearts (input.js uses it for the button)
 
     // Sarai's words on the level-start / level-1-clear dialogue (input.js sizes the button tap area from these)
+    const RESCUE_SPEECH = {           // by how many families she led out of the vigil (rescue.js)
+      all: ['The families are safe, my love.', 'But something wakes in Clement.', 'Wherever you are, Cyndraxx,', 'come back to me.'],
+      some: ['Some of them are safe, my love.', 'I had to leave the others kneeling,', 'and something wakes in Clement.', 'Cyndraxx, come back to me.'],
+      none: ['I left them kneeling there, my love.', 'I could not bring one family out,', 'and something wakes in Clement.', 'Cyndraxx, come back to me.']
+    };
     const LEVEL_SPEECH = {
       INTRO: { px: 15, lineH: 22, lines: [
         'My brave Cyndraxx, burn their',
@@ -18,11 +23,7 @@
         'I am free, my love! Find me on',
         'the battlements, and we will burn',
         'their towers together.'] },
-      RESCUE_CLEAR: { px: 14, lineH: 21, lines: [
-        'The families are safe, my love.',
-        'But something wakes in Clement.',
-        'Wherever you are, Cyndraxx,',
-        'come back to me.'] },
+      RESCUE_CLEAR: { px: 14, lineH: 21, get lines() { return RESCUE_SPEECH[vigilSaved >= 3 ? 'all' : vigilSaved ? 'some' : 'none']; } },
       BANQUET_CLEAR: { px: 14, lineH: 21, lines: [
         'Their feast is ended, Cyndraxx.',
         'I wait for you on the high parapet.',
@@ -78,7 +79,7 @@
         title = "SIEGE TOWER DESTROYED!";
         buttonText = "CONTINUE";
       } else if (levelDialogueType === 'RESCUE_CLEAR') {
-        title = "SARAI SAVED THE FAMILIES!";
+        title = vigilSaved >= 3 ? "SARAI SAVED THE FAMILIES!" : vigilSaved ? "SARAI SAVED SOME OF THE FAMILIES" : "SARAI ESCAPED THE CATHEDRAL";
         buttonText = "START LEVEL 4";
       } else if (levelDialogueType === 'LEVEL4_CLEAR') {
         title = "LEVEL 4 CONQUERED!";
@@ -107,6 +108,7 @@
         drawSpeechBox(sp.lines, width / 2, pY + pSize + 20, sp.px, sp.lineH);
       }
 
+      awDrawStrip();                                       // the awards (awards.js)
       const { btnW, btnH, btnX, btnY } = levelDialogueButton();
 
       ctx.fillStyle = '#2ecc71';
@@ -300,20 +302,24 @@
       ctx.fillText('SHARE POST 📸', width / 2, shareBtnY + tY);
 
       // CREDITS (the credits screen, #creditsModal in index.html)
-      ctx.fillStyle = '#34495e';
-      ctx.fillRect(btnX, creditsBtnY, btnW, btnH);
+      // and AWARDS (awards.js), side by side
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(btnX, creditsBtnY, btnW, btnH);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 18px "Proxima Nova", sans-serif';
-      ctx.fillText('CREDITS', width / 2, creditsBtnY + tY);
+      [['AWARDS', btnX, '#b8860b'], ['CREDITS', soundBtnX, '#34495e']].forEach(([label, x, col]) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, creditsBtnY, halfW, btnH);
+        ctx.strokeRect(x, creditsBtnY, halfW, btnH);
+        ctx.fillStyle = '#ffffff';
+        fitFont(label, 15, halfW - 10);
+        ctx.fillText(label, x + halfW / 2, creditsBtnY + tY - 1);
+      });
     }
 
     
     // the pause menu's six buttons, below the noble heads (which end at height / 2 - 112)
     function pauseBtnLayout() {
-      const btnW = 240, btnH = 50, btnGap = 12;
+      const short = height < 720;                          // short phones: tighter rows, so the last one clears the FIRE and MODE buttons
+      const btnW = 240, btnH = short ? 44 : 50, btnGap = short ? 8 : 12;
       const btnX = (width - btnW) / 2;
       const resumeBtnY = height / 2 - 100;
       const y = i => resumeBtnY + i * (btnH + btnGap);

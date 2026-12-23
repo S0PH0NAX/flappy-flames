@@ -48,6 +48,7 @@ function fwLaunch(power) {
   const F = fireworks;
   if (F.cool > 0 || !fwCanLaunch()) return;
   F.cool = FW_COOL;
+  awCount('fireworks');
   const m = fwMouth();
   fwLaunchFrom(m.x, m.y, power, false);
   dragon.wingState = 1;

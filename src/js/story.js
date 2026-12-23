@@ -43,7 +43,9 @@ const STORY_TALE = [
       ? 'In the drow city he fought beside Queen Seluna at the lake of tears. Her spider Ilythra died there, and the Angel that Weeps took hold of the queen until Nyarlathotep tore it out of her. She gave him a dark mirror.'
       : 'In the drow city Queen Seluna begged his help against the Angel that Weeps. He said it was not his concern, and she banished him to the surface.' },
   { id: 'rescue', title: 'The Vigil',
-    long: 'Sarai crept into Clement’s cathedral by night, where families knelt as if asleep, and led them home. Clement found his chapels empty, and the Angel that Weeps answered his prayer.' },
+    long: () => 'Sarai crept into Clement’s cathedral by night, where families knelt as if asleep' + (vigilSaved >= 3
+      ? ', and led them home. Clement found his chapels empty, and the Angel that Weeps answered his prayer.'
+      : (vigilSaved ? '. She led some of them home, and had to leave the rest behind.' : '. She came out into the night alone.') + ' Clement knew that a thief had been in his house, and the Angel that Weeps answered his prayer.') },
   { id: 'l4', title: 'The Emerald Night',
     long: 'Under an emerald sky Cyndraxx melted the armored knights and flew on through the arrows.' },
   { id: 'banquet', title: 'The Feast',
@@ -136,6 +138,7 @@ function storyNow() {
       CAVE_CLEAR: 'rescue', RESCUE_CLEAR: 'l4', LEVEL4_CLEAR: 'banquet', BANQUET_CLEAR: 'l5' }[levelDialogueType];
     if (next) return next;
   }
+  if (bossFall || jenkinsRejected) return 'jenkins';     // the pit, his death, Brown Jenkins
   if (ret) return ret.phase;
   if (forest) return forest.phase === 'boss' ? 'dryad' : forest.phase === 'play' ? 'forest' + forest.lvl : forest.phase;
   if (colossus) return 'colossus';
@@ -208,7 +211,7 @@ function storyLayout() {
   const btnW = 220, btnH = 46, btnY = height - btnH - 22;
   const pSize = 84, pY = 132, boxY = pY + pSize + 34;
   const boxW = Math.min(width - 20, 420);
-  return { btnW, btnH, btnX: (width - btnW) / 2, btnY, pSize, pY, boxX: (width - boxW) / 2, boxY, boxW, boxH: btnY - 14 - boxY };
+  return { btnW, btnH, btnX: (width - btnW) / 2, btnY, pSize, pY, boxX: (width - boxW) / 2, boxY, boxW, boxH: btnY - 22 - AW_STRIP_H - boxY };
 }
 function drawStoryScroll(L) {
   if (!storyScroll) storyScroll = { t: 0, y: 0, max: 0, dragY: null, held: 0, lines: null, w: 0 };

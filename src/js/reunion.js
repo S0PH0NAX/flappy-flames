@@ -30,6 +30,9 @@ const REU_LINES = {
   flee: 'Let us give it all up, Cyndraxx. We could fly away, flee into the forest and never fight again.',
   wrong: 'I was wrong to take up the flag of liberation. I\'m only one person, I can\'t take care of that many. I only want to care for you, dear dragon.',
   silent: 'Cyndraxx gives no answer. His life is not his own. It is bound to Nyarlathotep.',
+  // if he refused Brown Jenkins (jenkRefused): there is no debt
+  silentR: 'Cyndraxx gives no answer. He died in the dark once, and something sent him back, and he does not know why.',
+  doubt2R: 'If we lose ourselves in the deep forest, will Brown Jenkins come for me again? I refused his master. I do not know what that costs.',
   doubt1: 'Could I flee with her, and leave all of it behind?',
   doubt2: 'If we lose ourselves in the deep forest, will Nyarlathotep and Brown Jenkins find us? I do not know.',
   goBack: 'No. Not yet. The power that dwells in the slavers\' cathedral still lives, the thing that changed Clement. If we run, it will follow us into any forest. We must go back and confront it, together.',
@@ -230,9 +233,9 @@ function reuSteps() {
   return steps.concat([
     { say: 'SARAI', text: REU_LINES.flee },
     { say: 'SARAI', text: REU_LINES.wrong },
-    { say: 'NARR', text: REU_LINES.silent },
+    { say: 'NARR', text: jenkRefused ? REU_LINES.silentR : REU_LINES.silent },
     { say: 'THINK', text: REU_LINES.doubt1 },
-    { say: 'THINK', text: REU_LINES.doubt2 },
+    { say: 'THINK', text: jenkRefused ? REU_LINES.doubt2R : REU_LINES.doubt2 },
     ...(naveDone ? [] : [                        // he never went into the level 5 cathedral: she takes him back there (nave.js)
       { say: 'SARAI', text: REU_LINES.goBack },
       { say: 'THINK', text: REU_LINES.goBack2 },

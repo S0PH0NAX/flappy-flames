@@ -508,7 +508,7 @@ function updateStrings() {
         f.used = true; f.life = Math.min(f.life, 4);
         if (++p.heat >= STR_BODY_HP) {
           p.st = 'burned'; p.vy = 0; p.th.forEach(q => { if (!q.cut) { q.cut = 0.01; q.cy = hy; } });
-          R.burned++;
+          R.burned++; awRun.n.burned = (awRun.n.burned || 0) + 1;
           score = Math.max(0, score - STR_PTS.burned); scoreDisplay.innerText = score;
           retText(p.x - 30, hy - 14, 'BURNED -' + STR_PTS.burned, '#ff6a4a');
           sound.hit();

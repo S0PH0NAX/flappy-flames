@@ -64,6 +64,7 @@ function setFireButtonDrop(on) {
 function treasureMultiplier() { return treasureMultTimer > 0 ? treasureMult : 1; }
 
 function grantTreasure(bonus, mult, secs, x, y, label) {
+  awCount('treasure');
   score += bonus;
   scoreDisplay.innerText = score;
   if (mult >= treasureMult || treasureMultTimer <= 0) treasureMult = mult;

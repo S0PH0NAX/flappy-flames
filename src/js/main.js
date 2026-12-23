@@ -816,9 +816,11 @@
       if (steps < 1) return;                // faster screen (90/120 Hz): nothing due yet, skip this refresh
       if (steps > MAX_STEPS_PER_FRAME) { steps = MAX_STEPS_PER_FRAME; clockAcc = 0; }
       else clockAcc -= steps * GAME_STEP_MS;
-      for (let i = 1; i < steps; i++) { update(); renderLogicOnly(); }
+      for (let i = 1; i < steps; i++) { update(); awStep(); renderLogicOnly(); }
       update();
+      awStep();                             // the awards watch every step (awards.js)
       render();
+      awDrawToast();                        // here, since many scenes leave render() early
     }
 
     loop();
