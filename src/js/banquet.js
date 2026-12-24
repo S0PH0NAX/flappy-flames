@@ -98,6 +98,14 @@ const BQ_NOBLES = [
   [6820, 'sit', true, null], [6880, 'sit', false, null]
 ];
 
+// storybook pictures, shown as steps { act: 'story', pic } (drawBanquetScene() in render-banquet.js)
+const BQ_STORY = {
+  feast: { src: 'assets/images/feast.jpg', cap: 'Dragon Queen Sarai slipped among the revelers with a dagger in her hand, and not one of them looked twice.' },
+  parapet: { src: 'assets/images/parapet.jpg', cap: 'On the high parapet Sarai watched the burning sky, and listened for the beat of his wings.' }
+};
+const BQ_STORY_FRAMES = 540;       // 9 s each (a tap moves on)
+Object.keys(BQ_STORY).forEach(k => { const im = new Image(); im.src = BQ_STORY[k].src; BQ_STORY[k].img = im; });
+
 function startBanquet(withIntro) { startDungeon(withIntro, true); }
 function bqMusic() {           // the feast's merry music in the hall, the beheading music on the parapet (audio.js)
   if (!dungeon || !dungeon.bq || !(state === 'PLAYING' || state === 'DUNGEON')) return null;
@@ -120,6 +128,7 @@ function bqIntroSteps() {
   return [
     { act: 'open', frames: 260 },                     // the view glides back along the hall to her, past the feast
     { say: 'LORD', text: BQ_LINES.lord },
+    { act: 'story', pic: 'feast', frames: BQ_STORY_FRAMES },
     { say: 'SARAI', text: BQ_LINES.s1 },
     { say: 'SARAI', text: BQ_LINES.s2 },
     { say: 'SARAI', text: BQ_LINES.s3 },
@@ -132,6 +141,7 @@ function bqEndSteps() {
     { say: 'GUARD', text: BQ_LINES.e1 },
     { say: 'GUARD', text: BQ_LINES.e2 },
     { act: 'parapet', frames: 170 },                  // outside: she waits on the parapet in the wind
+    { act: 'story', pic: 'parapet', frames: BQ_STORY_FRAMES },
     { say: 'SARAI', text: BQ_LINES.e3 },
     { act: 'pull', frames: 230 },                     // the view pulls back: Cyndraxx comes over the castle
     { say: 'SARAI', text: BQ_LINES.come },

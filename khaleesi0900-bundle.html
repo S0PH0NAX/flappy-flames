@@ -25764,6 +25764,14 @@ const BQ_NOBLES = [
   [6820, 'sit', true, null], [6880, 'sit', false, null]
 ];
 
+// storybook pictures, shown as steps { act: 'story', pic } (drawBanquetScene() in render-banquet.js)
+const BQ_STORY = {
+  feast: { src: 'assets/images/feast.jpg', cap: 'Dragon Queen Sarai slipped among the revelers with a dagger in her hand, and not one of them looked twice.' },
+  parapet: { src: 'assets/images/parapet.jpg', cap: 'On the high parapet Sarai watched the burning sky, and listened for the beat of his wings.' }
+};
+const BQ_STORY_FRAMES = 540;       // 9 s each (a tap moves on)
+Object.keys(BQ_STORY).forEach(k => { const im = new Image(); im.src = BQ_STORY[k].src; BQ_STORY[k].img = im; });
+
 function startBanquet(withIntro) { startDungeon(withIntro, true); }
 function bqMusic() {           // the feast's merry music in the hall, the beheading music on the parapet (audio.js)
   if (!dungeon || !dungeon.bq || !(state === 'PLAYING' || state === 'DUNGEON')) return null;
@@ -25786,6 +25794,7 @@ function bqIntroSteps() {
   return [
     { act: 'open', frames: 260 },                     // the view glides back along the hall to her, past the feast
     { say: 'LORD', text: BQ_LINES.lord },
+    { act: 'story', pic: 'feast', frames: BQ_STORY_FRAMES },
     { say: 'SARAI', text: BQ_LINES.s1 },
     { say: 'SARAI', text: BQ_LINES.s2 },
     { say: 'SARAI', text: BQ_LINES.s3 },
@@ -25798,6 +25807,7 @@ function bqEndSteps() {
     { say: 'GUARD', text: BQ_LINES.e1 },
     { say: 'GUARD', text: BQ_LINES.e2 },
     { act: 'parapet', frames: 170 },                  // outside: she waits on the parapet in the wind
+    { act: 'story', pic: 'parapet', frames: BQ_STORY_FRAMES },
     { say: 'SARAI', text: BQ_LINES.e3 },
     { act: 'pull', frames: 230 },                     // the view pulls back: Cyndraxx comes over the castle
     { say: 'SARAI', text: BQ_LINES.come },
@@ -26928,6 +26938,8 @@ function bqDrawSarai(D, t) {
 
 // ---- the scene ----
 function drawBanquetScene() {
+  const pic = (state === 'DUNGEON' && dunStep()) || {};
+  if (pic.act === 'story') { drawStoryPicture(BQ_STORY[pic.pic].img, BQ_STORY[pic.pic].cap, dungeon.st, pic.frames); return; }
   const D = dungeon, H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
   const W = width / Z, s = D.s, step = dunStep() || {};
   if (D.outside) { bqDrawParapet(D, step); return; }
@@ -28356,6 +28368,10 @@ const REU_GAP = [300, 170];          // world px between the bare towers: base +
 const REU_LAND_W = 120, REU_SARAI_W = 84, REU_SARAI_GAP = 44;
 const REU_PTS_LAND = 500;
 const REU_STORY = { pic: 'embrace', cap: 'Together again. Cyndraxx held her close, and for a long while neither of them spoke.' };
+// Sarai riding him over the burning cathedral (steps { act: 'story', pic: 'ride' }): as the return visit to the nave ends,
+// or, if he had been there on his own before the reunion, as they take off to face Threnody
+const REU_RIDE = { pic: 'cathedral_ride', cap: 'Together they burned the great cathedral, and its fire lit the whole sky.',
+  cap2: 'High over the burning city, Dragon Queen Sarai and Cyndraxx flew as one again.' };
 const REU_STORY_FRAMES = 540;       // 9 s, long enough to read the caption (a tap moves on)
 const REU_TITLE = ['REUNION', 'The Castle Heights'];
 const REU_LINES = {
@@ -28391,6 +28407,7 @@ const REU_LINES = {
 let reunion = null;          // the flight and the scene that follows
 let saraiWithHim = false;    // from her leap on: she rides him for good, with no invincibility
 
+const reuRideImg = new Image(); reuRideImg.src = 'assets/images/' + REU_RIDE.pic + '.jpg';
 const reuEmbraceImg = new Image();
 reuEmbraceImg.onerror = () => { reuEmbraceImg.failed = true; };
 reuEmbraceImg.src = 'assets/images/' + REU_STORY.pic + '.jpg';
@@ -28600,6 +28617,7 @@ function reuThroneSteps() {
     { say: 'PHAE', text: REU_LINES.p6 },
     { act: 'burst', frames: 230, noSkip: true },
     { say: 'SARAI', text: REU_LINES.sarai },
+    { act: 'story', pic: 'ride', cap: REU_RIDE.cap2, frames: REU_STORY_FRAMES },
     { act: 'fight' }
   ];
 }
@@ -28759,7 +28777,9 @@ function reuResumeAfterNave() {
   S.glide = 1; S.onBack = true; S.leap = 1; S.door = 1;
   saraiWithHim = true;
   addScore(NAVE_PTS_ESCAPE);
-  S.i = S.steps.findIndex(s => s.act === 'throne') - 1;
+  S.steps = S.steps.filter(s => s.pic !== 'ride');    // the picture comes now, not before the fight
+  S.steps.splice(S.steps.findIndex(s => s.act === 'throne'), 0, { act: 'story', pic: 'ride', cap: REU_RIDE.cap, frames: REU_STORY_FRAMES });
+  S.i = S.steps.findIndex(s => s.pic === 'ride') - 1;
   reuNext();
 }
 
@@ -28992,7 +29012,7 @@ function reuDrawLandHere(g) {
 function drawReunionScene() {
   const R = reunion, S = R.scene, s = reuStep() || {};
   const W = width, H = height;
-  if (S && s.act === 'story') { drawStoryPicture(reuEmbraceImg, REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
+  if (S && s.act === 'story') { drawStoryPicture(s.pic === 'ride' ? reuRideImg : reuEmbraceImg, s.cap || REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
   if (S && S.throne) { drawThroneRoom(S, s); return; }
   if (S && S.cath) { reuDrawCathTrip(S); return; }
 

@@ -20,6 +20,10 @@ const REU_GAP = [300, 170];          // world px between the bare towers: base +
 const REU_LAND_W = 120, REU_SARAI_W = 84, REU_SARAI_GAP = 44;
 const REU_PTS_LAND = 500;
 const REU_STORY = { pic: 'embrace', cap: 'Together again. Cyndraxx held her close, and for a long while neither of them spoke.' };
+// Sarai riding him over the burning cathedral (steps { act: 'story', pic: 'ride' }): as the return visit to the nave ends,
+// or, if he had been there on his own before the reunion, as they take off to face Threnody
+const REU_RIDE = { pic: 'cathedral_ride', cap: 'Together they burned the great cathedral, and its fire lit the whole sky.',
+  cap2: 'High over the burning city, Dragon Queen Sarai and Cyndraxx flew as one again.' };
 const REU_STORY_FRAMES = 540;       // 9 s, long enough to read the caption (a tap moves on)
 const REU_TITLE = ['REUNION', 'The Castle Heights'];
 const REU_LINES = {
@@ -55,6 +59,7 @@ const REU_LINES = {
 let reunion = null;          // the flight and the scene that follows
 let saraiWithHim = false;    // from her leap on: she rides him for good, with no invincibility
 
+const reuRideImg = new Image(); reuRideImg.src = 'assets/images/' + REU_RIDE.pic + '.jpg';
 const reuEmbraceImg = new Image();
 reuEmbraceImg.onerror = () => { reuEmbraceImg.failed = true; };
 reuEmbraceImg.src = 'assets/images/' + REU_STORY.pic + '.jpg';
@@ -264,6 +269,7 @@ function reuThroneSteps() {
     { say: 'PHAE', text: REU_LINES.p6 },
     { act: 'burst', frames: 230, noSkip: true },
     { say: 'SARAI', text: REU_LINES.sarai },
+    { act: 'story', pic: 'ride', cap: REU_RIDE.cap2, frames: REU_STORY_FRAMES },
     { act: 'fight' }
   ];
 }
@@ -423,7 +429,9 @@ function reuResumeAfterNave() {
   S.glide = 1; S.onBack = true; S.leap = 1; S.door = 1;
   saraiWithHim = true;
   addScore(NAVE_PTS_ESCAPE);
-  S.i = S.steps.findIndex(s => s.act === 'throne') - 1;
+  S.steps = S.steps.filter(s => s.pic !== 'ride');    // the picture comes now, not before the fight
+  S.steps.splice(S.steps.findIndex(s => s.act === 'throne'), 0, { act: 'story', pic: 'ride', cap: REU_RIDE.cap, frames: REU_STORY_FRAMES });
+  S.i = S.steps.findIndex(s => s.pic === 'ride') - 1;
   reuNext();
 }
 

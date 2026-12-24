@@ -800,6 +800,8 @@ function bqDrawSarai(D, t) {
 
 // ---- the scene ----
 function drawBanquetScene() {
+  const pic = (state === 'DUNGEON' && dunStep()) || {};
+  if (pic.act === 'story') { drawStoryPicture(BQ_STORY[pic.pic].img, BQ_STORY[pic.pic].cap, dungeon.st, pic.frames); return; }
   const D = dungeon, H = height, fY = dunFloorY(), cam = Math.round(D.cam), t = D.clock, Z = dunZoom();
   const W = width / Z, s = D.s, step = dunStep() || {};
   if (D.outside) { bqDrawParapet(D, step); return; }

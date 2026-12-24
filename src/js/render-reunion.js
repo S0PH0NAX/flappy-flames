@@ -215,7 +215,7 @@ function reuDrawLandHere(g) {
 function drawReunionScene() {
   const R = reunion, S = R.scene, s = reuStep() || {};
   const W = width, H = height;
-  if (S && s.act === 'story') { drawStoryPicture(reuEmbraceImg, REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
+  if (S && s.act === 'story') { drawStoryPicture(s.pic === 'ride' ? reuRideImg : reuEmbraceImg, s.cap || REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
   if (S && S.throne) { drawThroneRoom(S, s); return; }
   if (S && S.cath) { reuDrawCathTrip(S); return; }
 
