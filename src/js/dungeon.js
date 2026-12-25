@@ -21,7 +21,7 @@ const DUN_HOP = 2.6;           // forward speed through the air
 const DUN_COVER_RANGE = 360;   // how far she will run for cover
 const DUN_KILL_RANGE = 56;
 const DUN_PTS_KILL = 250, DUN_PTS_ESCAPE = 1000;
-let DUN_LEN = 7300, DUN_EXIT = 7120;
+let DUN_LEN = 8260, DUN_EXIT = 8080;
 const DUN_TITLE = ['THE DUNGEON', 'Beneath the slavers’ keep'];
 const DUN_LINES = {
   d0: 'Far below the slavers’ keep, Dragon Queen Sarai waits in a cell. Her two guards have been drinking since sundown.',
@@ -41,29 +41,33 @@ const DUN_LINES = {
 // ---- the level: floor columns (x, width, height above the floor), ledges (x, width, height), cover and guards ----
 // heights are px above the floor line dunFloorY()
 let DUN_COLS = [
-  [-200, 980, 0], [780, 240, 66], [1020, 600, 0], [1620, 260, 70], [1880, 190, 140],
-  [2070, 690, 0], [2760, 240, 62], [3000, 760, 0], [3760, 220, 68], [3980, 120, 136],
-  [4100, 640, 0], [4740, 280, 64], [5020, 700, 0], [5720, 200, 70], [5920, 200, 138],
-  [6120, 260, 70], [6380, 1100, 0]
+  [-200, 980, 0], [780, 240, 66], [1020, 760, 0], [1780, 260, 70], [2040, 190, 140],
+  [2230, 890, 0], [3120, 240, 62], [3360, 760, 0], [4120, 220, 68], [4340, 120, 136],
+  [4460, 810, 0], [5270, 280, 64], [5550, 930, 0], [6480, 200, 70], [6680, 200, 138],
+  [6880, 370, 70], [7250, 1190, 0]
 ];
-let DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
+let DUN_LEDGES = [
+  [1130, 290, 92], [2490, 230, 96], [4640, 260, 92], [5780, 300, 94], [7430, 240, 92]
+];
 // cover: x, kind, on (-1 the floor, a small number a ledge index, or the height of the raised column it stands on)
 let DUN_COVER = [
   [450, 'crate', -1], [600, 'rack', -1], [905, 'barrels', 66], [1090, 'crate', -1], [1200, 'armor', 0],
-  [1500, 'rack', -1], [1720, 'crate', 70], [1925, 'barrels', 140], [2170, 'crate', -1], [2400, 'armor', 1],
-  [2640, 'rack', -1], [2850, 'barrels', 62], [3110, 'crate', -1], [3330, 'rack', -1], [3540, 'armor', -1],
-  [3860, 'crate', 68], [4030, 'barrels', 136], [4190, 'rack', -1], [4330, 'armor', 2], [4620, 'crate', -1],
-  [4840, 'barrels', 64], [5110, 'crate', -1], [5300, 'crate', 3], [5480, 'rack', -1], [5570, 'armor', -1],
-  [5800, 'crate', 70], [5980, 'barrels', 138], [6200, 'armor', 70], [6460, 'crate', -1], [6620, 'rack', 4],
-  [6820, 'barrels', -1], [6980, 'armor', -1]
+  [1500, 'crate', -1], [1660, 'rack', -1], [1880, 'crate', 70], [2085, 'barrels', 140], [2330, 'crate', -1],
+  [2560, 'armor', 1], [2690, 'crate', -1], [3000, 'rack', -1], [3210, 'barrels', 62], [3470, 'crate', -1],
+  [3690, 'rack', -1], [3900, 'armor', -1], [4220, 'crate', 68], [4390, 'barrels', 136], [4550, 'rack', -1],
+  [4690, 'armor', 2], [5010, 'barrels', -1], [5150, 'crate', -1], [5370, 'barrels', 64], [5640, 'crate', -1],
+  [5830, 'crate', 3], [6010, 'rack', -1], [6240, 'crate', -1], [6330, 'armor', -1], [6560, 'crate', 70],
+  [6740, 'barrels', 138], [7070, 'armor', 70], [7330, 'crate', -1], [7490, 'rack', 4], [7690, 'barrels', -1],
+  [7940, 'armor', -1]
 ];
-// guards: x, on (as cover), how long they look away and how long they search (frames), start offset, jug
+// guards (the last: back with his jug). No spot on the way may be in the searching gaze of two of them: where there are two
+// levels, the ledge's guard and the next one on the floor stand at least 320 px apart. x, on (as cover), how long they look away and how long they search (frames), start offset, jug
 let DUN_GUARDS = [
-  [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1580, -1, 330, 200, 260], [2010, 140, 280, 230, 60],
-  [2540, -1, 220, 200, 180], [2500, 1, 300, 240, 0], [2960, 62, 260, 220, 90], [3470, -1, 320, 260, 200],
-  [3700, -1, 260, 220, 40], [3940, 68, 280, 240, 140], [4500, 2, 300, 230, 80], [4700, -1, 240, 200, 210],
-  [4990, 64, 300, 250, 0], [5520, 3, 270, 230, 120], [5650, -1, 250, 210, 60], [6090, 138, 300, 260, 170],
-  [6330, 70, 260, 220, 30], [6780, 4, 280, 240, 100], [7060, -1, 320, 260, 200, true]   // the last: back with his jug
+  [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1740, -1, 330, 200, 260], [2170, 140, 280, 230, 60],
+  [2960, -1, 220, 200, 180], [2640, 1, 300, 240, 0], [3320, 62, 260, 220, 90], [3830, -1, 320, 260, 200],
+  [4060, -1, 260, 220, 40], [4300, 68, 280, 240, 140], [4860, 2, 300, 230, 80], [5230, -1, 240, 200, 210],
+  [5520, 64, 300, 250, 0], [6050, 3, 270, 230, 120], [6410, -1, 250, 210, 60], [6850, 138, 300, 260, 170],
+  [7200, 70, 260, 220, 30], [7650, 4, 280, 240, 100], [8020, -1, 320, 260, 200, true]
 ];
 // stairs: x0, x1 and the height above the floor at each end (the banquet hall's stairs to its galleries, banquet.js)
 let DUN_STAIRS = [];

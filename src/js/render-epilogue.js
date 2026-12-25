@@ -169,7 +169,7 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
   drawDragon(dragon.x, dragon.y, 0);
   const k = forEase(E.down), sx = dragon.x - 6 + (58 + 6) * k, sy = dragon.y - 17 + (13 + 17) * k - Math.sin(k * Math.PI) * 18;
   const dance = eve > 0 ? Math.abs(Math.sin(t * 0.12)) * 5 : 0;
-  if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k);
+  if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k, k < 1 || dance > 1.5 ? 'jump' : 'stand');
   // night falls for the fireworks: the world darkens and the shells light it
   if (night > 0) {
     ctx.fillStyle = 'rgba(8,10,36,' + night * 0.42 + ')'; ctx.fillRect(0, 0, W, H);

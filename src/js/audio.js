@@ -1065,32 +1065,29 @@ knightHit() {
         if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
         // the beheading screen and the game-over screen have no music of their own: the scene's music runs on
         if (gameState === 'GAMEOVER' || gameState === 'CUTSCENE') return 'resume';
-        // a level start screen starts the music of what comes after it
-        if (gameState === 'LEVEL_DIALOGUE' && levelDialogueType !== 'VICTORY') {
-          const next = levelStartMusic(levelDialogueType);
-          if (next) return next;
-        }
+        // nor do the level-clear celebration and the level-complete screens: the level's music runs on until the next one starts
+        if (gameState === 'LEVEL_CELEBRATE' || gameState === 'LEVEL_DIALOGUE') return 'resume';
+        if (mystMusicOn()) return mystMusicAudio;   // the scenes of sorcery, the vigil and the climb
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
+        if (moonMusicOn()) return moonMusicAudio;   // the caves and the breeding pool
         const rm = retMusic();             // the return to the castle (return.js)
         if (rm) return rm;
         const fm = forestMusic();          // the forest after the colossus (forest.js)
         if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic() || bqMusic() || rcMusic();
-        const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
+        const dm = drowMusic() || reunionMusic() || bqMusic();
+        const sadMusic = dm === 'sad' || colMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5))));
         // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
         if (!sadMusic && saraiMusicOn()) return saraiMusicAudio;
         if (sadMusic) return cutsceneMusicAudio;
         if (dm === 'ui') return uiMusicAudio;
-        if (gameState === 'LEVEL_CELEBRATE' || gameState === 'LEVEL_DIALOGUE') return 'keep';
         if (gameState === 'BOSS_INTRO') return bossIntroMusicOn() ? cutsceneMusicAudio : null;   // silence, then the boss music when the tower smashes through
         if (gameState === 'BOSS_FALL' && bossFallSilent()) return null;   // his death on the cavern floor: no music, only his heart
-        if (gameState === 'CATHEDRAL') return uiMusicAudio;               // the cathedral cutscene
         if (gameState === 'START' || gameState === 'CAPTURE' || (inPrologue() && (gameState === 'PLAYING' || gameState === 'GAMEOVER'))) return uiMusicAudio;
         if (gameState === 'PLAYING') return levelMusicAudio();
         if (gameState === 'SPLASH') return uiMusicAudio;
-        if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') return cutsceneMusicAudio;
+        if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL') return cutsceneMusicAudio;
         return 'keep';
       }
 
@@ -1110,21 +1107,47 @@ knightHit() {
     }
 
     // every music track (index.html); the level music rotates by level: levelMusicAudio()
-    const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio];
-    function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
-    // the music a level start screen begins: the music of the level (or stealth scene) its button starts
-    function levelStartMusic(type) {
-      switch (type) {
-        case 'INTRO': return bgMusicAudio;                              // level 1
-        case 'LEVEL2_CLEAR': return cutsceneMusicAudio;                 // the dungeon escape (dungeonMusicOn())
-        case 'BOSS_CLEAR': case 'CAVE_CLEAR': return cutsceneMusicAudio;   // the vigil (rcMusic())
-        case 'LEVEL4_CLEAR': return uiMusicAudio;                       // the banquet hall (bqMusic())
-        case 'LEVEL1_CLEAR': case 'DUNGEON_CLEAR': case 'RESCUE_CLEAR': case 'BANQUET_CLEAR':
-          return (currentLevel === 2 || currentLevel === 5) ? cutsceneMusicAudio : levelMusicAudio();
-      }
-      return null;
+    const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio, moonMusicAudio, mystMusicAudio];
+    // Mystical Theme: the scenes of sorcery. Clement in the level 2 cathedral, the vigil in his church and his change in
+    // the nave; Brown Jenkins and Nyarlathotep; the throne room with Phaeton; the climb through the clouds.
+    function mystMusicOn() {
+      const past = (S, act) => !!(S && S.steps) && S.steps.slice(0, S.i + 1).some(s => s.act === act);   // the scene has reached this step
+      if (dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON')) return true;      // the vigil (rescue.js)
+      if (naveIntroBusy()) return true;                                                           // Clement's change (nave.js)
+      if (state === 'CATHEDRAL') return past(cathScene, 'priest');                                // Clement appears (cathedral.js)
+      if (state === 'BOSS_FALL') return !!bossFall && bossFall.phase === 'floor' && past(bossFall.floor, 'dimIn');   // Brown Jenkins (boss-fall.js)
+      if (state === 'POOL') return !!pool && !pool.palace && (past(pool, 'jenkins') || (!pool.duel && past(pool, 'infect')));   // the slime taking Seluna; Brown Jenkins and Nyarlathotep's purge (pool.js)
+      if (state === 'REUNION') return !!(reunion && reunion.scene && reunion.scene.throne);       // Phaeton's spell on Threnody (reunion.js)
+      if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return false;
+      const k = ret.scene && ret.scene.kind;
+      if (ret.phase === 'ascent') return k !== 'top';                                             // the climb (ascent.js)
+      if (ret.phase === 'angel') return k === 'fallen' || (k === 'end' && past(ret.scene, 'glyph'));   // Brown Jenkins' signs in his fire; the great glyph and Nyarlathotep (angel.js)
+      if (ret.phase === 'wizard') return k === 'end' && !!ret.wiz.clem;                           // Clement comes for the king and Phaeton (wizard.js)
+      return k === 'court';                                                                       // Phaeton sees the threads (return.js)
     }
-
+    // When the music changes: for a new level, a new place, or a scene that suddenly changes the tone (the net, the throne
+    // room, his death). It runs on through a scene set where the play was, and through the level-complete screens.
+    // Cyberpunk Moonlight Sonata, the underground music: the slavers' dungeon, the two caves, and the breeding pool from the spawn's rising through
+    // the possessed queen and Brown Jenkins to Ilythra's funeral. Phaeton's fight and chase play it too: retMusic() in return.js.
+    function moonMusicOn() { return dungeonMusicOn() || (state === 'PLAYING' && caveLevel > 0) || (!!pool && !pool.palace && (state === 'PLAYING' || state === 'POOL')); }
+    // Mystical Theme, for quiet scenes of sorcery
+    function mystMusicOn() {
+      if (state === 'CATHEDRAL') return true;                                                      // the level 2 cathedral (cathedral.js)
+      if (state === 'BOSS_FALL') return !!bossFall && bossFall.phase === 'floor' && bossFall.floor.steps.slice(0, bossFall.floor.i + 1).some(s => s.act === 'dimIn');   // after the silence of his death: Brown Jenkins (boss-fall.js)
+      if (state === 'SURFACE') return true;                                                        // the climb to the surface, on into...
+      if (dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON')) return true;       // ...the vigil (rescue.js)
+      if (nave && state === 'PLAYING') return true;                                                // Clement's change and the angels' nave (nave.js)
+      if (state === 'REUNION' && reunion && reunion.scene) {                                       // the throne room, and the ride away from the nave just before it (reunion.js)
+        const S = reunion.scene, st = S.steps[S.i];
+        return !!S.throne || (!S.sawThrone && !!st && st.pic === 'ride');
+      }
+      if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return false;
+      const k = ret.scene && ret.scene.kind;
+      if (ret.phase === 'ascent') return true;                                                     // the climb through the clouds, up to the Angel (ascent.js)
+      if (ret.phase === 'angel') return k === 'end';                                                // she breaks: the great glyph and Nyarlathotep (angel.js)
+      return k === 'court';                                                                        // Phaeton sees the threads (return.js)
+    }
+    function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
     const sound = new SoundEngine();
 
     // Go quiet when the player switches to another app or tab (like a native phone app), and pause the game.

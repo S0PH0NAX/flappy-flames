@@ -380,6 +380,8 @@
   <audio id="saraiMusic" src="assets/audio/sarai_theme.m4a" loop preload="auto"></audio>
   <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="none" data-later></audio>
   <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
+  <audio id="moonMusic" src="assets/audio/moonlight_sonata.m4a" loop preload="none" data-later></audio>
+  <audio id="mystMusic" src="assets/audio/mystical_theme.m4a" loop preload="none" data-later></audio>
   <audio id="seluMusic" src="assets/audio/seluna_theme.m4a" loop preload="none" data-later></audio>
 
   <!-- Sound Effects Preload (Only existing files) -->
@@ -449,7 +451,9 @@
           <p><b>Fountain of Life</b> (Sarai's theme)<br>Music by SunixMuz, licensed under CC BY<br><a href="https://www.youtube.com/@SunixMuz" target="_blank" rel="noopener">youtube.com/@SunixMuz</a></p>
           <p><b>Epic Chorus-Song</b> (Queen Seluna's theme)<br>by Frankum &amp; Frankumjay, CC BY 4.0<br><a href="https://freesound.org/s/384308/" target="_blank" rel="noopener">freesound.org/s/384308</a></p>
           <p><b>Epic Symphonic Dubstep</b><br>by SoundFlakes, CC BY 4.0<br><a href="https://freesound.org/s/523339/" target="_blank" rel="noopener">freesound.org/s/523339</a></p>
+          <p><b>Cyberpunk Moonlight Sonata</b> (after Beethoven)<br>by Joth, CC0<br><a href="https://opengameart.org/content/cyberpunk-moonlight-sonata" target="_blank" rel="noopener">OpenGameArt</a></p>
           <p><b>Epic Orchestral Fantasy Theme</b><br>by Markus Lindner, CC BY 4.0<br><a href="https://opengameart.org/content/epic-orchestral-fantasy-theme" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p><b>Mystical Theme</b><br>by Alexandr Zhelanov, CC BY 3.0<br><a href="https://opengameart.org/content/mystical-theme" target="_blank" rel="noopener">OpenGameArt</a>, <a href="https://soundcloud.com/alexandr-zhelanov" target="_blank" rel="noopener">soundcloud.com/alexandr-zhelanov</a></p>
           <p><b>Dark Descent</b><br>by Matthew Pablo, CC BY 3.0<br><a href="https://opengameart.org/content/dark-descent" target="_blank" rel="noopener">OpenGameArt</a></p>
           <p><b>Fantasy Battlegrounds</b><br>by Doge, CC0<br><a href="https://opengameart.org/content/fantasy-battlegrounds" target="_blank" rel="noopener">OpenGameArt</a></p>
           <h4>Sound effects</h4>
@@ -457,7 +461,7 @@
           <p>Cannon and fireworks by rubberduck, sword swish by artisticdude, voice clip by Nocturnal_Vanguard, laughter by Supergeek (OpenGameArt), wing flap by dave.des (Freesound), all CC0</p>
           <h4>Characters</h4>
           <p>Brown Jenkins and Nyarlathotep come from the stories of H. P. Lovecraft</p>
-          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a></p>
+          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">by/3.0</a></p>
         </div>
         <button id="closeCreditsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
       </div>
@@ -516,6 +520,8 @@
     const bgMusic2Audio = document.getElementById('bgMusic2');   // level 3 music (audio.js: levelMusicAudio())
     const uiMusicAudio = document.getElementById('uiMusic');
     const cutsceneMusicAudio = document.getElementById('cutsceneMusic');
+    const moonMusicAudio = document.getElementById('moonMusic');       // Cyberpunk Moonlight Sonata (audio.js: moonMusicOn())
+    const mystMusicAudio = document.getElementById('mystMusic');       // Mystical Theme (audio.js: mystMusicOn())
     const seluMusicAudio = document.getElementById('seluMusic');       // Queen Seluna's theme (drow.js: seluMusicOn())
     const saraiMusicAudio = document.getElementById('saraiMusic');     // Dragon Queen Sarai's theme (prologue.js: saraiMusicOn())
 
@@ -531,6 +537,8 @@
     bgMusic2Audio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
+    moonMusicAudio.volume = 0.45;   // a quieter recording than the battle tracks
+    mystMusicAudio.volume = 0.32;
     seluMusicAudio.volume = 0.6;   // louder than the rest: her theme is a quiet recording
     saraiMusicAudio.volume = 0.3;
 
@@ -1914,32 +1922,29 @@ knightHit() {
         if (this.muted || this.hidden || gameState === 'PAUSED') return null;   // the pause menu is silent
         // the beheading screen and the game-over screen have no music of their own: the scene's music runs on
         if (gameState === 'GAMEOVER' || gameState === 'CUTSCENE') return 'resume';
-        // a level start screen starts the music of what comes after it
-        if (gameState === 'LEVEL_DIALOGUE' && levelDialogueType !== 'VICTORY') {
-          const next = levelStartMusic(levelDialogueType);
-          if (next) return next;
-        }
+        // nor do the level-clear celebration and the level-complete screens: the level's music runs on until the next one starts
+        if (gameState === 'LEVEL_CELEBRATE' || gameState === 'LEVEL_DIALOGUE') return 'resume';
+        if (mystMusicOn()) return mystMusicAudio;   // the scenes of sorcery, the vigil and the climb
         // Queen Seluna's theme: her city, her parley, her ride to the lake, Ilythra's funeral, and the angels' nave (drow.js)
         if (seluMusicOn()) return seluMusicAudio;
+        if (moonMusicOn()) return moonMusicAudio;   // the caves and the breeding pool
         const rm = retMusic();             // the return to the castle (return.js)
         if (rm) return rm;
         const fm = forestMusic();          // the forest after the colossus (forest.js)
         if (fm) return fm;
         // the beheading music: the capture's fall, story images and "captured" message, and levels 2 and 5
-        const dm = drowMusic() || reunionMusic() || bqMusic() || rcMusic();
-        const sadMusic = dm === 'sad' || poolMusicOn() || colMusicOn() || dungeonMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5 || caveLevel > 0))));
+        const dm = drowMusic() || reunionMusic() || bqMusic();
+        const sadMusic = dm === 'sad' || colMusicOn() || (!dm && (captureSadMusic() || (gameState === 'PLAYING' && (currentLevel === 2 || currentLevel === 5))));
         // Dragon Queen Sarai's theme: the opening, the meadow and the village, the reunion on the castle heights, the victory
         if (!sadMusic && saraiMusicOn()) return saraiMusicAudio;
         if (sadMusic) return cutsceneMusicAudio;
         if (dm === 'ui') return uiMusicAudio;
-        if (gameState === 'LEVEL_CELEBRATE' || gameState === 'LEVEL_DIALOGUE') return 'keep';
         if (gameState === 'BOSS_INTRO') return bossIntroMusicOn() ? cutsceneMusicAudio : null;   // silence, then the boss music when the tower smashes through
         if (gameState === 'BOSS_FALL' && bossFallSilent()) return null;   // his death on the cavern floor: no music, only his heart
-        if (gameState === 'CATHEDRAL') return uiMusicAudio;               // the cathedral cutscene
         if (gameState === 'START' || gameState === 'CAPTURE' || (inPrologue() && (gameState === 'PLAYING' || gameState === 'GAMEOVER'))) return uiMusicAudio;
         if (gameState === 'PLAYING') return levelMusicAudio();
         if (gameState === 'SPLASH') return uiMusicAudio;
-        if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL' || gameState === 'SURFACE') return cutsceneMusicAudio;
+        if (gameState === 'CUTSCENE' || gameState === 'BOSS' || gameState === 'BOSS_FALL') return cutsceneMusicAudio;
         return 'keep';
       }
 
@@ -1959,21 +1964,47 @@ knightHit() {
     }
 
     // every music track (index.html); the level music rotates by level: levelMusicAudio()
-    const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio];
-    function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
-    // the music a level start screen begins: the music of the level (or stealth scene) its button starts
-    function levelStartMusic(type) {
-      switch (type) {
-        case 'INTRO': return bgMusicAudio;                              // level 1
-        case 'LEVEL2_CLEAR': return cutsceneMusicAudio;                 // the dungeon escape (dungeonMusicOn())
-        case 'BOSS_CLEAR': case 'CAVE_CLEAR': return cutsceneMusicAudio;   // the vigil (rcMusic())
-        case 'LEVEL4_CLEAR': return uiMusicAudio;                       // the banquet hall (bqMusic())
-        case 'LEVEL1_CLEAR': case 'DUNGEON_CLEAR': case 'RESCUE_CLEAR': case 'BANQUET_CLEAR':
-          return (currentLevel === 2 || currentLevel === 5) ? cutsceneMusicAudio : levelMusicAudio();
-      }
-      return null;
+    const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio, moonMusicAudio, mystMusicAudio];
+    // Mystical Theme: the scenes of sorcery. Clement in the level 2 cathedral, the vigil in his church and his change in
+    // the nave; Brown Jenkins and Nyarlathotep; the throne room with Phaeton; the climb through the clouds.
+    function mystMusicOn() {
+      const past = (S, act) => !!(S && S.steps) && S.steps.slice(0, S.i + 1).some(s => s.act === act);   // the scene has reached this step
+      if (dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON')) return true;      // the vigil (rescue.js)
+      if (naveIntroBusy()) return true;                                                           // Clement's change (nave.js)
+      if (state === 'CATHEDRAL') return past(cathScene, 'priest');                                // Clement appears (cathedral.js)
+      if (state === 'BOSS_FALL') return !!bossFall && bossFall.phase === 'floor' && past(bossFall.floor, 'dimIn');   // Brown Jenkins (boss-fall.js)
+      if (state === 'POOL') return !!pool && !pool.palace && (past(pool, 'jenkins') || (!pool.duel && past(pool, 'infect')));   // the slime taking Seluna; Brown Jenkins and Nyarlathotep's purge (pool.js)
+      if (state === 'REUNION') return !!(reunion && reunion.scene && reunion.scene.throne);       // Phaeton's spell on Threnody (reunion.js)
+      if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return false;
+      const k = ret.scene && ret.scene.kind;
+      if (ret.phase === 'ascent') return k !== 'top';                                             // the climb (ascent.js)
+      if (ret.phase === 'angel') return k === 'fallen' || (k === 'end' && past(ret.scene, 'glyph'));   // Brown Jenkins' signs in his fire; the great glyph and Nyarlathotep (angel.js)
+      if (ret.phase === 'wizard') return k === 'end' && !!ret.wiz.clem;                           // Clement comes for the king and Phaeton (wizard.js)
+      return k === 'court';                                                                       // Phaeton sees the threads (return.js)
     }
-
+    // When the music changes: for a new level, a new place, or a scene that suddenly changes the tone (the net, the throne
+    // room, his death). It runs on through a scene set where the play was, and through the level-complete screens.
+    // Cyberpunk Moonlight Sonata, the underground music: the slavers' dungeon, the two caves, and the breeding pool from the spawn's rising through
+    // the possessed queen and Brown Jenkins to Ilythra's funeral. Phaeton's fight and chase play it too: retMusic() in return.js.
+    function moonMusicOn() { return dungeonMusicOn() || (state === 'PLAYING' && caveLevel > 0) || (!!pool && !pool.palace && (state === 'PLAYING' || state === 'POOL')); }
+    // Mystical Theme, for quiet scenes of sorcery
+    function mystMusicOn() {
+      if (state === 'CATHEDRAL') return true;                                                      // the level 2 cathedral (cathedral.js)
+      if (state === 'BOSS_FALL') return !!bossFall && bossFall.phase === 'floor' && bossFall.floor.steps.slice(0, bossFall.floor.i + 1).some(s => s.act === 'dimIn');   // after the silence of his death: Brown Jenkins (boss-fall.js)
+      if (state === 'SURFACE') return true;                                                        // the climb to the surface, on into...
+      if (dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON')) return true;       // ...the vigil (rescue.js)
+      if (nave && state === 'PLAYING') return true;                                                // Clement's change and the angels' nave (nave.js)
+      if (state === 'REUNION' && reunion && reunion.scene) {                                       // the throne room, and the ride away from the nave just before it (reunion.js)
+        const S = reunion.scene, st = S.steps[S.i];
+        return !!S.throne || (!S.sawThrone && !!st && st.pic === 'ride');
+      }
+      if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return false;
+      const k = ret.scene && ret.scene.kind;
+      if (ret.phase === 'ascent') return true;                                                     // the climb through the clouds, up to the Angel (ascent.js)
+      if (ret.phase === 'angel') return k === 'end';                                                // she breaks: the great glyph and Nyarlathotep (angel.js)
+      return k === 'court';                                                                        // Phaeton sees the threads (return.js)
+    }
+    function levelMusicAudio() { return currentLevel === 3 ? bgMusic2Audio : bgMusicAudio; }   // level 3: Epic Symphonic Dubstep
     const sound = new SoundEngine();
 
     // Go quiet when the player switches to another app or tab (like a native phone app), and pause the game.
@@ -4355,43 +4386,191 @@ window.addEventListener('keydown', (e) => {
     }
 </script>
 <script>
-// render-characters.js — Khaleesi, mounted HUD, castle walls, collectable hearts
+// render-sarai.js — Dragon Queen Sarai's sprite, after the storybook pictures (parapet.jpg, cathedral_ride.jpg): long
+// copper hair that streams out as she moves, her gold circlet, a laced green tunic with gold trim, cream sleeves,
+// leather bracers, belt, pouch and tall boots. Seen from the side; one drawing for every scene:
+//   drawSarai(g, x, y, sc, pose, t, face, o)   units with her feet at 0, about 42 tall (SAR_DUN px a unit in the stealth levels)
+//   drawDunSarai()        the stealth levels (dungeon.js, banquet.js, rescue.js)
+//   drawKhaleesiSprite()  on the towers, stepping down beside Cyndraxx, the reunion
+// drawDragon() seats her on his back with the 'ride' pose.
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
-    function drawKhaleesiSprite(kx, ky, scale = 1.0) {
-      ctx.save();
-      ctx.translate(kx, ky);
-      ctx.scale(scale, scale);
+const SAR_DUN = 1.42;            // px per unit in the stealth levels: about 60 px tall
+const SAR_COL = { out: '#24130e', hair: '#c8421e', hairL: '#ee7a34', hairD: '#8a2612', skin: '#f0c4a0', skinD: '#d09a78', green: '#3b7a42', greenL: '#579a55', greenD: '#275430',
+  cream: '#e0d4b8', creamD: '#b5a686', leather: '#6e4326', leatherD: '#4a2c1a', leatherL: '#94623a', legs: '#4a3a30', legsD: '#33271f', gold: '#e0b04a' };
 
-      // Dragon Queen Sarai: copper hair, gold circlet, green dragon-scale dress (matches sarai1/2.png)
-      ctx.fillStyle = '#b8431f';
-      ctx.fillRect(-6, -16, 12, 10);
-      ctx.fillRect(-8, -12, 16, 6);
-      ctx.fillRect(-4, -6, 8, 12);
-      ctx.fillStyle = '#8a2e16';
-      ctx.fillRect(-8, -8, 3, 4);
+function sarPath(g, p) { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); }
+function sarFill(g, p, c, w) { sarPath(g, p); g.closePath(); g.fillStyle = c; g.fill(); if (w) { g.strokeStyle = SAR_COL.out; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); } }
+function sarLine(g, p, c, w) { sarPath(g, p); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
+function sarCurve(g, p, c, w) { g.beginPath(); g.moveTo(p[0], p[1]); g.bezierCurveTo(p[2], p[3], p[4], p[5], p[6], p[7]); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
+// a smooth closed shape through points
+function sarBlob(g, p, c, w) {
+  const n = p.length / 2, X = i => p[(i % n) * 2], Y = i => p[(i % n) * 2 + 1];
+  g.beginPath(); g.moveTo((X(0) + X(1)) / 2, (Y(0) + Y(1)) / 2);
+  for (let i = 1; i <= n; i++) g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2);
+  g.closePath(); g.fillStyle = c; g.fill();
+  if (w) { g.strokeStyle = SAR_COL.out; g.lineWidth = w; g.stroke(); }
+}
+// one lock of hair, tapering from w to a point along a curve
+function sarLock(g, a, b, c, d, w, col) {
+  const A = [], B = [], n = 7;
+  let px = 0, py = 0;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, v = 1 - u, k0 = v * v * v, k1 = 3 * v * v * u, k2 = 3 * v * u * u, k3 = u * u * u;
+    const x = k0 * a[0] + k1 * b[0] + k2 * c[0] + k3 * d[0], y = k0 * a[1] + k1 * b[1] + k2 * c[1] + k3 * d[1];
+    let dx = i ? x - px : b[0] - a[0], dy = i ? y - py : b[1] - a[1];
+    const l = Math.hypot(dx, dy) || 1, r = w + (0.3 - w) * u; dx *= r / l; dy *= r / l;
+    A.push(x - dy, y + dx); B.unshift(x + dy, y - dx); px = x; py = y;
+  }
+  for (let i = 0; i < B.length; i += 2) A.push(B[i], B[i + 1]);
+  sarFill(g, A, col, 0);
+}
 
-      ctx.fillStyle = '#e2a77e';
-      ctx.fillRect(-4, -12, 8, 8);
+// where her joints are. hip [x, y]; lean of the body; legs [knee x, y, foot x, y] and arms [elbow x, y, hand x, y], N the
+// near side, F the far; flow: 0 her hair hangs, 1 it streams behind her; skirt: 1 spread over her knees
+function sarPose(pose, a, killT, reach) {
+  const s = Math.sin(a), c = Math.cos(a);
+  if (pose === 'walk') {
+    const leg = (s, c) => { const up = Math.max(0, c); return [s * 2.6 + 1 + up, -9.8 - up * 0.8, s * 5.4, -up * 2.2]; };
+    return { hip: [0, -19], lean: 0.06, legN: leg(s, c), legF: leg(-s, -c), armN: [-s * 2 - 0.6, -25, -s * 4.6 + 1.6, -19.4], armF: [s * 2 - 0.6, -25, s * 4.6 + 1.6, -19.6], flow: 0.5 };
+  }
+  if (pose === 'run') {
+    const leg = (s, c) => { const up = Math.max(0, c); return [s * 5 + 2 + up * 1.6, -10.6 - up * 2.6, s * 10.4 - up * 3 - 1, -up * 7.4 - (s < 0 ? -s * 2.6 : 0)]; };
+    const arm = s => [s * 5, -26 + Math.abs(s) * 0.6, s * 6 + 4, -22 - Math.max(0, s) * 7.6];
+    return { hip: [0, -19 - Math.abs(c) * 0.8], lean: 0.22, legN: leg(s, c), legF: leg(-s, -c), armN: arm(-s), armF: arm(s), flow: 1 };
+  }
+  if (pose === 'jump') return { hip: [0, -19], lean: 0.12, legN: [5.6, -14.4, 3.4, -6.4], legF: [-2.4, -10.6, -7.4, -5.4], armN: [5.6, -29.4, 9.4, -33.4], armF: [-4.6, -29, -8.4, -32], flow: 0.8 };
+  if (pose === 'hide') return { hip: [-2.4, -9.6], lean: 0.32, legN: [6, -10.4, 3.4, 0], legF: [2.4, -4.4, -4.4, -0.6], armN: [6.4, -17, 10.4, -14.8], armF: [3, -15, 7.6, -11.6], flow: 0.15, skirt: 1 };
+  if (pose === 'kill') { const e = Math.sin(Math.min(1, killT / 8) * Math.PI / 2); return { hip: [0.6 * e, -19 + 1.6 * e], lean: 0.24 * e, legN: [2.2 + 5.2 * e, -9.6 - 1.4 * e, 2.6 + 4.8 * e, 0], legF: [-1.6 - 3.2 * e, -9.4, -2.4 - 8.2 * e, 0], armN: [3 + 5.6 * e, -26 - 3.4 * e, 6 + 9 * e, -26 - 4 * e], armF: [-3.8, -24.6, -5.4, -20], flow: 0.35 + 0.5 * e }; }
+  if (pose === 'reach') { const d = reach * 6, h = 2.4 + reach * 21; return { hip: [d * 0.6, -19 + reach], lean: 0.34 * reach, legN: [2.2 + d, -9.8, 2.6 + d, 0], legF: [-1.6, -9.6, -2.4, 0], armN: [2.6 + (h - 2.4) * 0.6, -25.4, 4 + h, -24], armF: [-3 + d, -24.6, -3.4 + d, -19.6], flow: 0.3 }; }
+  if (pose === 'crawl') return { hip: [-7, -7.6], lean: 1.3, legN: [-3.6 - s * 1.4, -1.6, -11 - s * 1.4, -0.6], legF: [-4.6 + s * 1.4, -1.6, -12 + s * 1.4, -0.6], armN: [4.6 + s * 0.8, -6, 5.6 + s * 2, -1], armF: [5 - s * 0.8, -6, 6 - s * 2, -1], flow: 0.92, skirt: 1 };
+  if (pose === 'hang') return { hip: [0, -18], lean: 0, legN: [1.6, -9, 0.4, -0.6], legF: [-1.4, -9, -3.4, -1.4], armN: [2.4, -37.6, 1.8, -46], armF: [-2.4, -37.4, -2, -46], flow: 0.45, over: 1 };
+  if (pose === 'push') return { hip: [-1.6, -18], lean: 0.42, legN: [3.4, -10, 1.4, 0], legF: [-4, -9.4, -9.6, 0], armN: [7.6, -26, 12, -26.4], armF: [7.4, -23.4, 11.8, -22.4], flow: 0.35 };
+  if (pose === 'pour') return { hip: [0, -19], lean: 0.04, legN: [2.2, -9.6, 2.6, 0], legF: [-1.6, -9.6, -2.4, 0], armN: [5.4, -31, 8.6, -39], armF: [-4, -25, -3, -19.4], flow: 0.3 };
+  if (pose === 'ride') return { hip: [0, -9], lean: 0.3, legN: [7, -7.4, 4.4, 1.6], legF: [6, -7, 5, 1], armN: [6.6, -15.6, 11, -13.4], armF: [7, -15.4, 11.6, -13], flow: 1, skirt: 1 };
+  return { hip: [0, -19], lean: 0, legN: [2.2, -9.6, 2.6, 0], legF: [-1.6, -9.6, -2.4, 0], armN: [2.4, -24.6, 4.6, -19], armF: [-4.4, -25, -4.6, -19.4], flow: 0.35 };
+}
 
-      ctx.fillStyle = '#e8b33a';          // circlet with a ruby
-      ctx.fillRect(-5, -13, 10, 1);
-      ctx.fillStyle = '#d41f3a';
-      ctx.fillRect(-1, -14, 2, 2);
+// o: anim (the walk and run cycles), killT, reach, dagger, flow (wind in her hair), dress (dunSaraiDress: a servant's livery)
+function drawSarai(g, x, y, sc, pose, t, face, o) {
+  o = o || {};
+  const q = sarPose(pose, o.anim || 0, o.killT || 0, o.reach || 0), DR = o.dress, F = o.flow === undefined ? q.flow : o.flow;
+  const C = DR ? Object.assign({}, SAR_COL, { green: DR.c, greenL: DR.c, greenD: DR.d, gold: DR.trim || DR.belt, leather: DR.belt }) : SAR_COL, boot = SAR_COL.leather;
+  const wave = Math.sin(t * 0.13) * 0.8, hx = q.hip[0], hy = q.hip[1];
+  g.save(); g.translate(x, y); g.scale(sc * (face || 1), sc);
+  // her body's frame: origin at the hip, leaning
+  const c = Math.cos(q.lean), s = Math.sin(q.lean);
+  const T = p => { const r = []; for (let i = 0; i < p.length; i += 2) r.push(hx + p[i] * c - p[i + 1] * s, hy + p[i] * s + p[i + 1] * c); return r; };
+  const sh = T([0.4, -11.6]), hd = T([1.2, -17.2]), hl = q.lean * 0.35, hc = Math.cos(hl), hs = Math.sin(hl);
+  const H = p => { const r = []; for (let i = 0; i < p.length; i += 2) r.push(hd[0] + p[i] * hc - p[i + 1] * hs, hd[1] + p[i] * hs + p[i + 1] * hc); return r; };
 
-      ctx.fillStyle = '#1d5c33';
-      ctx.fillRect(1, -10, 2, 2);
-
-      ctx.fillStyle = '#2f7a4f';
-      ctx.fillRect(-5, -4, 10, 14);
-      ctx.fillStyle = '#1f5536';
-      ctx.fillRect(-6, 2, 12, 8);
-
-      ctx.fillStyle = '#e8b33a';
-      ctx.fillRect(-5, -1, 10, 2);
-
-      ctx.restore();
+  const leg = (l, near) => {
+    const a = near ? C.legs : C.legsD, b = near ? boot : C.leatherD, kx = l[0], ky = l[1], fx = l[2], fy = l[3], ox = hx + (near ? 0.8 : -0.8);
+    const mx = kx + (fx - kx) * 0.18, my = ky + (fy - ky) * 0.18;
+    sarLine(g, [ox, hy, kx, ky], C.out, 4.4); sarLine(g, [kx, ky, fx, fy - 2.4], C.out, 4);
+    sarLine(g, [ox, hy, kx, ky], a, 3.6); sarLine(g, [mx, my, fx, fy - 2], b, 3.3);
+    sarLine(g, [mx - 1.4, my, mx + 1.4, my + 0.2], near ? C.leatherL : boot, 1);
+    sarFill(g, [fx - 1.7, fy - 2.2, fx + 1.6, fy - 2.2, fx + 3.6, fy - 0.8, fx + 3.6, fy, fx - 1.7, fy], b, 0.4);
+  };
+  const arm = (a, near) => {
+    const cr = near ? C.cream : C.creamD, x0 = sh[0] + (near ? 0.4 : -0.6), y0 = sh[1], ex = a[0], ey = a[1], wx = a[2], wy = a[3], dx = ex - x0, dy = ey - y0, l = Math.hypot(dx, dy) || 1;
+    sarLine(g, [x0, y0, ex, ey, wx, wy], C.out, 3.5); sarLine(g, [x0, y0, ex, ey], cr, 2.8);
+    sarLine(g, [x0, y0, x0 + dx * 0.5, y0 + dy * 0.5], near ? C.green : C.greenD, 3.2);
+    const bx = x0 + dx * 0.62, by = y0 + dy * 0.62; sarLine(g, [bx + dy / l * 1.5, by - dx / l * 1.5, bx - dy / l * 1.5, by + dx / l * 1.5], C.gold, 0.6);
+    sarLine(g, [ex, ey, wx, wy], cr, 2.5); sarLine(g, [ex + (wx - ex) * 0.25, ey + (wy - ey) * 0.25, ex + (wx - ex) * 0.85, ey + (wy - ey) * 0.85], near ? boot : C.leatherD, 2.7);
+    if (near && o.dagger) {
+      g.save(); g.translate(wx, wy); g.rotate(pose === 'crawl' ? 0 : Math.atan2(wy - ey, wx - ex) * 0.5);
+      sarFill(g, [1, -0.9, 7.4, -0.5, 9, 0.2, 7.4, 0.7, 1, 0.8], '#e6edf4', 0.35); g.fillStyle = SAR_COL.gold; g.fillRect(0.8, -2, 0.9, 4); g.restore();
     }
+    g.fillStyle = near ? C.skin : C.skinD; g.beginPath(); g.arc(wx + 0.3, wy, 1.4, 0, Math.PI * 2); g.fill();
+  };
+  const crown = H([3.7, -2.2, 3.4, -4.6, 1.2, -6.4, -1.8, -6.6, -4.4, -5, -5.6, -2, -5.4, 1.6, -4.4, 4.6, -2.2, 5, -1.6, 2.6, -1.2, 0, -0.2, -1.8, 1.8, -2.9]);
+
+  if (!q.over) arm(q.armF, false);
+  leg(q.legF, false);
+  // her hair, behind her: first its outline, then the locks, so no line crosses it
+  sarBlob(g, crown, C.out, 1);
+  const lock = (ox, oy, len, w, ph, col) => {
+    if (DR) len *= 0.3;                                  // pinned up under a servant's cap
+    const dx = -len * (0.35 + 0.65 * F), dy = len * (1 - F * 0.78), wv = Math.sin(t * 0.13 + ph) * (0.6 + F), a = [hd[0] + ox, hd[1] + oy];
+    sarLock(g, a, [a[0] + dx * 0.2 - 1.6, a[1] + dy * 0.4 - F * 2.4], [a[0] + dx * 0.72, a[1] + dy * 0.66 + 2.4 + wv * 1.6], [a[0] + dx, a[1] + dy + wv], w, col);
+  };
+  const L4 = [[-1.4, -3.4, 14, 3.4, 0.2], [-2, -0.6, 16.4, 4, 0.9], [-1.4, 2.4, 15.4, 3.8, 1.8], [-0.6, 4.2, 12.4, 2.6, 2.7]];
+  L4.forEach(k => lock(k[0], k[1], k[2] + 1, k[3] + 0.5, k[4], C.out));
+  L4.forEach((k, i) => lock(k[0], k[1], k[2], k[3], k[4], i === 3 ? C.hairD : C.hair));
+  [[-1.6, -4, 13, 0.9, 0.2, C.hairL], [-2, -1.6, 15, 1.1, 0.9, C.hairL], [-2, 0.8, 15, 0.8, 1.1, C.hairD], [-1.4, 2, 14, 1, 1.8, C.hairL], [-1, 3.6, 13, 0.7, 2.2, C.hairD]].forEach(k => lock(...k));
+  leg(q.legN, true);
+
+  // the skirts of her tunic, split over her leggings
+  if (q.skirt) sarFill(g, T([-3.4, -3, 3.4, -3, 7.4, 1.4, 5.4, 4.2, -1, 4, -6.6 - wave * 0.6, 4.6, -6, 1]), C.green, 0.5);
+  else {
+    const bx = -5.8 - F * 3.4 + wave * 0.5, by = 5.6 - F;
+    sarFill(g, T([-3, -3, 3.2, -3, 5.6 + F, 5, 1.6, 6.4, 0.8, 3, -0.6, 6.8, bx, by, -4.2, 1]), C.green, 0.5);
+    sarFill(g, T([-3, -3, -0.8, -3, -1.4, 6.6, bx, by, -4.2, 1]), C.greenD); sarLine(g, T([0.8, 3, 1.6, 6.2, 5.4 + F, 4.8]), C.gold, 0.5);
+  }
+  // the bodice, laced at the front (a servant's livery has a braided front instead), belt and pouch
+  sarFill(g, T([-3.3, -12.6, 2.6, -13, 4.4, -8.8, 2.9, -3, -2.9, -3, -3.9, -8]), C.green, 0.5);
+  sarFill(g, T([-3.3, -12.6, -1.2, -12.8, -1.4, -3, -2.9, -3, -3.9, -8]), C.greenD);
+  if (DR) sarLine(g, T([1.6, -12.4, 2.6, -8.8, 1.8, -3.4, 2.6, 2.4]), C.gold, 0.8);
+  else { sarLine(g, T([1, -12.4, 3.6, -8.8, 2.4, -4.6]), C.greenL, 0.7); for (let i = 0; i < 4; i++) sarLine(g, T([1.8, -10.8 + i * 1.6, 3.2, -10.1 + i * 1.6]), C.leatherD, 0.5); }
+  sarFill(g, T([-3.3, -3.9, 3.2, -3.9, 3.5, -2, -3.5, -2]), C.leather);
+  const bk = T([1.8, -3]); g.fillStyle = SAR_COL.gold; g.fillRect(bk[0] - 0.9, bk[1] - 0.9, 1.8, 1.8);
+  if (!DR) { sarLine(g, T([-3.2, -3.7, 3.1, -3.7]), '#9a683e', 0.4); sarFill(g, T([-3.8, -2.4, -0.9, -2.4, -1, 1, -3.7, 1]), C.leather, 0.4); sarLine(g, T([-3.7, -1.2, -1, -1.2]), C.leatherD, 0.5); }
+
+  // neck and face
+  sarFill(g, T([-0.8, -14.6, 1.8, -14.6, 2.3, -11.6, 0.2, -10.8, -1.4, -12.2]), C.skinD); sarLine(g, T([-1.8, -12.8, 0.4, -10.9, 2.6, -12.6]), C.gold, 0.7);
+  sarBlob(g, H([-3, -4.4, 1.6, -4.8, 3.4, -2.6, 3.5, -0.6, 4.2, 0.6, 3.3, 1.4, 3, 2.8, 1.2, 3.8, -1.4, 2, -3, 0]), C.skin, 0.45);
+  sarFill(g, H([-1.6, 1.6, 0.4, 3.2, 1.2, 3.6, -0.2, 0.6]), C.skinD);
+  sarLine(g, H([1.7, -1.7, 3.3, -1.6]), C.hairD, 0.55); sarFill(g, H([1.8, -0.9, 3.1, -0.9, 3.1, 0.4, 1.9, 0.3]), '#fff'); sarFill(g, H([2.3, -0.9, 3.1, -0.9, 3.1, 0.5, 2.4, 0.5]), '#2a5a34'); sarLine(g, H([1.6, -1, 3.2, -1]), '#2a1410', 0.4);
+  sarLine(g, H([2.3, 2.1, 3.3, 1.9]), '#b04a40', 0.55);
+  // her hair over the crown of her head and a lock by her cheek
+  sarBlob(g, crown, C.hair); sarLine(g, H([3.2, -2.5, 1.8, -2.8, -0.1, -1.7, -1.1, 0]), C.hairD, 0.4);
+  if (!DR) sarFill(g, H([-1.4, -1, -5, -2, -5, 2, -4, 4.4, -2.4, 4.6, -1.8, 2]), C.hair);
+  sarCurve(g, H([2.8, -4.2, 0.4, -5.6, -2.4, -5, -4.2, -2.4]), C.hairL, 0.9); sarCurve(g, H([1.8, -3.4, -0.6, -4, -2.8, -2.6, -3.8, 1.4]), C.hairL, 0.5); sarCurve(g, H([1.2, -3, -1, -2.8, -2.4, -0.6, -2.8, 3.4]), C.hairD, 0.6);
+  if (DR && DR.cap) { sarBlob(g, H([3.6, -3, 3.2, -6, 0, -7.8, -4, -7, -6.2, -3.6, -5.8, -1, -3, -2.4, 0.4, -3.2]), DR.cap, 0.45); sarLine(g, H([3.3, -3.3, 0, -3.5, -5.2, -1.6]), C.out, 0.4); }
+  else {
+    sarCurve(g, H([-0.4, -1.8, -1.6, 1.4, 0.8, 4, -1, 8.4]), C.hair, 1.7); sarCurve(g, H([-0.4, -1.4, -1.4, 1.6, 0.8, 4, -0.9, 7.6]), C.hairL, 0.5);
+    sarLine(g, H([3.5, -2.8, 0.4, -3.8, -3.6, -3.4]), SAR_COL.gold, 0.9); sarFill(g, H([2.3, -3.8, 3.7, -3.6, 3.7, -2.1, 2.3, -2.3]), '#d41f3a');   // the circlet, with its ruby
+  }
+  if (q.over) arm(q.armF, false);
+  arm(q.armN, true);
+  g.restore();
+}
+function sarClock() { return Date.now() / 16.7; }
+
+// Dragon Queen Sarai outside the stealth levels: (kx, ky) is the middle of her body, her feet 10 * scale below it
+function drawKhaleesiSprite(kx, ky, scale = 1.0, pose = 'stand', face = 1, anim = 0) {
+  drawSarai(ctx, kx, ky + 10 * scale, 0.72 * scale, pose, sarClock(), face, { anim: anim });
+}
+
+// dunSaraiDress: null for her green tunic, or { c, d, belt, trim, cap } for a servant's livery (banquet.js)
+let dunSaraiDress = null;
+const sarGhosts = {};
+// Sarai in the stealth levels, her feet at (x, y). ghost: the pale outline of her over what she hides behind
+function drawDunSarai(x, y, face, pose, anim, dagger, killT, reach, ghost) {
+  if (ghost) {
+    const key = pose + (dunSaraiDress ? 1 : 0), w = 90, h = 80;
+    let c = sarGhosts[key];
+    if (!c) {
+      c = sarGhosts[key] = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
+      const g = c.getContext('2d'); g.scale(2, 2);
+      drawSarai(g, w / 2, h - 4, SAR_DUN, pose, 0, 1, { dagger: true, dress: dunSaraiDress });
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = '#f6e6c8'; g.fillRect(0, 0, w, h);
+    }
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1); ctx.drawImage(c, -w / 2, 4 - h, w, h); ctx.restore();
+    return;
+  }
+  drawSarai(ctx, x, y, SAR_DUN, pose, sarClock(), face, { anim: anim, dagger: dagger && pose !== 'pour' && pose !== 'push' && pose !== 'hang' && pose !== 'reach', killT: killT, reach: reach, dress: dunSaraiDress });
+  if (pose === 'pour') {                                // the vial tipped over the goblet (bqDrawGoblet(), render-banquet.js)
+    const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + face * (face > 0 ? a : a + w), y + b, w, h); };
+    R(13.5, -59, 8, 4, '#bfe8c8'); R(17, -58.4, 4, 2.6, '#3ed46a');
+    if (killT > 14 && killT < 70) R(20, -56, 1.5, 7 + Math.sin(killT * 0.5) * 1.2, '#3ed46a');
+  }
+}
+</script>
+<script>
+// render-characters.js — Khaleesi, mounted HUD, castle walls, collectable hearts
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
     function drawKhaleesis() {
       khaleesis.forEach(k => {
@@ -4469,7 +4648,7 @@ window.addEventListener('keydown', (e) => {
           ctx.fillRect(sx - 0.75, sy - r, 1.5, r * 2);
         }
 
-        drawKhaleesiSprite(kx, ky);
+        drawKhaleesiSprite(kx, ky, 1, 'walk', k.direction, k.relX * 0.5);   // pacing the tower (render-sarai.js)
       });
 
       khaleesis = khaleesis.filter(k => !k.rescued && k.obsRef && k.obsRef.x + k.obsRef.width > -50);
@@ -5175,7 +5354,7 @@ window.addEventListener('keydown', (e) => {
       if (goldShield.held) drawHeldShield(Date.now(), p);
 
       if (khaleesiMounted || khaleesiRidingNow()) {
-        drawKhaleesiSprite(-2.5 * p, -6.4 * p, 0.85);   // seated on his back (prologue ride and invincible ride alike)
+        drawSarai(ctx, -9, -10, 0.86, 'ride', sarClock(), 1);   // seated on his back (render-sarai.js; prologue ride and invincible ride alike)
       }
 
       ctx.restore();
@@ -11751,8 +11930,7 @@ function saraiMusicOn() {
   if (state === 'SPLASH' || state === 'START') return true;
   if (state === 'CAPTURE') return !captureSadMusic();
   if (inPrologue() && (state === 'PLAYING' || state === 'GAMEOVER')) return true;
-  if (reunionMusic() === 'ui') return true;
-  return (state === 'LEVEL_CELEBRATE' || state === 'LEVEL_DIALOGUE') && levelDialogueType === 'VICTORY';
+  return reunionMusic() === 'ui';
 }
 function captureSadMusic() {
   if (pro && pro.wed && pro.wed.eerie && (state === 'PLAYING' || state === 'CAPTURE')) return true;   // the guests walking to the castle (wedding.js)
@@ -19511,8 +19689,7 @@ function drowCinematic() { return state === 'DROW' || (!!drow && drow.phase === 
 function seluMusicOn() {
   if (drow && (state === 'PLAYING' || state === 'DROW')) return true;
   if (state === 'DROW' && !!drowScene) return true;
-  if (!!pool && state === 'POOL' && !!pool.palace) return true;
-  return !!nave && state === 'PLAYING';
+  return !!pool && state === 'POOL' && !!pool.palace;
 }
 function drowMusic() {
   if (state === 'DROW' && drowScene && drowScene.lake) return 'sad';
@@ -20747,8 +20924,6 @@ let seluMirror = false;       // Seluna gave him her dark mirror at the funeral;
 function poolView() { return !!pool && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'POOL'); }
 function poolFighting() { return !!pool && state === 'PLAYING'; }
 function resetPool() { pool = null; }
-// the beheading music, as in the siege-tower fight
-function poolMusicOn() { return !!pool && (state === 'PLAYING' || state === 'POOL'); }
 // HUD hidden in the cutscenes
 function poolCinematic() { return !!pool && state === 'POOL' && !poolCanSing(); }
 // the funeral: while he sings the FIRE button is a SING button (festCanSing() / festSing() in prologue.js)
@@ -24391,7 +24566,7 @@ const DUN_HOP = 2.6;           // forward speed through the air
 const DUN_COVER_RANGE = 360;   // how far she will run for cover
 const DUN_KILL_RANGE = 56;
 const DUN_PTS_KILL = 250, DUN_PTS_ESCAPE = 1000;
-let DUN_LEN = 7300, DUN_EXIT = 7120;
+let DUN_LEN = 8260, DUN_EXIT = 8080;
 const DUN_TITLE = ['THE DUNGEON', 'Beneath the slavers’ keep'];
 const DUN_LINES = {
   d0: 'Far below the slavers’ keep, Dragon Queen Sarai waits in a cell. Her two guards have been drinking since sundown.',
@@ -24411,29 +24586,33 @@ const DUN_LINES = {
 // ---- the level: floor columns (x, width, height above the floor), ledges (x, width, height), cover and guards ----
 // heights are px above the floor line dunFloorY()
 let DUN_COLS = [
-  [-200, 980, 0], [780, 240, 66], [1020, 600, 0], [1620, 260, 70], [1880, 190, 140],
-  [2070, 690, 0], [2760, 240, 62], [3000, 760, 0], [3760, 220, 68], [3980, 120, 136],
-  [4100, 640, 0], [4740, 280, 64], [5020, 700, 0], [5720, 200, 70], [5920, 200, 138],
-  [6120, 260, 70], [6380, 1100, 0]
+  [-200, 980, 0], [780, 240, 66], [1020, 760, 0], [1780, 260, 70], [2040, 190, 140],
+  [2230, 890, 0], [3120, 240, 62], [3360, 760, 0], [4120, 220, 68], [4340, 120, 136],
+  [4460, 810, 0], [5270, 280, 64], [5550, 930, 0], [6480, 200, 70], [6680, 200, 138],
+  [6880, 370, 70], [7250, 1190, 0]
 ];
-let DUN_LEDGES = [[1130, 290, 92], [2330, 230, 96], [4280, 260, 92], [5250, 300, 94], [6560, 240, 92]];
+let DUN_LEDGES = [
+  [1130, 290, 92], [2490, 230, 96], [4640, 260, 92], [5780, 300, 94], [7430, 240, 92]
+];
 // cover: x, kind, on (-1 the floor, a small number a ledge index, or the height of the raised column it stands on)
 let DUN_COVER = [
   [450, 'crate', -1], [600, 'rack', -1], [905, 'barrels', 66], [1090, 'crate', -1], [1200, 'armor', 0],
-  [1500, 'rack', -1], [1720, 'crate', 70], [1925, 'barrels', 140], [2170, 'crate', -1], [2400, 'armor', 1],
-  [2640, 'rack', -1], [2850, 'barrels', 62], [3110, 'crate', -1], [3330, 'rack', -1], [3540, 'armor', -1],
-  [3860, 'crate', 68], [4030, 'barrels', 136], [4190, 'rack', -1], [4330, 'armor', 2], [4620, 'crate', -1],
-  [4840, 'barrels', 64], [5110, 'crate', -1], [5300, 'crate', 3], [5480, 'rack', -1], [5570, 'armor', -1],
-  [5800, 'crate', 70], [5980, 'barrels', 138], [6200, 'armor', 70], [6460, 'crate', -1], [6620, 'rack', 4],
-  [6820, 'barrels', -1], [6980, 'armor', -1]
+  [1500, 'crate', -1], [1660, 'rack', -1], [1880, 'crate', 70], [2085, 'barrels', 140], [2330, 'crate', -1],
+  [2560, 'armor', 1], [2690, 'crate', -1], [3000, 'rack', -1], [3210, 'barrels', 62], [3470, 'crate', -1],
+  [3690, 'rack', -1], [3900, 'armor', -1], [4220, 'crate', 68], [4390, 'barrels', 136], [4550, 'rack', -1],
+  [4690, 'armor', 2], [5010, 'barrels', -1], [5150, 'crate', -1], [5370, 'barrels', 64], [5640, 'crate', -1],
+  [5830, 'crate', 3], [6010, 'rack', -1], [6240, 'crate', -1], [6330, 'armor', -1], [6560, 'crate', 70],
+  [6740, 'barrels', 138], [7070, 'armor', 70], [7330, 'crate', -1], [7490, 'rack', 4], [7690, 'barrels', -1],
+  [7940, 'armor', -1]
 ];
-// guards: x, on (as cover), how long they look away and how long they search (frames), start offset, jug
+// guards (the last: back with his jug). No spot on the way may be in the searching gaze of two of them: where there are two
+// levels, the ledge's guard and the next one on the floor stand at least 320 px apart. x, on (as cover), how long they look away and how long they search (frames), start offset, jug
 let DUN_GUARDS = [
-  [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1580, -1, 330, 200, 260], [2010, 140, 280, 230, 60],
-  [2540, -1, 220, 200, 180], [2500, 1, 300, 240, 0], [2960, 62, 260, 220, 90], [3470, -1, 320, 260, 200],
-  [3700, -1, 260, 220, 40], [3940, 68, 280, 240, 140], [4500, 2, 300, 230, 80], [4700, -1, 240, 200, 210],
-  [4990, 64, 300, 250, 0], [5520, 3, 270, 230, 120], [5650, -1, 250, 210, 60], [6090, 138, 300, 260, 170],
-  [6330, 70, 260, 220, 30], [6780, 4, 280, 240, 100], [7060, -1, 320, 260, 200, true]   // the last: back with his jug
+  [700, -1, 300, 220, 0], [1370, 0, 260, 240, 120], [1740, -1, 330, 200, 260], [2170, 140, 280, 230, 60],
+  [2960, -1, 220, 200, 180], [2640, 1, 300, 240, 0], [3320, 62, 260, 220, 90], [3830, -1, 320, 260, 200],
+  [4060, -1, 260, 220, 40], [4300, 68, 280, 240, 140], [4860, 2, 300, 230, 80], [5230, -1, 240, 200, 210],
+  [5520, 64, 300, 250, 0], [6050, 3, 270, 230, 120], [6410, -1, 250, 210, 60], [6850, 138, 300, 260, 170],
+  [7200, 70, 260, 220, 30], [7650, 4, 280, 240, 100], [8020, -1, 320, 260, 200, true]
 ];
 // stairs: x0, x1 and the height above the floor at each end (the banquet hall's stairs to its galleries, banquet.js)
 let DUN_STAIRS = [];
@@ -25064,7 +25243,6 @@ window.addEventListener('keydown', (e) => {
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
 const DUN_P = 3;                 // pixel size of the sprites
-const DUN_SKIN = '#e2a77e', DUN_HAIR = '#b8431f', DUN_HAIR_D = '#8a2e16', DUN_GREEN = '#2f7a4f', DUN_GREEN_D = '#1f5536', DUN_GOLD = '#e8b33a';
 
 // ---- the back wall, cached once per size: dark stone blocks, moss, cracks ----
 let dunWallCache = null;
@@ -25479,90 +25657,6 @@ function dunDrawGuard(g, t) {
   } else {                                             // a hand on his sword hilt
     R(0.6, -13 + ty, 1.4, 5, mail); R(0.9, -8.2 + ty, 1.3, 1.3, skin);
     R(-0.6, -8.6 + ty, 0.6, 1.8, '#c9a64a'); R(-1.4, -7 + ty, 0.6, 5, '#9aa3ad');
-  }
-  ctx.restore();
-}
-
-// ---- Dragon Queen Sarai, side view, facing right at face 1 ----
-// pose: stand, walk, run, jump, hide, kill, reach; in the banquet hall also crawl (under a table), hang (from the
-// chandelier), push (toppling an elk) and pour (the poison). ghost: just an outline (when hidden behind cover).
-// dunSaraiDress: null for her green dress, or { c, d, belt, cap } for a servant's livery (banquet.js)
-let dunSaraiDress = null;
-function drawDunSarai(x, y, face, pose, anim, dagger, killT, reach, ghost) {
-  const p = DUN_P;
-  const DR = dunSaraiDress, G1 = DR ? DR.c : DUN_GREEN, G2 = DR ? DR.d : DUN_GREEN_D, BELT = DR ? DR.belt : DUN_GOLD;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(face * p, p);
-  if (pose === 'run') ctx.rotate(0.12);
-  if (pose === 'push') ctx.rotate(0.22);
-  const R = (a, b, w, h, c) => { ctx.fillStyle = ghost ? '#f6e6c8' : c; ctx.fillRect(a, b, w, h); };
-  const blade = '#d6dde6', hilt = '#6b4a1a';
-  if (pose === 'crawl') {                              // on hands and knees, low under the cloth
-    const sw = Math.sin(anim || 0) * 0.9;
-    R(-8, -3, 2, 1.4, '#3a2a20'); R(-7 + sw, -1.2, 2, 1.2, '#2e2018');      // feet and knees
-    R(-7, -5, 6, 3, G2); R(-2, -5.6, 4, 3, G1); R(-2, -3, 1, 0.6, BELT);
-    R(1.6 + sw, -2.6, 1.1, 2.6, G1); R(1.6 + sw, -0.6, 1.4, 0.8, DUN_SKIN);   // the reaching arm
-    R(-0.5 - sw, -2.6, 1.1, 2.4, G2);
-    R(2, -8, 3.6, 3.6, DUN_SKIN);                      // the head, low and forward
-    R(1, -8.8, 4.2, 1.6, DR && DR.cap ? DR.cap : DUN_HAIR); R(-1.5, -7.6, 3.4, 1.6, DUN_HAIR); R(-3, -6.6, 2.4, 1.2, DUN_HAIR_D);
-    R(4.6, -6.8, 0.7, 0.7, '#1d5c33');
-    if (dagger) { R(3.1 + sw, -0.4, 2.6, 0.5, blade); }
-    ctx.restore();
-    return;
-  }
-  const crouch = pose === 'hide';
-  const dy = crouch ? 7 : 0;                           // how far she sinks when crouching
-  // legs and feet
-  if (crouch) { R(-2.5, -1, 2, 1, '#3a2a20'); R(1, -1, 2, 1, '#3a2a20'); }
-  else if (pose === 'jump' || pose === 'hang') { R(-2, -3, 1.8, 1, '#3a2a20'); R(0.6, -2, 1.8, 1, '#3a2a20'); }
-  else {
-    const sw = pose === 'walk' ? Math.sin(anim) * 1.4 : (pose === 'run' ? Math.sin(anim) * 2.2 : (pose === 'push' ? -1.2 : 0));
-    R(-1.6 + sw, -1, 1.8, 1, '#3a2a20'); R(0 - sw, -1, 1.8, 1, '#2e2018');
-  }
-  // the skirt of her dress (or the livery's coat skirts), flaring when she jumps or crouches
-  const fl = pose === 'jump' || pose === 'hang' ? 1.2 : (crouch ? 1.5 : 0);
-  R(-2, -8 + dy, 4, 2, G1);
-  R(-2.5 - fl * 0.5, -6 + dy, 5 + fl, 2, G1);
-  R(-3 - fl, -4 + (crouch ? dy - 3 : 0), 6 + fl * 2, crouch ? 3 : 3, G2);
-  if (DR) { R(-0.4, -13 + dy, 0.8, 9, DR.trim); R(-2, -4.2 + (crouch ? dy - 3 : 0), 4, 0.5, DR.trim); }   // livery: a gold-braided front
-  // hair down her back, torso, belt
-  R(-3, -18 + dy, 2.6, DR ? 5 : 9, DUN_HAIR); R(-3, -11 + dy, 1.6, DR ? 0 : 3, DUN_HAIR_D);
-  R(-2, -13 + dy, 4, 5, G1);
-  if (DR) R(-0.4, -13 + dy, 0.8, 5, DR.trim);
-  R(-2, -9 + dy, 4, 1, BELT);
-  // head
-  R(-1, -18 + dy, 4, 4, DUN_SKIN);
-  if (DR && DR.cap) { R(-2, -19.6 + dy, 5.2, 2.2, DR.cap); R(-2.2, -18 + dy, 1.6, 1.4, DUN_HAIR); }   // a servant's cap over her hair
-  else { R(-2, -19.2 + dy, 5, 1.8, DUN_HAIR); R(2.4, -18 + dy, 0.8, 1.2, DUN_HAIR); R(-1, -17.6 + dy, 4, 0.6, DUN_GOLD); R(0.9, -18 + dy, 0.8, 0.8, '#d41f3a'); }
-  R(2, -16.3 + dy, 0.8, 0.8, '#1d5c33');
-  R(0, -14 + dy, 1, 1, DUN_SKIN);
-  // the arm and the dagger
-  if (pose === 'kill') {
-    const k = Math.min(1, (killT || 0) / 8), ext = Math.sin(Math.min(1, k) * Math.PI / 2) * 2.5;
-    R(0.5, -12.6 + dy, 2 + ext, 1.2, G1); R(2.5 + ext, -12.8 + dy, 1.2, 1.4, DUN_SKIN);
-    R(3.6 + ext, -12.4 + dy, 3.4, 0.6, blade); R(3.4 + ext, -13 + dy, 0.5, 1.8, hilt);
-  } else if (pose === 'reach') {
-    const ext = (reach || 0) * 9;
-    R(0.5, -11.6, 2 + ext, 1.1, G1); R(2.5 + ext, -11.8, 1.2, 1.3, DUN_SKIN);
-  } else if (pose === 'hang') {                        // both arms up, gripping the chandelier's ring
-    R(-1.4, -24, 1.2, 7, G1); R(1.2, -24, 1.2, 7, G1);
-    R(-1.6, -25.4, 1.6, 1.6, DUN_SKIN); R(1, -25.4, 1.6, 1.6, DUN_SKIN);
-  } else if (pose === 'push') {                        // both arms straight out against the beast
-    R(0.5, -13 + dy, 4.4, 1.2, G1); R(0.5, -11.2 + dy, 4.2, 1.2, G2);
-    R(4.8, -13.2 + dy, 1.3, 1.5, DUN_SKIN); R(4.6, -11.4 + dy, 1.3, 1.5, DUN_SKIN);
-  } else if (pose === 'pour') {                        // her arm raised, a vial tipped over a goblet (render-banquet.js draws the goblet)
-    R(0.5, -13.6 + dy, 1.4, 1.2, G1); R(1.6, -15.4 + dy, 1.4, 1.2, G1); R(2.6, -17.2 + dy, 1.4, 1.2, G1);
-    R(3.6, -19 + dy, 1.4, 1.5, DUN_SKIN);
-    R(4.6, -20.4 + dy, 2.6, 1.2, '#bfe8c8'); R(5.8, -20.2 + dy, 1.2, 0.8, '#3ed46a');
-    if (killT > 14 && killT < 70) R(6.7, -19.2 + dy, 0.5, 2.4 + Math.sin(killT * 0.5) * 0.4, '#3ed46a');
-  } else if (crouch) {
-    R(0.4, -12 + dy, 1.2, 3, G1); R(0.8, -9.2 + dy, 1.4, 1.2, DUN_SKIN);
-    if (dagger) { R(2, -9 + dy, 2.6, 0.5, blade); R(1.8, -9.5 + dy, 0.4, 1.4, hilt); }
-  } else {
-    const sw = pose === 'walk' ? Math.sin(anim) * 0.8 : (pose === 'run' ? Math.sin(anim) * 1.4 : 0);
-    R(0.4 + sw * 0.3, -13 + dy, 1.2, 4, G1); R(0.6 + sw, -9.2 + dy, 1.2, 1.2, DUN_SKIN);
-    if (dagger) { R(1.6 + sw, -9.6 + dy, 0.4, 1.6, hilt); R(1.9 + sw, -9 + dy, 2.6, 0.5, blade); }
   }
   ctx.restore();
 }
@@ -26589,24 +26683,64 @@ function bqUrnSprite() {
   });
 }
 function bqBearSprite() {
-  return bqSprite('bear', 62, 132, g => {
-    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    R(-34, -12, 68, 12, '#3a2214'); R(-34, -12, 68, 2, '#c9a64a');
-    g.fillStyle = '#5a3a22';
-    R(-18, -40, 12, 28, '#5a3a22'); R(6, -40, 12, 28, '#4a2e1a');                                // legs
-    R(-22, -14, 16, 4, '#4a2e1a'); R(4, -14, 16, 4, '#4a2e1a');
-    g.beginPath(); g.ellipse(0, -66, 22, 34, 0, 0, 7); g.fill();                                  // body
-    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(4, -62, 12, 24, 0, 0, 7); g.fill();
-    g.strokeStyle = '#5a3a22'; g.lineWidth = 10; g.lineCap = 'round';                             // arms raised
-    g.beginPath(); g.moveTo(-14, -86); g.lineTo(-28, -112); g.moveTo(14, -86); g.lineTo(30, -110); g.stroke();
-    g.lineCap = 'butt';
-    g.fillStyle = '#efe6cf'; [-31, -27, -23].forEach(cx => R(cx, -122, 2, 7)); [27, 31, 35].forEach(cx => R(cx, -120, 2, 7));
-    g.fillStyle = '#5a3a22'; g.beginPath(); g.arc(4, -104, 14, 0, 7); g.fill();                   // head
-    g.beginPath(); g.arc(-6, -116, 5, 0, 7); g.arc(12, -117, 5, 0, 7); g.fill();
-    R(8, -102, 16, 9, '#4a2e1a');                                                                  // snout, open jaws
-    R(10, -94, 14, 4, '#8a1c1c'); R(11, -95, 2, 3, '#f2efe6'); R(20, -95, 2, 3, '#f2efe6');
-    R(22, -103, 3, 3, '#1a0f0a'); R(6, -108, 3, 3, '#f1c40f'); R(7, -108, 1, 1, '#fff');
+  if (bqSprites.bear) return bqSprites.bear;
+  const W = 120, H = 170, OX = 55, OY = 160, c = document.createElement('canvas'), out = '#170d07', coat = '#5e3c22', light = '#8a6038', dark = '#3a2413', far = '#3f2715', claw = '#efe4c8';
+  c.width = W * 2; c.height = H * 2;
+  const g = c.getContext('2d');
+  g.scale(2, 2); g.translate(OX, OY);
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  // the plinth
+  R(-36, -4, 72, 4, '#24130a'); R(-36, -4, 72, 1, '#a8842e'); R(-32, -11, 64, 7, '#4a2412'); R(-32, -11, 64, 1.6, '#6b3a1e'); R(-35, -13, 70, 2.6, '#5a2f18'); R(-35, -13, 70, 1, '#e8c55a');
+  for (let i = 0; i < 6; i++) if (i !== 2 && i !== 3) { R(-29 + i * 10, -8.6, 6, 3.4, '#36190c'); R(-29 + i * 10, -8.6, 6, 0.7, '#7a4524'); }
+  R(-8, -9.4, 16, 4.8, '#c9a64a'); R(-8, -9.4, 16, 1, '#f6e09a'); R(-5, -7.4, 10, 0.8, '#6b4a14');
+  g.translate(0, -13);
+  const claws = (x, y, a, n, r) => { for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * 0.36, bx = x + Math.cos(q) * r, by = y + Math.sin(q) * r; sarFill(g, [bx - Math.sin(q) * 1.1, by + Math.cos(q) * 1.1, bx + Math.sin(q) * 1.1, by - Math.cos(q) * 1.1, bx + Math.cos(q + 0.35) * 6.4, by + Math.sin(q + 0.35) * 6.4], claw, 0.5); } };
+  const paw = (x, y, r, a, col) => { claws(x, y, a, 4, r * 0.8); sarBlob(g, [x - r, y - r * 0.6, x, y - r * 1.05, x + r, y - r * 0.6, x + r, y + r * 0.6, x, y + r, x - r, y + r * 0.6], col, 1.2); };
+  const tufts = (p, col, l) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; for (let k = 0; k < 3; k++) { const x = a[0] + (b[0] - a[0]) * k / 3, y = a[1] + (b[1] - a[1]) * k / 3, nx = b[1] - a[1], ny = a[0] - b[0], m = Math.hypot(nx, ny) || 1; sarFill(g, [x - (b[0] - a[0]) * 0.1, y - (b[1] - a[1]) * 0.1, x + nx / m * l, y + ny / m * l + l * 0.8, x + (b[0] - a[0]) * 0.32, y + (b[1] - a[1]) * 0.32], col, 0.8); } } };
+  // the far leg and arm
+  bqLimb(g, [[8, -36, 10], [15, -20, 7.6], [12, -5, 6]], far, 2.2); sarBlob(g, [5, -8, 14, -9, 24, -5, 25, 0, 6, 0], far, 1.2); [20, 23, 26].forEach(x => sarFill(g, [x - 1.4, -3, x + 0.8, -3, x + 2.8, 0.4], claw, 0.4));
+  paw(33, -114, 6, -0.7, far); bqLimb(g, [[8, -84, 8], [22, -92, 6.6], [31, -110, 5.4]], far, 2.2); bqLimb(g, [[22, -92, 6.6], [31, -110, 5.4], [32.4, -113, 5]], far);
+  // the body
+  const body = [-20, -34, -26, -54, -23, -76, -13, -94, 4, -99, 17, -90, 22, -68, 20, -46, 12, -31, -6, -28];
+  tufts([[-20, -34], [-25, -54], [-22, -76], [-12, -94]].reverse(), coat, 3.4);
+  sarBlob(g, body, coat, 1.6);
+  g.save(); sarBlob(g, body, coat); g.clip();
+  g.fillStyle = light; g.globalAlpha = 0.55; g.beginPath(); g.ellipse(11, -62, 9, 25, -0.05, 0, 7); g.fill(); g.globalAlpha = 0.6; g.fillStyle = dark; g.beginPath(); g.ellipse(-22, -56, 8, 34, 0.05, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = '#d9c08c'; g.beginPath(); g.moveTo(4, -88); g.quadraticCurveTo(12, -78, 19, -86); g.quadraticCurveTo(13, -72, 4, -88); g.fill();    // a pale crescent on its chest
+  for (let i = 0; i < 190; i++) { const x = -26 + hash2(i, 81) * 48, y = -98 + hash2(i, 82) * 70, l = 3 + hash2(i, 83) * 3.4; sarLine(g, [x, y, x - 1 + hash2(i, 84) * 2, y + l], [light, dark, dark, '#74502e'][i % 4], 0.6); }
+  g.restore();
+  // the near leg
+  bqLimb(g, [[-9, -40, 13], [-5, -22, 9], [-9, -6, 6.8]], coat, 2.2); g.fillStyle = coat; g.beginPath(); g.ellipse(-9, -42, 13, 13, 0, 0, 7); g.fill();
+  sarBlob(g, [-18, -9, -8, -11, 4, -6, 6, 0, -17, 0], coat, 1.2); [0, 3.4, 6.6].forEach(x => sarFill(g, [x - 1.5, -3.2, x + 0.9, -3.2, x + 3, 0.4], claw, 0.4));
+  for (let i = 0; i < 46; i++) { const x = -20 + hash2(i, 91) * 20, y = -50 + hash2(i, 92) * 38; sarLine(g, [x, y, x + 0.4, y + 4], i % 3 ? dark : light, 0.6); }
+  // the head, roaring
+  sarBlob(g, [-6, -118, -9, -125, -3, -128, 2, -122], dark, 1.2); sarBlob(g, [4, -121, 4, -129, 11, -129, 12, -121], coat, 1.2); sarBlob(g, [6, -122, 6.4, -126.6, 9.6, -126.6, 10, -122], '#a8745a');
+  tufts([[-12, -108], [-9, -92], [2, -86]].reverse(), dark, 4);
+  g.save(); g.translate(12, -100); g.rotate(0.24); sarBlob(g, [-8, -4, 4, -2, 16, -2, 18, 2, 12, 5, 0, 5.4, -9, 3], coat, 1.3); sarFill(g, [0, -2, 15, -1.6, 14, 1.6, 0, 1.6], '#8c1a1c'); sarBlob(g, [3, -1.4, 10, -2.4, 13, -0.6, 5, 1], '#d8707a'); [[12.6, 4.6], [9, 3], [6, 2.6]].forEach(q => sarFill(g, [q[0] - 1.1, 1.4, q[0] + 1.1, 1.4, q[0], 1.4 - q[1]], claw, 0.35)); g.restore();
+  const head = [-12, -102, -12, -114, -4, -122, 7, -124, 15, -119, 24, -115.6, 32, -113.4, 33, -108, 27, -105.4, 16, -105, 8, -99, -4, -95];
+  sarBlob(g, head, coat, 1.5);
+  g.save(); sarBlob(g, head, coat); g.clip(); for (let i = 0; i < 60; i++) { const x = -12 + hash2(i, 95) * 28, y = -123 + hash2(i, 96) * 26; sarLine(g, [x, y, x - 3, y + 2.4], i % 3 ? dark : light, 0.6); }
+  sarBlob(g, [15, -117, 25, -115.4, 34, -113, 34, -104, 16, -104], '#a67c4e'); g.restore();
+  sarBlob(g, [28, -115.4, 33.6, -114.6, 34.6, -111, 30, -110.4], '#0f0906'); sarLine(g, [18, -114.4, 22, -112.4, 20, -110.6], dark, 0.7);
+  [[28.6, 6.4], [24.6, 3.4], [21, 3]].forEach(q => sarFill(g, [q[0] - 1.3, -105.8, q[0] + 1.3, -105.8, q[0] + 0.2, -105.8 + q[1]], claw, 0.4));
+  g.fillStyle = '#0f0906'; g.beginPath(); g.ellipse(13.4, -114.6, 2.7, 2.3, 0.3, 0, 7); g.fill(); g.fillStyle = '#e09a22'; g.beginPath(); g.arc(13.8, -114.4, 1.6, 0, 7); g.fill(); g.fillStyle = '#0f0906'; g.beginPath(); g.arc(14.1, -114.4, 0.8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(12.4, -115.8, 1.1, 1.1); sarLine(g, [9.6, -118, 16.6, -116], dark, 1.8);
+  // the near arm, reaching
+  paw(27, -84, 6.6, 0.15, coat); bqLimb(g, [[-6, -82, 10], [9, -73, 8], [25, -83, 6]], coat, 2.2); g.fillStyle = coat; g.beginPath(); g.ellipse(-6, -83, 9.6, 10, 0, 0, 7); g.ellipse(26, -84, 5.6, 5.6, 0, 0, 7); g.fill();
+  for (let i = 0; i < 44; i++) { const u = hash2(i, 97), x = -10 + u * 34, y = (u < 0.5 ? -84 + u * 20 : -74 - (u - 0.5) * 18) + (hash2(i, 98) - 0.5) * 11; sarLine(g, [x, y, x + 1, y + 3.6], i % 3 ? dark : light, 0.6); }
+  bqSprites.bear = { c: c, ox: OX, oy: OY, w: W, h: H };
+  return bqSprites.bear;
+}
+// a limb, or a beam of antler, through points [x, y, half width]; o: the width of its outline
+function bqLimb(g, p, col, o) {
+  const A = [], B = [];
+  p.forEach((q, i) => {
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    A.push(q[0] - dy / l * q[2], q[1] + dx / l * q[2]); B.unshift(q[0] + dy / l * q[2], q[1] - dx / l * q[2]);
   });
+  for (let i = 0; i < B.length; i += 2) A.push(B[i], B[i + 1]);
+  sarPath(g, A); g.closePath(); g.lineJoin = 'round';
+  if (o) { g.strokeStyle = SAR_COL.out; g.lineWidth = o; g.stroke(); }
+  g.fillStyle = col; g.fill();
 }
 function bqSideboardSprite() {
   return bqSprite('sideboard', 84, 86, g => {
@@ -26623,32 +26757,95 @@ function bqSideboardSprite() {
     R(28, -84, 3, 22, '#efe6cf'); R(24, -63, 11, 2, '#c9a64a');
   });
 }
-// the elk, without its plinth (it topples off it): a great deer with palmate antlers, facing right
-function bqElkSprite() {
-  return bqSprite('elk', 96, 150, g => {
-    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    const by = -14;                                     // it stands on the plinth's top
-    R(-26, by - 36, 6, 36, '#4a2e1a'); R(-14, by - 34, 6, 34, '#3e2414'); R(16, by - 36, 6, 36, '#4a2e1a'); R(26, by - 34, 6, 34, '#3e2414');
-    R(-27, by - 3, 8, 3, '#1a0f0a'); R(15, by - 3, 8, 3, '#1a0f0a');
-    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(0, by - 50, 36, 17, 0, 0, 7); g.fill();
-    g.fillStyle = '#9a7048'; g.beginPath(); g.ellipse(-2, by - 56, 26, 7, 0, 0, 7); g.fill();
-    g.fillStyle = '#6a4428';                            // neck and mane
-    g.beginPath(); g.moveTo(18, by - 60); g.lineTo(34, by - 92); g.lineTo(46, by - 86); g.lineTo(36, by - 46); g.closePath(); g.fill();
-    g.fillStyle = '#4a2e1a'; g.beginPath(); g.moveTo(26, by - 50); g.lineTo(34, by - 40); g.lineTo(40, by - 56); g.closePath(); g.fill();
-    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(46, by - 92, 12, 7, 0.4, 0, 7); g.fill();  // head
-    R(50, by - 90, 12, 6, '#6a4428'); R(60, by - 89, 3, 3, '#1a0f0a');
-    R(44, by - 96, 3, 3, '#1a0f0a'); R(45, by - 96, 1, 1, '#fff');
-    g.fillStyle = '#d8c8a0';                            // the antlers: two broad palms with tines
-    [[-1, 0.9], [1, 1]].forEach(([sd, sc]) => {
-      g.save(); g.translate(42, by - 99); g.scale(sc, sc);
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(sd * 20 - 12, -16, sd * 34 - 18, -22);
-      g.lineTo(sd * 30 - 14, -40); g.lineTo(sd * 22 - 14, -30); g.lineTo(sd * 14 - 10, -44); g.lineTo(sd * 8 - 8, -32);
-      g.lineTo(-2, -42); g.lineTo(2, -18); g.closePath(); g.fill();
-      g.strokeStyle = '#d8c8a0'; g.lineWidth = 3; g.beginPath(); g.moveTo(4, -6); g.lineTo(18, -20); g.lineTo(26, -14); g.stroke();
-      g.restore();
-    });
-    g.fillStyle = 'rgba(120,96,60,0.5)'; g.fillRect(28, by - 132, 30, 2);
-  });
+// the great stuffed elk, facing right, without its plinth (it topples off it): a proud head on a shaggy dark neck, a
+// pale rump, a glass eye and a huge pair of branching antlers. Painted once at twice the size, so it stays sharp under
+// the hall's zoom; blood: the tines after it has come down on the revelers
+const BQ_ELK = { out: '#1c0f08', coat: '#9a6a3e', light: '#c0905a', dark: '#6e4726', mane: '#4e2f1a', maneL: '#74492a', maneD: '#331d10', far: '#5a3a20', rump: '#dcc090', horn: '#d9c49a', hornL: '#f4e6c4', hornD: '#8f744c' };
+function bqElkSprite(blood) {
+  const key = blood ? 'elkBlood' : 'elk';
+  if (bqSprites[key]) return bqSprites[key];
+  const W = 190, H = 230, OX = 85, OY = 215, c = document.createElement('canvas'), C = BQ_ELK;
+  c.width = W * 2; c.height = H * 2;
+  const g = c.getContext('2d');
+  g.scale(2, 2); g.translate(OX, OY - 14);               // origin: the middle of the plinth's top
+  const limb = (p, col, o) => bqLimb(g, p, col, o);
+  const curve = (a, b, c2, d, w0, w1) => { const r = []; for (let i = 0; i <= 10; i++) { const u = i / 10, v = 1 - u; r.push([v * v * v * a[0] + 3 * v * v * u * b[0] + 3 * v * u * u * c2[0] + u * u * u * d[0], v * v * v * a[1] + 3 * v * v * u * b[1] + 3 * v * u * u * c2[1] + u * u * u * d[1], w0 + (w1 - w0) * u]); } return r; };
+  const leg = (p, near) => {
+    const col = near ? C.coat : C.far, e = p[p.length - 1];
+    limb(p, col, 2);
+    limb(p.slice(-2).map(q => [q[0], q[1], q[2]]), near ? C.dark : '#452b17');                     // dark stockings
+    if (near) sarLine(g, [p[1][0] + 1.4, p[1][1], p[2][0] + 0.8, p[2][1]], C.light, 1);
+    sarFill(g, [e[0] - 3.4, e[1] + 0.6, e[0] + 2.6, e[1] + 0.6, e[0] + 6, 0, e[0] - 4, 0], '#17100c', 0.6); sarLine(g, [e[0] + 1.6, e[1] + 1.4, e[0] + 2.4, -0.4], '#4a3a30', 0.6);
+  };
+  const antler = near => {
+    const h = near ? C.horn : '#a48c64', dx = near ? 0 : 9;
+    const beam = near ? curve([37, -114], [14, -124], [6, -150], [26, -172], 3.6, 1) : curve([44, -113], [30, -128], [28, -152], [46, -168], 3.2, 0.9);
+    // tines [where on the beam 0-10, then out to a point]
+    const T = near ? [[1, 46, -119, 57, -136], [3, 34, -130, 47, -150], [5, 26, -142, 37, -163], [7, 4, -156, 0, -172], [8, 12, -170, 12, -181]]
+      : [[1, 58, -119, 67, -134], [3, 50, -132, 61, -149], [5, 45, -144, 55, -160], [8, 34, -164, 36, -178]];
+    const pts = T.map(q => { const b = beam[q[0]]; return curve([b[0], b[1]], [b[0] + (q[1] - b[0]) * 0.6, b[1] + (q[2] - b[1]) * 0.6 + 2], [q[1], q[2]], [q[3], q[4]], 2.5, 0.35); });
+    pts.forEach(p => limb(p, h, 1.8)); limb(beam, h, 1.8); pts.forEach(p => limb(p, h));
+    if (near) {                                          // light along the front, grooves, the burr at the root
+      pts.concat([beam]).forEach(p => { g.strokeStyle = C.hornL; g.lineWidth = 0.9; g.beginPath(); p.forEach((q, i) => { const x = q[0] + q[2] * 0.4, y = q[1] - q[2] * 0.2; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); });
+      for (let i = 1; i < 8; i++) sarLine(g, [beam[i][0] - beam[i][2] * 0.7, beam[i][1], beam[i + 1][0] - beam[i + 1][2] * 0.6, beam[i + 1][1]], C.hornD, 0.7);
+      g.fillStyle = C.hornD; g.beginPath(); g.ellipse(37, -113.4, 4.6, 2.4, -0.4, 0, 7); g.fill();
+    }
+    if (blood) pts.concat([beam]).forEach(p => limb(p.slice(6), '#8a1018'));
+  };
+
+  // the far side
+  leg([[-14, -50, 7], [-9, -34, 4.6], [-18, -20, 2.8], [-14, -4.4, 2.2]], false);
+  leg([[28, -50, 5.6], [31, -27, 3.2], [29, -14, 2.3], [30, -4.4, 2.2]], false);
+  antler(false);
+  sarFill(g, [40, -112, 45, -124, 50, -121, 47, -110], C.far, 0.9);
+  // the body
+  sarBlob(g, [-38, -58, -35, -70, -22, -74, -4, -70, 12, -75, 26, -76, 36, -66, 36, -50, 26, -41, 8, -42, -10, -47, -26, -42, -36, -48], C.coat, 1.6);
+  g.save(); sarBlob(g, [-38, -58, -35, -70, -22, -74, -4, -70, 12, -75, 26, -76, 36, -66, 36, -50, 26, -41, 8, -42, -10, -47, -26, -42, -36, -48], C.coat); g.clip();
+  g.fillStyle = C.dark; g.globalAlpha = 0.75; g.beginPath(); g.ellipse(2, -38, 34, 9, 0.02, 0, 7); g.fill(); g.globalAlpha = 1;   // shade under the belly
+  g.fillStyle = C.light; g.globalAlpha = 0.6; g.beginPath(); g.ellipse(-8, -72, 26, 4.6, 0.02, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = C.rump; g.beginPath(); g.ellipse(-37, -60, 7, 11, 0.2, 0, 7); g.fill();
+  for (let i = 0; i < 150; i++) {                        // the coat, hair by hair
+    const x = -36 + hash2(i, 61) * 70, y = -75 + hash2(i, 62) * 33, l = 2 + hash2(i, 63) * 3;
+    sarLine(g, [x, y, x - l, y + l * 0.45], y < -62 ? (i % 3 ? C.light : C.dark) : (i % 3 ? C.dark : C.light), 0.5);
+  }
+  g.strokeStyle = C.dark; g.lineWidth = 1.2; g.beginPath(); g.arc(25, -58, 13, 1.9, 3.7); g.stroke(); g.beginPath(); g.arc(-22, -56, 13, -0.9, 1.1); g.stroke();   // shoulder and haunch
+  g.restore();
+  for (let i = 0; i < 9; i++) sarLine(g, [-6 + i * 3, -44.6 + i * 0.3, -5 + i * 3, -42.4 + i * 0.2], '#2a170c', 0.6);   // the taxidermist's stitches
+  sarBlob(g, [-37, -68, -43, -64, -44, -56, -40, -56, -37, -62], C.rump, 0.9);                      // the tail
+  leg([[-25, -54, 10], [-19, -35, 5.6], [-29, -21, 3.2], [-25, -4.4, 2.4]], true);
+  leg([[22, -54, 7.4], [22, -28, 4], [21, -14, 2.6], [21.4, -4.4, 2.4]], true);
+  g.fillStyle = C.coat; g.beginPath(); g.ellipse(-23, -56, 10.6, 11, 0.2, 0, 7); g.ellipse(22, -58, 8.4, 11, 0, 0, 7); g.fill();
+  // the neck, with its long shaggy mane
+  const neck = [8, -72, 16, -88, 26, -108, 38, -112, 48, -100, 46, -84, 43, -64, 34, -48, 22, -54];
+  for (let i = 0; i < 11; i++) { const u = i / 10, x = 47 - u * u * 13, y = -96 + u * 50; sarFill(g, [x - 5, y - 4, x + 1.5, y - 2, x + 1 - u * 2, y + 9 + (i % 2) * 3, x - 6, y + 4], C.maneD, 0.7); }
+  sarBlob(g, neck, C.mane, 1.4);
+  g.save(); sarBlob(g, neck, C.mane); g.clip();
+  for (let i = 0; i < 90; i++) {
+    const u = hash2(i, 71), v = hash2(i, 72), x = 14 + v * 32 + (1 - u) * 4, y = -108 + u * 58, l = 5 + hash2(i, 73) * 6;
+    sarLine(g, [x, y, x - 0.6 + v * 1.6, y + l], [C.maneL, C.maneD, C.maneL, C.dark][i % 4], 0.8);
+  }
+  g.restore();
+  // the head
+  sarBlob(g, [29, -110, 33, -116, 42, -117, 51, -111, 61, -105, 67, -101, 67, -95, 60, -93, 51, -94, 43, -93, 33, -98], C.coat, 1.4);
+  sarFill(g, [34, -99, 44, -95, 58, -94.4, 50, -99, 42, -102], C.dark); sarLine(g, [40, -115.4, 50, -110, 62, -103.6], C.light, 1.6);
+  sarBlob(g, [60, -104, 65, -103, 68, -99, 66, -94.6, 60, -94, 59, -99], '#33211a'); g.fillStyle = '#0c0705'; g.beginPath(); g.ellipse(65, -99.6, 1.5, 1.1, 0.5, 0, 7); g.fill();
+  sarLine(g, [66, -96.4, 59, -96, 54, -97], C.out, 0.8);
+  g.fillStyle = C.light; g.beginPath(); g.ellipse(46.4, -107, 4, 3.2, 0.4, 0, 7); g.fill();
+  g.fillStyle = '#120a06'; g.beginPath(); g.ellipse(46.6, -107, 2.5, 2.4, 0, 0, 7); g.fill(); g.fillStyle = '#c4781e'; g.beginPath(); g.arc(46.8, -106.8, 1.5, 0, 7); g.fill(); g.fillStyle = '#120a06'; g.fillRect(46.2, -107.8, 1.2, 2); g.fillStyle = '#fff'; g.fillRect(45.6, -108.6, 1.1, 1.1);   // a glass eye
+  sarLine(g, [43.4, -109.4, 48.6, -110], C.dark, 1);
+  sarBlob(g, [33, -112, 24, -119, 14, -119, 18, -113, 28, -108], C.coat, 1); sarFill(g, [30, -111.6, 23, -116.6, 17, -117.4, 22, -113], '#d8a888');   // the ear
+  antler(true);
+  bqSprites[key] = { c: c, ox: OX, oy: OY, w: W, h: H };
+  return bqSprites[key];
+}
+// its plinth: carved mahogany with gilt mouldings and a brass plaque; once it has fallen, four broken pegs
+function bqDrawElkPlinth(x, y, down) {
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  R(-50, -4, 100, 4, '#24130a'); R(-50, -4, 100, 1, '#a8842e'); R(-46, -12, 92, 8, '#4a2412'); R(-46, -12, 92, 2, '#6b3a1e');
+  for (let i = 0; i < 9; i++) { if (i === 4) continue; R(-43 + i * 10, -9, 6, 4, '#36190c'); R(-43 + i * 10, -9, 6, 0.8, '#7a4524'); }
+  R(-49, -15, 98, 3, '#5a2f18'); R(-49, -15, 98, 1, '#e8c55a');
+  R(-8, -10, 16, 5.4, '#c9a64a'); R(-8, -10, 16, 1, '#f6e09a'); R(-5, -8, 10, 0.8, '#6b4a14'); R(-3.6, -6.4, 7.2, 0.8, '#6b4a14');
+  if (down) [-26, -14, 21, 30].forEach((a, i) => { R(a - 1, -19 - i % 2 * 2, 2.4, 5, '#b98a52'); R(a - 1, -20 - i % 2 * 2, 1, 2, '#e0b880'); });
 }
 // a laden table: carved legs, a white cloth with a gold hem, plates, goblets, candelabra, a roast
 function bqTableSprite(c) {
@@ -26689,18 +26886,16 @@ function bqDrawCover(c, t, D) {
   if (c.kind === 'bookcase') bqBlit(bqBookcaseSprite(), x, y);
   else if (c.kind === 'tapestry') bqBlit(bqTapestrySprite(), x, y);
   else if (c.kind === 'urn') bqBlit(bqUrnSprite(), x, y);
-  else if (c.kind === 'bear') bqBlit(bqBearSprite(), x, y);
+  else if (c.kind === 'bear') { const sp = bqBearSprite(); ctx.drawImage(sp.c, x - sp.ox, y - sp.oy, sp.w, sp.h); }
   else if (c.kind === 'sideboard') bqBlit(bqSideboardSprite(), x, y);
   else if (c.kind === 'elk') {
-    ctx.fillStyle = '#3a2214'; ctx.fillRect(x - 45, y - 14, 90, 14); ctx.fillStyle = '#c9a64a'; ctx.fillRect(x - 45, y - 14, 90, 2); ctx.fillRect(x - 45, y - 4, 90, 1);
-    const sp = bqElkSprite();
-    if (c.fall > 0) {                                  // toppling off the plinth onto its antlers
-      ctx.save();
-      ctx.translate(x + 38, y - 14);
-      ctx.rotate(c.fall * Math.PI / 2 * 0.92);
-      ctx.drawImage(sp.c, Math.round(-38 - sp.ox), Math.round(14 - sp.oy));
-      ctx.restore();
-    } else bqBlit(sp, x, y);
+    const f = c.fall || 0, sp = bqElkSprite(!!c.impaled || f >= 1);   // still red after a restart
+    bqDrawElkPlinth(x, y, f > 0);
+    ctx.save();
+    // it pitches forward over the plinth's edge: the front legs catch on it, the nose hits the floor, the antlers are in the crowd
+    ctx.translate(x + 32 + 8 * f, y - 14 - 2 * f); ctx.rotate(f * 1.31); ctx.translate(-32, 30 * f + 14);
+    ctx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h);
+    ctx.restore();
   } else if (c.kind === 'table') {
     bqBlit(bqTableSprite(c), x, y);
     if (c.poisoned) {                                  // spilled cups
@@ -26724,68 +26919,140 @@ function bqDrawCover(c, t, D) {
   }
 }
 
-// ---- a noble: a lord in a doublet and feathered cap (or a crown), a lady in a gown and hennin ----
+// ---- the nobles, after the storybook picture feast.jpg ----
+// Lords in slashed doublets with gold trim, puffed breeches and tall boots, some with a sword, a ruff and a black feathered
+// cap; ladies in gowns over a gold brocade front, puffed sleeves, a high lace collar and a tiara. Drawn like Sarai
+// (render-sarai.js): units with the feet at 0, about 42 tall, facing right, SAR_DUN px a unit.
+const BQ_HAIRS = [['#2c1d16', '#5a3f30'], ['#5a3820', '#8a5e38'], ['#c89a48', '#ecca7e'], ['#8f8b88', '#c4c0ba'], ['#6e2e18', '#a45228']];
+const BQ_CLOTHS = [['#7d1f33', '#53101f', '#a83a4c'], ['#2f4a7e', '#1b2d52', '#4e6ea8'], ['#6d4590', '#452a60', '#9068b4'], ['#2a6650', '#174030', '#458a70'], ['#6e4a2a', '#452c17', '#96693e'], ['#8a2420', '#5a1412', '#b44438']];
+const BQ_GOLD = '#d8b04a', BQ_GOLDL = '#f4dc8c', BQ_LACE = '#f4efe2';
+// o: arm (0 a goblet in hand, 1 drinking, 2 held out to dance), seated, choking, dead, step (dancing feet), sway
+function bqNobleFigure(g, n, o) {
+  const C = BQ_CLOTHS[n.col], lady = n.female, sty = Math.floor(n.i / 2) % 3, H = BQ_HAIRS[lady ? (n.i % 4 === 1 ? 2 : n.i % 3 === 0 ? 4 : 0) : (n.crown || sty === 0 ? 3 : n.i % 2 ? 0 : 1)];
+  const skin = o.choking ? '#a3b98c' : n.pose === 'drink' ? '#eaae8e' : '#f0c4a2', skinD = o.choking ? '#7c9468' : '#cf9674', sw = o.sway || 0;
+  const arm = (a, near) => {                             // a puffed, slashed upper sleeve and a fitted one below
+    const x0 = near ? 0 : 0.8, y0 = -30.4, c = near ? C[0] : C[1];
+    sarLine(g, [x0, y0, a[0], a[1], a[2], a[3]], SAR_COL.out, 3.6); sarLine(g, [a[0], a[1], a[2], a[3]], c, 2.8); sarLine(g, [x0, y0, a[0], a[1]], c, 2.8);
+    const mx = x0 + (a[0] - x0) * 0.42, my = y0 + (a[1] - y0) * 0.42, an = Math.atan2(a[1] - y0, a[0] - x0);
+    g.save(); g.translate(mx, my); g.rotate(an);
+    g.fillStyle = c; g.strokeStyle = SAR_COL.out; g.lineWidth = 0.5; g.beginPath(); g.ellipse(0, 0, 4.2, lady ? 3 : 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (near) [-1.6, 0, 1.6].forEach(q => sarLine(g, [-2.8 + Math.abs(q) * 0.5, q, 2.8 - Math.abs(q) * 0.5, q], BQ_GOLD, 0.55));
+    g.restore();
+    const k = 0.86, wx = a[0] + (a[2] - a[0]) * k, wy = a[1] + (a[3] - a[1]) * k;
+    if (lady) sarFill(g, [wx - 1.4, wy - 0.6, wx + 1.4, wy - 0.4, wx + 0.8, wy + 4.6, wx - 2.2, wy + 3.4], near ? BQ_LACE : '#cfc6b2', 0.35);    // trailing lace
+    else { g.fillStyle = BQ_LACE; g.beginPath(); g.arc(wx, wy, 1.7, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = near ? skin : skinD; g.beginPath(); g.arc(a[2], a[3], 1.35, 0, Math.PI * 2); g.fill();
+  };
+  const goblet = (x, y, tilt) => {
+    g.save(); g.translate(x, y); g.rotate(tilt);
+    sarFill(g, [-1.5, -4.4, 1.5, -4.4, 1.1, -1.6, 0.4, -1, 0.4, 0.8, 1.3, 1.5, -1.3, 1.5, -0.4, 0.8, -0.4, -1, -1.1, -1.6], BQ_GOLD, 0.35);
+    sarLine(g, [-1.1, -4.2, 1.1, -4.2], '#7a1020', 0.8); sarLine(g, [-0.8, -3.2, -0.6, -1.8], BQ_GOLDL, 0.4); g.restore();
+  };
+  let near, far, cup = null;
+  if (o.dead) { near = [3.4, -36.4, 7.6, -40.4]; far = [-3, -25, -5.6, -20]; }
+  else if (o.choking) { near = [4.6, -26.6, 2.6, -31.6]; far = [5.4, -28, 3.4, -32.4]; }
+  else if (o.arm === 2) { near = [5.4, -29.4 + sw, 11, -31.4 + sw]; far = [5.2, -27.4, 10, -26.4]; }
+  else if (o.arm === 1) { near = [6.2, -29.4, 5.6, -34.2]; far = [-2.6, -25, 1.4, -21.4]; cup = [6.2, -34.6, -0.9]; }
+  else { near = [2.8, -24.6, 7, -26]; far = [-2.8, -25, 0.8, -20.6]; cup = [7.6, -26.4, 0.05 + sw * 0.1]; }
+
+  if (lady && !o.dead) sarFill(g, [-3.4, -31, -6.4, -36.6, -5.2, -39, -1.4, -35, 0.4, -31.6], BQ_LACE, 0.4);     // the high lace collar, behind her head
+  arm(far, false);
+  if (lady) {
+    if (!o.seated) {
+      const s = sw * 1.4;
+      sarBlob(g, [-2.6, -22, 2.8, -22, 5.4, -14, 7.8 + s, -4, 8.6 + s, 0.4, -10 + s, 0.4, -9.4 + s, -5, -5.4, -15], C[0], 0.6);
+      sarFill(g, [-2.6, -21, -0.6, -21, -3.4 + s * 0.5, -0.4, -10 + s, 0, -8.8 + s, -5.6, -5, -15], C[1]);
+      sarFill(g, [1.2, -20.6, 2.8, -20.6, 5, -14, 7.6 + s, -1, 1.6 + s * 0.8, -0.6, 1.2, -12], '#cfa650'); sarLine(g, [1.2, -20.6, 1.2, -12, 1.6 + s * 0.8, -0.8], BQ_GOLDL, 0.55);   // the brocade
+      for (let i = 0; i < 5; i++) { const y = -16.6 + i * 3.6, x = 2.6 + i * 0.6 + s * i * 0.16; sarFill(g, [x, y - 1.2, x + 1.1, y, x, y + 1.2, x - 1.1, y], '#a87c2c'); }
+      sarLine(g, [-2.4, -17, -5 + s * 0.6, -3], C[2], 0.6); sarLine(g, [-0.6, -16, -1.4 + s * 0.6, -2.6], C[2], 0.5);
+      sarLine(g, [-9.4 + s, -1.1, 1.4 + s, -1.1], BQ_GOLD, 0.9);
+    }
+    sarFill(g, [-3, -31.4, 2.4, -31.8, 4.3, -28, 2.8, -22, 0.8, -19.6, -2.6, -22, -3.6, -27], C[0], 0.5); sarFill(g, [-3, -31.4, -1, -31.6, -1.4, -21.4, -2.6, -22, -3.6, -27], C[1]);
+    sarFill(g, [0.6, -31.8, 2.4, -31.8, 3.6, -29.4, 1.2, -29], skin); sarLine(g, [0.2, -31.8, 1, -28.8, 3.9, -29.2], BQ_GOLD, 0.6);
+    sarFill(g, [1.6, -28.6, 3.7, -28.6, 2.7, -22.4, 1.2, -20.6], '#cfa650'); sarLine(g, [-2.6, -22, 0.8, -19.8, 2.8, -22], BQ_GOLD, 0.6);
+  } else {
+    if (!o.seated) {
+      const st = o.step || 0, leg = (s, nr) => {
+        const fx = s * 3.2 + (nr ? 1.6 : -1.2), up = Math.max(0, s * (nr ? 1 : -1)) * 0.8;
+        sarLine(g, [nr ? 0.8 : -0.8, -19, fx, -9.4, fx, -2.4 - up], SAR_COL.out, 4.2); sarLine(g, [nr ? 0.8 : -0.8, -19, fx, -9.4], nr ? C[1] : '#241812', 3.6); sarLine(g, [fx, -9, fx, -2 - up], nr ? '#5e3a20' : '#3c2413', 3.4);
+        sarLine(g, [fx - 1.6, -9.6, fx + 1.6, -9.4], nr ? '#8a5a34' : '#5e3a20', 1.1);
+        sarFill(g, [fx - 1.8, -2.2 - up, fx + 1.6, -2.2 - up, fx + 3.8, -0.7 - up, fx + 3.8, -up, fx - 1.8, -up], nr ? '#5e3a20' : '#3c2413', 0.4);
+      };
+      if (n.i % 2 && !n.crown) { sarLine(g, [-1.6, -20.4, -9.6, -10.6], SAR_COL.out, 1.8); sarLine(g, [-1.6, -20.4, -9.6, -10.6], '#4a2c18', 1.1); sarLine(g, [1.6, -21.6, -0.4, -23.6], BQ_GOLD, 0.8); sarLine(g, [0, -22, 2.8, -25], '#c8ccd4', 0.9); }   // a sword at his hip
+      leg(-st, false); leg(st, true);
+      sarBlob(g, [-4.4, -20, 4, -20, 5.2, -15.6, 3, -12.6, -3, -12.6, -5.4, -15.6], C[1], 0.5);                      // puffed breeches, paned with gold
+      [-3, -0.6, 1.8].forEach(q => sarCurve(g, [q, -19, q - 0.9, -17, q - 0.9, -15, q, -13], BQ_GOLD, 0.6));
+    }
+    sarFill(g, [-3.4, -31.8, 3, -32, 4.8, -27.6, 3.8, -20.6, 5.4, -16.8, -5.2, -16.8, -3.6, -20.6, -4.2, -27], C[0], 0.5); sarFill(g, [-3.4, -31.8, -1.2, -31.9, -1.6, -20.6, -2.4, -16.8, -5.2, -16.8, -3.6, -20.6, -4.2, -27], C[1]);
+    [[1.4, -31.4, 3, -26.6, 2.2, -21.2], [-0.2, -31.4, 0.8, -26.4, 0.6, -21.2]].forEach(q => sarLine(g, q, BQ_GOLD, 0.55)); sarLine(g, [-5, -17.2, 5.2, -17.2], BQ_GOLD, 0.8);
+    sarFill(g, [-3.7, -21.6, 3.9, -21.6, 4, -19.8, -3.8, -19.8], '#3a2214'); sarFill(g, [1.4, -21.8, 3.2, -21.8, 3.2, -19.6, 1.4, -19.6], BQ_GOLD);
+    if (n.crown) { sarFill(g, [-4.8, -30.4, -2.4, -33, 2.6, -33, 5.4, -28.6, 4.6, -26.4, 0.6, -29.4, -4.4, -24.8], '#efe9dc', 0.4); [[-3.4, -29], [-1, -31], [2, -31], [4, -28.6]].forEach(q => { g.fillStyle = '#2a2020'; g.fillRect(q[0], q[1], 0.6, 1.3); }); }
+    if (sty === 0 || n.crown) for (let i = 0; i <= 5; i++) { const u = i / 5; g.fillStyle = i % 2 ? BQ_GOLD : BQ_GOLDL; g.beginPath(); g.arc(-2.4 + u * 6.6, -30.4 + Math.sin(u * Math.PI) * 4.4, 0.8, 0, Math.PI * 2); g.fill(); }   // a gold chain
+  }
+
+  // neck and head
+  sarFill(g, [-0.9, -34.4, 1.9, -34.4, 2.4, -31.2, -1.4, -31], skinD);
+  if (!lady && sty === 0 && !n.crown) for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#fff' : '#e2dccb'; g.strokeStyle = '#a89e88'; g.lineWidth = 0.25; g.beginPath(); g.ellipse(-2.4 + i * 1.5, -32.4 + Math.sin(i / 4 * Math.PI) * 0.7, 1.2, 1.7, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }   // a ruff
+  else if (!lady) sarLine(g, [-1.6, -32.4, 0.6, -31, 2.9, -32.2], BQ_LACE, 0.9);
+  else { sarLine(g, [-1, -32, 1, -30.8, 2.6, -31.6], BQ_GOLDL, 0.5); g.fillStyle = '#c0203a'; g.fillRect(1.6, -31.2, 1, 1.1); }
+  const X = 1.2, Y = -36.2, h = p => p.map((v, i) => v + (i % 2 ? Y : X));
+  if (lady) { g.fillStyle = H[0]; g.strokeStyle = SAR_COL.out; g.lineWidth = 0.5; g.beginPath(); g.arc(X - 4.6, Y - 2.6, 2.7, 0, Math.PI * 2); g.fill(); g.stroke(); sarCurve(g, h([-6.4, -2.6, -5, -4.6, -3.4, -3.6, -3.6, -1.4]), H[1], 0.5); }
+  sarBlob(g, h([-3, -4, 1.6, -4.4, 3.3, -2.4, 3.4, -0.6, 4.3, 0.7, 3.3, 1.4, 3, 2.8, 1.2, 3.7, -1.4, 2, -3, 0]), skin, 0.45);
+  sarFill(g, h([-1.6, 1.6, 0.4, 3, 1.2, 3.4, -0.2, 0.6]), skinD);
+  if (n.pose === 'drink' && !o.choking) { g.fillStyle = 'rgba(210,60,50,0.4)'; g.beginPath(); g.arc(X + 1.5, Y + 1, 1.3, 0, Math.PI * 2); g.arc(X + 3.7, Y + 0.5, 0.7, 0, Math.PI * 2); g.fill(); }
+  if (o.dead) sarLine(g, h([1.8, -0.3, 3, -0.3]), '#2a1a14', 0.5);
+  else { sarFill(g, h([1.8, -0.9, 3, -0.9, 3, 0.3, 1.9, 0.2]), '#fff'); sarFill(g, h([2.3, -0.9, 3, -0.9, 3, 0.4, 2.4, 0.4]), o.choking ? '#7a1a1a' : '#2a1c14'); sarLine(g, h([1.6, -1, 3.1, -1]), '#2a1410', 0.35); }
+  sarLine(g, h([1.6, o.choking ? -2.6 : -1.9, 3.3, -1.8]), H[0], lady ? 0.4 : 0.7);
+  if (o.choking || o.dead) { g.fillStyle = '#5a1418'; g.beginPath(); g.ellipse(X + 2.6, Y + 2.1, 0.8, 0.7, 0, 0, Math.PI * 2); g.fill(); }
+  else sarLine(g, h([2.2, 2.1, 3.3, 1.8]), lady ? '#b8303a' : '#8a4a40', 0.55);
+  if (lady) {                                            // her hair up, a tiara, an earring
+    sarBlob(g, h([3.5, -2.2, 2.6, -4.6, 0, -5.8, -3, -5.2, -4.8, -2.6, -4.2, 0.4, -2.4, 1.2, -1.4, -0.6, 0.4, -2.6]), H[0], 0.45);
+    sarCurve(g, h([2.4, -3.6, 0, -5, -2.6, -4, -3.8, -1.2]), H[1], 0.7); sarCurve(g, h([0.6, -2.8, -1.2, -2.6, -2, -1, -2.6, 0.6]), H[1], 0.45); sarCurve(g, h([-0.8, -0.6, -1.4, 1.4, -0.2, 2.4, -1, 4]), H[0], 0.7);
+    if (n.i % 3) { sarFill(g, h([2.8, -3.6, 3, -5.6, 1.7, -4.8, 1, -6.8, -0.2, -5.4, -1.4, -7, -1.8, -5.2, -3.2, -5.8, -2.8, -4.2]), BQ_GOLD, 0.35); g.fillStyle = '#fff'; [[1, -6.8], [-1.4, -7]].forEach(q => { g.beginPath(); g.arc(X + q[0], Y + q[1], 0.55, 0, Math.PI * 2); g.fill(); }); }
+    else sarLine(g, h([2.9, -3.4, 0, -4.7, -3.8, -3.2]), '#f4efe2', 0.9);                         // or a string of pearls
+    g.fillStyle = BQ_GOLDL; g.beginPath(); g.arc(X - 0.9, Y + 2.2, 0.55, 0, Math.PI * 2); g.fill();
+  } else {
+    sarBlob(g, h([3.5, -2.2, 2.4, -4.8, -0.6, -5.4, -3.8, -4.4, -4.8, -1, -4.2, 2.6, -2.2, 3, -1.4, 0.2, 0.2, -2.4]), H[0], 0.45);
+    sarCurve(g, h([2, -3.8, -1, -4.8, -3.6, -3, -3.6, 1.4]), H[1], 0.6);
+    sarFill(g, h([-1.4, 0.6, 0.2, 1.8, 2, 1.2, 3.5, 1.3, 3.6, 2.6, 2.6, 4.8, 0.8, 4.6, -1, 2.8]), H[0], 0.35); sarLine(g, h([2.2, 2.3, 3.2, 2.1]), '#8a4a40', 0.5); sarLine(g, h([1.2, 2.8, 2, 4.2]), H[1], 0.4);    // beard
+    if (n.crown) { sarFill(g, h([3.6, -2.8, 4, -6.6, 2.3, -5, 1, -7.6, -0.4, -5.2, -2.2, -7.2, -2.9, -4.8, -4.6, -5.8, -4, -2.4]), BQ_GOLD, 0.4); sarLine(g, h([3.5, -3.2, -3.9, -2.9]), BQ_GOLDL, 0.8); g.fillStyle = '#d41f3a'; g.fillRect(X + 0.4, Y - 5, 1.2, 1.2); }
+    else if (sty === 0) {                                // a black cap with a white plume
+      sarBlob(g, h([4, -2.6, 3, -5.2, -0.6, -6.6, -4.6, -5.8, -5.8, -3, -4.4, -2, 0, -2.8]), '#1c1a22', 0.45); sarLine(g, h([3.9, -2.9, -0.4, -3.4, -5.2, -2.4]), BQ_GOLD, 0.5);
+      sarCurve(g, h([0.4, -4.8, -2, -9, -6, -9.4, -8, -6.2]), SAR_COL.out, 2.6); sarCurve(g, h([0.4, -4.8, -2, -9, -6, -9.4, -8, -6.2]), '#f6f3ea', 1.9);
+    }
+  }
+  arm(near, true);
+  if (cup) goblet(cup[0], cup[1], cup[2]);
+}
+// the tall carved chair behind a seated noble
+function bqDrawChair() {
+  const w = 14, h = 76;
+  sarFill(ctx, [-w, 0, -w, -h, -w + 5, -h - 6, 0, -h - 13, w - 5, -h - 6, w, -h, w, 0], '#3a2012', 1.4);
+  sarFill(ctx, [-w + 3.6, 0, -w + 3.6, -h + 3, 0, -h - 5, w - 3.6, -h + 3, w - 3.6, 0], '#7a1c2c'); sarLine(ctx, [-w + 3.6, -20, -w + 3.6, -h + 3, 0, -h - 5, w - 3.6, -h + 3, w - 3.6, -20], '#d8b04a', 1.1);
+  [-w, w].forEach(q => { ctx.fillStyle = '#d8b04a'; ctx.beginPath(); ctx.arc(q, -h - 3, 2.8, 0, Math.PI * 2); ctx.fill(); });
+}
 function bqDrawNoble(n, t, D) {
-  const p = DUN_P, col = BQ_NOBLE_COLS[n.col];
-  let x = n.x, y = n.y, face = n.i % 2 ? -1 : 1, rot = 0, bob = 0, arm = 0;
-  if (n.pose === 'dance' && n.alive) {
-    const a = t * 0.035 + n.ph;
-    x += Math.sin(a) * 12; bob = Math.abs(Math.sin(t * 0.12 + n.ph)) * 1.2; face = Math.cos(a) > 0 ? 1 : -1; arm = 2;
-  } else if (n.pose === 'drink' && n.alive) {
-    rot = Math.sin(t * 0.03 + n.ph) * 0.09;              // swaying, deep in their cups
-    arm = Math.sin(t * 0.02 + n.ph) > 0.6 ? 1 : 0;
-  } else if (n.pose === 'sit' && n.alive) {
-    arm = Math.sin(t * 0.025 + n.ph) > 0.5 ? 1 : 0;
-  }
-  const seated = n.pose === 'sit';
-  const choking = n.alive && n.poisoned && n.choke > 0;
+  let x = n.x, face = n.i % 2 ? -1 : 1, rot = 0, bob = 0;
+  const o = { arm: 0, seated: n.pose === 'sit', choking: n.alive && n.poisoned && n.choke > 0, dead: !n.alive, sway: 0, step: 0 };
+  if (n.pose === 'dance') {
+    o.arm = 2;
+    if (n.alive) { const a = t * 0.035 + n.ph; x += Math.sin(a) * 12; bob = Math.abs(Math.sin(t * 0.12 + n.ph)) * 3.6; face = Math.cos(a) > 0 ? 1 : -1; o.sway = Math.sin(t * 0.12 + n.ph); o.step = Math.sin(t * 0.12 + n.ph); }
+  } else if (n.alive && n.pose === 'drink') {            // swaying, deep in their cups
+    rot = Math.sin(t * 0.03 + n.ph) * 0.09; o.sway = rot * 4; o.arm = Math.sin(t * 0.02 + n.ph) > 0.6 ? 1 : 0;
+  } else if (n.alive) o.arm = Math.sin(t * 0.025 + n.ph) > 0.5 ? 1 : 0;
   ctx.save();
-  if (choking) x += (Math.random() - 0.5) * 1.6;
-  ctx.translate(x, y - bob * p);
-  if (seated) {                                        // the chair's tall back, behind them
-    const C = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a * p, b * p, w * p, h * p); };
-    C(-4.6, -24, 1.4, 24, '#3a2214'); C(3.2, -24, 1.4, 24, '#3a2214'); C(-4.6, -25, 9.2, 2, '#4a2e1a');
-    C(-4.8, -26.4, 1.8, 1.6, '#e8c55a'); C(3, -26.4, 1.8, 1.6, '#e8c55a'); C(-3.2, -23, 6.4, 9, '#5a1424');
-  }
+  if (o.choking) x += (Math.random() - 0.5) * 1.6;
+  ctx.translate(x, n.y - bob);
+  if (o.seated) bqDrawChair();
   if (!n.alive && n.dying > 0) {
     const k = Math.min(1, n.dying / 26);
-    if (seated) { ctx.translate(0, -40); ctx.rotate(face * k * 0.95); ctx.translate(0, 40); }   // slumped across the table
+    if (o.seated) { ctx.translate(0, -40); ctx.rotate(face * k * 0.95); ctx.translate(0, 40); }   // slumped across the table
     else ctx.rotate((n.how === 'elk' ? 1 : face) * k * Math.PI / 2);
   } else ctx.rotate(rot);
-  if (!n.alive && n.how === 'elk' && n.dying > 20) {    // blood beneath them
-    ctx.fillStyle = 'rgba(110,10,18,0.8)'; ctx.fillRect(-4, -30, 8, 30);
-  }
-  ctx.scale(face * p, p);
-  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
-  const skin = choking ? '#9ab48a' : (n.pose === 'drink' ? '#e0a084' : '#e8b896');
-  const sy = seated ? -6 : 0;                           // seated high in a carved chair behind the table, which hides the legs
-  if (n.female) {
-    if (!seated) { R(-4.5, -8, 9, 8, col); R(-4.5, -1, 9, 1, '#e8c55a'); }
-    R(-3, -14 + sy, 6, 7, col); R(-3, -9 + sy, 6, 1, '#e8c55a');
-    R(-1.5, -18 + sy, 3.4, 4, skin);
-    R(-2.4, -18.6 + sy, 1.6, 4, '#6a3a1a');
-    if (n.col % 2 === 0) {                              // a hennin and its veil
-      ctx.fillStyle = BQ_NOBLE_COLS[(n.col + 2) % 6];
-      ctx.beginPath(); ctx.moveTo(-2, -18.4 + sy); ctx.lineTo(2.2, -18.4 + sy); ctx.lineTo(-3.5, -27 + sy); ctx.closePath(); ctx.fill();
-      R(-5, -26 + sy, 1.2, 9, 'rgba(240,235,225,0.75)');
-    } else { R(-2, -19 + sy, 4.4, 1, '#e8c55a'); R(0, -19.6 + sy, 1, 1, '#c0392b'); }
-  } else {
-    if (!seated) { R(-2, -2, 2, 2, '#1a1010'); R(0.5, -2, 2, 2, '#1a1010'); R(-1.8, -7, 1.8, 5, col); R(0.4, -7, 1.8, 5, BQ_NOBLE_COLS[(n.col + 3) % 6]); }
-    R(-3, -14 + sy, 6, 7, col); R(-3.6, -14 + sy, 2, 3, BQ_NOBLE_COLS[(n.col + 1) % 6]);
-    R(-3, -8 + sy, 6, 1, '#3a2414'); R(-0.5, -8 + sy, 1, 1, '#e8c55a');
-    if (n.pose === 'drink') R(-3.4, -12 + sy, 6.8, 4, col);                                        // a feasting belly
-    R(-1.5, -18 + sy, 3.5, 4, skin);
-    R(-1, -15 + sy, 3, 1.4, '#6a4a2a');
-    if (n.pose === 'drink') R(1.6, -16.2 + sy, 0.8, 0.8, '#c0392b');
-    if (n.crown) { R(-2, -19.6 + sy, 4.4, 1.6, '#e8c55a'); R(-2, -20.6 + sy, 0.8, 1, '#e8c55a'); R(-0.2, -21 + sy, 0.8, 1.4, '#e8c55a'); R(1.6, -20.6 + sy, 0.8, 1, '#e8c55a'); }
-    else { R(-2.4, -19.6 + sy, 5, 1.8, BQ_NOBLE_COLS[(n.col + 4) % 6]); R(-3, -20.8 + sy, 1, 2.4, '#f2efe6'); }
-  }
-  R(1.3, -16.8 + sy, 0.7, 0.7, n.alive ? '#111' : '#555');
-  // the arms: hands to the throat when choking, a goblet raised, or held out to dance
-  if (choking) { R(0.2, -14 + sy, 1.4, 1.4, skin); R(1, -15 + sy, 1.4, 1.4, skin); }
-  else if (arm === 2) { R(1, -13 + sy, 4, 1.2, col); R(4.6, -13.4 + sy, 1.3, 1.3, skin); }
-  else if (arm === 1) { R(0.8, -14.5 + sy, 1.3, 3, col); R(1, -16 + sy, 1.3, 1.3, skin); R(1.2, -18 + sy, 1.4, 2, '#e8c55a'); }
-  else { R(0.6, -13 + sy, 1.3, 4, col); R(0.8, -9.4 + sy, 1.3, 1.3, skin); if (n.pose !== 'dance') { R(1.4, -11 + sy, 1.4, 2, '#e8c55a'); R(1.6, -10.8 + sy, 1, 0.6, '#8a1c2a'); } }
+  if (!n.alive && n.how === 'elk' && n.dying > 20) { ctx.fillStyle = 'rgba(110,10,18,0.8)'; ctx.fillRect(-4, -30, 8, 30); }   // blood beneath them
+  ctx.scale(face * SAR_DUN, SAR_DUN);
+  if (o.seated) ctx.translate(0, -12.7);                 // high in the chair behind the table, which hides the legs
+  bqNobleFigure(ctx, n, o);
   ctx.restore();
 }
 
@@ -27066,12 +27333,7 @@ function bqDrawParapet(D, step) {
   // Sarai between the merlons, her hair streaming in the wind
   const sc = Math.max(1.6, Math.min(2.4, H / 360));
   ctx.save(); ctx.translate(sx, gY); ctx.scale(sc, sc);
-  for (let k = 0; k < 4; k++) {
-    ctx.fillStyle = k % 2 ? DUN_HAIR_D : DUN_HAIR;
-    const len = 12 + k * 4 + Math.sin(t * 0.2 + k) * 3;
-    ctx.fillRect(-3 * DUN_P - len, -17.5 * DUN_P + k * 2.4 + Math.sin(t * 0.3 + k * 1.3) * 2, len, 2.4);
-  }
-  drawDunSarai(0, 0, 1, 'stand', 0, true, 0, 0);
+  drawSarai(ctx, 0, 0, SAR_DUN, 'stand', t * 1.6, 1, { flow: 0.95 });
   ctx.restore();
   // the parapet in front of her, a crenel where she stands
   const pTop = gY - 26 * sc / 1.4;
@@ -27125,7 +27387,10 @@ function bqDrawWhipIn() {
 
 // the drunken lord's portrait for the dialogue
 let bqLordCanvas = null;
+// the drunken lord: the lord in the feathered cap, cropped from feast.jpg (painted only while it loads)
+const bqLordImg = new Image(); bqLordImg.src = 'assets/images/lord1.jpg';
 function bqLordPortrait() {
+  if (bqLordImg.complete && bqLordImg.naturalWidth) return bqLordImg;
   if (bqLordCanvas) return bqLordCanvas;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -27263,7 +27528,6 @@ Object.assign(DUN_COVER_H, { pew: 40, tomb: 44, confess: 100, pillar: 420, font:
 // checkpoints and save codes (which only tell all, some and none apart: ui.js)
 let vigilSaved = 3;
 function startRescue(withIntro) { startDungeon(withIntro, false, true); }
-function rcMusic() { return dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON') ? 'sad' : null; }
 function rcAt(D) { return !!D && !!D.rc; }
 
 function rcInit(D, withIntro) {
@@ -28372,6 +28636,8 @@ const REU_STORY = { pic: 'embrace', cap: 'Together again. Cyndraxx held her clos
 // or, if he had been there on his own before the reunion, as they take off to face Threnody
 const REU_RIDE = { pic: 'cathedral_ride', cap: 'Together they burned the great cathedral, and its fire lit the whole sky.',
   cap2: 'High over the burning city, Dragon Queen Sarai and Cyndraxx flew as one again.' };
+// Threnody kneels to Phaeton before the king, just before the spell (pic: 'kneel')
+const REU_KNEEL = { pic: 'willing_sacrifice', cap: 'Threnody knelt before his king, and gave himself to the spell.' };
 const REU_STORY_FRAMES = 540;       // 9 s, long enough to read the caption (a tap moves on)
 const REU_TITLE = ['REUNION', 'The Castle Heights'];
 const REU_LINES = {
@@ -28408,6 +28674,7 @@ let reunion = null;          // the flight and the scene that follows
 let saraiWithHim = false;    // from her leap on: she rides him for good, with no invincibility
 
 const reuRideImg = new Image(); reuRideImg.src = 'assets/images/' + REU_RIDE.pic + '.jpg';
+const reuKneelImg = new Image(); reuKneelImg.src = 'assets/images/' + REU_KNEEL.pic + '.jpg';
 const reuEmbraceImg = new Image();
 reuEmbraceImg.onerror = () => { reuEmbraceImg.failed = true; };
 reuEmbraceImg.src = 'assets/images/' + REU_STORY.pic + '.jpg';
@@ -28610,6 +28877,7 @@ function reuThroneSteps() {
     { act: 'step', frames: 80 },
     { say: 'THREN', text: REU_LINES.t1 },
     { say: 'PHAE', text: REU_LINES.p5 },
+    { act: 'story', pic: 'kneel', cap: REU_KNEEL.cap, frames: REU_STORY_FRAMES },
     { act: 'spell', frames: 210, noSkip: true },
     { say: 'THREN', text: REU_LINES.t2, mad: true },
     { act: 'grow', frames: 240, noSkip: true },
@@ -28806,28 +29074,23 @@ SPEAKERS.CREON = { name: 'KING CREON', border: '#b5651d', frame: '#f1c40f', labe
 SPEAKERS.THREN = { name: 'THRENODY, GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
 
 // ---- painted portraits (128 px), made once ----
+// Phaeton, King Creon and Threnody are crops of the storybook picture (willing_sacrifice.jpg); KNIGHT is the gold helm any other
+// gold knight speaks from.
+const phaePortraitImg = new Image(); phaePortraitImg.src = 'assets/images/phaeton1.jpg';
+const creonPortraitImg = new Image(); creonPortraitImg.src = 'assets/images/creon1.jpg';
+const threnPortraitImg = new Image(); threnPortraitImg.src = 'assets/images/threnody1.jpg';
 const reuPortraits = {};
 function reuPortrait(who) {
+  const img = who === 'PHAE' ? phaePortraitImg : who === 'THREN' ? threnPortraitImg : who === 'CREON' ? creonPortraitImg : null;
+  if (img && img.complete && img.naturalWidth) return img;
   if (reuPortraits[who]) return reuPortraits[who];
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
   const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   if (who === 'PHAE') {
-    // a hooded wizard, his face lit green from below, a long silver beard
-    const bg = g.createRadialGradient(64, 80, 10, 64, 64, 90); bg.addColorStop(0, '#163b2c'); bg.addColorStop(1, '#05100c');
-    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
-    R(18, 30, 92, 98, '#1c1640'); R(26, 18, 76, 30, '#241c52'); R(36, 8, 56, 20, '#2c2262');
-    R(30, 40, 68, 88, '#120e2c');                       // the hood's shadow
-    R(44, 46, 40, 34, '#c9b8a0'); R(44, 46, 8, 34, '#a8957c');
-    R(48, 56, 10, 4, '#1a1a1a'); R(70, 56, 10, 4, '#1a1a1a');
-    R(50, 57, 4, 2, '#8affc0'); R(72, 57, 4, 2, '#8affc0');   // a green glint in his eyes
-    R(46, 52, 14, 2, '#d8d8d8'); R(68, 52, 14, 2, '#d8d8d8'); // brows
-    R(62, 60, 5, 10, '#a8957c');
-    R(42, 72, 44, 14, '#e4e4ea'); R(46, 84, 36, 18, '#d8d8e0'); R(52, 100, 24, 16, '#cacad4'); R(58, 114, 12, 10, '#bdbdc8');
-    R(56, 76, 16, 3, '#6a5a50');
-    for (let i = 0; i < 10; i++) R(30 + i * 7, 112 + (i % 2) * 3, 3, 3, '#9fe8c4');   // silver-green embroidery
-    const gl = g.createLinearGradient(0, 128, 0, 40); gl.addColorStop(0, 'rgba(125,255,176,0.35)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
-    g.fillStyle = gl; g.fillRect(30, 40, 68, 88);
+    // only while phaeton1.jpg loads: a pale elven face, white hair, a pointed ear
+    R(0, 0, 128, 128, '#1a2030'); R(20, 96, 88, 32, '#252c5e'); R(34, 24, 60, 84, '#c3c6d6'); R(46, 36, 38, 50, '#eddcd6');
+    R(28, 44, 18, 8, '#eddcd6'); R(40, 20, 48, 18, '#f1f2f8'); R(54, 56, 8, 5, '#2a1622'); R(72, 56, 8, 5, '#2a1622'); R(60, 74, 18, 3, '#7a2c3c');
   } else if (who === 'CREON') {
     // a heavy king: tall crown, ermine collar, grey beard, frightened eyes
     R(0, 0, 128, 128, '#3a1010'); R(0, 0, 128, 40, '#4a1414');
@@ -28843,7 +29106,7 @@ function reuPortrait(who) {
     R(30, 22, 68, 20, '#e8b33a'); R(30, 38, 68, 4, '#b5651d');
     [32, 50, 66, 84].forEach(x => R(x, 10, 10, 14, '#e8b33a'));
     R(60, 26, 8, 8, '#d41f3a'); R(40, 28, 6, 6, '#2e86de'); R(82, 28, 6, 6, '#27ae60');
-  } else if (who === 'THREN') {
+  } else {
     // a gold helm with a visor slit and a white plume
     const bg = g.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, '#2a2110'); bg.addColorStop(1, '#120d04');
     g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
@@ -28985,13 +29248,7 @@ function reuDrawSarai(P, t) {
   ctx.globalAlpha = P.a;
   ctx.translate(P.x, P.y);
   ctx.rotate(P.rot);
-  if (P.air) {                                       // her hair and cloak streaming as she falls
-    ctx.fillStyle = '#1f5536';
-    ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(14 + Math.sin(t * 0.5) * 3, -10); ctx.lineTo(16, 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b8431f';
-    ctx.beginPath(); ctx.moveTo(2, -16); ctx.lineTo(16 + Math.sin(t * 0.6) * 2, -20); ctx.lineTo(6, -8); ctx.closePath(); ctx.fill();
-  }
-  drawKhaleesiSprite(0, 0, P.sc);
+  drawKhaleesiSprite(0, 0, P.sc, P.air ? 'jump' : 'stand', -1);   // facing Cyndraxx, below her on the left
   ctx.restore();
 }
 
@@ -29012,7 +29269,7 @@ function reuDrawLandHere(g) {
 function drawReunionScene() {
   const R = reunion, S = R.scene, s = reuStep() || {};
   const W = width, H = height;
-  if (S && s.act === 'story') { drawStoryPicture(s.pic === 'ride' ? reuRideImg : reuEmbraceImg, s.cap || REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
+  if (S && s.act === 'story') { drawStoryPicture(s.pic === 'ride' ? reuRideImg : s.pic === 'kneel' ? reuKneelImg : reuEmbraceImg, s.cap || REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
   if (S && S.throne) { drawThroneRoom(S, s); return; }
   if (S && S.cath) { reuDrawCathTrip(S); return; }
 
@@ -29121,51 +29378,155 @@ function throneGeom() {
     phX: W * 0.6, knX: W * 0.08, thStart: W * 0.24, thEnd: W * 0.31 };
 }
 
-// King Creon on the throne: a heavy king in ermine, trembling when afraid
+// King Creon on the throne, after the storybook picture willing_sacrifice.jpg: a stern, heavy-browed man with grey
+// running through his dark hair and beard, a spiked gold crown with rubies, an ermine mantle over a crimson robe and a
+// gold chain of office. Afraid, he trembles, his brows go up and he grips the arms of his seat. The seat is at about y = 8.
 function drawCreon(x, y, sc, afraid, t) {
   ctx.save();
   ctx.translate(x + (afraid ? Math.sin(t * 0.9) * 1.2 : 0), y);
   ctx.scale(sc, sc);
   const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
-  R(-11, -6, 22, 20, '#a01e2a'); R(-13, -8, 26, 6, '#f2f0ea');               // robe, ermine collar
-  for (let i = 0; i < 5; i++) R(-11 + i * 5, -7, 1, 2, '#151515');
-  R(-12, 14, 10, 6, '#7d1420'); R(2, 14, 10, 6, '#7d1420'); R(-12, 20, 5, 2, '#3a2a1a'); R(7, 20, 5, 2, '#3a2a1a');
-  R(-7, -20, 14, 13, '#e3b18a');
-  R(-5, -16, 3, 2, '#fff'); R(2, -16, 3, 2, '#fff'); R(-4, -16, 1, 2, '#111'); R(3, -16, 1, 2, '#111');
-  R(-7, -11, 14, 6, '#b9b9b9'); R(-1, -10, 2, 1, '#5a2020');
-  R(-8, -25, 16, 5, '#e8b33a'); [-8, -3, 2, 6].forEach(a => R(a, -28, 2, 3, '#e8b33a')); R(-1, -24, 2, 2, '#d41f3a');
-  R(-14, 2, 4, 8, '#e3b18a'); R(10, 2, 4, 8, '#e3b18a');
-  if (afraid) { R(-14, -2, 4, 6, '#a01e2a'); }
+  const P = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
+  const L = (pts, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); };
+  const both = f => { f(1); ctx.save(); ctx.scale(-1, 1); f(-1); ctx.restore(); };
+  // the mantle falling behind him
+  P([-9, -8, 9, -8, 14.5, 4, 13, 18, -13, 18, -14.5, 4], '#5f0f1a');
+  // boots, and the robe over his knees with its gold hem
+  both(() => { P([3, 13, 9.4, 13, 9, 20, 11, 21, 11, 22.4, 4, 22.4], '#4a3020'); R(3.6, 15.4, 5.8, 1, '#7a5636'); });
+  P([-7, 4, 7, 4, 10.6, 9, 10.2, 16, 2.6, 17, 0, 12, -2.6, 17, -10.2, 16, -10.6, 9], '#a3202c');
+  P([-7, 4, -2, 4, -3.4, 16.6, -10.2, 16, -10.6, 9], '#7f1622');
+  L([-10.2, 15.6, -2.8, 16.6, 0, 12, 2.8, 16.6, 10.2, 15.6], '#d9a83a', 1);
+  P([-3, 5, 3, 5, 3.4, 13, 0, 16, -3.4, 13], '#8c1a26'); L([-3, 5, -3.4, 13, 0, 16, 3.4, 13, 3, 5], '#d9a83a', 0.6); R(-0.7, 8.6, 1.4, 3, '#e8b33a');
+  // his chest, the gold front of the robe, and the belt
+  P([-7.4, -7, 7.4, -7, 7, 5, -7, 5], '#b32633'); P([-7.4, -7, -3, -7, -3, 5, -7, 5], '#8c1a26');
+  R(-2, -7, 4, 11, '#5c1420'); L([-2, -7, -2, 4], '#d9a83a', 0.5); L([2, -7, 2, 4], '#d9a83a', 0.5);
+  R(-7.2, 3, 14.4, 2.2, '#4a2c1a'); R(-1.7, 2.6, 3.4, 3, '#e8b33a'); R(-0.8, 3.4, 1.6, 1.4, '#8a5a10');
+  // arms along the arms of the throne: blue sleeves, leather bracers, his hands gripping
+  both(() => {
+    P([7, -5, 11, -3, 13.4, 4, 9.6, 5.4], '#2c3358'); P([9.4, 2.6, 13, 1.4, 14.4, 6, 10.4, 7], '#6b4429'); L([9.5, 3.4, 13.2, 2.2], '#d9a83a', 0.6);
+    P([10.4, 6, 14.4, 5.2, 15, 8.6, 11.4, 9.4], '#d9a27c'); [12, 13.2, 14.2].forEach(a => R(a, 7.4, 0.35, 1.8, '#a8714f'));
+  });
+  // the ermine mantle over his shoulders
+  both(() => {
+    P([1.6, -10, 7, -9.4, 12.6, -5, 13, -0.6, 10, -2.4, 6.4, -4.6, 2.4, -6], '#efe9dc'); P([12.6, -5, 13, -0.6, 10, -2.4, 6.4, -4.6, 7, -5.6], '#cfc6b4');
+    [[4, -8.2], [7, -7.2], [9.6, -5.4], [11.4, -3.4]].forEach(q => R(q[0], q[1], 0.6, 1.4, '#2a2020'));
+  });
+  // the chain of office
+  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; R(-Math.cos(a) * 5.6 - 0.7, -6 + Math.sin(a) * 4.6 - 0.7, 1.4, 1.4, i % 2 ? '#e8b33a' : '#f6d878'); }
+  P([0, -2.4, 1.8, -0.4, 0, 1.8, -1.8, -0.4], '#e8b33a'); R(-0.6, -0.9, 1.2, 1.2, '#d41f3a');
+  // hair to his collar, then the face
+  P([-6.4, -21, 6.4, -21, 7.4, -13, 6.6, -8.4, -6.6, -8.4, -7.4, -13], '#39343a');
+  L([-6.6, -18, -6.8, -10], '#77737c', 0.7); L([6.6, -18, 6.8, -10], '#77737c', 0.7); L([5.6, -17, 5.9, -9.4], '#5a5660', 0.5);
+  P([-5, -21, 5, -21, 5.2, -14, 3.6, -9, -3.6, -9, -5.2, -14], '#dba580'); P([-5, -21, -2.8, -21, -3.2, -13, -2.6, -9, -3.6, -9, -5.2, -14], '#bd8460');
+  // beard and moustache, streaked grey
+  P([-5.2, -14.6, -3.8, -13.2, -1.6, -13.4, 0, -12.9, 1.6, -13.4, 3.8, -13.2, 5.2, -14.6, 4.8, -9.6, 2.6, -6.2, 0, -5, -2.6, -6.2, -4.8, -9.6], '#4a444a');
+  L([-1.6, -10, -1.2, -6.6], '#8d8992', 0.7); L([1.4, -10, 1.1, -6.4], '#a5a1aa', 0.7); L([0, -9.6, 0, -5.8], '#77737c', 0.6); L([-3.6, -12, -3, -8], '#6a656d', 0.6); L([3.7, -12, 3, -8], '#8d8992', 0.6);
+  if (afraid) R(-1.3, -11.8, 2.6, 1.3, '#4a1518'); else L([-1.5, -11.3, 1.5, -11.3], '#6e3a34', 0.6);
+  P([-0.8, -17, 0.8, -17, 1.3, -13.6, -1.3, -13.6], '#c98f6c');
+  // eyes under heavy brows
+  both(() => {
+    if (afraid) { R(1.6, -17.6, 2.6, 1.9, '#f4efe6'); R(2.6, -17.1, 0.9, 1, '#1c1418'); L([1.4, -19.4, 4.4, -18.6], '#39343a', 0.8); }
+    else { R(1.6, -16.9, 2.5, 1.1, '#f0e6da'); R(2.1, -16.9, 1.1, 1.1, '#1c1418'); L([1.1, -17, 4.5, -18.3], '#2c272c', 1); }
+  });
+  if (!afraid) { L([-0.5, -18.6, -0.4, -17.4], '#a8714f', 0.35); L([0.5, -18.6, 0.4, -17.4], '#a8714f', 0.35); }
+  // the crown
+  P([-6.3, -19.8, -7, -26.4, -4.3, -23.6, -2.7, -27.4, -1.3, -24, 0, -28.6, 1.3, -24, 2.7, -27.4, 4.3, -23.6, 7, -26.4, 6.3, -19.8], '#e8b33a');
+  P([-6.3, -19.8, -7, -26.4, -4.3, -23.6, -3.6, -19.8], '#b67f1c');
+  R(-6.4, -21.6, 12.8, 2, '#f6d878'); R(-6.4, -20.1, 12.8, 0.6, '#a87a1c');
+  [[-7, -26.6], [-2.7, -27.6], [2.7, -27.6], [7, -26.6]].forEach(q => R(q[0] - 0.6, q[1] - 0.6, 1.2, 1.2, '#fff1c0'));
+  P([0, -24.6, 1.2, -23, 0, -21.4, -1.2, -23], '#d41f3a'); R(-4.4, -21.3, 1.3, 1.3, '#d41f3a'); R(3.1, -21.3, 1.3, 1.3, '#d41f3a');
   ctx.restore();
 }
-// Phaeton: a tall hooded wizard in indigo and silver, a long beard and a staff with a green crystal
+// Phaeton: an elven sorcerer, after the storybook picture willing_sacrifice.jpg. Long white hair, a pointed ear and a
+// thin smile; a midnight blue cloak lined with violet over a green robe; a gnarled staff with a crystal in his rear
+// hand. He casts with the front one (PHAE_HAND, local units), a ribbon of runes winding round him.
+const PHAE_HAND = { x: 13, y: -28 };
 function drawPhaeton(x, y, sc, cast, t, face) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc * (face || 1), sc);
   const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
-  // robe (feet at y = 0), facing right
-  ctx.fillStyle = '#1c1640';
-  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-6, -26); ctx.lineTo(6, -26); ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
-  R(-6, -26, 12, 4, '#2c2262');
-  for (let i = 0; i < 6; i++) R(-8 + i * 3, -2, 1, 1, '#9fe8c4');
-  R(-1, -24, 2, 22, '#2c2262');
-  // hood and face
-  R(-6, -37, 12, 12, '#241c52'); R(-4, -40, 8, 4, '#2c2262');
-  R(0, -34, 5, 6, '#c9b8a0'); R(3, -33, 1, 1, cast ? '#b8ffd8' : '#1a1a1a');
-  R(0, -29, 6, 8, '#e4e4ea'); R(1, -21, 4, 4, '#d0d0d8');
-  // staff
-  const raise = cast ? Math.min(1, cast * 4) : 0;
-  const hx = 7, hy = -18 - raise * 10;
-  R(hx - 1, hy - 24 + raise * 2, 2, 40, '#5a3a1e');
-  R(4, -20 - raise * 8, 4, 3, '#c9b8a0');                                     // his hand
-  const gx = hx, gy = hy - 27 + raise * 2;
-  ctx.globalCompositeOperation = 'lighter';
-  const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 10 + raise * 14);
-  gl.addColorStop(0, 'rgba(180,255,210,0.9)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
-  ctx.fillStyle = gl; ctx.fillRect(gx - 26, gy - 26, 52, 52);
-  ctx.globalCompositeOperation = 'source-over';
-  R(gx - 2, gy - 3, 4, 6, '#7dffb0'); R(gx - 1, gy - 2, 1, 2, '#ffffff');
+  const P = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
+  const L = (pts, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); };
+  const raise = cast ? Math.min(1, cast * 4) : 0, sway = Math.sin(t * 0.05) * 0.8 - raise * 1.2;
+  const hx = 6.5 + (PHAE_HAND.x - 6.5) * raise, hy = -17 + (PHAE_HAND.y + 17) * raise;   // the casting hand
+  const ribbon = front => {                              // the runes winding round him, half of the ring at a time
+    if (raise <= 0) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= raise;
+    const a0 = front ? 0 : Math.PI;
+    [[2.4, 'rgba(90,90,255,0.22)'], [0.7, 'rgba(90,230,220,0.6)']].forEach(q => { ctx.strokeStyle = q[1]; ctx.lineWidth = q[0]; ctx.beginPath(); ctx.ellipse(0, -13, 15, 4.5, -0.22, a0, a0 + Math.PI); ctx.stroke(); });
+    ctx.fillStyle = '#d8fff4';
+    for (let k = 0; k < 10; k++) { const a = (t * 0.03 + k * Math.PI / 5) % (Math.PI * 2); if ((a < Math.PI) !== front) continue; const cx = Math.cos(a) * 15, cy = Math.sin(a) * 4.5; ctx.fillRect(cx * 0.976 + cy * 0.218 - 0.5, -13 - cx * 0.218 + cy * 0.976 - 1.6, 1, 1.8); }
+    ctx.restore();
+  };
+  ribbon(false);
+
+  // the cloak behind him, its hem stirring
+  P([-5, -29, -11 + sway, -8, -13 + sway, 0, -7 + sway, -1.2, -3, 0, 9, 0, 6, -29], '#171d42');
+  P([-5, -29, -11 + sway, -8, -13 + sway, 0, -10.5 + sway, -0.6, -7, -14], '#252c5e');
+  L([-13 + sway, -0.4, -7 + sway, -1.6, -3, -0.4], '#b79a52', 0.6);
+  // his hair down his back
+  P([-3, -39, -6.5, -34, -7.6 + sway * 0.4, -24, -6 + sway * 0.4, -19.5, -3.5, -22, -1, -30], '#c3c6d6');
+  // the green robe and the violet tabard
+  P([-4, -28, 4.5, -28, 5, -17, 8.5, 0, -6, 0, -4, -17], '#17544a');
+  P([-4, -28, -1, -28, -1.5, -17, -3, 0, -6, 0, -4, -17], '#0f3b36');
+  L([6.2, -14, 8, -0.6], '#2f8a72', 0.7);
+  P([-0.6, -16, 3.6, -16, 4.8, -4, 2.2, -1.2, -0.8, -4], '#3b3a7c');
+  L([-0.6, -16, -0.8, -4, 2.2, -1.2, 4.8, -4, 3.6, -16], '#c0a45a', 0.45);
+  L([1.7, -14, 0.8, -10, 2, -7, 1.4, -4], '#6fe0c0', 0.4);
+  R(-5.6, -1, 13.6, 1, '#c0a45a');
+  L([0, -27, 1.6, -21, 3.4, -27], '#c0a45a', 0.5); L([1.6, -21, 1.6, -18.5], '#6fe0c0', 0.5);
+  R(-4.3, -18.2, 9.4, 2.4, '#5b3a22'); R(-4.3, -18.2, 9.4, 0.6, '#8a5c36');                       // belt, pouch and gem
+  R(-3.6, -16, 2.6, 3, '#6b4629'); R(-3.6, -16, 2.6, 0.9, '#8a5c36');
+  R(0.6, -18.6, 2.4, 3.2, '#c0a45a'); R(1.1, -18.1, 1.4, 2.2, '#4af0c0');
+  // the cloak over his shoulders, with its standing collar and clasp
+  P([-6.2, -25, -4.4, -30, 0, -31, 4.6, -30, 6.6, -25, 3.6, -26.5, 1.4, -27.6, -3, -25.8], '#2b3270');
+  L([-6.2, -25, -3, -25.8, 1.4, -27.6, 3.6, -26.5, 6.6, -25], '#c0a45a', 0.5);
+  R(0.6, -29, 1.8, 2, '#4af0c0');
+
+  // the staff in his rear hand: a twisted branch forking round the crystal
+  const sx = -9.5;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  L([sx + 1.4, 0, sx + 0.6, -10, sx - 0.4, -20, sx + 0.5, -30, sx - 0.2, -39], '#3a2414', 1.9);
+  L([sx + 1.1, -1, sx + 0.3, -10, sx - 0.7, -20, sx + 0.2, -30, sx - 0.5, -39], '#7a5432', 0.7);
+  L([sx - 0.2, -39, sx - 3, -42.5, sx - 2.6, -47, sx - 0.8, -50], '#4a2f1b', 1.3);
+  L([sx, -39, sx + 2.8, -42, sx + 2.4, -46, sx + 3.4, -48.5], '#4a2f1b', 1.2);
+  const gy = -44.5;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gr = 9 + raise * 8 + Math.sin(t * 0.08), gl = ctx.createRadialGradient(sx, gy, 0, sx, gy, gr);
+  gl.addColorStop(0, 'rgba(150,235,255,0.75)'); gl.addColorStop(1, 'rgba(70,150,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(sx - gr, gy - gr, gr * 2, gr * 2); ctx.restore();
+  P([sx, gy - 3.6, sx + 1.7, gy, sx, gy + 3.4, sx - 1.7, gy], '#6fd0ff'); P([sx, gy - 3.6, sx, gy + 3.4, sx - 1.7, gy], '#d8f6ff');
+  P([-5.2, -27.5, -2.4, -25, -5.6, -17, -10.4, -17.4, -8.6, -21], '#1e2552');                       // rear sleeve
+  L([-5.6, -17, -10.4, -17.4], '#c0a45a', 0.6);
+  R(sx - 1.6, -21, 3, 2.6, '#e6d3cc');
+
+  // head: a long pale face, dark eyes, a smile; the ear over his hair
+  R(-0.6, -31.5, 3, 2.6, '#c9b0aa'); R(-1.2, -30, 4.4, 1.4, '#14122a');
+  P([-2.4, -39, 3.6, -39, 4.4, -35.6, 5.3, -34.4, 4.2, -33.6, 3.8, -31.8, 2.2, -30.2, 0, -31.2, -2, -34], '#eddcd6');
+  P([-2.4, -39, 0, -39, -0.2, -34, 1, -30.8, 0, -31.2, -2, -34], '#cfb6b2');
+  L([1.6, -37.2, 4, -36.4], '#4a4658', 0.55);                                                      // a slanting brow
+  R(2.1, -36, 1.8, 1, '#2a1622'); R(3, -35.9, 0.7, 0.7, cast ? '#9ffff0' : '#d8607a');
+  L([1.6, -33, 3, -32.4, 4, -33.3], '#8a4650', 0.45);
+  P([-3.4, -34, -4.6, -39.6, 1.2, -41.6, 4.2, -39.4, 3.6, -38.2, 0.6, -39, -0.6, -36, -1.2, -32], '#f1f2f8');   // swept back from his brow
+  L([1, -40.6, -2, -39.4, -3.2, -36], '#c3c6d6', 0.5);
+  P([-0.4, -34, -1, -36, -7.6, -39.6, -4, -34.8, -1.2, -33.2], '#eddcd6'); L([-1.4, -34.8, -5.8, -38.2], '#c08f8c', 0.5);
+  P([-1.8, -33.4, 0, -33, 0.4, -26, -0.6, -21.5, -2.2, -26], '#f1f2f8'); L([-0.9, -31, -0.7, -24], '#c3c6d6', 0.4);   // a lock over his shoulder
+
+  // the front arm, its wide sleeve hanging as the hand comes up
+  P([3, -28.5, 6, -26.5, hx + 0.6, hy - 1.6, hx - 0.4, hy + 5.2, hx - 3.4, hy + 3.4, 2.6, -22], '#1f6a5a');
+  P([2.6, -22, hx - 3.4, hy + 3.4, hx - 0.4, hy + 5.2, hx - 0.1, hy + 2.4, 3.4, -24.5], '#123f3a');
+  L([hx + 0.6, hy - 1.6, hx - 0.4, hy + 5.2], '#c0a45a', 0.8);
+  R(hx, hy - 1.3, 2.2, 2.4, '#eddcd6');
+  if (raise > 0.3) { L([hx + 1.8, hy - 1, hx + 3.6, hy - 2.8], '#eddcd6', 0.7); L([hx + 2, hy - 0.2, hx + 4.2, hy - 0.8], '#eddcd6', 0.7); L([hx + 1.8, hy + 0.8, hx + 3.8, hy + 1.2], '#eddcd6', 0.7); }
+  else R(hx + 1.8, hy - 0.4, 1.2, 1.8, '#eddcd6');
+  if (raise > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const r = 6 + 5 * raise + Math.sin(t * 0.3), g = ctx.createRadialGradient(hx + 2.4, hy, 0, hx + 2.4, hy, r);
+    g.addColorStop(0, 'rgba(210,255,245,' + 0.9 * raise + ')'); g.addColorStop(1, 'rgba(90,255,190,0)');
+    ctx.fillStyle = g; ctx.fillRect(hx + 2.4 - r, hy - r, r * 2, r * 2); ctx.restore();
+  }
+  ribbon(true);
   ctx.restore();
 }
 // a gold knight standing (drawGoldKnightFigure: 22 x 44 box, feet at y = 26)
@@ -29212,7 +29573,7 @@ function drawThroneRoom(S, s) {
   const cast = s.act === 'spell' || s.act === 'grow' ? Math.max(0.2, S.spell) : 0;
   drawPhaeton(G.phX, fy + 4, 3.0, cast, t, cast ? -1 : 1);
 
-  // the spell: a green sigil under the knight, runes circling, light from the staff
+  // the spell: a green sigil under the knight, runes circling, light from his hand
   if (S.spell > 0 && S.grow < 1) {
     const u = Math.min(1, S.spell), cx = thX, cy = fy + 2;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -29223,8 +29584,8 @@ function drawThroneRoom(S, s) {
     ctx.restore();
     ctx.font = 'bold 14px serif'; ctx.fillStyle = 'rgba(180,255,210,' + u + ')';
     for (let k = 0; k < 8; k++) { const a = t * 0.04 + k / 8 * Math.PI * 2; ctx.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹ'[k], cx + Math.cos(a) * 50 - 4, cy - 50 + Math.sin(a) * 18); }
-    // the beam from the staff
-    const sx = G.phX - 7 * 3.0, sy = fy + 4 - 53 * 3.0;
+    // the beam from his hand
+    const sx = G.phX - (PHAE_HAND.x + 3) * 3.0, sy = fy + 4 + PHAE_HAND.y * 3.0;
     const tx = cx, ty = fy - 40;
     for (let k = 0; k < 3; k++) {
       ctx.strokeStyle = 'rgba(160,255,200,' + (0.25 + 0.2 * Math.sin(t * 0.5 + k)) * u + ')'; ctx.lineWidth = 6 - k * 2;
@@ -30375,7 +30736,7 @@ function colDrawThrenBubble(text, a) {
   ctx.globalAlpha = Math.max(0, a);
   ctx.fillStyle = '#11161d'; ctx.fillRect(pX, pY, pSize, pSize);
   ctx.drawImage(reuPortrait('THREN'), pX, pY, pSize, pSize);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + COL_GREEN + ',' + (0.25 + 0.15 * Math.sin(Date.now() / 120)) + ')'; ctx.fillRect(pX + pSize * 0.33, pY + pSize * 0.42, pSize * 0.4, pSize * 0.06); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + COL_GREEN + ',' + (0.25 + 0.15 * Math.sin(Date.now() / 120)) + ')'; ctx.fillRect(pX, pY, pSize, pSize); ctx.restore();
   ctx.lineWidth = 3; ctx.strokeStyle = '#f4c430'; ctx.strokeRect(pX, pY, pSize, pSize);
   ctx.font = 'bold 14px "Proxima Nova", sans-serif';
   const maxW = width - pX - pSize - 34;
@@ -30680,11 +31041,12 @@ function forestMusic() {
   const F = forest, k = F.scene && F.scene.kind;
   if (F.phase === 'faerie') return faeMusic();        // the faerie theater (faerie.js)
   if (F.phase === 'carry' || k === 'grove') return saraiMusicAudio;
-  // forest 2's music runs on into the blighted dryad, until she is healed
+  // the blighted dryad has forest 2's dubstep, until she is healed
   if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : bgMusic2Audio;
   if (F.phase === 'boss' || k === 'bossIntro') return bgMusic2Audio;
   if (k === 'owl') return 'keep';
   if (k === 'tree' && F.scene.nest) return saraiMusicAudio;   // the owlbear's nest (tree.js)
+  if (F.phase === 'tree') return uiMusicAudio;               // the climb up the Mother Tree: the orchestral theme
   return F.lvl >= 2 ? bgMusic2Audio : bgMusicAudio;
 }
 function forSaveChar() { const F = forest; return F.phase === 'boss' || F.phase === 'faerie' ? FOR_CODES.boss : F.phase === 'carry' ? FOR_CODES.carry : FOR_CODES[F.lvl]; }
@@ -34970,7 +35332,7 @@ function faeFinish() {
 function faeMusic() {
   const S = faeScene(), s = forStep();
   if (!S || !s) return saraiMusicAudio;
-  if (S.mode === 'fey') return S.night > 0.5 ? cutsceneMusicAudio : saraiMusicAudio;
+  if (S.mode === 'fey') return S.night > 0.5 ? mystMusicAudio : saraiMusicAudio;
   if (S.mode === 'dawn') return bgMusicAudio;
   const i = n => S.steps.findIndex(n);
   // the village music from the procession until the fey go home
@@ -35424,7 +35786,7 @@ function drawFaePair(S, s, t) {
   if (!faeSaraiDown()) return;
   const k = forEase((S.down - 0.5) * 2), close = s.act === 'embrace' ? forEase(S.t / 50) : (S.i > S.steps.findIndex(q => q.act === 'embrace') && S.mode === 'glade' ? 1 : 0);
   const sx = dragon.x + 60 - close * 17, sy = dragon.y + 26 - 13 - Math.sin(k * Math.PI) * 14;
-  drawKhaleesiSprite(dragon.x - 6 + (sx - dragon.x + 6) * k, dragon.y - 17 + (sy - dragon.y + 17) * k, 0.85 + 0.45 * k);
+  drawKhaleesiSprite(dragon.x - 6 + (sx - dragon.x + 6) * k, dragon.y - 17 + (sy - dragon.y + 17) * k, 0.85 + 0.45 * k, k < 1 ? 'jump' : 'stand', k < 1 ? 1 : -1);
 }
 
 function drawFaerieScene() {
@@ -35727,14 +36089,10 @@ function retCinematic() { return state === 'RETURN' && !epiCanSing() && !epiCanF
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
   if (ret.phase === 'epi') return epiMusic();   // the fall, the broodmates and the ruins (epilogue.js)
-  if (ret.scene && ret.scene.kind === 'end') return cutsceneMusicAudio;   // Phaeton's end (wizard.js)
-  if (ret.phase === 'angel') {          // the last fight (angel.js): the dubstep, then the beheading music as she breaks
-    const S = ret.scene;
-    if (S && S.kind === 'end') return cutsceneMusicAudio;   // and on through the fall (epilogue.js)
-    return bgMusic2Audio;
-  }
+  // (the climb and the Angel's end have the Mystical Theme: mystMusicOn(), audio.js)
+  if (ret.phase === 'angel') return bgMusic2Audio;   // the last fight (angel.js)
   if (ret.phase === 'clem') return seluMusicAudio;   // Clement's chase (clem-chase.js)
-  if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
+  if (ret.phase === 'wizard') return moonMusicAudio;   // Phaeton at the crown, the chase and his end (wizard.js)
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
@@ -36373,7 +36731,7 @@ function retDebugKey(code) {
 // render-return.js — the return to the castle (return.js): the puppet castle and Phaeton's turning tower.
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
-SPEAKERS.KNIGHT = { name: 'A GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
+SPEAKERS.KNIGHT = { name: 'A GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('KNIGHT') };
 
 function drawReturnScene() {
   const R = ret, W = width, H = height, S = state === 'RETURN' ? R.scene : null, s = S ? retStep() : null;
@@ -37164,7 +37522,7 @@ function wizMirror() {
   Z.mk += ((Z.mon ? 1 : 0) - Z.mk) * 0.3;
 }
 function wizMirrorPos() { return { x: dragon.x + 30, y: dragon.y + 2 }; }
-function wizHand() { const Z = ret.wiz; return { x: Z.x - 18, y: Z.y - 44 }; }
+function wizHand() { const Z = ret.wiz; return { x: Z.x - (PHAE_HAND.x + 3) * 2.1, y: Z.y + PHAE_HAND.y * 2.1 }; }
 
 // towers: from the ground, or hanging from a bridge above; world x (wx), screen x = wx - ret.scroll
 function wizMakeTower(wx) {
@@ -41070,7 +41428,7 @@ function epiDrawRuinsView(E, A, S, s, W, H, gY, t) {
   drawDragon(dragon.x, dragon.y, 0);
   const k = forEase(E.down), sx = dragon.x - 6 + (58 + 6) * k, sy = dragon.y - 17 + (13 + 17) * k - Math.sin(k * Math.PI) * 18;
   const dance = eve > 0 ? Math.abs(Math.sin(t * 0.12)) * 5 : 0;
-  if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k);
+  if (E.down > 0) drawKhaleesiSprite(sx, sy - dance, 0.85 + 0.45 * k, k < 1 || dance > 1.5 ? 'jump' : 'stand');
   // night falls for the fireworks: the world darkens and the shells light it
   if (night > 0) {
     ctx.fillStyle = 'rgba(8,10,36,' + night * 0.42 + ')'; ctx.fillRect(0, 0, W, H);

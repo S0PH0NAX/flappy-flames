@@ -901,8 +901,7 @@ function saraiMusicOn() {
   if (state === 'SPLASH' || state === 'START') return true;
   if (state === 'CAPTURE') return !captureSadMusic();
   if (inPrologue() && (state === 'PLAYING' || state === 'GAMEOVER')) return true;
-  if (reunionMusic() === 'ui') return true;
-  return (state === 'LEVEL_CELEBRATE' || state === 'LEVEL_DIALOGUE') && levelDialogueType === 'VICTORY';
+  return reunionMusic() === 'ui';
 }
 function captureSadMusic() {
   if (pro && pro.wed && pro.wed.eerie && (state === 'PLAYING' || state === 'CAPTURE')) return true;   // the guests walking to the castle (wedding.js)

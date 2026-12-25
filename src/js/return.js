@@ -102,14 +102,10 @@ function retCinematic() { return state === 'RETURN' && !epiCanSing() && !epiCanF
 function retMusic() {
   if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return null;
   if (ret.phase === 'epi') return epiMusic();   // the fall, the broodmates and the ruins (epilogue.js)
-  if (ret.scene && ret.scene.kind === 'end') return cutsceneMusicAudio;   // Phaeton's end (wizard.js)
-  if (ret.phase === 'angel') {          // the last fight (angel.js): the dubstep, then the beheading music as she breaks
-    const S = ret.scene;
-    if (S && S.kind === 'end') return cutsceneMusicAudio;   // and on through the fall (epilogue.js)
-    return bgMusic2Audio;
-  }
+  // (the climb and the Angel's end have the Mystical Theme: mystMusicOn(), audio.js)
+  if (ret.phase === 'angel') return bgMusic2Audio;   // the last fight (angel.js)
   if (ret.phase === 'clem') return seluMusicAudio;   // Clement's chase (clem-chase.js)
-  if (ret.phase === 'ascent') return ret.scene && ret.scene.kind === 'top' ? cutsceneMusicAudio : seluMusicAudio;
+  if (ret.phase === 'wizard') return moonMusicAudio;   // Phaeton at the crown, the chase and his end (wizard.js)
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }

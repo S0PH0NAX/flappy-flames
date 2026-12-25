@@ -84,8 +84,6 @@ let seluMirror = false;       // Seluna gave him her dark mirror at the funeral;
 function poolView() { return !!pool && (state === 'PLAYING' || state === 'PAUSED' || state === 'GAMEOVER' || state === 'POOL'); }
 function poolFighting() { return !!pool && state === 'PLAYING'; }
 function resetPool() { pool = null; }
-// the beheading music, as in the siege-tower fight
-function poolMusicOn() { return !!pool && (state === 'PLAYING' || state === 'POOL'); }
 // HUD hidden in the cutscenes
 function poolCinematic() { return !!pool && state === 'POOL' && !poolCanSing(); }
 // the funeral: while he sings the FIRE button is a SING button (festCanSing() / festSing() in prologue.js)

@@ -24,6 +24,8 @@ const REU_STORY = { pic: 'embrace', cap: 'Together again. Cyndraxx held her clos
 // or, if he had been there on his own before the reunion, as they take off to face Threnody
 const REU_RIDE = { pic: 'cathedral_ride', cap: 'Together they burned the great cathedral, and its fire lit the whole sky.',
   cap2: 'High over the burning city, Dragon Queen Sarai and Cyndraxx flew as one again.' };
+// Threnody kneels to Phaeton before the king, just before the spell (pic: 'kneel')
+const REU_KNEEL = { pic: 'willing_sacrifice', cap: 'Threnody knelt before his king, and gave himself to the spell.' };
 const REU_STORY_FRAMES = 540;       // 9 s, long enough to read the caption (a tap moves on)
 const REU_TITLE = ['REUNION', 'The Castle Heights'];
 const REU_LINES = {
@@ -60,6 +62,7 @@ let reunion = null;          // the flight and the scene that follows
 let saraiWithHim = false;    // from her leap on: she rides him for good, with no invincibility
 
 const reuRideImg = new Image(); reuRideImg.src = 'assets/images/' + REU_RIDE.pic + '.jpg';
+const reuKneelImg = new Image(); reuKneelImg.src = 'assets/images/' + REU_KNEEL.pic + '.jpg';
 const reuEmbraceImg = new Image();
 reuEmbraceImg.onerror = () => { reuEmbraceImg.failed = true; };
 reuEmbraceImg.src = 'assets/images/' + REU_STORY.pic + '.jpg';
@@ -262,6 +265,7 @@ function reuThroneSteps() {
     { act: 'step', frames: 80 },
     { say: 'THREN', text: REU_LINES.t1 },
     { say: 'PHAE', text: REU_LINES.p5 },
+    { act: 'story', pic: 'kneel', cap: REU_KNEEL.cap, frames: REU_STORY_FRAMES },
     { act: 'spell', frames: 210, noSkip: true },
     { say: 'THREN', text: REU_LINES.t2, mad: true },
     { act: 'grow', frames: 240, noSkip: true },

@@ -9,28 +9,23 @@ SPEAKERS.CREON = { name: 'KING CREON', border: '#b5651d', frame: '#f1c40f', labe
 SPEAKERS.THREN = { name: 'THRENODY, GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
 
 // ---- painted portraits (128 px), made once ----
+// Phaeton, King Creon and Threnody are crops of the storybook picture (willing_sacrifice.jpg); KNIGHT is the gold helm any other
+// gold knight speaks from.
+const phaePortraitImg = new Image(); phaePortraitImg.src = 'assets/images/phaeton1.jpg';
+const creonPortraitImg = new Image(); creonPortraitImg.src = 'assets/images/creon1.jpg';
+const threnPortraitImg = new Image(); threnPortraitImg.src = 'assets/images/threnody1.jpg';
 const reuPortraits = {};
 function reuPortrait(who) {
+  const img = who === 'PHAE' ? phaePortraitImg : who === 'THREN' ? threnPortraitImg : who === 'CREON' ? creonPortraitImg : null;
+  if (img && img.complete && img.naturalWidth) return img;
   if (reuPortraits[who]) return reuPortraits[who];
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
   const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   if (who === 'PHAE') {
-    // a hooded wizard, his face lit green from below, a long silver beard
-    const bg = g.createRadialGradient(64, 80, 10, 64, 64, 90); bg.addColorStop(0, '#163b2c'); bg.addColorStop(1, '#05100c');
-    g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
-    R(18, 30, 92, 98, '#1c1640'); R(26, 18, 76, 30, '#241c52'); R(36, 8, 56, 20, '#2c2262');
-    R(30, 40, 68, 88, '#120e2c');                       // the hood's shadow
-    R(44, 46, 40, 34, '#c9b8a0'); R(44, 46, 8, 34, '#a8957c');
-    R(48, 56, 10, 4, '#1a1a1a'); R(70, 56, 10, 4, '#1a1a1a');
-    R(50, 57, 4, 2, '#8affc0'); R(72, 57, 4, 2, '#8affc0');   // a green glint in his eyes
-    R(46, 52, 14, 2, '#d8d8d8'); R(68, 52, 14, 2, '#d8d8d8'); // brows
-    R(62, 60, 5, 10, '#a8957c');
-    R(42, 72, 44, 14, '#e4e4ea'); R(46, 84, 36, 18, '#d8d8e0'); R(52, 100, 24, 16, '#cacad4'); R(58, 114, 12, 10, '#bdbdc8');
-    R(56, 76, 16, 3, '#6a5a50');
-    for (let i = 0; i < 10; i++) R(30 + i * 7, 112 + (i % 2) * 3, 3, 3, '#9fe8c4');   // silver-green embroidery
-    const gl = g.createLinearGradient(0, 128, 0, 40); gl.addColorStop(0, 'rgba(125,255,176,0.35)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
-    g.fillStyle = gl; g.fillRect(30, 40, 68, 88);
+    // only while phaeton1.jpg loads: a pale elven face, white hair, a pointed ear
+    R(0, 0, 128, 128, '#1a2030'); R(20, 96, 88, 32, '#252c5e'); R(34, 24, 60, 84, '#c3c6d6'); R(46, 36, 38, 50, '#eddcd6');
+    R(28, 44, 18, 8, '#eddcd6'); R(40, 20, 48, 18, '#f1f2f8'); R(54, 56, 8, 5, '#2a1622'); R(72, 56, 8, 5, '#2a1622'); R(60, 74, 18, 3, '#7a2c3c');
   } else if (who === 'CREON') {
     // a heavy king: tall crown, ermine collar, grey beard, frightened eyes
     R(0, 0, 128, 128, '#3a1010'); R(0, 0, 128, 40, '#4a1414');
@@ -46,7 +41,7 @@ function reuPortrait(who) {
     R(30, 22, 68, 20, '#e8b33a'); R(30, 38, 68, 4, '#b5651d');
     [32, 50, 66, 84].forEach(x => R(x, 10, 10, 14, '#e8b33a'));
     R(60, 26, 8, 8, '#d41f3a'); R(40, 28, 6, 6, '#2e86de'); R(82, 28, 6, 6, '#27ae60');
-  } else if (who === 'THREN') {
+  } else {
     // a gold helm with a visor slit and a white plume
     const bg = g.createLinearGradient(0, 0, 0, 128); bg.addColorStop(0, '#2a2110'); bg.addColorStop(1, '#120d04');
     g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
@@ -188,13 +183,7 @@ function reuDrawSarai(P, t) {
   ctx.globalAlpha = P.a;
   ctx.translate(P.x, P.y);
   ctx.rotate(P.rot);
-  if (P.air) {                                       // her hair and cloak streaming as she falls
-    ctx.fillStyle = '#1f5536';
-    ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(14 + Math.sin(t * 0.5) * 3, -10); ctx.lineTo(16, 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b8431f';
-    ctx.beginPath(); ctx.moveTo(2, -16); ctx.lineTo(16 + Math.sin(t * 0.6) * 2, -20); ctx.lineTo(6, -8); ctx.closePath(); ctx.fill();
-  }
-  drawKhaleesiSprite(0, 0, P.sc);
+  drawKhaleesiSprite(0, 0, P.sc, P.air ? 'jump' : 'stand', -1);   // facing Cyndraxx, below her on the left
   ctx.restore();
 }
 
@@ -215,7 +204,7 @@ function reuDrawLandHere(g) {
 function drawReunionScene() {
   const R = reunion, S = R.scene, s = reuStep() || {};
   const W = width, H = height;
-  if (S && s.act === 'story') { drawStoryPicture(s.pic === 'ride' ? reuRideImg : reuEmbraceImg, s.cap || REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
+  if (S && s.act === 'story') { drawStoryPicture(s.pic === 'ride' ? reuRideImg : s.pic === 'kneel' ? reuKneelImg : reuEmbraceImg, s.cap || REU_STORY.cap, S.t, REU_STORY_FRAMES); return; }
   if (S && S.throne) { drawThroneRoom(S, s); return; }
   if (S && S.cath) { reuDrawCathTrip(S); return; }
 
@@ -324,51 +313,155 @@ function throneGeom() {
     phX: W * 0.6, knX: W * 0.08, thStart: W * 0.24, thEnd: W * 0.31 };
 }
 
-// King Creon on the throne: a heavy king in ermine, trembling when afraid
+// King Creon on the throne, after the storybook picture willing_sacrifice.jpg: a stern, heavy-browed man with grey
+// running through his dark hair and beard, a spiked gold crown with rubies, an ermine mantle over a crimson robe and a
+// gold chain of office. Afraid, he trembles, his brows go up and he grips the arms of his seat. The seat is at about y = 8.
 function drawCreon(x, y, sc, afraid, t) {
   ctx.save();
   ctx.translate(x + (afraid ? Math.sin(t * 0.9) * 1.2 : 0), y);
   ctx.scale(sc, sc);
   const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
-  R(-11, -6, 22, 20, '#a01e2a'); R(-13, -8, 26, 6, '#f2f0ea');               // robe, ermine collar
-  for (let i = 0; i < 5; i++) R(-11 + i * 5, -7, 1, 2, '#151515');
-  R(-12, 14, 10, 6, '#7d1420'); R(2, 14, 10, 6, '#7d1420'); R(-12, 20, 5, 2, '#3a2a1a'); R(7, 20, 5, 2, '#3a2a1a');
-  R(-7, -20, 14, 13, '#e3b18a');
-  R(-5, -16, 3, 2, '#fff'); R(2, -16, 3, 2, '#fff'); R(-4, -16, 1, 2, '#111'); R(3, -16, 1, 2, '#111');
-  R(-7, -11, 14, 6, '#b9b9b9'); R(-1, -10, 2, 1, '#5a2020');
-  R(-8, -25, 16, 5, '#e8b33a'); [-8, -3, 2, 6].forEach(a => R(a, -28, 2, 3, '#e8b33a')); R(-1, -24, 2, 2, '#d41f3a');
-  R(-14, 2, 4, 8, '#e3b18a'); R(10, 2, 4, 8, '#e3b18a');
-  if (afraid) { R(-14, -2, 4, 6, '#a01e2a'); }
+  const P = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
+  const L = (pts, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); };
+  const both = f => { f(1); ctx.save(); ctx.scale(-1, 1); f(-1); ctx.restore(); };
+  // the mantle falling behind him
+  P([-9, -8, 9, -8, 14.5, 4, 13, 18, -13, 18, -14.5, 4], '#5f0f1a');
+  // boots, and the robe over his knees with its gold hem
+  both(() => { P([3, 13, 9.4, 13, 9, 20, 11, 21, 11, 22.4, 4, 22.4], '#4a3020'); R(3.6, 15.4, 5.8, 1, '#7a5636'); });
+  P([-7, 4, 7, 4, 10.6, 9, 10.2, 16, 2.6, 17, 0, 12, -2.6, 17, -10.2, 16, -10.6, 9], '#a3202c');
+  P([-7, 4, -2, 4, -3.4, 16.6, -10.2, 16, -10.6, 9], '#7f1622');
+  L([-10.2, 15.6, -2.8, 16.6, 0, 12, 2.8, 16.6, 10.2, 15.6], '#d9a83a', 1);
+  P([-3, 5, 3, 5, 3.4, 13, 0, 16, -3.4, 13], '#8c1a26'); L([-3, 5, -3.4, 13, 0, 16, 3.4, 13, 3, 5], '#d9a83a', 0.6); R(-0.7, 8.6, 1.4, 3, '#e8b33a');
+  // his chest, the gold front of the robe, and the belt
+  P([-7.4, -7, 7.4, -7, 7, 5, -7, 5], '#b32633'); P([-7.4, -7, -3, -7, -3, 5, -7, 5], '#8c1a26');
+  R(-2, -7, 4, 11, '#5c1420'); L([-2, -7, -2, 4], '#d9a83a', 0.5); L([2, -7, 2, 4], '#d9a83a', 0.5);
+  R(-7.2, 3, 14.4, 2.2, '#4a2c1a'); R(-1.7, 2.6, 3.4, 3, '#e8b33a'); R(-0.8, 3.4, 1.6, 1.4, '#8a5a10');
+  // arms along the arms of the throne: blue sleeves, leather bracers, his hands gripping
+  both(() => {
+    P([7, -5, 11, -3, 13.4, 4, 9.6, 5.4], '#2c3358'); P([9.4, 2.6, 13, 1.4, 14.4, 6, 10.4, 7], '#6b4429'); L([9.5, 3.4, 13.2, 2.2], '#d9a83a', 0.6);
+    P([10.4, 6, 14.4, 5.2, 15, 8.6, 11.4, 9.4], '#d9a27c'); [12, 13.2, 14.2].forEach(a => R(a, 7.4, 0.35, 1.8, '#a8714f'));
+  });
+  // the ermine mantle over his shoulders
+  both(() => {
+    P([1.6, -10, 7, -9.4, 12.6, -5, 13, -0.6, 10, -2.4, 6.4, -4.6, 2.4, -6], '#efe9dc'); P([12.6, -5, 13, -0.6, 10, -2.4, 6.4, -4.6, 7, -5.6], '#cfc6b4');
+    [[4, -8.2], [7, -7.2], [9.6, -5.4], [11.4, -3.4]].forEach(q => R(q[0], q[1], 0.6, 1.4, '#2a2020'));
+  });
+  // the chain of office
+  for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; R(-Math.cos(a) * 5.6 - 0.7, -6 + Math.sin(a) * 4.6 - 0.7, 1.4, 1.4, i % 2 ? '#e8b33a' : '#f6d878'); }
+  P([0, -2.4, 1.8, -0.4, 0, 1.8, -1.8, -0.4], '#e8b33a'); R(-0.6, -0.9, 1.2, 1.2, '#d41f3a');
+  // hair to his collar, then the face
+  P([-6.4, -21, 6.4, -21, 7.4, -13, 6.6, -8.4, -6.6, -8.4, -7.4, -13], '#39343a');
+  L([-6.6, -18, -6.8, -10], '#77737c', 0.7); L([6.6, -18, 6.8, -10], '#77737c', 0.7); L([5.6, -17, 5.9, -9.4], '#5a5660', 0.5);
+  P([-5, -21, 5, -21, 5.2, -14, 3.6, -9, -3.6, -9, -5.2, -14], '#dba580'); P([-5, -21, -2.8, -21, -3.2, -13, -2.6, -9, -3.6, -9, -5.2, -14], '#bd8460');
+  // beard and moustache, streaked grey
+  P([-5.2, -14.6, -3.8, -13.2, -1.6, -13.4, 0, -12.9, 1.6, -13.4, 3.8, -13.2, 5.2, -14.6, 4.8, -9.6, 2.6, -6.2, 0, -5, -2.6, -6.2, -4.8, -9.6], '#4a444a');
+  L([-1.6, -10, -1.2, -6.6], '#8d8992', 0.7); L([1.4, -10, 1.1, -6.4], '#a5a1aa', 0.7); L([0, -9.6, 0, -5.8], '#77737c', 0.6); L([-3.6, -12, -3, -8], '#6a656d', 0.6); L([3.7, -12, 3, -8], '#8d8992', 0.6);
+  if (afraid) R(-1.3, -11.8, 2.6, 1.3, '#4a1518'); else L([-1.5, -11.3, 1.5, -11.3], '#6e3a34', 0.6);
+  P([-0.8, -17, 0.8, -17, 1.3, -13.6, -1.3, -13.6], '#c98f6c');
+  // eyes under heavy brows
+  both(() => {
+    if (afraid) { R(1.6, -17.6, 2.6, 1.9, '#f4efe6'); R(2.6, -17.1, 0.9, 1, '#1c1418'); L([1.4, -19.4, 4.4, -18.6], '#39343a', 0.8); }
+    else { R(1.6, -16.9, 2.5, 1.1, '#f0e6da'); R(2.1, -16.9, 1.1, 1.1, '#1c1418'); L([1.1, -17, 4.5, -18.3], '#2c272c', 1); }
+  });
+  if (!afraid) { L([-0.5, -18.6, -0.4, -17.4], '#a8714f', 0.35); L([0.5, -18.6, 0.4, -17.4], '#a8714f', 0.35); }
+  // the crown
+  P([-6.3, -19.8, -7, -26.4, -4.3, -23.6, -2.7, -27.4, -1.3, -24, 0, -28.6, 1.3, -24, 2.7, -27.4, 4.3, -23.6, 7, -26.4, 6.3, -19.8], '#e8b33a');
+  P([-6.3, -19.8, -7, -26.4, -4.3, -23.6, -3.6, -19.8], '#b67f1c');
+  R(-6.4, -21.6, 12.8, 2, '#f6d878'); R(-6.4, -20.1, 12.8, 0.6, '#a87a1c');
+  [[-7, -26.6], [-2.7, -27.6], [2.7, -27.6], [7, -26.6]].forEach(q => R(q[0] - 0.6, q[1] - 0.6, 1.2, 1.2, '#fff1c0'));
+  P([0, -24.6, 1.2, -23, 0, -21.4, -1.2, -23], '#d41f3a'); R(-4.4, -21.3, 1.3, 1.3, '#d41f3a'); R(3.1, -21.3, 1.3, 1.3, '#d41f3a');
   ctx.restore();
 }
-// Phaeton: a tall hooded wizard in indigo and silver, a long beard and a staff with a green crystal
+// Phaeton: an elven sorcerer, after the storybook picture willing_sacrifice.jpg. Long white hair, a pointed ear and a
+// thin smile; a midnight blue cloak lined with violet over a green robe; a gnarled staff with a crystal in his rear
+// hand. He casts with the front one (PHAE_HAND, local units), a ribbon of runes winding round him.
+const PHAE_HAND = { x: 13, y: -28 };
 function drawPhaeton(x, y, sc, cast, t, face) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc * (face || 1), sc);
   const R = (a, b, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
-  // robe (feet at y = 0), facing right
-  ctx.fillStyle = '#1c1640';
-  ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-6, -26); ctx.lineTo(6, -26); ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
-  R(-6, -26, 12, 4, '#2c2262');
-  for (let i = 0; i < 6; i++) R(-8 + i * 3, -2, 1, 1, '#9fe8c4');
-  R(-1, -24, 2, 22, '#2c2262');
-  // hood and face
-  R(-6, -37, 12, 12, '#241c52'); R(-4, -40, 8, 4, '#2c2262');
-  R(0, -34, 5, 6, '#c9b8a0'); R(3, -33, 1, 1, cast ? '#b8ffd8' : '#1a1a1a');
-  R(0, -29, 6, 8, '#e4e4ea'); R(1, -21, 4, 4, '#d0d0d8');
-  // staff
-  const raise = cast ? Math.min(1, cast * 4) : 0;
-  const hx = 7, hy = -18 - raise * 10;
-  R(hx - 1, hy - 24 + raise * 2, 2, 40, '#5a3a1e');
-  R(4, -20 - raise * 8, 4, 3, '#c9b8a0');                                     // his hand
-  const gx = hx, gy = hy - 27 + raise * 2;
-  ctx.globalCompositeOperation = 'lighter';
-  const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 10 + raise * 14);
-  gl.addColorStop(0, 'rgba(180,255,210,0.9)'); gl.addColorStop(1, 'rgba(125,255,176,0)');
-  ctx.fillStyle = gl; ctx.fillRect(gx - 26, gy - 26, 52, 52);
-  ctx.globalCompositeOperation = 'source-over';
-  R(gx - 2, gy - 3, 4, 6, '#7dffb0'); R(gx - 1, gy - 2, 1, 2, '#ffffff');
+  const P = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
+  const L = (pts, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); };
+  const raise = cast ? Math.min(1, cast * 4) : 0, sway = Math.sin(t * 0.05) * 0.8 - raise * 1.2;
+  const hx = 6.5 + (PHAE_HAND.x - 6.5) * raise, hy = -17 + (PHAE_HAND.y + 17) * raise;   // the casting hand
+  const ribbon = front => {                              // the runes winding round him, half of the ring at a time
+    if (raise <= 0) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= raise;
+    const a0 = front ? 0 : Math.PI;
+    [[2.4, 'rgba(90,90,255,0.22)'], [0.7, 'rgba(90,230,220,0.6)']].forEach(q => { ctx.strokeStyle = q[1]; ctx.lineWidth = q[0]; ctx.beginPath(); ctx.ellipse(0, -13, 15, 4.5, -0.22, a0, a0 + Math.PI); ctx.stroke(); });
+    ctx.fillStyle = '#d8fff4';
+    for (let k = 0; k < 10; k++) { const a = (t * 0.03 + k * Math.PI / 5) % (Math.PI * 2); if ((a < Math.PI) !== front) continue; const cx = Math.cos(a) * 15, cy = Math.sin(a) * 4.5; ctx.fillRect(cx * 0.976 + cy * 0.218 - 0.5, -13 - cx * 0.218 + cy * 0.976 - 1.6, 1, 1.8); }
+    ctx.restore();
+  };
+  ribbon(false);
+
+  // the cloak behind him, its hem stirring
+  P([-5, -29, -11 + sway, -8, -13 + sway, 0, -7 + sway, -1.2, -3, 0, 9, 0, 6, -29], '#171d42');
+  P([-5, -29, -11 + sway, -8, -13 + sway, 0, -10.5 + sway, -0.6, -7, -14], '#252c5e');
+  L([-13 + sway, -0.4, -7 + sway, -1.6, -3, -0.4], '#b79a52', 0.6);
+  // his hair down his back
+  P([-3, -39, -6.5, -34, -7.6 + sway * 0.4, -24, -6 + sway * 0.4, -19.5, -3.5, -22, -1, -30], '#c3c6d6');
+  // the green robe and the violet tabard
+  P([-4, -28, 4.5, -28, 5, -17, 8.5, 0, -6, 0, -4, -17], '#17544a');
+  P([-4, -28, -1, -28, -1.5, -17, -3, 0, -6, 0, -4, -17], '#0f3b36');
+  L([6.2, -14, 8, -0.6], '#2f8a72', 0.7);
+  P([-0.6, -16, 3.6, -16, 4.8, -4, 2.2, -1.2, -0.8, -4], '#3b3a7c');
+  L([-0.6, -16, -0.8, -4, 2.2, -1.2, 4.8, -4, 3.6, -16], '#c0a45a', 0.45);
+  L([1.7, -14, 0.8, -10, 2, -7, 1.4, -4], '#6fe0c0', 0.4);
+  R(-5.6, -1, 13.6, 1, '#c0a45a');
+  L([0, -27, 1.6, -21, 3.4, -27], '#c0a45a', 0.5); L([1.6, -21, 1.6, -18.5], '#6fe0c0', 0.5);
+  R(-4.3, -18.2, 9.4, 2.4, '#5b3a22'); R(-4.3, -18.2, 9.4, 0.6, '#8a5c36');                       // belt, pouch and gem
+  R(-3.6, -16, 2.6, 3, '#6b4629'); R(-3.6, -16, 2.6, 0.9, '#8a5c36');
+  R(0.6, -18.6, 2.4, 3.2, '#c0a45a'); R(1.1, -18.1, 1.4, 2.2, '#4af0c0');
+  // the cloak over his shoulders, with its standing collar and clasp
+  P([-6.2, -25, -4.4, -30, 0, -31, 4.6, -30, 6.6, -25, 3.6, -26.5, 1.4, -27.6, -3, -25.8], '#2b3270');
+  L([-6.2, -25, -3, -25.8, 1.4, -27.6, 3.6, -26.5, 6.6, -25], '#c0a45a', 0.5);
+  R(0.6, -29, 1.8, 2, '#4af0c0');
+
+  // the staff in his rear hand: a twisted branch forking round the crystal
+  const sx = -9.5;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  L([sx + 1.4, 0, sx + 0.6, -10, sx - 0.4, -20, sx + 0.5, -30, sx - 0.2, -39], '#3a2414', 1.9);
+  L([sx + 1.1, -1, sx + 0.3, -10, sx - 0.7, -20, sx + 0.2, -30, sx - 0.5, -39], '#7a5432', 0.7);
+  L([sx - 0.2, -39, sx - 3, -42.5, sx - 2.6, -47, sx - 0.8, -50], '#4a2f1b', 1.3);
+  L([sx, -39, sx + 2.8, -42, sx + 2.4, -46, sx + 3.4, -48.5], '#4a2f1b', 1.2);
+  const gy = -44.5;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gr = 9 + raise * 8 + Math.sin(t * 0.08), gl = ctx.createRadialGradient(sx, gy, 0, sx, gy, gr);
+  gl.addColorStop(0, 'rgba(150,235,255,0.75)'); gl.addColorStop(1, 'rgba(70,150,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(sx - gr, gy - gr, gr * 2, gr * 2); ctx.restore();
+  P([sx, gy - 3.6, sx + 1.7, gy, sx, gy + 3.4, sx - 1.7, gy], '#6fd0ff'); P([sx, gy - 3.6, sx, gy + 3.4, sx - 1.7, gy], '#d8f6ff');
+  P([-5.2, -27.5, -2.4, -25, -5.6, -17, -10.4, -17.4, -8.6, -21], '#1e2552');                       // rear sleeve
+  L([-5.6, -17, -10.4, -17.4], '#c0a45a', 0.6);
+  R(sx - 1.6, -21, 3, 2.6, '#e6d3cc');
+
+  // head: a long pale face, dark eyes, a smile; the ear over his hair
+  R(-0.6, -31.5, 3, 2.6, '#c9b0aa'); R(-1.2, -30, 4.4, 1.4, '#14122a');
+  P([-2.4, -39, 3.6, -39, 4.4, -35.6, 5.3, -34.4, 4.2, -33.6, 3.8, -31.8, 2.2, -30.2, 0, -31.2, -2, -34], '#eddcd6');
+  P([-2.4, -39, 0, -39, -0.2, -34, 1, -30.8, 0, -31.2, -2, -34], '#cfb6b2');
+  L([1.6, -37.2, 4, -36.4], '#4a4658', 0.55);                                                      // a slanting brow
+  R(2.1, -36, 1.8, 1, '#2a1622'); R(3, -35.9, 0.7, 0.7, cast ? '#9ffff0' : '#d8607a');
+  L([1.6, -33, 3, -32.4, 4, -33.3], '#8a4650', 0.45);
+  P([-3.4, -34, -4.6, -39.6, 1.2, -41.6, 4.2, -39.4, 3.6, -38.2, 0.6, -39, -0.6, -36, -1.2, -32], '#f1f2f8');   // swept back from his brow
+  L([1, -40.6, -2, -39.4, -3.2, -36], '#c3c6d6', 0.5);
+  P([-0.4, -34, -1, -36, -7.6, -39.6, -4, -34.8, -1.2, -33.2], '#eddcd6'); L([-1.4, -34.8, -5.8, -38.2], '#c08f8c', 0.5);
+  P([-1.8, -33.4, 0, -33, 0.4, -26, -0.6, -21.5, -2.2, -26], '#f1f2f8'); L([-0.9, -31, -0.7, -24], '#c3c6d6', 0.4);   // a lock over his shoulder
+
+  // the front arm, its wide sleeve hanging as the hand comes up
+  P([3, -28.5, 6, -26.5, hx + 0.6, hy - 1.6, hx - 0.4, hy + 5.2, hx - 3.4, hy + 3.4, 2.6, -22], '#1f6a5a');
+  P([2.6, -22, hx - 3.4, hy + 3.4, hx - 0.4, hy + 5.2, hx - 0.1, hy + 2.4, 3.4, -24.5], '#123f3a');
+  L([hx + 0.6, hy - 1.6, hx - 0.4, hy + 5.2], '#c0a45a', 0.8);
+  R(hx, hy - 1.3, 2.2, 2.4, '#eddcd6');
+  if (raise > 0.3) { L([hx + 1.8, hy - 1, hx + 3.6, hy - 2.8], '#eddcd6', 0.7); L([hx + 2, hy - 0.2, hx + 4.2, hy - 0.8], '#eddcd6', 0.7); L([hx + 1.8, hy + 0.8, hx + 3.8, hy + 1.2], '#eddcd6', 0.7); }
+  else R(hx + 1.8, hy - 0.4, 1.2, 1.8, '#eddcd6');
+  if (raise > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const r = 6 + 5 * raise + Math.sin(t * 0.3), g = ctx.createRadialGradient(hx + 2.4, hy, 0, hx + 2.4, hy, r);
+    g.addColorStop(0, 'rgba(210,255,245,' + 0.9 * raise + ')'); g.addColorStop(1, 'rgba(90,255,190,0)');
+    ctx.fillStyle = g; ctx.fillRect(hx + 2.4 - r, hy - r, r * 2, r * 2); ctx.restore();
+  }
+  ribbon(true);
   ctx.restore();
 }
 // a gold knight standing (drawGoldKnightFigure: 22 x 44 box, feet at y = 26)
@@ -415,7 +508,7 @@ function drawThroneRoom(S, s) {
   const cast = s.act === 'spell' || s.act === 'grow' ? Math.max(0.2, S.spell) : 0;
   drawPhaeton(G.phX, fy + 4, 3.0, cast, t, cast ? -1 : 1);
 
-  // the spell: a green sigil under the knight, runes circling, light from the staff
+  // the spell: a green sigil under the knight, runes circling, light from his hand
   if (S.spell > 0 && S.grow < 1) {
     const u = Math.min(1, S.spell), cx = thX, cy = fy + 2;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -426,8 +519,8 @@ function drawThroneRoom(S, s) {
     ctx.restore();
     ctx.font = 'bold 14px serif'; ctx.fillStyle = 'rgba(180,255,210,' + u + ')';
     for (let k = 0; k < 8; k++) { const a = t * 0.04 + k / 8 * Math.PI * 2; ctx.fillText('ᚠᚢᚦᚨᚱᚲᚷᚹ'[k], cx + Math.cos(a) * 50 - 4, cy - 50 + Math.sin(a) * 18); }
-    // the beam from the staff
-    const sx = G.phX - 7 * 3.0, sy = fy + 4 - 53 * 3.0;
+    // the beam from his hand
+    const sx = G.phX - (PHAE_HAND.x + 3) * 3.0, sy = fy + 4 + PHAE_HAND.y * 3.0;
     const tx = cx, ty = fy - 40;
     for (let k = 0; k < 3; k++) {
       ctx.strokeStyle = 'rgba(160,255,200,' + (0.25 + 0.2 * Math.sin(t * 0.5 + k)) * u + ')'; ctx.lineWidth = 6 - k * 2;

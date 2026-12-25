@@ -142,11 +142,12 @@ function forestMusic() {
   const F = forest, k = F.scene && F.scene.kind;
   if (F.phase === 'faerie') return faeMusic();        // the faerie theater (faerie.js)
   if (F.phase === 'carry' || k === 'grove') return saraiMusicAudio;
-  // forest 2's music runs on into the blighted dryad, until she is healed
+  // the blighted dryad has forest 2's dubstep, until she is healed
   if (k === 'bossEnd') return F.scene.calm ? saraiMusicAudio : bgMusic2Audio;
   if (F.phase === 'boss' || k === 'bossIntro') return bgMusic2Audio;
   if (k === 'owl') return 'keep';
   if (k === 'tree' && F.scene.nest) return saraiMusicAudio;   // the owlbear's nest (tree.js)
+  if (F.phase === 'tree') return uiMusicAudio;               // the climb up the Mother Tree: the orchestral theme
   return F.lvl >= 2 ? bgMusic2Audio : bgMusicAudio;
 }
 function forSaveChar() { const F = forest; return F.phase === 'boss' || F.phase === 'faerie' ? FOR_CODES.boss : F.phase === 'carry' ? FOR_CODES.carry : FOR_CODES[F.lvl]; }

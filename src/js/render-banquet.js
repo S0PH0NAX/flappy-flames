@@ -451,24 +451,64 @@ function bqUrnSprite() {
   });
 }
 function bqBearSprite() {
-  return bqSprite('bear', 62, 132, g => {
-    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    R(-34, -12, 68, 12, '#3a2214'); R(-34, -12, 68, 2, '#c9a64a');
-    g.fillStyle = '#5a3a22';
-    R(-18, -40, 12, 28, '#5a3a22'); R(6, -40, 12, 28, '#4a2e1a');                                // legs
-    R(-22, -14, 16, 4, '#4a2e1a'); R(4, -14, 16, 4, '#4a2e1a');
-    g.beginPath(); g.ellipse(0, -66, 22, 34, 0, 0, 7); g.fill();                                  // body
-    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(4, -62, 12, 24, 0, 0, 7); g.fill();
-    g.strokeStyle = '#5a3a22'; g.lineWidth = 10; g.lineCap = 'round';                             // arms raised
-    g.beginPath(); g.moveTo(-14, -86); g.lineTo(-28, -112); g.moveTo(14, -86); g.lineTo(30, -110); g.stroke();
-    g.lineCap = 'butt';
-    g.fillStyle = '#efe6cf'; [-31, -27, -23].forEach(cx => R(cx, -122, 2, 7)); [27, 31, 35].forEach(cx => R(cx, -120, 2, 7));
-    g.fillStyle = '#5a3a22'; g.beginPath(); g.arc(4, -104, 14, 0, 7); g.fill();                   // head
-    g.beginPath(); g.arc(-6, -116, 5, 0, 7); g.arc(12, -117, 5, 0, 7); g.fill();
-    R(8, -102, 16, 9, '#4a2e1a');                                                                  // snout, open jaws
-    R(10, -94, 14, 4, '#8a1c1c'); R(11, -95, 2, 3, '#f2efe6'); R(20, -95, 2, 3, '#f2efe6');
-    R(22, -103, 3, 3, '#1a0f0a'); R(6, -108, 3, 3, '#f1c40f'); R(7, -108, 1, 1, '#fff');
+  if (bqSprites.bear) return bqSprites.bear;
+  const W = 120, H = 170, OX = 55, OY = 160, c = document.createElement('canvas'), out = '#170d07', coat = '#5e3c22', light = '#8a6038', dark = '#3a2413', far = '#3f2715', claw = '#efe4c8';
+  c.width = W * 2; c.height = H * 2;
+  const g = c.getContext('2d');
+  g.scale(2, 2); g.translate(OX, OY);
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  // the plinth
+  R(-36, -4, 72, 4, '#24130a'); R(-36, -4, 72, 1, '#a8842e'); R(-32, -11, 64, 7, '#4a2412'); R(-32, -11, 64, 1.6, '#6b3a1e'); R(-35, -13, 70, 2.6, '#5a2f18'); R(-35, -13, 70, 1, '#e8c55a');
+  for (let i = 0; i < 6; i++) if (i !== 2 && i !== 3) { R(-29 + i * 10, -8.6, 6, 3.4, '#36190c'); R(-29 + i * 10, -8.6, 6, 0.7, '#7a4524'); }
+  R(-8, -9.4, 16, 4.8, '#c9a64a'); R(-8, -9.4, 16, 1, '#f6e09a'); R(-5, -7.4, 10, 0.8, '#6b4a14');
+  g.translate(0, -13);
+  const claws = (x, y, a, n, r) => { for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * 0.36, bx = x + Math.cos(q) * r, by = y + Math.sin(q) * r; sarFill(g, [bx - Math.sin(q) * 1.1, by + Math.cos(q) * 1.1, bx + Math.sin(q) * 1.1, by - Math.cos(q) * 1.1, bx + Math.cos(q + 0.35) * 6.4, by + Math.sin(q + 0.35) * 6.4], claw, 0.5); } };
+  const paw = (x, y, r, a, col) => { claws(x, y, a, 4, r * 0.8); sarBlob(g, [x - r, y - r * 0.6, x, y - r * 1.05, x + r, y - r * 0.6, x + r, y + r * 0.6, x, y + r, x - r, y + r * 0.6], col, 1.2); };
+  const tufts = (p, col, l) => { for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; for (let k = 0; k < 3; k++) { const x = a[0] + (b[0] - a[0]) * k / 3, y = a[1] + (b[1] - a[1]) * k / 3, nx = b[1] - a[1], ny = a[0] - b[0], m = Math.hypot(nx, ny) || 1; sarFill(g, [x - (b[0] - a[0]) * 0.1, y - (b[1] - a[1]) * 0.1, x + nx / m * l, y + ny / m * l + l * 0.8, x + (b[0] - a[0]) * 0.32, y + (b[1] - a[1]) * 0.32], col, 0.8); } } };
+  // the far leg and arm
+  bqLimb(g, [[8, -36, 10], [15, -20, 7.6], [12, -5, 6]], far, 2.2); sarBlob(g, [5, -8, 14, -9, 24, -5, 25, 0, 6, 0], far, 1.2); [20, 23, 26].forEach(x => sarFill(g, [x - 1.4, -3, x + 0.8, -3, x + 2.8, 0.4], claw, 0.4));
+  paw(33, -114, 6, -0.7, far); bqLimb(g, [[8, -84, 8], [22, -92, 6.6], [31, -110, 5.4]], far, 2.2); bqLimb(g, [[22, -92, 6.6], [31, -110, 5.4], [32.4, -113, 5]], far);
+  // the body
+  const body = [-20, -34, -26, -54, -23, -76, -13, -94, 4, -99, 17, -90, 22, -68, 20, -46, 12, -31, -6, -28];
+  tufts([[-20, -34], [-25, -54], [-22, -76], [-12, -94]].reverse(), coat, 3.4);
+  sarBlob(g, body, coat, 1.6);
+  g.save(); sarBlob(g, body, coat); g.clip();
+  g.fillStyle = light; g.globalAlpha = 0.55; g.beginPath(); g.ellipse(11, -62, 9, 25, -0.05, 0, 7); g.fill(); g.globalAlpha = 0.6; g.fillStyle = dark; g.beginPath(); g.ellipse(-22, -56, 8, 34, 0.05, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = '#d9c08c'; g.beginPath(); g.moveTo(4, -88); g.quadraticCurveTo(12, -78, 19, -86); g.quadraticCurveTo(13, -72, 4, -88); g.fill();    // a pale crescent on its chest
+  for (let i = 0; i < 190; i++) { const x = -26 + hash2(i, 81) * 48, y = -98 + hash2(i, 82) * 70, l = 3 + hash2(i, 83) * 3.4; sarLine(g, [x, y, x - 1 + hash2(i, 84) * 2, y + l], [light, dark, dark, '#74502e'][i % 4], 0.6); }
+  g.restore();
+  // the near leg
+  bqLimb(g, [[-9, -40, 13], [-5, -22, 9], [-9, -6, 6.8]], coat, 2.2); g.fillStyle = coat; g.beginPath(); g.ellipse(-9, -42, 13, 13, 0, 0, 7); g.fill();
+  sarBlob(g, [-18, -9, -8, -11, 4, -6, 6, 0, -17, 0], coat, 1.2); [0, 3.4, 6.6].forEach(x => sarFill(g, [x - 1.5, -3.2, x + 0.9, -3.2, x + 3, 0.4], claw, 0.4));
+  for (let i = 0; i < 46; i++) { const x = -20 + hash2(i, 91) * 20, y = -50 + hash2(i, 92) * 38; sarLine(g, [x, y, x + 0.4, y + 4], i % 3 ? dark : light, 0.6); }
+  // the head, roaring
+  sarBlob(g, [-6, -118, -9, -125, -3, -128, 2, -122], dark, 1.2); sarBlob(g, [4, -121, 4, -129, 11, -129, 12, -121], coat, 1.2); sarBlob(g, [6, -122, 6.4, -126.6, 9.6, -126.6, 10, -122], '#a8745a');
+  tufts([[-12, -108], [-9, -92], [2, -86]].reverse(), dark, 4);
+  g.save(); g.translate(12, -100); g.rotate(0.24); sarBlob(g, [-8, -4, 4, -2, 16, -2, 18, 2, 12, 5, 0, 5.4, -9, 3], coat, 1.3); sarFill(g, [0, -2, 15, -1.6, 14, 1.6, 0, 1.6], '#8c1a1c'); sarBlob(g, [3, -1.4, 10, -2.4, 13, -0.6, 5, 1], '#d8707a'); [[12.6, 4.6], [9, 3], [6, 2.6]].forEach(q => sarFill(g, [q[0] - 1.1, 1.4, q[0] + 1.1, 1.4, q[0], 1.4 - q[1]], claw, 0.35)); g.restore();
+  const head = [-12, -102, -12, -114, -4, -122, 7, -124, 15, -119, 24, -115.6, 32, -113.4, 33, -108, 27, -105.4, 16, -105, 8, -99, -4, -95];
+  sarBlob(g, head, coat, 1.5);
+  g.save(); sarBlob(g, head, coat); g.clip(); for (let i = 0; i < 60; i++) { const x = -12 + hash2(i, 95) * 28, y = -123 + hash2(i, 96) * 26; sarLine(g, [x, y, x - 3, y + 2.4], i % 3 ? dark : light, 0.6); }
+  sarBlob(g, [15, -117, 25, -115.4, 34, -113, 34, -104, 16, -104], '#a67c4e'); g.restore();
+  sarBlob(g, [28, -115.4, 33.6, -114.6, 34.6, -111, 30, -110.4], '#0f0906'); sarLine(g, [18, -114.4, 22, -112.4, 20, -110.6], dark, 0.7);
+  [[28.6, 6.4], [24.6, 3.4], [21, 3]].forEach(q => sarFill(g, [q[0] - 1.3, -105.8, q[0] + 1.3, -105.8, q[0] + 0.2, -105.8 + q[1]], claw, 0.4));
+  g.fillStyle = '#0f0906'; g.beginPath(); g.ellipse(13.4, -114.6, 2.7, 2.3, 0.3, 0, 7); g.fill(); g.fillStyle = '#e09a22'; g.beginPath(); g.arc(13.8, -114.4, 1.6, 0, 7); g.fill(); g.fillStyle = '#0f0906'; g.beginPath(); g.arc(14.1, -114.4, 0.8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillRect(12.4, -115.8, 1.1, 1.1); sarLine(g, [9.6, -118, 16.6, -116], dark, 1.8);
+  // the near arm, reaching
+  paw(27, -84, 6.6, 0.15, coat); bqLimb(g, [[-6, -82, 10], [9, -73, 8], [25, -83, 6]], coat, 2.2); g.fillStyle = coat; g.beginPath(); g.ellipse(-6, -83, 9.6, 10, 0, 0, 7); g.ellipse(26, -84, 5.6, 5.6, 0, 0, 7); g.fill();
+  for (let i = 0; i < 44; i++) { const u = hash2(i, 97), x = -10 + u * 34, y = (u < 0.5 ? -84 + u * 20 : -74 - (u - 0.5) * 18) + (hash2(i, 98) - 0.5) * 11; sarLine(g, [x, y, x + 1, y + 3.6], i % 3 ? dark : light, 0.6); }
+  bqSprites.bear = { c: c, ox: OX, oy: OY, w: W, h: H };
+  return bqSprites.bear;
+}
+// a limb, or a beam of antler, through points [x, y, half width]; o: the width of its outline
+function bqLimb(g, p, col, o) {
+  const A = [], B = [];
+  p.forEach((q, i) => {
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    A.push(q[0] - dy / l * q[2], q[1] + dx / l * q[2]); B.unshift(q[0] + dy / l * q[2], q[1] - dx / l * q[2]);
   });
+  for (let i = 0; i < B.length; i += 2) A.push(B[i], B[i + 1]);
+  sarPath(g, A); g.closePath(); g.lineJoin = 'round';
+  if (o) { g.strokeStyle = SAR_COL.out; g.lineWidth = o; g.stroke(); }
+  g.fillStyle = col; g.fill();
 }
 function bqSideboardSprite() {
   return bqSprite('sideboard', 84, 86, g => {
@@ -485,32 +525,95 @@ function bqSideboardSprite() {
     R(28, -84, 3, 22, '#efe6cf'); R(24, -63, 11, 2, '#c9a64a');
   });
 }
-// the elk, without its plinth (it topples off it): a great deer with palmate antlers, facing right
-function bqElkSprite() {
-  return bqSprite('elk', 96, 150, g => {
-    const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-    const by = -14;                                     // it stands on the plinth's top
-    R(-26, by - 36, 6, 36, '#4a2e1a'); R(-14, by - 34, 6, 34, '#3e2414'); R(16, by - 36, 6, 36, '#4a2e1a'); R(26, by - 34, 6, 34, '#3e2414');
-    R(-27, by - 3, 8, 3, '#1a0f0a'); R(15, by - 3, 8, 3, '#1a0f0a');
-    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(0, by - 50, 36, 17, 0, 0, 7); g.fill();
-    g.fillStyle = '#9a7048'; g.beginPath(); g.ellipse(-2, by - 56, 26, 7, 0, 0, 7); g.fill();
-    g.fillStyle = '#6a4428';                            // neck and mane
-    g.beginPath(); g.moveTo(18, by - 60); g.lineTo(34, by - 92); g.lineTo(46, by - 86); g.lineTo(36, by - 46); g.closePath(); g.fill();
-    g.fillStyle = '#4a2e1a'; g.beginPath(); g.moveTo(26, by - 50); g.lineTo(34, by - 40); g.lineTo(40, by - 56); g.closePath(); g.fill();
-    g.fillStyle = '#7a5232'; g.beginPath(); g.ellipse(46, by - 92, 12, 7, 0.4, 0, 7); g.fill();  // head
-    R(50, by - 90, 12, 6, '#6a4428'); R(60, by - 89, 3, 3, '#1a0f0a');
-    R(44, by - 96, 3, 3, '#1a0f0a'); R(45, by - 96, 1, 1, '#fff');
-    g.fillStyle = '#d8c8a0';                            // the antlers: two broad palms with tines
-    [[-1, 0.9], [1, 1]].forEach(([sd, sc]) => {
-      g.save(); g.translate(42, by - 99); g.scale(sc, sc);
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(sd * 20 - 12, -16, sd * 34 - 18, -22);
-      g.lineTo(sd * 30 - 14, -40); g.lineTo(sd * 22 - 14, -30); g.lineTo(sd * 14 - 10, -44); g.lineTo(sd * 8 - 8, -32);
-      g.lineTo(-2, -42); g.lineTo(2, -18); g.closePath(); g.fill();
-      g.strokeStyle = '#d8c8a0'; g.lineWidth = 3; g.beginPath(); g.moveTo(4, -6); g.lineTo(18, -20); g.lineTo(26, -14); g.stroke();
-      g.restore();
-    });
-    g.fillStyle = 'rgba(120,96,60,0.5)'; g.fillRect(28, by - 132, 30, 2);
-  });
+// the great stuffed elk, facing right, without its plinth (it topples off it): a proud head on a shaggy dark neck, a
+// pale rump, a glass eye and a huge pair of branching antlers. Painted once at twice the size, so it stays sharp under
+// the hall's zoom; blood: the tines after it has come down on the revelers
+const BQ_ELK = { out: '#1c0f08', coat: '#9a6a3e', light: '#c0905a', dark: '#6e4726', mane: '#4e2f1a', maneL: '#74492a', maneD: '#331d10', far: '#5a3a20', rump: '#dcc090', horn: '#d9c49a', hornL: '#f4e6c4', hornD: '#8f744c' };
+function bqElkSprite(blood) {
+  const key = blood ? 'elkBlood' : 'elk';
+  if (bqSprites[key]) return bqSprites[key];
+  const W = 190, H = 230, OX = 85, OY = 215, c = document.createElement('canvas'), C = BQ_ELK;
+  c.width = W * 2; c.height = H * 2;
+  const g = c.getContext('2d');
+  g.scale(2, 2); g.translate(OX, OY - 14);               // origin: the middle of the plinth's top
+  const limb = (p, col, o) => bqLimb(g, p, col, o);
+  const curve = (a, b, c2, d, w0, w1) => { const r = []; for (let i = 0; i <= 10; i++) { const u = i / 10, v = 1 - u; r.push([v * v * v * a[0] + 3 * v * v * u * b[0] + 3 * v * u * u * c2[0] + u * u * u * d[0], v * v * v * a[1] + 3 * v * v * u * b[1] + 3 * v * u * u * c2[1] + u * u * u * d[1], w0 + (w1 - w0) * u]); } return r; };
+  const leg = (p, near) => {
+    const col = near ? C.coat : C.far, e = p[p.length - 1];
+    limb(p, col, 2);
+    limb(p.slice(-2).map(q => [q[0], q[1], q[2]]), near ? C.dark : '#452b17');                     // dark stockings
+    if (near) sarLine(g, [p[1][0] + 1.4, p[1][1], p[2][0] + 0.8, p[2][1]], C.light, 1);
+    sarFill(g, [e[0] - 3.4, e[1] + 0.6, e[0] + 2.6, e[1] + 0.6, e[0] + 6, 0, e[0] - 4, 0], '#17100c', 0.6); sarLine(g, [e[0] + 1.6, e[1] + 1.4, e[0] + 2.4, -0.4], '#4a3a30', 0.6);
+  };
+  const antler = near => {
+    const h = near ? C.horn : '#a48c64', dx = near ? 0 : 9;
+    const beam = near ? curve([37, -114], [14, -124], [6, -150], [26, -172], 3.6, 1) : curve([44, -113], [30, -128], [28, -152], [46, -168], 3.2, 0.9);
+    // tines [where on the beam 0-10, then out to a point]
+    const T = near ? [[1, 46, -119, 57, -136], [3, 34, -130, 47, -150], [5, 26, -142, 37, -163], [7, 4, -156, 0, -172], [8, 12, -170, 12, -181]]
+      : [[1, 58, -119, 67, -134], [3, 50, -132, 61, -149], [5, 45, -144, 55, -160], [8, 34, -164, 36, -178]];
+    const pts = T.map(q => { const b = beam[q[0]]; return curve([b[0], b[1]], [b[0] + (q[1] - b[0]) * 0.6, b[1] + (q[2] - b[1]) * 0.6 + 2], [q[1], q[2]], [q[3], q[4]], 2.5, 0.35); });
+    pts.forEach(p => limb(p, h, 1.8)); limb(beam, h, 1.8); pts.forEach(p => limb(p, h));
+    if (near) {                                          // light along the front, grooves, the burr at the root
+      pts.concat([beam]).forEach(p => { g.strokeStyle = C.hornL; g.lineWidth = 0.9; g.beginPath(); p.forEach((q, i) => { const x = q[0] + q[2] * 0.4, y = q[1] - q[2] * 0.2; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); });
+      for (let i = 1; i < 8; i++) sarLine(g, [beam[i][0] - beam[i][2] * 0.7, beam[i][1], beam[i + 1][0] - beam[i + 1][2] * 0.6, beam[i + 1][1]], C.hornD, 0.7);
+      g.fillStyle = C.hornD; g.beginPath(); g.ellipse(37, -113.4, 4.6, 2.4, -0.4, 0, 7); g.fill();
+    }
+    if (blood) pts.concat([beam]).forEach(p => limb(p.slice(6), '#8a1018'));
+  };
+
+  // the far side
+  leg([[-14, -50, 7], [-9, -34, 4.6], [-18, -20, 2.8], [-14, -4.4, 2.2]], false);
+  leg([[28, -50, 5.6], [31, -27, 3.2], [29, -14, 2.3], [30, -4.4, 2.2]], false);
+  antler(false);
+  sarFill(g, [40, -112, 45, -124, 50, -121, 47, -110], C.far, 0.9);
+  // the body
+  sarBlob(g, [-38, -58, -35, -70, -22, -74, -4, -70, 12, -75, 26, -76, 36, -66, 36, -50, 26, -41, 8, -42, -10, -47, -26, -42, -36, -48], C.coat, 1.6);
+  g.save(); sarBlob(g, [-38, -58, -35, -70, -22, -74, -4, -70, 12, -75, 26, -76, 36, -66, 36, -50, 26, -41, 8, -42, -10, -47, -26, -42, -36, -48], C.coat); g.clip();
+  g.fillStyle = C.dark; g.globalAlpha = 0.75; g.beginPath(); g.ellipse(2, -38, 34, 9, 0.02, 0, 7); g.fill(); g.globalAlpha = 1;   // shade under the belly
+  g.fillStyle = C.light; g.globalAlpha = 0.6; g.beginPath(); g.ellipse(-8, -72, 26, 4.6, 0.02, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = C.rump; g.beginPath(); g.ellipse(-37, -60, 7, 11, 0.2, 0, 7); g.fill();
+  for (let i = 0; i < 150; i++) {                        // the coat, hair by hair
+    const x = -36 + hash2(i, 61) * 70, y = -75 + hash2(i, 62) * 33, l = 2 + hash2(i, 63) * 3;
+    sarLine(g, [x, y, x - l, y + l * 0.45], y < -62 ? (i % 3 ? C.light : C.dark) : (i % 3 ? C.dark : C.light), 0.5);
+  }
+  g.strokeStyle = C.dark; g.lineWidth = 1.2; g.beginPath(); g.arc(25, -58, 13, 1.9, 3.7); g.stroke(); g.beginPath(); g.arc(-22, -56, 13, -0.9, 1.1); g.stroke();   // shoulder and haunch
+  g.restore();
+  for (let i = 0; i < 9; i++) sarLine(g, [-6 + i * 3, -44.6 + i * 0.3, -5 + i * 3, -42.4 + i * 0.2], '#2a170c', 0.6);   // the taxidermist's stitches
+  sarBlob(g, [-37, -68, -43, -64, -44, -56, -40, -56, -37, -62], C.rump, 0.9);                      // the tail
+  leg([[-25, -54, 10], [-19, -35, 5.6], [-29, -21, 3.2], [-25, -4.4, 2.4]], true);
+  leg([[22, -54, 7.4], [22, -28, 4], [21, -14, 2.6], [21.4, -4.4, 2.4]], true);
+  g.fillStyle = C.coat; g.beginPath(); g.ellipse(-23, -56, 10.6, 11, 0.2, 0, 7); g.ellipse(22, -58, 8.4, 11, 0, 0, 7); g.fill();
+  // the neck, with its long shaggy mane
+  const neck = [8, -72, 16, -88, 26, -108, 38, -112, 48, -100, 46, -84, 43, -64, 34, -48, 22, -54];
+  for (let i = 0; i < 11; i++) { const u = i / 10, x = 47 - u * u * 13, y = -96 + u * 50; sarFill(g, [x - 5, y - 4, x + 1.5, y - 2, x + 1 - u * 2, y + 9 + (i % 2) * 3, x - 6, y + 4], C.maneD, 0.7); }
+  sarBlob(g, neck, C.mane, 1.4);
+  g.save(); sarBlob(g, neck, C.mane); g.clip();
+  for (let i = 0; i < 90; i++) {
+    const u = hash2(i, 71), v = hash2(i, 72), x = 14 + v * 32 + (1 - u) * 4, y = -108 + u * 58, l = 5 + hash2(i, 73) * 6;
+    sarLine(g, [x, y, x - 0.6 + v * 1.6, y + l], [C.maneL, C.maneD, C.maneL, C.dark][i % 4], 0.8);
+  }
+  g.restore();
+  // the head
+  sarBlob(g, [29, -110, 33, -116, 42, -117, 51, -111, 61, -105, 67, -101, 67, -95, 60, -93, 51, -94, 43, -93, 33, -98], C.coat, 1.4);
+  sarFill(g, [34, -99, 44, -95, 58, -94.4, 50, -99, 42, -102], C.dark); sarLine(g, [40, -115.4, 50, -110, 62, -103.6], C.light, 1.6);
+  sarBlob(g, [60, -104, 65, -103, 68, -99, 66, -94.6, 60, -94, 59, -99], '#33211a'); g.fillStyle = '#0c0705'; g.beginPath(); g.ellipse(65, -99.6, 1.5, 1.1, 0.5, 0, 7); g.fill();
+  sarLine(g, [66, -96.4, 59, -96, 54, -97], C.out, 0.8);
+  g.fillStyle = C.light; g.beginPath(); g.ellipse(46.4, -107, 4, 3.2, 0.4, 0, 7); g.fill();
+  g.fillStyle = '#120a06'; g.beginPath(); g.ellipse(46.6, -107, 2.5, 2.4, 0, 0, 7); g.fill(); g.fillStyle = '#c4781e'; g.beginPath(); g.arc(46.8, -106.8, 1.5, 0, 7); g.fill(); g.fillStyle = '#120a06'; g.fillRect(46.2, -107.8, 1.2, 2); g.fillStyle = '#fff'; g.fillRect(45.6, -108.6, 1.1, 1.1);   // a glass eye
+  sarLine(g, [43.4, -109.4, 48.6, -110], C.dark, 1);
+  sarBlob(g, [33, -112, 24, -119, 14, -119, 18, -113, 28, -108], C.coat, 1); sarFill(g, [30, -111.6, 23, -116.6, 17, -117.4, 22, -113], '#d8a888');   // the ear
+  antler(true);
+  bqSprites[key] = { c: c, ox: OX, oy: OY, w: W, h: H };
+  return bqSprites[key];
+}
+// its plinth: carved mahogany with gilt mouldings and a brass plaque; once it has fallen, four broken pegs
+function bqDrawElkPlinth(x, y, down) {
+  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+  R(-50, -4, 100, 4, '#24130a'); R(-50, -4, 100, 1, '#a8842e'); R(-46, -12, 92, 8, '#4a2412'); R(-46, -12, 92, 2, '#6b3a1e');
+  for (let i = 0; i < 9; i++) { if (i === 4) continue; R(-43 + i * 10, -9, 6, 4, '#36190c'); R(-43 + i * 10, -9, 6, 0.8, '#7a4524'); }
+  R(-49, -15, 98, 3, '#5a2f18'); R(-49, -15, 98, 1, '#e8c55a');
+  R(-8, -10, 16, 5.4, '#c9a64a'); R(-8, -10, 16, 1, '#f6e09a'); R(-5, -8, 10, 0.8, '#6b4a14'); R(-3.6, -6.4, 7.2, 0.8, '#6b4a14');
+  if (down) [-26, -14, 21, 30].forEach((a, i) => { R(a - 1, -19 - i % 2 * 2, 2.4, 5, '#b98a52'); R(a - 1, -20 - i % 2 * 2, 1, 2, '#e0b880'); });
 }
 // a laden table: carved legs, a white cloth with a gold hem, plates, goblets, candelabra, a roast
 function bqTableSprite(c) {
@@ -551,18 +654,16 @@ function bqDrawCover(c, t, D) {
   if (c.kind === 'bookcase') bqBlit(bqBookcaseSprite(), x, y);
   else if (c.kind === 'tapestry') bqBlit(bqTapestrySprite(), x, y);
   else if (c.kind === 'urn') bqBlit(bqUrnSprite(), x, y);
-  else if (c.kind === 'bear') bqBlit(bqBearSprite(), x, y);
+  else if (c.kind === 'bear') { const sp = bqBearSprite(); ctx.drawImage(sp.c, x - sp.ox, y - sp.oy, sp.w, sp.h); }
   else if (c.kind === 'sideboard') bqBlit(bqSideboardSprite(), x, y);
   else if (c.kind === 'elk') {
-    ctx.fillStyle = '#3a2214'; ctx.fillRect(x - 45, y - 14, 90, 14); ctx.fillStyle = '#c9a64a'; ctx.fillRect(x - 45, y - 14, 90, 2); ctx.fillRect(x - 45, y - 4, 90, 1);
-    const sp = bqElkSprite();
-    if (c.fall > 0) {                                  // toppling off the plinth onto its antlers
-      ctx.save();
-      ctx.translate(x + 38, y - 14);
-      ctx.rotate(c.fall * Math.PI / 2 * 0.92);
-      ctx.drawImage(sp.c, Math.round(-38 - sp.ox), Math.round(14 - sp.oy));
-      ctx.restore();
-    } else bqBlit(sp, x, y);
+    const f = c.fall || 0, sp = bqElkSprite(!!c.impaled || f >= 1);   // still red after a restart
+    bqDrawElkPlinth(x, y, f > 0);
+    ctx.save();
+    // it pitches forward over the plinth's edge: the front legs catch on it, the nose hits the floor, the antlers are in the crowd
+    ctx.translate(x + 32 + 8 * f, y - 14 - 2 * f); ctx.rotate(f * 1.31); ctx.translate(-32, 30 * f + 14);
+    ctx.drawImage(sp.c, -sp.ox, -sp.oy, sp.w, sp.h);
+    ctx.restore();
   } else if (c.kind === 'table') {
     bqBlit(bqTableSprite(c), x, y);
     if (c.poisoned) {                                  // spilled cups
@@ -586,68 +687,140 @@ function bqDrawCover(c, t, D) {
   }
 }
 
-// ---- a noble: a lord in a doublet and feathered cap (or a crown), a lady in a gown and hennin ----
+// ---- the nobles, after the storybook picture feast.jpg ----
+// Lords in slashed doublets with gold trim, puffed breeches and tall boots, some with a sword, a ruff and a black feathered
+// cap; ladies in gowns over a gold brocade front, puffed sleeves, a high lace collar and a tiara. Drawn like Sarai
+// (render-sarai.js): units with the feet at 0, about 42 tall, facing right, SAR_DUN px a unit.
+const BQ_HAIRS = [['#2c1d16', '#5a3f30'], ['#5a3820', '#8a5e38'], ['#c89a48', '#ecca7e'], ['#8f8b88', '#c4c0ba'], ['#6e2e18', '#a45228']];
+const BQ_CLOTHS = [['#7d1f33', '#53101f', '#a83a4c'], ['#2f4a7e', '#1b2d52', '#4e6ea8'], ['#6d4590', '#452a60', '#9068b4'], ['#2a6650', '#174030', '#458a70'], ['#6e4a2a', '#452c17', '#96693e'], ['#8a2420', '#5a1412', '#b44438']];
+const BQ_GOLD = '#d8b04a', BQ_GOLDL = '#f4dc8c', BQ_LACE = '#f4efe2';
+// o: arm (0 a goblet in hand, 1 drinking, 2 held out to dance), seated, choking, dead, step (dancing feet), sway
+function bqNobleFigure(g, n, o) {
+  const C = BQ_CLOTHS[n.col], lady = n.female, sty = Math.floor(n.i / 2) % 3, H = BQ_HAIRS[lady ? (n.i % 4 === 1 ? 2 : n.i % 3 === 0 ? 4 : 0) : (n.crown || sty === 0 ? 3 : n.i % 2 ? 0 : 1)];
+  const skin = o.choking ? '#a3b98c' : n.pose === 'drink' ? '#eaae8e' : '#f0c4a2', skinD = o.choking ? '#7c9468' : '#cf9674', sw = o.sway || 0;
+  const arm = (a, near) => {                             // a puffed, slashed upper sleeve and a fitted one below
+    const x0 = near ? 0 : 0.8, y0 = -30.4, c = near ? C[0] : C[1];
+    sarLine(g, [x0, y0, a[0], a[1], a[2], a[3]], SAR_COL.out, 3.6); sarLine(g, [a[0], a[1], a[2], a[3]], c, 2.8); sarLine(g, [x0, y0, a[0], a[1]], c, 2.8);
+    const mx = x0 + (a[0] - x0) * 0.42, my = y0 + (a[1] - y0) * 0.42, an = Math.atan2(a[1] - y0, a[0] - x0);
+    g.save(); g.translate(mx, my); g.rotate(an);
+    g.fillStyle = c; g.strokeStyle = SAR_COL.out; g.lineWidth = 0.5; g.beginPath(); g.ellipse(0, 0, 4.2, lady ? 3 : 2.6, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (near) [-1.6, 0, 1.6].forEach(q => sarLine(g, [-2.8 + Math.abs(q) * 0.5, q, 2.8 - Math.abs(q) * 0.5, q], BQ_GOLD, 0.55));
+    g.restore();
+    const k = 0.86, wx = a[0] + (a[2] - a[0]) * k, wy = a[1] + (a[3] - a[1]) * k;
+    if (lady) sarFill(g, [wx - 1.4, wy - 0.6, wx + 1.4, wy - 0.4, wx + 0.8, wy + 4.6, wx - 2.2, wy + 3.4], near ? BQ_LACE : '#cfc6b2', 0.35);    // trailing lace
+    else { g.fillStyle = BQ_LACE; g.beginPath(); g.arc(wx, wy, 1.7, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = near ? skin : skinD; g.beginPath(); g.arc(a[2], a[3], 1.35, 0, Math.PI * 2); g.fill();
+  };
+  const goblet = (x, y, tilt) => {
+    g.save(); g.translate(x, y); g.rotate(tilt);
+    sarFill(g, [-1.5, -4.4, 1.5, -4.4, 1.1, -1.6, 0.4, -1, 0.4, 0.8, 1.3, 1.5, -1.3, 1.5, -0.4, 0.8, -0.4, -1, -1.1, -1.6], BQ_GOLD, 0.35);
+    sarLine(g, [-1.1, -4.2, 1.1, -4.2], '#7a1020', 0.8); sarLine(g, [-0.8, -3.2, -0.6, -1.8], BQ_GOLDL, 0.4); g.restore();
+  };
+  let near, far, cup = null;
+  if (o.dead) { near = [3.4, -36.4, 7.6, -40.4]; far = [-3, -25, -5.6, -20]; }
+  else if (o.choking) { near = [4.6, -26.6, 2.6, -31.6]; far = [5.4, -28, 3.4, -32.4]; }
+  else if (o.arm === 2) { near = [5.4, -29.4 + sw, 11, -31.4 + sw]; far = [5.2, -27.4, 10, -26.4]; }
+  else if (o.arm === 1) { near = [6.2, -29.4, 5.6, -34.2]; far = [-2.6, -25, 1.4, -21.4]; cup = [6.2, -34.6, -0.9]; }
+  else { near = [2.8, -24.6, 7, -26]; far = [-2.8, -25, 0.8, -20.6]; cup = [7.6, -26.4, 0.05 + sw * 0.1]; }
+
+  if (lady && !o.dead) sarFill(g, [-3.4, -31, -6.4, -36.6, -5.2, -39, -1.4, -35, 0.4, -31.6], BQ_LACE, 0.4);     // the high lace collar, behind her head
+  arm(far, false);
+  if (lady) {
+    if (!o.seated) {
+      const s = sw * 1.4;
+      sarBlob(g, [-2.6, -22, 2.8, -22, 5.4, -14, 7.8 + s, -4, 8.6 + s, 0.4, -10 + s, 0.4, -9.4 + s, -5, -5.4, -15], C[0], 0.6);
+      sarFill(g, [-2.6, -21, -0.6, -21, -3.4 + s * 0.5, -0.4, -10 + s, 0, -8.8 + s, -5.6, -5, -15], C[1]);
+      sarFill(g, [1.2, -20.6, 2.8, -20.6, 5, -14, 7.6 + s, -1, 1.6 + s * 0.8, -0.6, 1.2, -12], '#cfa650'); sarLine(g, [1.2, -20.6, 1.2, -12, 1.6 + s * 0.8, -0.8], BQ_GOLDL, 0.55);   // the brocade
+      for (let i = 0; i < 5; i++) { const y = -16.6 + i * 3.6, x = 2.6 + i * 0.6 + s * i * 0.16; sarFill(g, [x, y - 1.2, x + 1.1, y, x, y + 1.2, x - 1.1, y], '#a87c2c'); }
+      sarLine(g, [-2.4, -17, -5 + s * 0.6, -3], C[2], 0.6); sarLine(g, [-0.6, -16, -1.4 + s * 0.6, -2.6], C[2], 0.5);
+      sarLine(g, [-9.4 + s, -1.1, 1.4 + s, -1.1], BQ_GOLD, 0.9);
+    }
+    sarFill(g, [-3, -31.4, 2.4, -31.8, 4.3, -28, 2.8, -22, 0.8, -19.6, -2.6, -22, -3.6, -27], C[0], 0.5); sarFill(g, [-3, -31.4, -1, -31.6, -1.4, -21.4, -2.6, -22, -3.6, -27], C[1]);
+    sarFill(g, [0.6, -31.8, 2.4, -31.8, 3.6, -29.4, 1.2, -29], skin); sarLine(g, [0.2, -31.8, 1, -28.8, 3.9, -29.2], BQ_GOLD, 0.6);
+    sarFill(g, [1.6, -28.6, 3.7, -28.6, 2.7, -22.4, 1.2, -20.6], '#cfa650'); sarLine(g, [-2.6, -22, 0.8, -19.8, 2.8, -22], BQ_GOLD, 0.6);
+  } else {
+    if (!o.seated) {
+      const st = o.step || 0, leg = (s, nr) => {
+        const fx = s * 3.2 + (nr ? 1.6 : -1.2), up = Math.max(0, s * (nr ? 1 : -1)) * 0.8;
+        sarLine(g, [nr ? 0.8 : -0.8, -19, fx, -9.4, fx, -2.4 - up], SAR_COL.out, 4.2); sarLine(g, [nr ? 0.8 : -0.8, -19, fx, -9.4], nr ? C[1] : '#241812', 3.6); sarLine(g, [fx, -9, fx, -2 - up], nr ? '#5e3a20' : '#3c2413', 3.4);
+        sarLine(g, [fx - 1.6, -9.6, fx + 1.6, -9.4], nr ? '#8a5a34' : '#5e3a20', 1.1);
+        sarFill(g, [fx - 1.8, -2.2 - up, fx + 1.6, -2.2 - up, fx + 3.8, -0.7 - up, fx + 3.8, -up, fx - 1.8, -up], nr ? '#5e3a20' : '#3c2413', 0.4);
+      };
+      if (n.i % 2 && !n.crown) { sarLine(g, [-1.6, -20.4, -9.6, -10.6], SAR_COL.out, 1.8); sarLine(g, [-1.6, -20.4, -9.6, -10.6], '#4a2c18', 1.1); sarLine(g, [1.6, -21.6, -0.4, -23.6], BQ_GOLD, 0.8); sarLine(g, [0, -22, 2.8, -25], '#c8ccd4', 0.9); }   // a sword at his hip
+      leg(-st, false); leg(st, true);
+      sarBlob(g, [-4.4, -20, 4, -20, 5.2, -15.6, 3, -12.6, -3, -12.6, -5.4, -15.6], C[1], 0.5);                      // puffed breeches, paned with gold
+      [-3, -0.6, 1.8].forEach(q => sarCurve(g, [q, -19, q - 0.9, -17, q - 0.9, -15, q, -13], BQ_GOLD, 0.6));
+    }
+    sarFill(g, [-3.4, -31.8, 3, -32, 4.8, -27.6, 3.8, -20.6, 5.4, -16.8, -5.2, -16.8, -3.6, -20.6, -4.2, -27], C[0], 0.5); sarFill(g, [-3.4, -31.8, -1.2, -31.9, -1.6, -20.6, -2.4, -16.8, -5.2, -16.8, -3.6, -20.6, -4.2, -27], C[1]);
+    [[1.4, -31.4, 3, -26.6, 2.2, -21.2], [-0.2, -31.4, 0.8, -26.4, 0.6, -21.2]].forEach(q => sarLine(g, q, BQ_GOLD, 0.55)); sarLine(g, [-5, -17.2, 5.2, -17.2], BQ_GOLD, 0.8);
+    sarFill(g, [-3.7, -21.6, 3.9, -21.6, 4, -19.8, -3.8, -19.8], '#3a2214'); sarFill(g, [1.4, -21.8, 3.2, -21.8, 3.2, -19.6, 1.4, -19.6], BQ_GOLD);
+    if (n.crown) { sarFill(g, [-4.8, -30.4, -2.4, -33, 2.6, -33, 5.4, -28.6, 4.6, -26.4, 0.6, -29.4, -4.4, -24.8], '#efe9dc', 0.4); [[-3.4, -29], [-1, -31], [2, -31], [4, -28.6]].forEach(q => { g.fillStyle = '#2a2020'; g.fillRect(q[0], q[1], 0.6, 1.3); }); }
+    if (sty === 0 || n.crown) for (let i = 0; i <= 5; i++) { const u = i / 5; g.fillStyle = i % 2 ? BQ_GOLD : BQ_GOLDL; g.beginPath(); g.arc(-2.4 + u * 6.6, -30.4 + Math.sin(u * Math.PI) * 4.4, 0.8, 0, Math.PI * 2); g.fill(); }   // a gold chain
+  }
+
+  // neck and head
+  sarFill(g, [-0.9, -34.4, 1.9, -34.4, 2.4, -31.2, -1.4, -31], skinD);
+  if (!lady && sty === 0 && !n.crown) for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#fff' : '#e2dccb'; g.strokeStyle = '#a89e88'; g.lineWidth = 0.25; g.beginPath(); g.ellipse(-2.4 + i * 1.5, -32.4 + Math.sin(i / 4 * Math.PI) * 0.7, 1.2, 1.7, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }   // a ruff
+  else if (!lady) sarLine(g, [-1.6, -32.4, 0.6, -31, 2.9, -32.2], BQ_LACE, 0.9);
+  else { sarLine(g, [-1, -32, 1, -30.8, 2.6, -31.6], BQ_GOLDL, 0.5); g.fillStyle = '#c0203a'; g.fillRect(1.6, -31.2, 1, 1.1); }
+  const X = 1.2, Y = -36.2, h = p => p.map((v, i) => v + (i % 2 ? Y : X));
+  if (lady) { g.fillStyle = H[0]; g.strokeStyle = SAR_COL.out; g.lineWidth = 0.5; g.beginPath(); g.arc(X - 4.6, Y - 2.6, 2.7, 0, Math.PI * 2); g.fill(); g.stroke(); sarCurve(g, h([-6.4, -2.6, -5, -4.6, -3.4, -3.6, -3.6, -1.4]), H[1], 0.5); }
+  sarBlob(g, h([-3, -4, 1.6, -4.4, 3.3, -2.4, 3.4, -0.6, 4.3, 0.7, 3.3, 1.4, 3, 2.8, 1.2, 3.7, -1.4, 2, -3, 0]), skin, 0.45);
+  sarFill(g, h([-1.6, 1.6, 0.4, 3, 1.2, 3.4, -0.2, 0.6]), skinD);
+  if (n.pose === 'drink' && !o.choking) { g.fillStyle = 'rgba(210,60,50,0.4)'; g.beginPath(); g.arc(X + 1.5, Y + 1, 1.3, 0, Math.PI * 2); g.arc(X + 3.7, Y + 0.5, 0.7, 0, Math.PI * 2); g.fill(); }
+  if (o.dead) sarLine(g, h([1.8, -0.3, 3, -0.3]), '#2a1a14', 0.5);
+  else { sarFill(g, h([1.8, -0.9, 3, -0.9, 3, 0.3, 1.9, 0.2]), '#fff'); sarFill(g, h([2.3, -0.9, 3, -0.9, 3, 0.4, 2.4, 0.4]), o.choking ? '#7a1a1a' : '#2a1c14'); sarLine(g, h([1.6, -1, 3.1, -1]), '#2a1410', 0.35); }
+  sarLine(g, h([1.6, o.choking ? -2.6 : -1.9, 3.3, -1.8]), H[0], lady ? 0.4 : 0.7);
+  if (o.choking || o.dead) { g.fillStyle = '#5a1418'; g.beginPath(); g.ellipse(X + 2.6, Y + 2.1, 0.8, 0.7, 0, 0, Math.PI * 2); g.fill(); }
+  else sarLine(g, h([2.2, 2.1, 3.3, 1.8]), lady ? '#b8303a' : '#8a4a40', 0.55);
+  if (lady) {                                            // her hair up, a tiara, an earring
+    sarBlob(g, h([3.5, -2.2, 2.6, -4.6, 0, -5.8, -3, -5.2, -4.8, -2.6, -4.2, 0.4, -2.4, 1.2, -1.4, -0.6, 0.4, -2.6]), H[0], 0.45);
+    sarCurve(g, h([2.4, -3.6, 0, -5, -2.6, -4, -3.8, -1.2]), H[1], 0.7); sarCurve(g, h([0.6, -2.8, -1.2, -2.6, -2, -1, -2.6, 0.6]), H[1], 0.45); sarCurve(g, h([-0.8, -0.6, -1.4, 1.4, -0.2, 2.4, -1, 4]), H[0], 0.7);
+    if (n.i % 3) { sarFill(g, h([2.8, -3.6, 3, -5.6, 1.7, -4.8, 1, -6.8, -0.2, -5.4, -1.4, -7, -1.8, -5.2, -3.2, -5.8, -2.8, -4.2]), BQ_GOLD, 0.35); g.fillStyle = '#fff'; [[1, -6.8], [-1.4, -7]].forEach(q => { g.beginPath(); g.arc(X + q[0], Y + q[1], 0.55, 0, Math.PI * 2); g.fill(); }); }
+    else sarLine(g, h([2.9, -3.4, 0, -4.7, -3.8, -3.2]), '#f4efe2', 0.9);                         // or a string of pearls
+    g.fillStyle = BQ_GOLDL; g.beginPath(); g.arc(X - 0.9, Y + 2.2, 0.55, 0, Math.PI * 2); g.fill();
+  } else {
+    sarBlob(g, h([3.5, -2.2, 2.4, -4.8, -0.6, -5.4, -3.8, -4.4, -4.8, -1, -4.2, 2.6, -2.2, 3, -1.4, 0.2, 0.2, -2.4]), H[0], 0.45);
+    sarCurve(g, h([2, -3.8, -1, -4.8, -3.6, -3, -3.6, 1.4]), H[1], 0.6);
+    sarFill(g, h([-1.4, 0.6, 0.2, 1.8, 2, 1.2, 3.5, 1.3, 3.6, 2.6, 2.6, 4.8, 0.8, 4.6, -1, 2.8]), H[0], 0.35); sarLine(g, h([2.2, 2.3, 3.2, 2.1]), '#8a4a40', 0.5); sarLine(g, h([1.2, 2.8, 2, 4.2]), H[1], 0.4);    // beard
+    if (n.crown) { sarFill(g, h([3.6, -2.8, 4, -6.6, 2.3, -5, 1, -7.6, -0.4, -5.2, -2.2, -7.2, -2.9, -4.8, -4.6, -5.8, -4, -2.4]), BQ_GOLD, 0.4); sarLine(g, h([3.5, -3.2, -3.9, -2.9]), BQ_GOLDL, 0.8); g.fillStyle = '#d41f3a'; g.fillRect(X + 0.4, Y - 5, 1.2, 1.2); }
+    else if (sty === 0) {                                // a black cap with a white plume
+      sarBlob(g, h([4, -2.6, 3, -5.2, -0.6, -6.6, -4.6, -5.8, -5.8, -3, -4.4, -2, 0, -2.8]), '#1c1a22', 0.45); sarLine(g, h([3.9, -2.9, -0.4, -3.4, -5.2, -2.4]), BQ_GOLD, 0.5);
+      sarCurve(g, h([0.4, -4.8, -2, -9, -6, -9.4, -8, -6.2]), SAR_COL.out, 2.6); sarCurve(g, h([0.4, -4.8, -2, -9, -6, -9.4, -8, -6.2]), '#f6f3ea', 1.9);
+    }
+  }
+  arm(near, true);
+  if (cup) goblet(cup[0], cup[1], cup[2]);
+}
+// the tall carved chair behind a seated noble
+function bqDrawChair() {
+  const w = 14, h = 76;
+  sarFill(ctx, [-w, 0, -w, -h, -w + 5, -h - 6, 0, -h - 13, w - 5, -h - 6, w, -h, w, 0], '#3a2012', 1.4);
+  sarFill(ctx, [-w + 3.6, 0, -w + 3.6, -h + 3, 0, -h - 5, w - 3.6, -h + 3, w - 3.6, 0], '#7a1c2c'); sarLine(ctx, [-w + 3.6, -20, -w + 3.6, -h + 3, 0, -h - 5, w - 3.6, -h + 3, w - 3.6, -20], '#d8b04a', 1.1);
+  [-w, w].forEach(q => { ctx.fillStyle = '#d8b04a'; ctx.beginPath(); ctx.arc(q, -h - 3, 2.8, 0, Math.PI * 2); ctx.fill(); });
+}
 function bqDrawNoble(n, t, D) {
-  const p = DUN_P, col = BQ_NOBLE_COLS[n.col];
-  let x = n.x, y = n.y, face = n.i % 2 ? -1 : 1, rot = 0, bob = 0, arm = 0;
-  if (n.pose === 'dance' && n.alive) {
-    const a = t * 0.035 + n.ph;
-    x += Math.sin(a) * 12; bob = Math.abs(Math.sin(t * 0.12 + n.ph)) * 1.2; face = Math.cos(a) > 0 ? 1 : -1; arm = 2;
-  } else if (n.pose === 'drink' && n.alive) {
-    rot = Math.sin(t * 0.03 + n.ph) * 0.09;              // swaying, deep in their cups
-    arm = Math.sin(t * 0.02 + n.ph) > 0.6 ? 1 : 0;
-  } else if (n.pose === 'sit' && n.alive) {
-    arm = Math.sin(t * 0.025 + n.ph) > 0.5 ? 1 : 0;
-  }
-  const seated = n.pose === 'sit';
-  const choking = n.alive && n.poisoned && n.choke > 0;
+  let x = n.x, face = n.i % 2 ? -1 : 1, rot = 0, bob = 0;
+  const o = { arm: 0, seated: n.pose === 'sit', choking: n.alive && n.poisoned && n.choke > 0, dead: !n.alive, sway: 0, step: 0 };
+  if (n.pose === 'dance') {
+    o.arm = 2;
+    if (n.alive) { const a = t * 0.035 + n.ph; x += Math.sin(a) * 12; bob = Math.abs(Math.sin(t * 0.12 + n.ph)) * 3.6; face = Math.cos(a) > 0 ? 1 : -1; o.sway = Math.sin(t * 0.12 + n.ph); o.step = Math.sin(t * 0.12 + n.ph); }
+  } else if (n.alive && n.pose === 'drink') {            // swaying, deep in their cups
+    rot = Math.sin(t * 0.03 + n.ph) * 0.09; o.sway = rot * 4; o.arm = Math.sin(t * 0.02 + n.ph) > 0.6 ? 1 : 0;
+  } else if (n.alive) o.arm = Math.sin(t * 0.025 + n.ph) > 0.5 ? 1 : 0;
   ctx.save();
-  if (choking) x += (Math.random() - 0.5) * 1.6;
-  ctx.translate(x, y - bob * p);
-  if (seated) {                                        // the chair's tall back, behind them
-    const C = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a * p, b * p, w * p, h * p); };
-    C(-4.6, -24, 1.4, 24, '#3a2214'); C(3.2, -24, 1.4, 24, '#3a2214'); C(-4.6, -25, 9.2, 2, '#4a2e1a');
-    C(-4.8, -26.4, 1.8, 1.6, '#e8c55a'); C(3, -26.4, 1.8, 1.6, '#e8c55a'); C(-3.2, -23, 6.4, 9, '#5a1424');
-  }
+  if (o.choking) x += (Math.random() - 0.5) * 1.6;
+  ctx.translate(x, n.y - bob);
+  if (o.seated) bqDrawChair();
   if (!n.alive && n.dying > 0) {
     const k = Math.min(1, n.dying / 26);
-    if (seated) { ctx.translate(0, -40); ctx.rotate(face * k * 0.95); ctx.translate(0, 40); }   // slumped across the table
+    if (o.seated) { ctx.translate(0, -40); ctx.rotate(face * k * 0.95); ctx.translate(0, 40); }   // slumped across the table
     else ctx.rotate((n.how === 'elk' ? 1 : face) * k * Math.PI / 2);
   } else ctx.rotate(rot);
-  if (!n.alive && n.how === 'elk' && n.dying > 20) {    // blood beneath them
-    ctx.fillStyle = 'rgba(110,10,18,0.8)'; ctx.fillRect(-4, -30, 8, 30);
-  }
-  ctx.scale(face * p, p);
-  const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
-  const skin = choking ? '#9ab48a' : (n.pose === 'drink' ? '#e0a084' : '#e8b896');
-  const sy = seated ? -6 : 0;                           // seated high in a carved chair behind the table, which hides the legs
-  if (n.female) {
-    if (!seated) { R(-4.5, -8, 9, 8, col); R(-4.5, -1, 9, 1, '#e8c55a'); }
-    R(-3, -14 + sy, 6, 7, col); R(-3, -9 + sy, 6, 1, '#e8c55a');
-    R(-1.5, -18 + sy, 3.4, 4, skin);
-    R(-2.4, -18.6 + sy, 1.6, 4, '#6a3a1a');
-    if (n.col % 2 === 0) {                              // a hennin and its veil
-      ctx.fillStyle = BQ_NOBLE_COLS[(n.col + 2) % 6];
-      ctx.beginPath(); ctx.moveTo(-2, -18.4 + sy); ctx.lineTo(2.2, -18.4 + sy); ctx.lineTo(-3.5, -27 + sy); ctx.closePath(); ctx.fill();
-      R(-5, -26 + sy, 1.2, 9, 'rgba(240,235,225,0.75)');
-    } else { R(-2, -19 + sy, 4.4, 1, '#e8c55a'); R(0, -19.6 + sy, 1, 1, '#c0392b'); }
-  } else {
-    if (!seated) { R(-2, -2, 2, 2, '#1a1010'); R(0.5, -2, 2, 2, '#1a1010'); R(-1.8, -7, 1.8, 5, col); R(0.4, -7, 1.8, 5, BQ_NOBLE_COLS[(n.col + 3) % 6]); }
-    R(-3, -14 + sy, 6, 7, col); R(-3.6, -14 + sy, 2, 3, BQ_NOBLE_COLS[(n.col + 1) % 6]);
-    R(-3, -8 + sy, 6, 1, '#3a2414'); R(-0.5, -8 + sy, 1, 1, '#e8c55a');
-    if (n.pose === 'drink') R(-3.4, -12 + sy, 6.8, 4, col);                                        // a feasting belly
-    R(-1.5, -18 + sy, 3.5, 4, skin);
-    R(-1, -15 + sy, 3, 1.4, '#6a4a2a');
-    if (n.pose === 'drink') R(1.6, -16.2 + sy, 0.8, 0.8, '#c0392b');
-    if (n.crown) { R(-2, -19.6 + sy, 4.4, 1.6, '#e8c55a'); R(-2, -20.6 + sy, 0.8, 1, '#e8c55a'); R(-0.2, -21 + sy, 0.8, 1.4, '#e8c55a'); R(1.6, -20.6 + sy, 0.8, 1, '#e8c55a'); }
-    else { R(-2.4, -19.6 + sy, 5, 1.8, BQ_NOBLE_COLS[(n.col + 4) % 6]); R(-3, -20.8 + sy, 1, 2.4, '#f2efe6'); }
-  }
-  R(1.3, -16.8 + sy, 0.7, 0.7, n.alive ? '#111' : '#555');
-  // the arms: hands to the throat when choking, a goblet raised, or held out to dance
-  if (choking) { R(0.2, -14 + sy, 1.4, 1.4, skin); R(1, -15 + sy, 1.4, 1.4, skin); }
-  else if (arm === 2) { R(1, -13 + sy, 4, 1.2, col); R(4.6, -13.4 + sy, 1.3, 1.3, skin); }
-  else if (arm === 1) { R(0.8, -14.5 + sy, 1.3, 3, col); R(1, -16 + sy, 1.3, 1.3, skin); R(1.2, -18 + sy, 1.4, 2, '#e8c55a'); }
-  else { R(0.6, -13 + sy, 1.3, 4, col); R(0.8, -9.4 + sy, 1.3, 1.3, skin); if (n.pose !== 'dance') { R(1.4, -11 + sy, 1.4, 2, '#e8c55a'); R(1.6, -10.8 + sy, 1, 0.6, '#8a1c2a'); } }
+  if (!n.alive && n.how === 'elk' && n.dying > 20) { ctx.fillStyle = 'rgba(110,10,18,0.8)'; ctx.fillRect(-4, -30, 8, 30); }   // blood beneath them
+  ctx.scale(face * SAR_DUN, SAR_DUN);
+  if (o.seated) ctx.translate(0, -12.7);                 // high in the chair behind the table, which hides the legs
+  bqNobleFigure(ctx, n, o);
   ctx.restore();
 }
 
@@ -928,12 +1101,7 @@ function bqDrawParapet(D, step) {
   // Sarai between the merlons, her hair streaming in the wind
   const sc = Math.max(1.6, Math.min(2.4, H / 360));
   ctx.save(); ctx.translate(sx, gY); ctx.scale(sc, sc);
-  for (let k = 0; k < 4; k++) {
-    ctx.fillStyle = k % 2 ? DUN_HAIR_D : DUN_HAIR;
-    const len = 12 + k * 4 + Math.sin(t * 0.2 + k) * 3;
-    ctx.fillRect(-3 * DUN_P - len, -17.5 * DUN_P + k * 2.4 + Math.sin(t * 0.3 + k * 1.3) * 2, len, 2.4);
-  }
-  drawDunSarai(0, 0, 1, 'stand', 0, true, 0, 0);
+  drawSarai(ctx, 0, 0, SAR_DUN, 'stand', t * 1.6, 1, { flow: 0.95 });
   ctx.restore();
   // the parapet in front of her, a crenel where she stands
   const pTop = gY - 26 * sc / 1.4;
@@ -987,7 +1155,10 @@ function bqDrawWhipIn() {
 
 // the drunken lord's portrait for the dialogue
 let bqLordCanvas = null;
+// the drunken lord: the lord in the feathered cap, cropped from feast.jpg (painted only while it loads)
+const bqLordImg = new Image(); bqLordImg.src = 'assets/images/lord1.jpg';
 function bqLordPortrait() {
+  if (bqLordImg.complete && bqLordImg.naturalWidth) return bqLordImg;
   if (bqLordCanvas) return bqLordCanvas;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');

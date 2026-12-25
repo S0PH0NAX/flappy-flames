@@ -53,8 +53,7 @@ function drowCinematic() { return state === 'DROW' || (!!drow && drow.phase === 
 function seluMusicOn() {
   if (drow && (state === 'PLAYING' || state === 'DROW')) return true;
   if (state === 'DROW' && !!drowScene) return true;
-  if (!!pool && state === 'POOL' && !!pool.palace) return true;
-  return !!nave && state === 'PLAYING';
+  return !!pool && state === 'POOL' && !!pool.palace;
 }
 function drowMusic() {
   if (state === 'DROW' && drowScene && drowScene.lake) return 'sad';

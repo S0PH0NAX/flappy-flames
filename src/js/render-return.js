@@ -1,7 +1,7 @@
 // render-return.js — the return to the castle (return.js): the puppet castle and Phaeton's turning tower.
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
-SPEAKERS.KNIGHT = { name: 'A GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('THREN') };
+SPEAKERS.KNIGHT = { name: 'A GOLD KNIGHT', border: '#d4a017', frame: '#f4c430', label: '#8a6a08', portrait: () => reuPortrait('KNIGHT') };
 
 function drawReturnScene() {
   const R = ret, W = width, H = height, S = state === 'RETURN' ? R.scene : null, s = S ? retStep() : null;

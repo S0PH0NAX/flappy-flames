@@ -148,7 +148,7 @@
       if (goldShield.held) drawHeldShield(Date.now(), p);
 
       if (khaleesiMounted || khaleesiRidingNow()) {
-        drawKhaleesiSprite(-2.5 * p, -6.4 * p, 0.85);   // seated on his back (prologue ride and invincible ride alike)
+        drawSarai(ctx, -9, -10, 0.86, 'ride', sarClock(), 1);   // seated on his back (render-sarai.js; prologue ride and invincible ride alike)
       }
 
       ctx.restore();

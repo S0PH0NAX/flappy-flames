@@ -5,7 +5,6 @@
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
 const DUN_P = 3;                 // pixel size of the sprites
-const DUN_SKIN = '#e2a77e', DUN_HAIR = '#b8431f', DUN_HAIR_D = '#8a2e16', DUN_GREEN = '#2f7a4f', DUN_GREEN_D = '#1f5536', DUN_GOLD = '#e8b33a';
 
 // ---- the back wall, cached once per size: dark stone blocks, moss, cracks ----
 let dunWallCache = null;
@@ -420,90 +419,6 @@ function dunDrawGuard(g, t) {
   } else {                                             // a hand on his sword hilt
     R(0.6, -13 + ty, 1.4, 5, mail); R(0.9, -8.2 + ty, 1.3, 1.3, skin);
     R(-0.6, -8.6 + ty, 0.6, 1.8, '#c9a64a'); R(-1.4, -7 + ty, 0.6, 5, '#9aa3ad');
-  }
-  ctx.restore();
-}
-
-// ---- Dragon Queen Sarai, side view, facing right at face 1 ----
-// pose: stand, walk, run, jump, hide, kill, reach; in the banquet hall also crawl (under a table), hang (from the
-// chandelier), push (toppling an elk) and pour (the poison). ghost: just an outline (when hidden behind cover).
-// dunSaraiDress: null for her green dress, or { c, d, belt, cap } for a servant's livery (banquet.js)
-let dunSaraiDress = null;
-function drawDunSarai(x, y, face, pose, anim, dagger, killT, reach, ghost) {
-  const p = DUN_P;
-  const DR = dunSaraiDress, G1 = DR ? DR.c : DUN_GREEN, G2 = DR ? DR.d : DUN_GREEN_D, BELT = DR ? DR.belt : DUN_GOLD;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(face * p, p);
-  if (pose === 'run') ctx.rotate(0.12);
-  if (pose === 'push') ctx.rotate(0.22);
-  const R = (a, b, w, h, c) => { ctx.fillStyle = ghost ? '#f6e6c8' : c; ctx.fillRect(a, b, w, h); };
-  const blade = '#d6dde6', hilt = '#6b4a1a';
-  if (pose === 'crawl') {                              // on hands and knees, low under the cloth
-    const sw = Math.sin(anim || 0) * 0.9;
-    R(-8, -3, 2, 1.4, '#3a2a20'); R(-7 + sw, -1.2, 2, 1.2, '#2e2018');      // feet and knees
-    R(-7, -5, 6, 3, G2); R(-2, -5.6, 4, 3, G1); R(-2, -3, 1, 0.6, BELT);
-    R(1.6 + sw, -2.6, 1.1, 2.6, G1); R(1.6 + sw, -0.6, 1.4, 0.8, DUN_SKIN);   // the reaching arm
-    R(-0.5 - sw, -2.6, 1.1, 2.4, G2);
-    R(2, -8, 3.6, 3.6, DUN_SKIN);                      // the head, low and forward
-    R(1, -8.8, 4.2, 1.6, DR && DR.cap ? DR.cap : DUN_HAIR); R(-1.5, -7.6, 3.4, 1.6, DUN_HAIR); R(-3, -6.6, 2.4, 1.2, DUN_HAIR_D);
-    R(4.6, -6.8, 0.7, 0.7, '#1d5c33');
-    if (dagger) { R(3.1 + sw, -0.4, 2.6, 0.5, blade); }
-    ctx.restore();
-    return;
-  }
-  const crouch = pose === 'hide';
-  const dy = crouch ? 7 : 0;                           // how far she sinks when crouching
-  // legs and feet
-  if (crouch) { R(-2.5, -1, 2, 1, '#3a2a20'); R(1, -1, 2, 1, '#3a2a20'); }
-  else if (pose === 'jump' || pose === 'hang') { R(-2, -3, 1.8, 1, '#3a2a20'); R(0.6, -2, 1.8, 1, '#3a2a20'); }
-  else {
-    const sw = pose === 'walk' ? Math.sin(anim) * 1.4 : (pose === 'run' ? Math.sin(anim) * 2.2 : (pose === 'push' ? -1.2 : 0));
-    R(-1.6 + sw, -1, 1.8, 1, '#3a2a20'); R(0 - sw, -1, 1.8, 1, '#2e2018');
-  }
-  // the skirt of her dress (or the livery's coat skirts), flaring when she jumps or crouches
-  const fl = pose === 'jump' || pose === 'hang' ? 1.2 : (crouch ? 1.5 : 0);
-  R(-2, -8 + dy, 4, 2, G1);
-  R(-2.5 - fl * 0.5, -6 + dy, 5 + fl, 2, G1);
-  R(-3 - fl, -4 + (crouch ? dy - 3 : 0), 6 + fl * 2, crouch ? 3 : 3, G2);
-  if (DR) { R(-0.4, -13 + dy, 0.8, 9, DR.trim); R(-2, -4.2 + (crouch ? dy - 3 : 0), 4, 0.5, DR.trim); }   // livery: a gold-braided front
-  // hair down her back, torso, belt
-  R(-3, -18 + dy, 2.6, DR ? 5 : 9, DUN_HAIR); R(-3, -11 + dy, 1.6, DR ? 0 : 3, DUN_HAIR_D);
-  R(-2, -13 + dy, 4, 5, G1);
-  if (DR) R(-0.4, -13 + dy, 0.8, 5, DR.trim);
-  R(-2, -9 + dy, 4, 1, BELT);
-  // head
-  R(-1, -18 + dy, 4, 4, DUN_SKIN);
-  if (DR && DR.cap) { R(-2, -19.6 + dy, 5.2, 2.2, DR.cap); R(-2.2, -18 + dy, 1.6, 1.4, DUN_HAIR); }   // a servant's cap over her hair
-  else { R(-2, -19.2 + dy, 5, 1.8, DUN_HAIR); R(2.4, -18 + dy, 0.8, 1.2, DUN_HAIR); R(-1, -17.6 + dy, 4, 0.6, DUN_GOLD); R(0.9, -18 + dy, 0.8, 0.8, '#d41f3a'); }
-  R(2, -16.3 + dy, 0.8, 0.8, '#1d5c33');
-  R(0, -14 + dy, 1, 1, DUN_SKIN);
-  // the arm and the dagger
-  if (pose === 'kill') {
-    const k = Math.min(1, (killT || 0) / 8), ext = Math.sin(Math.min(1, k) * Math.PI / 2) * 2.5;
-    R(0.5, -12.6 + dy, 2 + ext, 1.2, G1); R(2.5 + ext, -12.8 + dy, 1.2, 1.4, DUN_SKIN);
-    R(3.6 + ext, -12.4 + dy, 3.4, 0.6, blade); R(3.4 + ext, -13 + dy, 0.5, 1.8, hilt);
-  } else if (pose === 'reach') {
-    const ext = (reach || 0) * 9;
-    R(0.5, -11.6, 2 + ext, 1.1, G1); R(2.5 + ext, -11.8, 1.2, 1.3, DUN_SKIN);
-  } else if (pose === 'hang') {                        // both arms up, gripping the chandelier's ring
-    R(-1.4, -24, 1.2, 7, G1); R(1.2, -24, 1.2, 7, G1);
-    R(-1.6, -25.4, 1.6, 1.6, DUN_SKIN); R(1, -25.4, 1.6, 1.6, DUN_SKIN);
-  } else if (pose === 'push') {                        // both arms straight out against the beast
-    R(0.5, -13 + dy, 4.4, 1.2, G1); R(0.5, -11.2 + dy, 4.2, 1.2, G2);
-    R(4.8, -13.2 + dy, 1.3, 1.5, DUN_SKIN); R(4.6, -11.4 + dy, 1.3, 1.5, DUN_SKIN);
-  } else if (pose === 'pour') {                        // her arm raised, a vial tipped over a goblet (render-banquet.js draws the goblet)
-    R(0.5, -13.6 + dy, 1.4, 1.2, G1); R(1.6, -15.4 + dy, 1.4, 1.2, G1); R(2.6, -17.2 + dy, 1.4, 1.2, G1);
-    R(3.6, -19 + dy, 1.4, 1.5, DUN_SKIN);
-    R(4.6, -20.4 + dy, 2.6, 1.2, '#bfe8c8'); R(5.8, -20.2 + dy, 1.2, 0.8, '#3ed46a');
-    if (killT > 14 && killT < 70) R(6.7, -19.2 + dy, 0.5, 2.4 + Math.sin(killT * 0.5) * 0.4, '#3ed46a');
-  } else if (crouch) {
-    R(0.4, -12 + dy, 1.2, 3, G1); R(0.8, -9.2 + dy, 1.4, 1.2, DUN_SKIN);
-    if (dagger) { R(2, -9 + dy, 2.6, 0.5, blade); R(1.8, -9.5 + dy, 0.4, 1.4, hilt); }
-  } else {
-    const sw = pose === 'walk' ? Math.sin(anim) * 0.8 : (pose === 'run' ? Math.sin(anim) * 1.4 : 0);
-    R(0.4 + sw * 0.3, -13 + dy, 1.2, 4, G1); R(0.6 + sw, -9.2 + dy, 1.2, 1.2, DUN_SKIN);
-    if (dagger) { R(1.6 + sw, -9.6 + dy, 0.4, 1.6, hilt); R(1.9 + sw, -9 + dy, 2.6, 0.5, blade); }
   }
   ctx.restore();
 }

@@ -482,7 +482,7 @@ function colDrawThrenBubble(text, a) {
   ctx.globalAlpha = Math.max(0, a);
   ctx.fillStyle = '#11161d'; ctx.fillRect(pX, pY, pSize, pSize);
   ctx.drawImage(reuPortrait('THREN'), pX, pY, pSize, pSize);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + COL_GREEN + ',' + (0.25 + 0.15 * Math.sin(Date.now() / 120)) + ')'; ctx.fillRect(pX + pSize * 0.33, pY + pSize * 0.42, pSize * 0.4, pSize * 0.06); ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(' + COL_GREEN + ',' + (0.25 + 0.15 * Math.sin(Date.now() / 120)) + ')'; ctx.fillRect(pX, pY, pSize, pSize); ctx.restore();
   ctx.lineWidth = 3; ctx.strokeStyle = '#f4c430'; ctx.strokeRect(pX, pY, pSize, pSize);
   ctx.font = 'bold 14px "Proxima Nova", sans-serif';
   const maxW = width - pX - pSize - 34;

@@ -117,7 +117,6 @@ Object.assign(DUN_COVER_H, { pew: 40, tomb: 44, confess: 100, pillar: 420, font:
 // checkpoints and save codes (which only tell all, some and none apart: ui.js)
 let vigilSaved = 3;
 function startRescue(withIntro) { startDungeon(withIntro, false, true); }
-function rcMusic() { return dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON') ? 'sad' : null; }
 function rcAt(D) { return !!D && !!D.rc; }
 
 function rcInit(D, withIntro) {

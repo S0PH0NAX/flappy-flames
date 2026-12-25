@@ -341,7 +341,7 @@ function faeFinish() {
 function faeMusic() {
   const S = faeScene(), s = forStep();
   if (!S || !s) return saraiMusicAudio;
-  if (S.mode === 'fey') return S.night > 0.5 ? cutsceneMusicAudio : saraiMusicAudio;
+  if (S.mode === 'fey') return S.night > 0.5 ? mystMusicAudio : saraiMusicAudio;
   if (S.mode === 'dawn') return bgMusicAudio;
   const i = n => S.steps.findIndex(n);
   // the village music from the procession until the fey go home

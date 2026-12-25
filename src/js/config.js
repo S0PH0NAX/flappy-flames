@@ -27,6 +27,8 @@
     const bgMusic2Audio = document.getElementById('bgMusic2');   // level 3 music (audio.js: levelMusicAudio())
     const uiMusicAudio = document.getElementById('uiMusic');
     const cutsceneMusicAudio = document.getElementById('cutsceneMusic');
+    const moonMusicAudio = document.getElementById('moonMusic');       // Cyberpunk Moonlight Sonata (audio.js: moonMusicOn())
+    const mystMusicAudio = document.getElementById('mystMusic');       // Mystical Theme (audio.js: mystMusicOn())
     const seluMusicAudio = document.getElementById('seluMusic');       // Queen Seluna's theme (drow.js: seluMusicOn())
     const saraiMusicAudio = document.getElementById('saraiMusic');     // Dragon Queen Sarai's theme (prologue.js: saraiMusicOn())
 
@@ -42,6 +44,8 @@
     bgMusic2Audio.volume = 0.25;
     uiMusicAudio.volume = 0.25;
     cutsceneMusicAudio.volume = 0.25;
+    moonMusicAudio.volume = 0.45;   // a quieter recording than the battle tracks
+    mystMusicAudio.volume = 0.32;
     seluMusicAudio.volume = 0.6;   // louder than the rest: her theme is a quiet recording
     saraiMusicAudio.volume = 0.3;
 

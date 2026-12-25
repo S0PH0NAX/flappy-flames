@@ -6,8 +6,12 @@ MUSIC
   Credit as requested: Music by SunixMuz, licensed under CC BY (https://www.youtube.com/@SunixMuz)
 - seluna_theme.m4a: "Epic chorus-song" by Frankum & Frankumjay. CC BY 4.0. https://freesound.org/s/384308/
 - symphonic_dubstep.m4a: "Epic Symphonic Dubstep" by SoundFlakes. CC BY 4.0. https://freesound.org/s/523339/
+- moonlight_sonata.m4a: "Cyberpunk Moonlight Sonata" by Joth (after Beethoven). CC0 (licence checked 2026-12-25).
+  https://opengameart.org/content/cyberpunk-moonlight-sonata
 - epic_orchestral_fantasy.m4a: "Epic Orchestral Fantasy Theme" by Markus Lindner (posted by linxiaoma). CC BY 4.0.
   https://opengameart.org/content/epic-orchestral-fantasy-theme
+- mystical_theme.m4a: "Mystical Theme" by Alexandr Zhelanov (https://soundcloud.com/alexandr-zhelanov). CC BY 3.0
+  (licence checked 2026-12-25). https://opengameart.org/content/mystical-theme  Changed: re-encoded to AAC.
 - dark_descent.m4a: "Dark Descent" by Matthew Pablo. CC BY 3.0. https://opengameart.org/content/dark-descent
 - battleground_remastered.m4a: "Fantasy - Battlegrounds" by Doge. CC0. https://opengameart.org/content/fantasy-battlegrounds
 

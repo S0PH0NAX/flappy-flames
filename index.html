@@ -16,6 +16,8 @@
   <audio id="saraiMusic" src="assets/audio/sarai_theme.m4a" loop preload="auto"></audio>
   <audio id="uiMusic" src="assets/audio/epic_orchestral_fantasy.m4a" loop preload="none" data-later></audio>
   <audio id="cutsceneMusic" src="assets/audio/dark_descent.m4a" loop preload="none" data-later></audio>
+  <audio id="moonMusic" src="assets/audio/moonlight_sonata.m4a" loop preload="none" data-later></audio>
+  <audio id="mystMusic" src="assets/audio/mystical_theme.m4a" loop preload="none" data-later></audio>
   <audio id="seluMusic" src="assets/audio/seluna_theme.m4a" loop preload="none" data-later></audio>
 
   <!-- Sound Effects Preload (Only existing files) -->
@@ -85,7 +87,9 @@
           <p><b>Fountain of Life</b> (Sarai's theme)<br>Music by SunixMuz, licensed under CC BY<br><a href="https://www.youtube.com/@SunixMuz" target="_blank" rel="noopener">youtube.com/@SunixMuz</a></p>
           <p><b>Epic Chorus-Song</b> (Queen Seluna's theme)<br>by Frankum &amp; Frankumjay, CC BY 4.0<br><a href="https://freesound.org/s/384308/" target="_blank" rel="noopener">freesound.org/s/384308</a></p>
           <p><b>Epic Symphonic Dubstep</b><br>by SoundFlakes, CC BY 4.0<br><a href="https://freesound.org/s/523339/" target="_blank" rel="noopener">freesound.org/s/523339</a></p>
+          <p><b>Cyberpunk Moonlight Sonata</b> (after Beethoven)<br>by Joth, CC0<br><a href="https://opengameart.org/content/cyberpunk-moonlight-sonata" target="_blank" rel="noopener">OpenGameArt</a></p>
           <p><b>Epic Orchestral Fantasy Theme</b><br>by Markus Lindner, CC BY 4.0<br><a href="https://opengameart.org/content/epic-orchestral-fantasy-theme" target="_blank" rel="noopener">OpenGameArt</a></p>
+          <p><b>Mystical Theme</b><br>by Alexandr Zhelanov, CC BY 3.0<br><a href="https://opengameart.org/content/mystical-theme" target="_blank" rel="noopener">OpenGameArt</a>, <a href="https://soundcloud.com/alexandr-zhelanov" target="_blank" rel="noopener">soundcloud.com/alexandr-zhelanov</a></p>
           <p><b>Dark Descent</b><br>by Matthew Pablo, CC BY 3.0<br><a href="https://opengameart.org/content/dark-descent" target="_blank" rel="noopener">OpenGameArt</a></p>
           <p><b>Fantasy Battlegrounds</b><br>by Doge, CC0<br><a href="https://opengameart.org/content/fantasy-battlegrounds" target="_blank" rel="noopener">OpenGameArt</a></p>
           <h4>Sound effects</h4>
@@ -93,7 +97,7 @@
           <p>Cannon and fireworks by rubberduck, sword swish by artisticdude, voice clip by Nocturnal_Vanguard, laughter by Supergeek (OpenGameArt), wing flap by dave.des (Freesound), all CC0</p>
           <h4>Characters</h4>
           <p>Brown Jenkins and Nyarlathotep come from the stories of H. P. Lovecraft</p>
-          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a></p>
+          <p class="credits-lic">CC BY: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">by/3.0</a></p>
         </div>
         <button id="closeCreditsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
       </div>
@@ -129,6 +133,7 @@
   <script src="src/js/input.js"></script>
   <script src="src/js/render-sky.js"></script>
   <script src="src/js/render-world.js"></script>
+  <script src="src/js/render-sarai.js"></script>
   <script src="src/js/render-characters.js"></script>
   <script src="src/js/render-dragon.js"></script>
   <script src="src/js/render-enemies.js"></script>

@@ -280,7 +280,7 @@ function wizMirror() {
   Z.mk += ((Z.mon ? 1 : 0) - Z.mk) * 0.3;
 }
 function wizMirrorPos() { return { x: dragon.x + 30, y: dragon.y + 2 }; }
-function wizHand() { const Z = ret.wiz; return { x: Z.x - 18, y: Z.y - 44 }; }
+function wizHand() { const Z = ret.wiz; return { x: Z.x - (PHAE_HAND.x + 3) * 2.1, y: Z.y + PHAE_HAND.y * 2.1 }; }
 
 // towers: from the ground, or hanging from a bridge above; world x (wx), screen x = wx - ret.scroll
 function wizMakeTower(wx) {

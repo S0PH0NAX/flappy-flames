@@ -423,7 +423,7 @@ function drawFaePair(S, s, t) {
   if (!faeSaraiDown()) return;
   const k = forEase((S.down - 0.5) * 2), close = s.act === 'embrace' ? forEase(S.t / 50) : (S.i > S.steps.findIndex(q => q.act === 'embrace') && S.mode === 'glade' ? 1 : 0);
   const sx = dragon.x + 60 - close * 17, sy = dragon.y + 26 - 13 - Math.sin(k * Math.PI) * 14;
-  drawKhaleesiSprite(dragon.x - 6 + (sx - dragon.x + 6) * k, dragon.y - 17 + (sy - dragon.y + 17) * k, 0.85 + 0.45 * k);
+  drawKhaleesiSprite(dragon.x - 6 + (sx - dragon.x + 6) * k, dragon.y - 17 + (sy - dragon.y + 17) * k, 0.85 + 0.45 * k, k < 1 ? 'jump' : 'stand', k < 1 ? 1 : -1);
 }
 
 function drawFaerieScene() {
