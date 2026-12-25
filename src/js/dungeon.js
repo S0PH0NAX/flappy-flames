@@ -432,6 +432,7 @@ function dunAssassinate() {
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
   s.face = g.x >= s.x ? 1 : -1;
   g.alive = false; g.dying = 1; g.killFace = g.face;
+  awCount('blade');
   sound.swordSwing ? sound.swordSwing() : sound.whoosh();
   if (D.bq) bqOnKill(D, g);
 }

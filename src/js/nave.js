@@ -335,7 +335,7 @@ function naveCrash(a) {
   sound.angelShatter();
   sound.collapseBoom();
   N.shake = 16;
-  N.kills++;
+  N.kills++; awCount('angels');
   const r = addScore(NAVE_PTS_ANGEL);
   floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 70)), y: Math.max(90, a.y - 60), text: 'IT DASHED ITSELF APART +' + r.totalPts, color: '#e8f4ff', alpha: 1.0, vy: -1.2 });
   const gY = naveFloorY();
@@ -457,7 +457,7 @@ function naveCinder(a) {
   a.burn = 1;
   sound.whoosh();
   sound.angelShatter();
-  nave.kills++;
+  nave.kills++; awCount('angels');
   const r = addScore(NAVE_PTS_ANGEL);
   floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 80)), y: Math.max(90, a.y - 70), text: 'TURNED TO CINDERS +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -1.2 });
 }

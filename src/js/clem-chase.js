@@ -124,7 +124,7 @@ function ccCrack(a, from) {
   if (a.cracks <= 0) {
     const p = addScore(CC_PTS.angel);
     retText(a.x - 40, a.y - 50, 'SHATTERED +' + p.totalPts, '#f6f2e8');
-    sound.angelShatter(); ret.shake = 14; C.broken++;
+    sound.angelShatter(); ret.shake = 14; C.broken++; awCount('angels');
     for (let i = 0; i < 28; i++) C.shards.push({ x: a.x + (Math.random() - 0.5) * 50, y: a.y + (Math.random() - 0.5) * 90, vx: (Math.random() - 0.3) * 8, vy: -Math.random() * 6, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, r: 3 + Math.random() * 8 });
     a.dead = true;
     return;

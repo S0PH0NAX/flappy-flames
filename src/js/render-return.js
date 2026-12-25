@@ -14,9 +14,11 @@ function drawReturnScene() {
   }
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
-  if (R.phase === 'clem') drawClemChase(R, S, s); else if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
+  if (R.phase === 'glass') drawGlassWorld(R, S, s); else if (R.phase === 'clem') drawClemChase(R, S, s); else if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
   ctx.restore();
   if (S) {
+    if (s.act === 'suck') gwDrawSuck(R.asc, S.t / s.frames, S.clock);          // into the glass world, and its heart container (stained.js)
+    if (S.kind === 'out' && s.act === 'heart') drawHeartContainer(S.t, 'They broke out of the Angel\'s glass. Cyndraxx is stronger.');
     if (s.say) drawCathDialogue(s, S);
     if (s.act === 'enter') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, (S.t - 40) / 45)) + ')'; ctx.fillRect(0, 0, W, H); }
     if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
@@ -32,7 +34,7 @@ function drawReturnScene() {
     return;
   }
   if (R.title > 0) {
-    const T = R.phase === 'clem' ? CC_TITLE : R.phase === 'epi' ? R.titleText || ['', ''] : R.phase === 'angel' ? ANG_TITLES[R.ang.part] : R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    const T = R.phase === 'glass' ? GW_TITLE : R.phase === 'clem' ? CC_TITLE : R.phase === 'epi' ? R.titleText || ['', ''] : R.phase === 'angel' ? ANG_TITLES[R.ang.part] : R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
     ctx.fillStyle = R.phase === 'epi' ? '#fff2b8' : R.phase !== 'strings' && R.phase !== 'ascent' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
     ctx.shadowColor = R.phase === 'epi' ? 'rgba(255,170,80,0.9)' : R.phase !== 'strings' && R.phase !== 'ascent' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;

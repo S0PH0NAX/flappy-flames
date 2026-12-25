@@ -305,7 +305,7 @@
       // and AWARDS (awards.js), side by side
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#ffffff';
-      [['AWARDS', btnX, '#b8860b'], ['CREDITS', soundBtnX, '#34495e']].forEach(([label, x, col]) => {
+      [['MEDALS', btnX, '#b8860b'], ['CREDITS', soundBtnX, '#34495e']].forEach(([label, x, col]) => {
         ctx.fillStyle = col;
         ctx.fillRect(x, creditsBtnY, halfW, btnH);
         ctx.strokeRect(x, creditsBtnY, halfW, btnH);

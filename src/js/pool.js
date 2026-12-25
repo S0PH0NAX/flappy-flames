@@ -1088,7 +1088,7 @@ function updatePoolFuneral(P, s) {
 function poolSing() {
   const P = pool;
   if (P.singCool > 0) return;
-  P.singCool = 16;
+  P.singCool = 16; awCount('song');
   P.singT = 30;
   P.hum = 70;
   P.sung++;

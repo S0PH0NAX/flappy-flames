@@ -196,6 +196,7 @@
       if (khaleesiSplash) return;   // ignore taps while the Khaleesi splash is up
       sound.init();
 
+      if (awShow && state !== 'PAUSED') { awShowTap(); return; }   // the medal ceremony (awards.js)
       if (state === 'BOSS_INTRO') { skipBossIntro(); return; }
       if (state === 'CAPTURE') { captureTap(); return; }   // no control during the capture; taps only move through the story images
 
@@ -350,11 +351,14 @@
     });
 
 window.addEventListener('keydown', (e) => {
+  if (awShow) { if (!e.repeat && ['Space', 'Enter', 'ArrowUp', 'KeyF'].includes(e.code)) awShowTap(); e.preventDefault(); return; }   // the medal ceremony (awards.js)
+  if (e.altKey && e.code === 'KeyM' && !e.repeat) { e.preventDefault(); awDebugShow(); return; }   // debug: the medal ceremony
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI', 'KeyU'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
   if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }
   if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
+  if (e.altKey && ['Digit7', 'Digit8', 'Digit9'].includes(e.code) && !e.repeat) { e.preventDefault(); gwDebugKey(e.code); return; }   // debug: the world of stained glass (stained.js)
   if (state === 'RETURN' && !e.repeat && wizKey(e.code)) return;   // K / L: KILL THEM / LET THEM LIVE (wizard.js)
   if (state === 'RETURN' && !e.repeat && epiKey(e.code)) return;   // R / L: KEEP TRYING / LET IT GO (epilogue.js)   // debug: the last fight (angel.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
@@ -614,6 +618,7 @@ window.addEventListener('keydown', (e) => {
         else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
         else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
         else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
+        else if (saveCodeRet === 'glass') startGlassWorld(false);   // the world of stained glass (stained.js)
         else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
         else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
         else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)

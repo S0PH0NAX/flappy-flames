@@ -1146,7 +1146,7 @@ function updateGroveScene(S, s) {
 function forSing() {
   const S = forest.scene;
   if (!forCanSing() || S.singCool > 0) return;
-  S.singCool = 14; S.singT = 30;
+  S.singCool = 14; S.singT = 30; awCount('song');
   S.summon = Math.min(1, S.summon + 0.075);
   playSingChime();
   const r = addScore(FOR_PTS.sing);

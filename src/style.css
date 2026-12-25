@@ -200,6 +200,13 @@
     #game-container.cinematic .bottom-controls-bar {
       visibility: hidden;
     }
+    /* the medal ceremony fills the screen (awards.js) */
+    #game-container.award-show .level-progress-badge,
+    #game-container.award-show .score-display,
+    #game-container.award-show .hearts-display,
+    #game-container.award-show .bottom-controls-bar {
+      visibility: hidden;
+    }
     /* the level-end story scroll: no control buttons */
     #game-container.story-screen .bottom-controls-bar {
       visibility: hidden;
@@ -358,6 +365,12 @@
     .award i { font-style: normal; color: #7fae4a; margin-left: 6px; white-space: nowrap; }
     .award.on { color: #ddd; }
     .award.on b { color: #f1c40f; }
-    .award.on .award-icon { background: radial-gradient(circle at 35% 30%, #fff0b0, #e8b83a 60%, #a8761a); opacity: 1; }
+    .award { align-items: flex-start; }
+    .aw-tier { display: block; font-size: 12px; line-height: 1.5; color: #777a88; }
+    .aw-1.won { color: #e8a06a; } .aw-2.won { color: #d5deea; } .aw-3.won { color: #f3c33c; }
+    .award.on.m1 .award-icon { background: radial-gradient(circle at 35% 30%, #ffd9ae, #d98b4e 60%, #a75c2b); opacity: 1; }
+    .award.on.m2 .award-icon { background: radial-gradient(circle at 35% 30%, #ffffff, #ccd5e2 60%, #8d9ab0); opacity: 1; }
+    .award.on.m1 b { color: #e8a06a; } .award.on.m2 b { color: #e4eaf4; }
+    .award.on.m3 .award-icon { background: radial-gradient(circle at 35% 30%, #fff0b0, #e8b83a 60%, #a8761a); opacity: 1; }
     .awards-note { font-size: 11px; line-height: 1.4; color: #aaa; margin: 0 0 12px; }
     .credits-list .credits-lic { font-size: 11px; color: #999; margin-top: 12px; }

@@ -449,6 +449,7 @@ function bqDone(D, n) { if (n === undefined || n > 0) sound.powerup(); }
 // a noble killed: a head for the wall, a continue, as in the main game
 function bqKillNoble(D, n, how) {
   n.alive = false; n.dying = 1; n.how = how; n.poisoned = false;
+  awCount('blade');
   const type = n.female ? 'QUEEN' : 'KING';
   royalHeads++;
   royalHeadTypes.push(type);

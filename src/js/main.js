@@ -816,9 +816,13 @@
       if (steps < 1) return;                // faster screen (90/120 Hz): nothing due yet, skip this refresh
       if (steps > MAX_STEPS_PER_FRAME) { steps = MAX_STEPS_PER_FRAME; clockAcc = 0; }
       else clockAcc -= steps * GAME_STEP_MS;
-      for (let i = 1; i < steps; i++) { update(); awStep(); renderLogicOnly(); }
-      update();
-      awStep();                             // the awards watch every step (awards.js)
+      if (awShow && state !== 'PAUSED') {   // the medal ceremony: everything else holds still (awards.js)
+        for (let i = 0; i < steps && awShow; i++) awShowStep();
+        if (awShow) { awShowDraw(); return; }
+      }
+      for (let i = 1; i < steps && !awShow; i++) { update(); awStep(); if (!awShow) renderLogicOnly(); }
+      if (!awShow) { update(); awStep(); }  // the medals watch every step (awards.js)
+      if (awShow) { awShowDraw(); return; }
       render();
       awDrawToast();                        // here, since many scenes leave render() early
     }

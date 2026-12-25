@@ -69,6 +69,7 @@ const ASC_LINES = {
   glassShut: 'It is closing around us! Find the gap!',
   glassRam: 'The mirror breaks the glass! Smash it piece by piece!',
   glassImg: 'Her image, in the glass of the cathedral! Boost through it, Cyndraxx!',
+  glassPull: 'That strike did a lot of damage, but I can feel a strange emanation when the window forms. Better not do it again, Cyndraxx.',
   glassLance: 'The glowing shards are coming at us! Watch their lines!',
   glassDead: 'It is only broken glass again. Fly on, Cyndraxx!',
   t1: 'Stay on the floor, all of you. Hold on to the pews.',
@@ -110,6 +111,7 @@ function startAscent(intro, resume) {
   if (intro) { A.deckK = 0; ascScene('start'); return; }
   ascMoor(cp ? cp.lift : 0);
   if (cp && cp.glass) { A.phase = 'ride'; A.dist = ASC_GLASS_AT; A.v = ASC_LIFTS[2].v; A.angelDone = true; A.next = 1e9; ret.title = 0; ascNewGlass(A); }
+  if (cp && cp.glassDone) { A.phase = 'ride'; A.dist = ASC_GLASS_AT; A.v = ASC_LIFTS[2].v; A.angelDone = true; A.glassDone = true; A.next = A.dist + 200; ret.title = 0; retCheckpoint = cp; }   // back from the glass world (stained.js)
   state = 'PLAYING';
 }
 function ascMoor(lift) {
@@ -285,7 +287,7 @@ function ascRamAngel(A, a) {
     retText(a.x - 40, a.y - 60, 'SHATTERED +' + p.totalPts, '#f6f2e8');
     sound.angelShatter(); ret.shake = 14;
     for (let i = 0; i < 34; i++) A.shards.push({ x: a.x + (Math.random() - 0.5) * 70, y: a.y + (Math.random() - 0.5) * 120, vx: (Math.random() - 0.3) * 9, vy: -Math.random() * 7, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, r: 4 + Math.random() * 10 });
-    A.angel = null; A.angelDone = true;
+    A.angel = null; A.angelDone = true; awCount('angels');
     ascSay('angelDead');
     return;
   }
@@ -425,7 +427,9 @@ function ascGlassWin(G, full) {
   const n = full ? ASC_GLASS_N : Math.max(2, G.n), h = Math.min(retFloorY() * 0.46, 230) * (0.7 + 0.3 * Math.sqrt(n / ASC_GLASS_N));
   return { w: h * 0.56, h: h };
 }
-function ascSmashImage(A, G, w) {        // a boost through her picture breaks several shards at once
+function ascSmashImage(A, G, w) {        // a boost through her picture breaks several shards at once; the second one is the trap (stained.js)
+  A.crashes = (A.crashes || 0) + 1;
+  if (A.crashes === 2) { ascScene('suck'); return; }
   const live = G.shards.filter(s => !s.dead).sort((a, b) => Math.hypot(a.x - dragon.x, a.y - dragon.y) - Math.hypot(b.x - dragon.x, b.y - dragon.y));
   live.slice(0, ASC_GLASS_SMASH).forEach(s => ascBreakShard(A, G, s, true));
   const p = addScore(ASC_PTS.image); retText(G.wx - 40, G.wy - w.h / 2 - 16, 'SHATTERED +' + p.totalPts, '#ffe08a');
@@ -434,11 +438,11 @@ function ascSmashImage(A, G, w) {        // a boost through her picture breaks s
   sound.angelShatter(); sound.angelCry(); ret.shake = Math.max(ret.shake, 9); A.flash = 0.4;
   A.spent = true; A.mon = false; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 50);
   G.cx = G.wx; G.cy = G.wy; ascGlassSet(G, 'back');
-  if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G);
+  if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G); else { khaleesiBannerTimer = 0; ascSay('glassPull', 380); }
 }
 function ascBreakShard(A, G, s, quiet) {
   s.dead = true; s.vx = (s.x - dragon.x) * 0.05 + 2; s.vy = -3 - Math.random() * 2;
-  s.lance = null;
+  s.lance = null; awCount('glass');
   if (!quiet) sound.glassShatter();
   const p = addScore(ASC_PTS.shard); if (!quiet) retText(s.x - 12, s.y - 20, '+' + p.totalPts, '#e6d4ff');
   for (let i = 0; i < 12; i++) particles.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7, size: 2 + Math.random() * 3, life: 26, color: 'rgba(' + s.col + ',0.9)' });
@@ -529,7 +533,7 @@ function ascFlames(A) {
 }
 function ascFree(o) {
   const A = ret.asc, p = addScore(ASC_PTS.free);
-  o.dead = true; A.saved++; A.pulse = 24;
+  o.dead = true; awCount('free'); A.saved++; A.pulse = 24;
   const r = ascRider(o.kind, o.seed, A.riders.length);
   r.st = 'jump'; r.t = 0; r.jx = o.x; r.jy = o.y + 20;
   A.riders.push(r);
@@ -554,6 +558,8 @@ function ascMoveRider(r, deck) {
 function ascSteps(kind) {
   const L = ASC_LINES;
   if (kind === 'start') return [{ act: 'fly', frames: 120, noSkip: true }, { act: 'gust', frames: 110, noSkip: true }, { say: 'SARAI', text: L.s1 }, { say: 'CYN', text: L.s2 }, { say: 'SARAI', text: L.s3 }, { say: 'SARAI', text: L.s4 }, { say: 'CYN', text: L.s5 }, { act: 'moor', frames: 2, noSkip: true }];
+  if (kind === 'suck') return [{ act: 'suck', frames: 140, noSkip: true }];   // into the glass (stained.js)
+  if (kind === 'out') return (ret.asc.newHeart ? [{ act: 'heart', frames: 220 }] : [{ act: 'free', frames: 60 }]).concat([{ say: 'SARAI', text: GW_LINES.o1 }, { say: 'CYN', text: GW_LINES.o2 }, { say: 'SARAI', text: GW_LINES.o3 }, { act: 'on', frames: 2, noSkip: true }]);
   return [{ act: 'arrive', frames: 190, noSkip: true }].concat(ret.asc.saved ? [{ say: 'SARAI', text: L.t1 }] : [], [
     { say: 'SARAI', text: L.t2 }, { say: 'CLEM', text: L.t3 }, { say: 'SARAI', text: L.t4 }, { say: 'CLEM', text: L.t5 }, { act: 'open', frames: 190, noSkip: true },
     { say: 'WEEP', text: L.t6 }, { say: 'CYN', text: L.t7 }, { act: 'angel', frames: 2, noSkip: true }]);   // the last fight (angel.js)
@@ -563,11 +569,14 @@ function ascScene(kind) {
   isHoldingAction = false; holdTimer = 0; flames = []; invulnerableTimer = 0; khaleesiBannerTimer = 0;
   ret.title = 0; ret.asc.mon = false; ret.asc.mk = 0;
   ret.scene = { kind: kind, steps: ascSteps(kind), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: kind === 'start' ? 1 : 0 };
+  if (kind === 'suck') { sound.angelCry(); sound.teleportWhoosh(); sound.magicShimmer(2.4, 0.4); ascToll(0.8, 0.6); }
+  if (kind === 'out') sound.powerup();
 }
 function ascEnter(s) {
   if (s.act === 'gust') { sound.whoosh(); sound.teleportWhoosh(); }
   else if (s.act === 'open') { sound.angelCry(); ascToll(0.8, 0.5); }
   else if (s.act === 'moor') { ret.scene = null; state = 'PLAYING'; ascMoor(0); }
+  else if (s.act === 'on') { ret.scene = null; state = 'PLAYING'; invulnerableTimer = 60; }
   else if (s.act === 'finish') retFinish('ascent');
   else if (s.act === 'angel') startAngel(1);
 }
@@ -575,6 +584,13 @@ function updateAscScene(S, s) {
   const A = ret.asc, gY = retFloorY(), deck = ascDeckY();
   A.t++;
   if (A.flash > 0) A.flash *= 0.9;
+  if (s.act === 'suck') {                // round and round into the heart of the picture
+    const G = A.glass, k = S.t / s.frames; dragon.x += (G.wx - dragon.x) * 0.06; dragon.y += (G.wy - dragon.y) * 0.06;
+    ret.shake = Math.max(ret.shake, 4 + k * 6); if (S.t === 70) sound.whoosh();
+    if (S.t >= s.frames - 1) startGlassWorld(true);
+    return;
+  }
+  if (S.kind === 'out') A.alt += 1.5;
   dragon.velocity = 0; if (S.clock % 28 === 0) dragon.wingState = 1;
   let gx = dragon.baseX + 20, gy = gY * 0.5 + Math.sin(S.clock * 0.05) * 7;
   if (S.kind === 'start') {

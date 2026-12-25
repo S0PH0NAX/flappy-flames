@@ -209,6 +209,13 @@
     #game-container.cinematic .bottom-controls-bar {
       visibility: hidden;
     }
+    /* the medal ceremony fills the screen (awards.js) */
+    #game-container.award-show .level-progress-badge,
+    #game-container.award-show .score-display,
+    #game-container.award-show .hearts-display,
+    #game-container.award-show .bottom-controls-bar {
+      visibility: hidden;
+    }
     /* the level-end story scroll: no control buttons */
     #game-container.story-screen .bottom-controls-bar {
       visibility: hidden;
@@ -367,7 +374,13 @@
     .award i { font-style: normal; color: #7fae4a; margin-left: 6px; white-space: nowrap; }
     .award.on { color: #ddd; }
     .award.on b { color: #f1c40f; }
-    .award.on .award-icon { background: radial-gradient(circle at 35% 30%, #fff0b0, #e8b83a 60%, #a8761a); opacity: 1; }
+    .award { align-items: flex-start; }
+    .aw-tier { display: block; font-size: 12px; line-height: 1.5; color: #777a88; }
+    .aw-1.won { color: #e8a06a; } .aw-2.won { color: #d5deea; } .aw-3.won { color: #f3c33c; }
+    .award.on.m1 .award-icon { background: radial-gradient(circle at 35% 30%, #ffd9ae, #d98b4e 60%, #a75c2b); opacity: 1; }
+    .award.on.m2 .award-icon { background: radial-gradient(circle at 35% 30%, #ffffff, #ccd5e2 60%, #8d9ab0); opacity: 1; }
+    .award.on.m1 b { color: #e8a06a; } .award.on.m2 b { color: #e4eaf4; }
+    .award.on.m3 .award-icon { background: radial-gradient(circle at 35% 30%, #fff0b0, #e8b83a 60%, #a8761a); opacity: 1; }
     .awards-note { font-size: 11px; line-height: 1.4; color: #aaa; margin: 0 0 12px; }
     .credits-list .credits-lic { font-size: 11px; color: #999; margin-top: 12px; }
   </style>
@@ -469,7 +482,7 @@
 
     <div id="awardsModal" class="modal-overlay" style="display: none;">
       <div class="modal-box credits-box">
-        <div class="modal-title">AWARDS</div>
+        <div class="modal-title">MEDALS</div>
         <div id="awardsList" class="credits-list"></div>
         <p id="awardsNote" class="awards-note"></p>
         <button id="closeAwardsBtn" class="action-btn modal-btn" style="background: #2ecc71; border-color: #fff; box-shadow: 0 4px 0 #27ae60;">◀️ RETURN</button>
@@ -1965,23 +1978,6 @@ knightHit() {
 
     // every music track (index.html); the level music rotates by level: levelMusicAudio()
     const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio, moonMusicAudio, mystMusicAudio];
-    // Mystical Theme: the scenes of sorcery. Clement in the level 2 cathedral, the vigil in his church and his change in
-    // the nave; Brown Jenkins and Nyarlathotep; the throne room with Phaeton; the climb through the clouds.
-    function mystMusicOn() {
-      const past = (S, act) => !!(S && S.steps) && S.steps.slice(0, S.i + 1).some(s => s.act === act);   // the scene has reached this step
-      if (dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON')) return true;      // the vigil (rescue.js)
-      if (naveIntroBusy()) return true;                                                           // Clement's change (nave.js)
-      if (state === 'CATHEDRAL') return past(cathScene, 'priest');                                // Clement appears (cathedral.js)
-      if (state === 'BOSS_FALL') return !!bossFall && bossFall.phase === 'floor' && past(bossFall.floor, 'dimIn');   // Brown Jenkins (boss-fall.js)
-      if (state === 'POOL') return !!pool && !pool.palace && (past(pool, 'jenkins') || (!pool.duel && past(pool, 'infect')));   // the slime taking Seluna; Brown Jenkins and Nyarlathotep's purge (pool.js)
-      if (state === 'REUNION') return !!(reunion && reunion.scene && reunion.scene.throne);       // Phaeton's spell on Threnody (reunion.js)
-      if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return false;
-      const k = ret.scene && ret.scene.kind;
-      if (ret.phase === 'ascent') return k !== 'top';                                             // the climb (ascent.js)
-      if (ret.phase === 'angel') return k === 'fallen' || (k === 'end' && past(ret.scene, 'glyph'));   // Brown Jenkins' signs in his fire; the great glyph and Nyarlathotep (angel.js)
-      if (ret.phase === 'wizard') return k === 'end' && !!ret.wiz.clem;                           // Clement comes for the king and Phaeton (wizard.js)
-      return k === 'court';                                                                       // Phaeton sees the threads (return.js)
-    }
     // When the music changes: for a new level, a new place, or a scene that suddenly changes the tone (the net, the throne
     // room, his death). It runs on through a scene set where the play was, and through the level-complete screens.
     // Cyberpunk Moonlight Sonata, the underground music: the slavers' dungeon, the two caves, and the breeding pool from the spawn's rising through
@@ -2241,6 +2237,8 @@ knightHit() {
     const SAVE_REFUSED_STEP = 3888;
     // ...and how the vigil ended (vigilSaved, rescue.js): + SAVE_VIGIL_STEP if some families were left behind, twice that if all were
     const SAVE_VIGIL_STEP = 1296;
+    // ...and the heart container from the world of stained glass (glassHeart, stained.js): + SAVE_GLASS_STEP, villagers capped below it
+    const SAVE_GLASS_STEP = 648;
     //   score (5) · kings (1) · queens (1) · villagers (3) · level (1, "B" = boss) · check (1)
     // Old 6- and 7-character codes still load.
     function codeEncode(n, len) {
@@ -2267,8 +2265,8 @@ knightHit() {
       const p = Math.min(Math.max(0, Math.floor(score)), 36 ** 5 - 1);
       const k = Math.min(royalHeadTypes.filter(t => t === 'KING').length, 35);    // the noble heads he holds now: these are the continues
       const q = Math.min(royalHeadTypes.filter(t => t === 'QUEEN').length, 35);
-      const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
-      const v = Math.min(gameStats.villagersKilled, SAVE_VIGIL_STEP - 1) + (vigilSaved >= 3 ? 0 : vigilSaved ? 1 : 2) * SAVE_VIGIL_STEP + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
+      const extraHearts = Math.max(0, Math.min(2, maxLives - 3 - (glassHeart ? 1 : 0)));
+      const v = Math.min(gameStats.villagersKilled, SAVE_GLASS_STEP - 1) + (glassHeart ? SAVE_GLASS_STEP : 0) + (vigilSaved >= 3 ? 0 : vigilSaved ? 1 : 2) * SAVE_VIGIL_STEP + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
       if (inPrologue() || state === 'CAPTURE') lvl = currentLevel === PRO_MEADOW ? PRO_CODE_MEADOW : PRO_CODE_VILLAGE;
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
@@ -2287,7 +2285,7 @@ knightHit() {
     function loadSaveCode(codeStr) {
       if (!codeStr) return false;
       const clean = codeStr.toUpperCase().replace(/[^0-9A-Z]/g, '');
-      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false, savedVigil = 3;
+      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false, savedVigil = 3, savedGlass = false;
 
       if (clean.length === 12) {
         const body = clean.slice(0, 11);
@@ -2305,6 +2303,8 @@ knightHit() {
           savedVillagers = savedVillagers % SAVE_REFUSED_STEP;
           savedVigil = [3, 2, 0][Math.floor(savedVillagers / SAVE_VIGIL_STEP)];
           savedVillagers = savedVillagers % SAVE_VIGIL_STEP;
+          savedGlass = savedVillagers >= SAVE_GLASS_STEP;
+          savedVillagers = savedVillagers % SAVE_GLASS_STEP;
         }
         lvlVal = codeDecode(body[10]);
       } else if (clean.length === 6 || clean.length === 7) {
@@ -2329,7 +2329,7 @@ knightHit() {
       const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES[3]]: 3, [FOR_CODES.boss]: 'boss' };
       const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
       if (forCode !== null) savedLvl = 5;
-      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
+      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.glass ? 'glass' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
       if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       const misCode = clean.length === 12 ? Object.keys(MISSION_CODES).find(m => MISSION_CODES[m] === lvlVal) || null : null;
@@ -2351,7 +2351,8 @@ knightHit() {
         ...Array(savedQueens).fill('QUEEN')
       ];
       royalHeadNobles = royalHeadTypes.map(t => randomNoble(t));
-      maxLives = 3 + savedHearts;     // heart containers from the cathedral and Brown Jenkins
+      glassHeart = savedGlass;
+      maxLives = 3 + savedHearts + (savedGlass ? 1 : 0);     // heart containers from the cathedral and Brown Jenkins
       lives = maxLives;
       jenkRefused = savedRefused;
       vigilSaved = savedVigil;
@@ -2425,11 +2426,11 @@ knightHit() {
     // the counts, the heart containers, Seluna's mirror and the choices behind him, and the score.
     function resetToCheckpoint() {
       const heads = royalHeadTypes.slice(), nobles = royalHeadNobles.slice(), n = royalHeads, stats = Object.assign({}, gameStats);
-      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, sc = score, aw = awRun, vig = vigilSaved, ml = maxLives;
+      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, sc = score, aw = awRun, vig = vigilSaved, ml = maxLives, glh = glassHeart;
       resetGame();
       royalHeads = n; royalHeadTypes = heads; royalHeadNobles = nobles;
       Object.assign(gameStats, stats);
-      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate; vigilSaved = vig;
+      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate; vigilSaved = vig; glassHeart = glh;
       score = sc; scoreDisplay.innerText = score;   // the score stays; the unbroken streak does not (awards.js)
       awRun = aw; awCheckpointUsed();
       if (trip) { naveReturnTrip = true; saraiWithHim = true; }   // the way back through the nave with Sarai (reunion.js)
@@ -2453,6 +2454,7 @@ knightHit() {
       dragon.wingState = 0;
       score = 0;
       maxLives = 3;
+      glassHeart = false;
       lives = 3;
       royalHeads = 0;
       royalHeadTypes = [];
@@ -3000,6 +3002,7 @@ function shootFire() {
       if (khaleesiSplash) return;   // ignore taps while the Khaleesi splash is up
       sound.init();
 
+      if (awShow && state !== 'PAUSED') { awShowTap(); return; }   // the medal ceremony (awards.js)
       if (state === 'BOSS_INTRO') { skipBossIntro(); return; }
       if (state === 'CAPTURE') { captureTap(); return; }   // no control during the capture; taps only move through the story images
 
@@ -3154,11 +3157,14 @@ function shootFire() {
     });
 
 window.addEventListener('keydown', (e) => {
+  if (awShow) { if (!e.repeat && ['Space', 'Enter', 'ArrowUp', 'KeyF'].includes(e.code)) awShowTap(); e.preventDefault(); return; }   // the medal ceremony (awards.js)
+  if (e.altKey && e.code === 'KeyM' && !e.repeat) { e.preventDefault(); awDebugShow(); return; }   // debug: the medal ceremony
   if (e.shiftKey && /^Digit[0-9]$/.test(e.code) && !e.repeat) { forDebugKey(e.code); return; }   // debug: the forest (forest.js)
   if (e.shiftKey && ['KeyF', 'KeyP', 'KeyJ', 'KeyK'].includes(e.code) && !e.repeat) { retDebugKey(e.code); return; }   // debug: the return to the castle (return.js)
   if (e.shiftKey && ['KeyC', 'KeyV', 'KeyZ', 'KeyI', 'KeyU'].includes(e.code) && !e.repeat) { ascDebugKey(e.code); return; }   // debug: the climb through the clouds (ascent.js)
   if (e.shiftKey && ['KeyO', 'KeyR'].includes(e.code) && !e.repeat) { angDebugKey(e.code); return; }
   if (e.altKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) && !e.repeat) { e.preventDefault(); epiDebugKey(e.code); return; }   // debug: the epilogue (epilogue.js)
+  if (e.altKey && ['Digit7', 'Digit8', 'Digit9'].includes(e.code) && !e.repeat) { e.preventDefault(); gwDebugKey(e.code); return; }   // debug: the world of stained glass (stained.js)
   if (state === 'RETURN' && !e.repeat && wizKey(e.code)) return;   // K / L: KILL THEM / LET THEM LIVE (wizard.js)
   if (state === 'RETURN' && !e.repeat && epiKey(e.code)) return;   // R / L: KEEP TRYING / LET IT GO (epilogue.js)   // debug: the last fight (angel.js)
   if (e.shiftKey && ['KeyQ', 'KeyS', 'KeyL', 'KeyY'].includes(e.code) && !e.repeat) { wizDebugKey(e.code); return; }   // debug: Phaeton (wizard.js)
@@ -3418,6 +3424,7 @@ window.addEventListener('keydown', (e) => {
         else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
         else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
         else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
+        else if (saveCodeRet === 'glass') startGlassWorld(false);   // the world of stained glass (stained.js)
         else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
         else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
         else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
@@ -7729,7 +7736,7 @@ function drawBattlementDecor(b, bY, charred) {
       // and AWARDS (awards.js), side by side
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#ffffff';
-      [['AWARDS', btnX, '#b8860b'], ['CREDITS', soundBtnX, '#34495e']].forEach(([label, x, col]) => {
+      [['MEDALS', btnX, '#b8860b'], ['CREDITS', soundBtnX, '#34495e']].forEach(([label, x, col]) => {
         ctx.fillStyle = col;
         ctx.fillRect(x, creditsBtnY, halfW, btnH);
         ctx.strokeRect(x, creditsBtnY, halfW, btnH);
@@ -11880,7 +11887,7 @@ function festSing() {
   if (forCanSing()) { forSing(); return; }
   const F = pro.fest;
   if (F.singCool > 0) return;
-  F.singCool = 14;
+  F.singCool = 14; awCount('song');
   F.singT = 30;
   playSingChime();
   proScore(PRO_PTS_SING, '♪', dragon.x + proRand(-10, 20), dragon.y - 50, '#bfe6ff');
@@ -18219,7 +18226,7 @@ function naveCrash(a) {
   sound.angelShatter();
   sound.collapseBoom();
   N.shake = 16;
-  N.kills++;
+  N.kills++; awCount('angels');
   const r = addScore(NAVE_PTS_ANGEL);
   floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 70)), y: Math.max(90, a.y - 60), text: 'IT DASHED ITSELF APART +' + r.totalPts, color: '#e8f4ff', alpha: 1.0, vy: -1.2 });
   const gY = naveFloorY();
@@ -18341,7 +18348,7 @@ function naveCinder(a) {
   a.burn = 1;
   sound.whoosh();
   sound.angelShatter();
-  nave.kills++;
+  nave.kills++; awCount('angels');
   const r = addScore(NAVE_PTS_ANGEL);
   floatingTexts.push({ x: Math.max(10, Math.min(width - 290, a.x - 80)), y: Math.max(90, a.y - 70), text: 'TURNED TO CINDERS +' + r.totalPts, color: '#ffb347', alpha: 1.0, vy: -1.2 });
 }
@@ -21928,7 +21935,7 @@ function updatePoolFuneral(P, s) {
 function poolSing() {
   const P = pool;
   if (P.singCool > 0) return;
-  P.singCool = 16;
+  P.singCool = 16; awCount('song');
   P.singT = 30;
   P.hum = 70;
   P.sung++;
@@ -24977,6 +24984,7 @@ function dunAssassinate() {
   s.mode = 'kill'; s.killT = 0; s.victim = g; s.hidden = false;
   s.face = g.x >= s.x ? 1 : -1;
   g.alive = false; g.dying = 1; g.killFace = g.face;
+  awCount('blade');
   sound.swordSwing ? sound.swordSwing() : sound.whoosh();
   if (D.bq) bqOnKill(D, g);
 }
@@ -26209,6 +26217,7 @@ function bqDone(D, n) { if (n === undefined || n > 0) sound.powerup(); }
 // a noble killed: a head for the wall, a continue, as in the main game
 function bqKillNoble(D, n, how) {
   n.alive = false; n.dying = 1; n.how = how; n.poisoned = false;
+  awCount('blade');
   const type = n.female ? 'QUEEN' : 'KING';
   royalHeads++;
   royalHeadTypes.push(type);
@@ -32045,7 +32054,7 @@ function updateGroveScene(S, s) {
 function forSing() {
   const S = forest.scene;
   if (!forCanSing() || S.singCool > 0) return;
-  S.singCool = 14; S.singT = 30;
+  S.singCool = 14; S.singT = 30; awCount('song');
   S.summon = Math.min(1, S.summon + 0.075);
   playSingChime();
   const r = addScore(FOR_PTS.sing);
@@ -36092,12 +36101,13 @@ function retMusic() {
   // (the climb and the Angel's end have the Mystical Theme: mystMusicOn(), audio.js)
   if (ret.phase === 'angel') return bgMusic2Audio;   // the last fight (angel.js)
   if (ret.phase === 'clem') return seluMusicAudio;   // Clement's chase (clem-chase.js)
+  if (ret.phase === 'glass') return moonMusicAudio;    // the world of stained glass (stained.js)
   if (ret.phase === 'wizard') return moonMusicAudio;   // Phaeton at the crown, the chase and his end (wizard.js)
   return ret.phase !== 'strings' ? bgMusic2Audio : cutsceneMusicAudio;
 }
 function retFloorY() { return height - groundHeight; }
-function retBadge() { return ret.phase === 'clem' ? 'CHASE' : ret.phase === 'epi' ? 'HOME' : ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
-function retProgress() { return ret.phase === 'clem' ? ccProgress() : ret.phase === 'epi' ? epiFlyProgress() : ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
+function retBadge() { return ret.phase === 'glass' ? 'GLASS' : ret.phase === 'clem' ? 'CHASE' : ret.phase === 'epi' ? 'HOME' : ret.phase === 'ascent' ? 'SKY' : ret.phase === 'wizard' || ret.phase === 'angel' ? 'BOSS' : ret.phase === 'tower' ? 'TOWER' : 'CASTLE'; }
+function retProgress() { return ret.phase === 'glass' ? gwProgress() : ret.phase === 'clem' ? ccProgress() : ret.phase === 'epi' ? epiFlyProgress() : ret.phase === 'angel' ? angProgress() : ret.phase === 'ascent' ? ascProgress() : ret.phase === 'wizard' ? wizProgress() : ret.phase === 'tower' ? ret.ringsPassed / TOW_RINGS.length : ret.time / STR_LEN; }
 
 function retClear() {
   resetForest(); resetReunion();
@@ -36172,6 +36182,7 @@ function retNext() {
   const s = retStep();
   if (ret.phase === 'wizard') { wizEnter(s); return; }
   if (ret.phase === 'clem') { ccEnter(s); return; }
+  if (ret.phase === 'glass') { gwEnter(s); return; }
   if (ret.phase === 'ascent') { ascEnter(s); return; }
   if (ret.phase === 'angel') { angEnter(s); return; }
   if (ret.phase === 'epi') { epiEnter(s); return; }
@@ -36193,6 +36204,7 @@ function updateReturnScene() {
   if (S.kind === 'court') { retCourtUpdate(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }
   if (ret.phase === 'clem') { updateCcScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // clem-chase.js
   if (ret.phase === 'wizard') { updateWizScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // wizard.js
+  if (ret.phase === 'glass') { updateGwScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // stained.js
   if (ret.phase === 'ascent') { updateAscScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // ascent.js
   if (ret.phase === 'angel') { updateAngScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // angel.js
   if (ret.phase === 'epi') { updateEpiScene(S, s); if (s.frames && S.t >= s.frames && ret.scene === S) retNext(); return; }   // epilogue.js
@@ -36237,7 +36249,7 @@ function retFinish(ending) {
   updateLevelBadgeUI();
 }
 // RESTART after a game over (input.js): the last checkpoint of this part
-function retRestart(phase) { if (phase === 'clem') startClemChase(false, true); else if (phase === 'epi') epiRestart(); else if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
+function retRestart(phase) { if (phase === 'glass') gwRestart(); else if (phase === 'clem') startClemChase(false, true); else if (phase === 'epi') epiRestart(); else if (phase === 'angel') angRestart(); else if (phase === 'ascent') startAscent(false, true); else if (phase === 'wizard') wizRestart(); else if (phase === 'tower') startTower(true); else startStrings(false, true); }
 
 // shared flight: the same as the main game (BOOST_ACCEL and boostPullBack() in config.js), he drifts back to x0
 function retFly(x0) {
@@ -36357,7 +36369,7 @@ function strThreadX(p, th, y) {
 function strFree(p, how) {
   const R = ret;
   p.st = 'fall'; p.vy = p.wall ? 0 : -1;
-  R.freed++;
+  R.freed++; awCount('free');
   const r = addScore(STR_PTS.free);
   retText(p.x - 24, p.y - STR_HEAD[p.kind] - 14, 'FREED +' + r.totalPts, '#bfe8ff');
   sound.vineSnap();
@@ -36716,7 +36728,7 @@ function towRunePos(r, i) {
   const a = r.rune.a + ret.rot * 1.2 + i * Math.PI;
   return { x: towCx() + towR() * Math.sin(a), y: towY(towRingAlt(r.i) - TOW_GAP * 0.48), c: Math.cos(a) };
 }
-function updateReturn() { if (ret.phase === 'clem') updateClemChase(); else if (ret.phase === 'epi') updateEpiFlight(); else if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
+function updateReturn() { if (ret.phase === 'glass') updateGlassWorld(); else if (ret.phase === 'clem') updateClemChase(); else if (ret.phase === 'epi') updateEpiFlight(); else if (ret.phase === 'angel') updateAngel(); else if (ret.phase === 'ascent') updateAscent(); else if (ret.phase === 'wizard') updateWizard(); else if (ret.phase === 'tower') updateTower(); else updateStrings(); }
 
 // debug: Shift+F the arrival, Shift+P the strings, Shift+J the tower, Shift+K the tower from its first checkpoint
 function retDebugKey(code) {
@@ -36744,9 +36756,11 @@ function drawReturnScene() {
   }
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
-  if (R.phase === 'clem') drawClemChase(R, S, s); else if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
+  if (R.phase === 'glass') drawGlassWorld(R, S, s); else if (R.phase === 'clem') drawClemChase(R, S, s); else if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
   ctx.restore();
   if (S) {
+    if (s.act === 'suck') gwDrawSuck(R.asc, S.t / s.frames, S.clock);          // into the glass world, and its heart container (stained.js)
+    if (S.kind === 'out' && s.act === 'heart') drawHeartContainer(S.t, 'They broke out of the Angel\'s glass. Cyndraxx is stronger.');
     if (s.say) drawCathDialogue(s, S);
     if (s.act === 'enter') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, (S.t - 40) / 45)) + ')'; ctx.fillRect(0, 0, W, H); }
     if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
@@ -36762,7 +36776,7 @@ function drawReturnScene() {
     return;
   }
   if (R.title > 0) {
-    const T = R.phase === 'clem' ? CC_TITLE : R.phase === 'epi' ? R.titleText || ['', ''] : R.phase === 'angel' ? ANG_TITLES[R.ang.part] : R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
+    const T = R.phase === 'glass' ? GW_TITLE : R.phase === 'clem' ? CC_TITLE : R.phase === 'epi' ? R.titleText || ['', ''] : R.phase === 'angel' ? ANG_TITLES[R.ang.part] : R.phase === 'ascent' ? R.asc.titleCard || ASC_LIFTS[R.asc.lift].title : R.phase === 'wizard' ? WIZ_TITLES[R.wiz.part] : R.phase === 'tower' ? TOW_TITLE : STR_TITLE, a = Math.min(1, R.title / 40, (220 - R.title) / 30);
     ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.textAlign = 'center';
     ctx.fillStyle = R.phase === 'epi' ? '#fff2b8' : R.phase !== 'strings' && R.phase !== 'ascent' ? '#b8ffd8' : '#e6f2ff'; fitFont(T[0], 30, W - 30);
     ctx.shadowColor = R.phase === 'epi' ? 'rgba(255,170,80,0.9)' : R.phase !== 'strings' && R.phase !== 'ascent' ? 'rgba(90,255,170,0.9)' : 'rgba(150,200,255,0.9)'; ctx.shadowBlur = 14;
@@ -38368,7 +38382,7 @@ function ccCrack(a, from) {
   if (a.cracks <= 0) {
     const p = addScore(CC_PTS.angel);
     retText(a.x - 40, a.y - 50, 'SHATTERED +' + p.totalPts, '#f6f2e8');
-    sound.angelShatter(); ret.shake = 14; C.broken++;
+    sound.angelShatter(); ret.shake = 14; C.broken++; awCount('angels');
     for (let i = 0; i < 28; i++) C.shards.push({ x: a.x + (Math.random() - 0.5) * 50, y: a.y + (Math.random() - 0.5) * 90, vx: (Math.random() - 0.3) * 8, vy: -Math.random() * 6, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, r: 3 + Math.random() * 8 });
     a.dead = true;
     return;
@@ -38691,6 +38705,7 @@ const ASC_LINES = {
   glassShut: 'It is closing around us! Find the gap!',
   glassRam: 'The mirror breaks the glass! Smash it piece by piece!',
   glassImg: 'Her image, in the glass of the cathedral! Boost through it, Cyndraxx!',
+  glassPull: 'That strike did a lot of damage, but I can feel a strange emanation when the window forms. Better not do it again, Cyndraxx.',
   glassLance: 'The glowing shards are coming at us! Watch their lines!',
   glassDead: 'It is only broken glass again. Fly on, Cyndraxx!',
   t1: 'Stay on the floor, all of you. Hold on to the pews.',
@@ -38732,6 +38747,7 @@ function startAscent(intro, resume) {
   if (intro) { A.deckK = 0; ascScene('start'); return; }
   ascMoor(cp ? cp.lift : 0);
   if (cp && cp.glass) { A.phase = 'ride'; A.dist = ASC_GLASS_AT; A.v = ASC_LIFTS[2].v; A.angelDone = true; A.next = 1e9; ret.title = 0; ascNewGlass(A); }
+  if (cp && cp.glassDone) { A.phase = 'ride'; A.dist = ASC_GLASS_AT; A.v = ASC_LIFTS[2].v; A.angelDone = true; A.glassDone = true; A.next = A.dist + 200; ret.title = 0; retCheckpoint = cp; }   // back from the glass world (stained.js)
   state = 'PLAYING';
 }
 function ascMoor(lift) {
@@ -38907,7 +38923,7 @@ function ascRamAngel(A, a) {
     retText(a.x - 40, a.y - 60, 'SHATTERED +' + p.totalPts, '#f6f2e8');
     sound.angelShatter(); ret.shake = 14;
     for (let i = 0; i < 34; i++) A.shards.push({ x: a.x + (Math.random() - 0.5) * 70, y: a.y + (Math.random() - 0.5) * 120, vx: (Math.random() - 0.3) * 9, vy: -Math.random() * 7, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, r: 4 + Math.random() * 10 });
-    A.angel = null; A.angelDone = true;
+    A.angel = null; A.angelDone = true; awCount('angels');
     ascSay('angelDead');
     return;
   }
@@ -39047,7 +39063,9 @@ function ascGlassWin(G, full) {
   const n = full ? ASC_GLASS_N : Math.max(2, G.n), h = Math.min(retFloorY() * 0.46, 230) * (0.7 + 0.3 * Math.sqrt(n / ASC_GLASS_N));
   return { w: h * 0.56, h: h };
 }
-function ascSmashImage(A, G, w) {        // a boost through her picture breaks several shards at once
+function ascSmashImage(A, G, w) {        // a boost through her picture breaks several shards at once; the second one is the trap (stained.js)
+  A.crashes = (A.crashes || 0) + 1;
+  if (A.crashes === 2) { ascScene('suck'); return; }
   const live = G.shards.filter(s => !s.dead).sort((a, b) => Math.hypot(a.x - dragon.x, a.y - dragon.y) - Math.hypot(b.x - dragon.x, b.y - dragon.y));
   live.slice(0, ASC_GLASS_SMASH).forEach(s => ascBreakShard(A, G, s, true));
   const p = addScore(ASC_PTS.image); retText(G.wx - 40, G.wy - w.h / 2 - 16, 'SHATTERED +' + p.totalPts, '#ffe08a');
@@ -39056,11 +39074,11 @@ function ascSmashImage(A, G, w) {        // a boost through her picture breaks s
   sound.angelShatter(); sound.angelCry(); ret.shake = Math.max(ret.shake, 9); A.flash = 0.4;
   A.spent = true; A.mon = false; A.mcool = WIZ_SHIELD_COOL; invulnerableTimer = Math.max(invulnerableTimer, 50);
   G.cx = G.wx; G.cy = G.wy; ascGlassSet(G, 'back');
-  if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G);
+  if (!G.shards.some(s => !s.dead)) ascGlassDies(A, G); else { khaleesiBannerTimer = 0; ascSay('glassPull', 380); }
 }
 function ascBreakShard(A, G, s, quiet) {
   s.dead = true; s.vx = (s.x - dragon.x) * 0.05 + 2; s.vy = -3 - Math.random() * 2;
-  s.lance = null;
+  s.lance = null; awCount('glass');
   if (!quiet) sound.glassShatter();
   const p = addScore(ASC_PTS.shard); if (!quiet) retText(s.x - 12, s.y - 20, '+' + p.totalPts, '#e6d4ff');
   for (let i = 0; i < 12; i++) particles.push({ x: s.x, y: s.y, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7, size: 2 + Math.random() * 3, life: 26, color: 'rgba(' + s.col + ',0.9)' });
@@ -39151,7 +39169,7 @@ function ascFlames(A) {
 }
 function ascFree(o) {
   const A = ret.asc, p = addScore(ASC_PTS.free);
-  o.dead = true; A.saved++; A.pulse = 24;
+  o.dead = true; awCount('free'); A.saved++; A.pulse = 24;
   const r = ascRider(o.kind, o.seed, A.riders.length);
   r.st = 'jump'; r.t = 0; r.jx = o.x; r.jy = o.y + 20;
   A.riders.push(r);
@@ -39176,6 +39194,8 @@ function ascMoveRider(r, deck) {
 function ascSteps(kind) {
   const L = ASC_LINES;
   if (kind === 'start') return [{ act: 'fly', frames: 120, noSkip: true }, { act: 'gust', frames: 110, noSkip: true }, { say: 'SARAI', text: L.s1 }, { say: 'CYN', text: L.s2 }, { say: 'SARAI', text: L.s3 }, { say: 'SARAI', text: L.s4 }, { say: 'CYN', text: L.s5 }, { act: 'moor', frames: 2, noSkip: true }];
+  if (kind === 'suck') return [{ act: 'suck', frames: 140, noSkip: true }];   // into the glass (stained.js)
+  if (kind === 'out') return (ret.asc.newHeart ? [{ act: 'heart', frames: 220 }] : [{ act: 'free', frames: 60 }]).concat([{ say: 'SARAI', text: GW_LINES.o1 }, { say: 'CYN', text: GW_LINES.o2 }, { say: 'SARAI', text: GW_LINES.o3 }, { act: 'on', frames: 2, noSkip: true }]);
   return [{ act: 'arrive', frames: 190, noSkip: true }].concat(ret.asc.saved ? [{ say: 'SARAI', text: L.t1 }] : [], [
     { say: 'SARAI', text: L.t2 }, { say: 'CLEM', text: L.t3 }, { say: 'SARAI', text: L.t4 }, { say: 'CLEM', text: L.t5 }, { act: 'open', frames: 190, noSkip: true },
     { say: 'WEEP', text: L.t6 }, { say: 'CYN', text: L.t7 }, { act: 'angel', frames: 2, noSkip: true }]);   // the last fight (angel.js)
@@ -39185,11 +39205,14 @@ function ascScene(kind) {
   isHoldingAction = false; holdTimer = 0; flames = []; invulnerableTimer = 0; khaleesiBannerTimer = 0;
   ret.title = 0; ret.asc.mon = false; ret.asc.mk = 0;
   ret.scene = { kind: kind, steps: ascSteps(kind), i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: kind === 'start' ? 1 : 0 };
+  if (kind === 'suck') { sound.angelCry(); sound.teleportWhoosh(); sound.magicShimmer(2.4, 0.4); ascToll(0.8, 0.6); }
+  if (kind === 'out') sound.powerup();
 }
 function ascEnter(s) {
   if (s.act === 'gust') { sound.whoosh(); sound.teleportWhoosh(); }
   else if (s.act === 'open') { sound.angelCry(); ascToll(0.8, 0.5); }
   else if (s.act === 'moor') { ret.scene = null; state = 'PLAYING'; ascMoor(0); }
+  else if (s.act === 'on') { ret.scene = null; state = 'PLAYING'; invulnerableTimer = 60; }
   else if (s.act === 'finish') retFinish('ascent');
   else if (s.act === 'angel') startAngel(1);
 }
@@ -39197,6 +39220,13 @@ function updateAscScene(S, s) {
   const A = ret.asc, gY = retFloorY(), deck = ascDeckY();
   A.t++;
   if (A.flash > 0) A.flash *= 0.9;
+  if (s.act === 'suck') {                // round and round into the heart of the picture
+    const G = A.glass, k = S.t / s.frames; dragon.x += (G.wx - dragon.x) * 0.06; dragon.y += (G.wy - dragon.y) * 0.06;
+    ret.shake = Math.max(ret.shake, 4 + k * 6); if (S.t === 70) sound.whoosh();
+    if (S.t >= s.frames - 1) startGlassWorld(true);
+    return;
+  }
+  if (S.kind === 'out') A.alt += 1.5;
   dragon.velocity = 0; if (S.clock % 28 === 0) dragon.wingState = 1;
   let gx = dragon.baseX + 20, gy = gY * 0.5 + Math.sin(S.clock * 0.05) * 7;
   if (S.kind === 'start') {
@@ -39242,7 +39272,7 @@ function ascMix(a, b, k) {
 }
 function drawAscent(R, S, s) {
   const A = R.asc, W = width, H = height, gY = retFloorY(), t = A.t, deck = ascDeckY() + (1 - A.deckK) * 260;
-  const p = S && S.kind === 'top' ? 3 : S ? 0 : ascProgress() * 3;
+  const p = S && S.kind === 'top' ? 3 : S && S.kind !== 'suck' && S.kind !== 'out' ? 0 : ascProgress() * 3;
   ascDrawSky(A, p, W, H, t);
   if (A.top > 0) ascDrawAngel(A, W, gY, t);
   A.obs.forEach(o => ascDrawObs(o, A, W, gY, t));
@@ -39737,6 +39767,655 @@ function ascDrawClement(A, s, W, gY, t) {
   [[-25, -70], [25, -70], [0, -74]].forEach((q, i) => strLine(W * 0.62 + (i - 1) * 60, gY * 0.30 * k - 20, x + q[0] * sc, y + q[1] * sc, 0.85 * k, t + i * 40, false));
   drawClemTentacles(x, y - 66, 50 + 40 * op, 0.35 + 0.65 * op, t, 0.8, 7);
   drawClement(x, y, k, true);
+}
+</script>
+<script>
+// stained.js — the world of stained glass, an optional level inside the climb through the clouds (ascent.js).
+// ret.phase 'glass', state in ret.gw (G). Classic script: shares global scope with the other src/js files.
+//
+// The broken window (A.glass, ascent.js) was a trap. The first crash through the picture its shards make only breaks glass; the
+// second (A.crashes) sucks Cyndraxx and Sarai in (scene 'suck', ascScene()). It is optional: the window can be beaten shard by
+// shard with the raised mirror. Inside, a third high-speed flight (GW_LEN at GW_SPEED) past great windows of saints and martyrs
+// and how they died (GW_WALL, painted in render-stained.js; invented people with invented names, never real saints). Glass
+// comes loose from the windows and flies at him: a pane cracks, lifts out, its dashed line locks (GW_LOCK), and it flies
+// (gwLoosen()), always from ahead; and gales, a row of shards with one gap (gwGale()). The raised mirror (the boost held,
+// ascMirror()) breaks every shard it touches and the glass pillars too. The Angel's lead creeps in from the edges of the view
+// (G.trap). At the end a whole window with real stars in it drifts in (G.exit): only a boost breaks it. Then they are back on the
+// climb with the trap broken (gwBreakOut(), scene 'out'), and he has one more heart container (glassHeart, once a run).
+// Checkpoints: the start and GW_CHECKPOINT (retCheckpoint { phase: 'glass', t, back }). Save-code level character "0".
+
+RET_CODES.glass = 0;
+const GW_LEN = 4500;                     // 75 s
+const GW_SPEED = 6.8;
+const GW_CHECKPOINT = 2250;
+const GW_WALL_K = 0.45;                  // the windows' parallax
+const GW_WALL_GAP = 640;                 // between two of them, in wall px
+const GW_CRACK = 30, GW_LOCK = 30, GW_LIFT = 48;   // frames: a pane trembles, lifts out while its line follows him, holds the line
+const GW_MAX_LIVES = 6;
+const GW_PTS = { shard: 40, pillar: 80, out: 2500 };
+const GW_TITLE = ['THE WINDOW WORLD', 'The mirror breaks the glass'];
+// the windows in order: what each shows (gwPicture()), and the name on it
+const GW_WALL = [
+  ['arrows', 'TAVRETH'], ['eyes', 'OSSILIN'], ['wheel', 'HESMERA'], ['flames', 'CALDRITH'], ['head', 'DENNOVAR'], ['stones', 'GARRUM'], ['skin', 'SKARVELL'],
+  ['eyes', 'VETHRA'], ['clement', 'CLEMENT'], ['flames', 'EMBRISA'], ['arrows', 'QUILLOR'], ['head', 'MORWICK'], ['wheel', 'ORSHABEL'], ['stones', 'PELLOTH'],
+  ['skin', 'XANDRILL'], ['eyes', 'LUMETHE'], ['flames', 'ASHERIN'], ['clement', 'CLEMENT'], ['head', 'OLVARIC'], ['pair', '']
+];
+const GW_LINES = {
+  i1: 'Where are we? Everything is made of glass.',
+  i2: 'That window was a trap. It was put there to keep us from ever reaching the Angel that Weeps.',
+  i3: 'I can feel her evil magic wrapping around us, like the lead around the panes. She wants to keep us here forever.',
+  i4: 'Seluna\'s mirror broke her window. It will break the rest of them.',
+  i5: 'We have to get out of here, Cyndraxx!',
+  shards: 'The glass is coming out of the windows! Raise the mirror!',
+  fire: 'Fire runs off the glass! Use the mirror!',
+  look: 'Who were they? Look how they died. Look what was done to them.',
+  wrap: 'Her magic is getting tighter. I can hardly breathe. What if we are trapped here?',
+  wrapC: 'Hold on to me. The mirror will save us.',
+  gale: 'A whole row of it! Find the gap, or smash a way through!',
+  clement: 'That one is Clement! She had his window waiting for him.',
+  half: 'It never ends! Cyndraxx, what if there is no way out?',
+  halfC: 'Glass always ends. We only have to reach the edge of it.',
+  pair: 'Cyndraxx. That window is us. She has already started it.',
+  pairC: 'Then she can leave it unfinished.',
+  exit: 'A whole window, with real stars behind it! Break it, Cyndraxx!',
+  again: 'You have to boost! Break the glass!',
+  o1: 'Real wind. Real stars. I thought we would be in that window forever.',
+  o2: 'I told you the mirror would save us.',
+  o3: 'Her trap is broken, and she knows it. Take us up.'
+};
+let glassHeart = false;                  // the heart container from breaking out: kept in save codes (ui.js) and checkpoint restarts
+
+function gwOn() { return !!ret && ret.phase === 'glass'; }
+function gwSay(key, dur) { if (!ret.said[key]) { ret.said[key] = true; showKhaleesiBanner(GW_LINES[key], dur || 230); } }
+function gwCyn(key) { if (!ret.said[key]) { ret.said[key] = true; ret.gw.say = { who: 'CYN', text: GW_LINES[key], t: 0, dur: 210 }; } }
+function gwProgress() { return Math.min(1, ret.gw.t / GW_LEN); }
+function gwThird() { return Math.min(2, Math.floor(ret.gw.t / (GW_LEN / 3))); }
+function gwWinH() { return Math.min(retFloorY() * 0.8, 560); }
+function gwWinX(w) { return w.wx - ret.scroll * GW_WALL_K; }           // the middle of a window on screen
+
+function startGlassWorld(intro, resume) {
+  const cp = resume && retCheckpoint && retCheckpoint.phase === 'glass' ? retCheckpoint : null;
+  const A = ret && ret.asc, t0 = cp ? cp.t : 0;
+  // what waits for them outside: the people on the floor
+  const back = cp ? cp.back : A ? { saved: A.saved, riders: A.riders.map(r => ({ kind: r.kind, seed: r.seed })) } : { saved: 0, riders: [] };
+  retClear();
+  seluMirror = true;
+  ret = { phase: 'glass', t: 0, rot: 0, cam: 0, scroll: t0 * GW_SPEED, title: intro ? 0 : 220, fade: 0, cpFlash: t0 ? 150 : 0, shake: 0, said: {}, scene: null,
+    gw: { t: t0, clock: 0, v: intro ? 2 : GW_SPEED, wins: [], nextWin: 0, pillars: [], nextPil: 0, shards: [], hearts: [], nextHeart: 1000, cool: 120, n: 0,
+      mon: false, mk: 0, mcool: 0, spent: false, trap: 0.1, jolt: 0, exit: null, say: null, white: 1, broken: 0, back: back } };
+  const G = ret.gw;
+  GW_WALL.forEach((w, i) => G.wins.push({ i: i, kind: w[0], name: w[1], wx: width * 0.75 + i * GW_WALL_GAP, holes: [] }));
+  G.nextPil = ret.scroll + width * 2.2;
+  if (t0) ['shards', 'look', 'wrap', 'wrapC', 'clement'].forEach(k => { ret.said[k] = true; });
+  retCheckpoint = { phase: 'glass', t: t0, back: back };
+  lives = maxLives; updateHeartsDisplay();
+  dragon.x = dragon.baseX; dragon.y = retFloorY() * 0.45; dragon.velocity = intro ? 0 : -2;
+  sound.glassShatter();
+  if (intro) gwScene('in'); else state = 'PLAYING';
+  updateLevelBadgeUI();
+}
+function gwHit(fromX) {
+  if (invulnerableTimer > 0) return false;
+  triggerHit();
+  dragon.vx += fromX > dragon.x ? -3 : 3;
+  if (ret && ret.gw) ret.gw.jolt = 1;    // her lead closes in
+  return true;
+}
+function gwBurst(x, y, col, n, sp) {
+  for (let i = 0; i < n; i++) particles.push({ x: x, y: y, vx: (Math.random() - 0.65) * sp, vy: (Math.random() - 0.6) * sp, size: 2 + Math.random() * 4, life: 26 + Math.random() * 10, color: i % 4 ? 'rgba(' + col + ',0.9)' : '#ffffff' });
+}
+
+// ---- the glass that comes loose ----
+function gwMakeShard(x, y, r) {
+  const k = 3 + Math.floor(Math.random() * 3), pts = [];
+  for (let j = 0; j < k; j++) { const q = j / k * Math.PI * 2 + (Math.random() - 0.5) * 0.8; pts.push([Math.cos(q) * r * (0.65 + Math.random() * 0.5), Math.sin(q) * r * (0.65 + Math.random() * 0.5)]); }
+  return { x: x, y: y, r: r, pts: pts, col: ASC_GLASS_COLS[Math.floor(Math.random() * ASC_GLASS_COLS.length)], rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.1, st: 'crack', t: 0, vx: 0, vy: 0, ax: 0, ay: 0 };
+}
+// a pane out of the window he is flying toward (delay: frames before it starts to tremble)
+function gwLoosen(delay) {
+  const G = ret.gw, W = width, h = gwWinH(), gY = retFloorY(), top = gwWinTop();
+  const near = G.wins.filter(w => { const x = gwWinX(w); return x > W * 0.5 && x < W + h * 0.2; })[0];
+  const lo = Math.max(W * 0.62, dragon.baseX + 190);
+  let x = lo + Math.random() * Math.max(20, W - 24 - lo), y = gY * (0.14 + Math.random() * 0.66);
+  if (near) {                            // from the picture itself, leaving a hole
+    const wx = gwWinX(near), dx = Math.max(lo - wx, Math.min(W - 16 - wx, (Math.random() - 0.5) * h * 0.4)), dy = h * (0.16 + Math.random() * 0.68);
+    if (Math.abs(dx) < h * 0.22) { x = wx + dx; y = top + dy; }
+  }
+  const s = gwMakeShard(x, y, 15 + Math.random() * 7);
+  s.t = -(delay || 0); s.win = near && Math.abs(x - gwWinX(near)) < h * 0.22 ? near : null;
+  G.shards.push(s);
+}
+function gwWinTop() { return retFloorY() * 0.5 - gwWinH() * 0.5; }
+// a row of glass straight across, with one gap to fly through
+function gwGale() {
+  const G = ret.gw, gY = retFloorY(), n = Math.max(5, Math.round(gY / 92)), gap = 1 + Math.floor(Math.random() * (n - 2));
+  for (let i = 0; i < n; i++) {
+    if (i === gap) continue;
+    const s = gwMakeShard(width - 18, gY * (i + 0.5) / n, 17); s.st = 'row'; s.t = 0; G.shards.push(s);
+  }
+  sound.magicShimmer(0.8, 0.25); gwSay('gale', 200);
+}
+function gwBreak(s) {
+  const G = ret.gw, p = addScore(GW_PTS.shard);
+  s.dead = true; G.broken++; awCount('glass');
+  sound.glassShatter();
+  retText(s.x - 10, s.y - 18, '+' + p.totalPts, '#e6d4ff');
+  gwBurst(s.x, s.y, s.col, 12, 8);
+  ret.shake = Math.max(ret.shake, 3);
+}
+function gwMoveShard(s) {
+  const G = ret.gw;
+  s.t++;
+  if (s.t < 0) { s.x -= G.v * GW_WALL_K; if (s.x < dragon.baseX + 150) s.dead = true; return; }
+  if (s.st === 'crack') {                // trembling in its window
+    s.x -= G.v * GW_WALL_K;
+    if (s.t === 1) sound.stoneGrind && s.win && Math.random() < 0.3 && sound.stoneGrind(0.25);
+    if (s.t >= GW_CRACK) { s.st = 'lift'; s.t = 0; s.ax = dragon.x; s.ay = dragon.y; if (s.win) s.win.holes.push({ dx: s.x - gwWinX(s.win), y: (s.y - gwWinTop()) / gwWinH(), pts: s.pts, rot: s.rot }); }
+  } else if (s.st === 'lift') {          // out of it, turning, its line on him until it locks
+    s.x += Math.max(-1.2, (dragon.baseX + 190 - s.x) * 0.06); s.rot += 0.12;
+    if (s.t < GW_LOCK) { s.ax = dragon.x; s.ay = dragon.y; }
+    if (s.t === GW_LOCK) sound.swordRing();
+    if (s.t >= GW_LIFT) { const d = Math.hypot(s.ax - s.x, s.ay - s.y) || 1, v = 8.6 + gwThird() * 0.9; s.vx = (s.ax - s.x) / d * v; s.vy = (s.ay - s.y) / d * v; s.st = 'fly'; s.t = 0; sound.swordSwing(); }
+  } else if (s.st === 'row') {
+    s.rot += 0.05;
+    if (s.t >= 62) { s.st = 'fly'; s.vx = -8.4; s.vy = 0; s.t = 0; if (s.y < retFloorY() * 0.2) sound.whoosh(); }
+  } else { s.x += s.vx; s.y += s.vy; s.rot += 0.26; }
+  if (s.x < -40 || s.y < -60 || s.y > height + 60) s.dead = true;
+}
+
+// ---- pillars of glass, from the floor or the vault: a heart each, unless the mirror goes first ----
+function gwMakePillar(wx) {
+  const gY = retFloorY(), hang = Math.random() < 0.45, h = gY * (0.14 + Math.random() * 0.13), w = 40 + Math.random() * 22;
+  return { wx: wx, w: w, h: h, hang: hang, seed: Math.floor(Math.random() * 1000), img: null };
+}
+function gwPillarRect(p) { return { x: p.wx - ret.scroll, y: p.hang ? 0 : retFloorY() - p.h, w: p.w, h: p.h }; }
+
+// ---- the flight ----
+function updateGlassWorld() {
+  const G = ret.gw, gY = retFloorY(), W = width, r = 14;
+  retTick(); G.t++; G.clock++;
+  G.v += ((G.exit ? 3.2 : GW_SPEED) - G.v) * 0.03;
+  ret.scroll += G.v;
+  if (G.white > 0) G.white = Math.max(0, G.white - 0.03);
+  retFly(dragon.baseX);
+  if (dragon.y < r) { dragon.y = r; if (dragon.velocity < 0) dragon.velocity = 0; }
+  if (dragon.y > gY - r) { dragon.y = gY - r; gwHit(dragon.x); dragon.velocity = -7.5; }
+  if (state !== 'PLAYING') return;
+  ascMirror(G);
+  const M = wizMirrorPos(), third = gwThird(), done = G.t >= GW_LEN;
+  if (G.say && ++G.say.t >= G.say.dur) G.say = null;
+  G.jolt *= 0.985;
+  G.trap += (Math.min(0.85, 0.15 + 0.6 * gwProgress() + G.jolt * 0.25) - G.trap) * 0.02;
+
+  // what she says as they fly
+  if (G.t === 620) gwSay('look', 250);
+  if (G.t === 1300) gwSay('wrap', 230);
+  if (G.t === 1545) gwCyn('wrapC');
+  if (G.t === GW_CHECKPOINT) {
+    retCheckpoint = { phase: 'glass', t: GW_CHECKPOINT, back: G.back };
+    lives = maxLives; updateHeartsDisplay(); ret.cpFlash = 150; gwSay('half', 230);
+  }
+  if (G.t === GW_CHECKPOINT + 245) gwCyn('halfC');
+  G.wins.forEach(w => {
+    const x = gwWinX(w);
+    if (x < W * 0.8 && x > 0) {
+      if (w.kind === 'clement') gwSay('clement', 230);
+      if (w.kind === 'pair') { gwSay('pair', 210); if (x < W * 0.8 - 330) gwCyn('pairC'); }
+    }
+  });
+
+  // glass coming loose: single panes, then volleys, then volleys and gales
+  if (!done && --G.cool <= 0) {
+    G.n++;
+    gwSay('shards', 230);
+    if (third > 0 && G.n % (third === 1 ? 5 : 3) === 0) { gwGale(); G.cool = 170 - third * 20; }
+    else {
+      const k = third === 0 ? 1 + (G.n % 3 === 0 ? 1 : 0) : third === 1 ? 2 + (G.n % 2) : 3;
+      for (let i = 0; i < k; i++) gwLoosen(i * 15);
+      G.cool = [82, 104, 96][third];
+    }
+  }
+  G.shards.forEach(s => {
+    gwMoveShard(s);
+    if (s.dead || s.t < 0 || s.st === 'crack') return;
+    if (G.mon && Math.hypot(s.x - M.x, s.y - M.y) < WIZ_SHIELD_R + s.r * 0.7) { gwBreak(s); return; }
+    if (s.st === 'fly' && Math.hypot(s.x - dragon.x, s.y - dragon.y) < s.r * 0.55 + 9) {
+      if (G.mon) gwBreak(s);
+      else if (gwHit(s.x)) { s.dead = true; sound.glassShatter(); gwBurst(s.x, s.y, s.col, 10, 7); }
+    }
+  });
+  G.shards = G.shards.filter(s => !s.dead);
+  if (state !== 'PLAYING') return;
+
+  // pillars
+  if (G.t > 500 && !done && ret.scroll + W + 80 > G.nextPil) { G.pillars.push(gwMakePillar(ret.scroll + W + 80)); G.nextPil = ret.scroll + W + 80 + 400 + Math.random() * 220 - third * 40; }
+  G.pillars.forEach(p => {
+    const q = gwPillarRect(p);
+    const touch = (x, y, d) => x > q.x - d && x < q.x + q.w + d && y > q.y - d && y < q.y + q.h + d;
+    if (G.mon && touch(M.x, M.y, WIZ_SHIELD_R * 0.7)) {
+      p.dead = true; awCount('glass'); const s = addScore(GW_PTS.pillar);
+      retText(q.x, Math.max(60, q.y + q.h / 2), 'SMASH +' + s.totalPts, '#ffe08a');
+      sound.angelShatter(); ret.shake = Math.max(ret.shake, 7);
+      for (let i = 0; i < 5; i++) gwBurst(q.x + q.w / 2, q.y + q.h * (i + 0.5) / 5, ASC_GLASS_COLS[(p.seed + i) % 6], 8, 9);
+    } else if (touch(dragon.x, dragon.y, 10) && gwHit(q.x)) sound.bonk();
+  });
+  G.pillars = G.pillars.filter(p => !p.dead && p.wx - ret.scroll > -100);
+  if (state !== 'PLAYING') return;
+
+  // fire is no use on glass
+  flames.forEach(f => {
+    if (f.life <= 0) return;
+    if (G.shards.some(s => s.st !== 'crack' && s.t > 0 && Math.hypot(f.x - s.x, f.y - s.y) < s.r + 4) || G.pillars.some(p => { const q = gwPillarRect(p); return f.x > q.x && f.x < q.x + q.w && f.y > q.y && f.y < q.y + q.h; })) { f.life = 0; gwSay('fire', 200); }
+  });
+
+  // hearts drift in now and then
+  if (!done && --G.nextHeart <= 0) { G.hearts.push({ x: W + 20, y: gY * (0.3 + Math.random() * 0.4), t: 0 }); G.nextHeart = 1000 + Math.random() * 250; }
+  G.hearts.forEach(h => { h.t++; h.x -= 2.4; h.y += Math.sin(h.t * 0.05) * 0.8; if (Math.hypot(h.x - dragon.x, h.y - dragon.y) < 36) { h.dead = true; retHeart(h.x, h.y); } });
+  G.hearts = G.hearts.filter(h => !h.dead && h.x > -30);
+
+  // the way out: a whole window, drifting in; a boost breaks it
+  if (done && !G.exit && !G.shards.length) { const h = Math.min(gY * 0.62, 330); G.exit = { x: W + h * 0.4, y: gY * 0.46, w: h * 0.56, h: h, t: 0 }; sound.magicShimmer(2, 0.4); gwSay('exit', 280); }
+  const E = G.exit;
+  if (E) {
+    E.t++; E.x -= 1.9;
+    E.y += (Math.max(E.h * 0.5 + 10, Math.min(gY - E.h * 0.5 - 6, dragon.y)) - E.y) * 0.012;
+    const over = Math.abs(dragon.x - E.x) < E.w / 2 + 18 && Math.abs(dragon.y - E.y) < E.h / 2 + 8;
+    if (over && (G.mon || (isHoldingAction && holdTimer >= 3))) { gwBreakOut(); return; }
+    if (E.x + E.w / 2 < dragon.x - 40) { E.x = W + E.w; ret.said.again = false; gwSay('again', 200); }   // it comes round again
+  }
+}
+function gwBreakOut() {
+  const G = ret.gw, E = G.exit, back = G.back, p = addScore(GW_PTS.out);
+  sound.angelShatter(); sound.glassShatter(); sound.angelCry();
+  retCheckpoint = { phase: 'ascent', lift: 2, saved: back.saved, riders: back.riders, glassDone: true };
+  startAscent(false, true);              // outside again, the climb where they left it and the broken window gone
+  const A = ret.asc;
+  A.flash = 1; A.shards = []; ret.cpFlash = 0; ret.shake = 16;
+  for (let i = 0; i < 70; i++) particles.push({ x: E.x + (Math.random() - 0.5) * E.w, y: E.y + (Math.random() - 0.5) * E.h, vx: (Math.random() - 0.3) * 11, vy: (Math.random() - 0.6) * 10, size: 3 + Math.random() * 5, life: 40 + Math.random() * 30, color: 'rgba(' + ASC_GLASS_COLS[i % 6] + ',0.9)' });
+  retText(width / 2 - 60, height * 0.36, 'BROKEN OUT +' + p.totalPts);
+  A.newHeart = !glassHeart;
+  if (!glassHeart) { glassHeart = true; maxLives = Math.min(GW_MAX_LIVES, maxLives + 1); }
+  lives = maxLives; updateHeartsDisplay();
+  ascScene('out');
+}
+
+// ---- the arrival (state 'RETURN') ----
+function gwScene(kind) {
+  const L = GW_LINES;
+  state = 'RETURN';
+  isHoldingAction = false; holdTimer = 0; flames = []; khaleesiBannerTimer = 0;
+  ret.scene = { kind: kind, i: 0, t: 0, typed: 0, clock: 0, buttons: null, fade: 0,
+    steps: [{ act: 'tumble', frames: 130, noSkip: true }, { say: 'SARAI', text: L.i1 }, { say: 'SARAI', text: L.i2 }, { say: 'SARAI', text: L.i3 }, { say: 'CYN', text: L.i4 }, { say: 'SARAI', text: L.i5 }, { act: 'go', frames: 2, noSkip: true }] };
+}
+function gwEnter(s) {
+  if (s.act === 'go') { ret.scene = null; ret.title = 220; ret.gw.white = 0; state = 'PLAYING'; dragon.velocity = -3; invulnerableTimer = 40; }
+}
+function updateGwScene(S, s) {
+  const G = ret.gw, gY = retFloorY();
+  G.clock++; ret.scroll += G.v; G.v += (2 - G.v) * 0.05;
+  if (G.white > 0) G.white = Math.max(0, G.white - 0.012);
+  G.trap += ((S.i > 2 ? 0.45 : 0.1) - G.trap) * 0.02;     // she feels it closing round them
+  const k = s.act === 'tumble' ? S.t / s.frames : 1;
+  G.tumble = 1 - k;
+  dragon.x += (dragon.baseX + 20 - dragon.x) * 0.06;
+  dragon.y += (gY * 0.5 + Math.sin(S.clock * 0.05) * 7 - dragon.y) * 0.08;
+  dragon.velocity = 0; if (S.clock % 28 === 0) { dragon.wingState = 1; if (s.act === 'tumble') sound.flap(); }
+}
+// RESTART after a game over (retRestart(), return.js)
+function gwRestart() { startGlassWorld(false, true); }
+
+// debug: Alt+7 the glass world from the fall into it, Alt+8 just before the way out, Alt+9 the broken window with one crash behind him
+function gwDebugKey(code) {
+  resetGame();
+  if (code === 'Digit9') { ascDebugKey('KeyU'); ret.asc.crashes = 1; return; }
+  startGlassWorld(code === 'Digit7');
+  if (code === 'Digit8') { ret.gw.t = GW_LEN - 330; ret.scroll = ret.gw.t * GW_SPEED; ret.title = 0; ret.gw.nextPil = 1e9; ret.said = { look: true, shards: true, clement: true }; }
+}
+</script>
+<script>
+// render-stained.js — the world of stained glass (stained.js): the great windows with their saints and martyrs, painted once
+// each (gwPicture()) out of leaded panes, the glass vault and floor rushing by, the shards, the pillars, the Angel's lead
+// creeping in, the way out, and the fall into it (gwDrawSuck()).
+// The people in the windows are invented, with invented names: nobody real.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+const GW_LEAD = '#120e1a';
+const GW_GROUNDS = [['#16348c', '#1f4aa8', '#122a70', '#2c5cc0', '#3a2a86'], ['#6e1426', '#8a1c30', '#54101e', '#a02c3a', '#4a1440'], ['#0f5a48', '#17705a', '#0b4638', '#25886c', '#164a6a']];
+const gwPics = {};
+
+// ---- painting in glass: every pane is a flat color inside a lead line ----
+function gwPane(g, p, c, lw) {
+  g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath();
+  g.fillStyle = c; g.fill();
+  if (lw !== 0) { g.strokeStyle = GW_LEAD; g.lineWidth = lw || 2.6; g.lineJoin = 'round'; g.stroke(); }
+}
+function gwOval(g, x, y, rx, ry, c, lw, rot) { g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); g.fillStyle = c; g.fill(); if (lw !== 0) { g.strokeStyle = GW_LEAD; g.lineWidth = lw || 2.4; g.stroke(); } }
+function gwLine(g, p, c, w) { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
+function gwArch(g, x, y, w, h) { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w * 0.62); g.quadraticCurveTo(x + w * 0.04, y + w * 0.2, x + w / 2, y); g.quadraticCurveTo(x + w * 0.96, y + w * 0.2, x + w, y + w * 0.62); g.lineTo(x + w, y + h); g.closePath(); }
+// a halo of gold panes
+function gwHalo(g, x, y, r, a, b) {
+  for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2, u = q + Math.PI / 6; gwPane(g, [x, y, x + Math.cos(q) * r, y + Math.sin(q) * r, x + Math.cos((q + u) / 2) * r * 1.04, y + Math.sin((q + u) / 2) * r * 1.04, x + Math.cos(u) * r, y + Math.sin(u) * r], i % 2 ? a : b, 2); }
+}
+// a face: long and still, as they are in old windows. o: skin, hair, beard, eyes ('open', 'shut', 'gone'), tilt, woman
+function gwFace(g, x, y, r, o) {
+  g.save(); g.translate(x, y); g.rotate(o.tilt || 0);
+  const sk = o.skin || '#ecd2b4';
+  if (o.woman) gwPane(g, [-r * 0.95, -r * 0.5, 0, -r * 1.35, r * 0.95, -r * 0.5, r * 1.05, r * 1.3, r * 0.5, r * 1.7, -r * 0.5, r * 1.7, -r * 1.05, r * 1.3], o.hair);
+  gwOval(g, 0, 0, r * 0.74, r * 1.05, sk);
+  gwPane(g, [-r * 0.78, -r * 0.3, -r * 0.62, -r * 0.95, 0, -r * 1.25, r * 0.62, -r * 0.95, r * 0.78, -r * 0.3, r * 0.3, -r * 0.66, -r * 0.3, -r * 0.66], o.hair, 2);
+  if (o.beard) gwPane(g, [-r * 0.68, r * 0.25, -r * 0.3, r * 0.5, r * 0.3, r * 0.5, r * 0.68, r * 0.25, r * 0.42, r * 1.1, 0, r * 1.55, -r * 0.42, r * 1.1], o.beard, 2);
+  gwLine(g, [0, -r * 0.2, -r * 0.1, r * 0.25, r * 0.08, r * 0.27], '#8a5a44', 1.6);
+  gwLine(g, [-r * 0.2, r * 0.56, 0, r * 0.52, r * 0.2, r * 0.56], '#8a2a2a', 2);
+  [-1, 1].forEach(s => {
+    const ex = s * r * 0.33, ey = -r * 0.14;
+    if (o.eyes === 'gone') {             // torn out: dark hollows, and panes of red running down
+      gwOval(g, ex, ey, r * 0.2, r * 0.16, '#2a060a', 1.6);
+      gwPane(g, [ex - r * 0.12, ey + r * 0.12, ex + r * 0.12, ey + r * 0.12, ex + r * 0.08 * s + r * 0.08, r * 0.9, ex + r * 0.08 * s - r * 0.05, r * 0.95], '#c01426', 1.2);
+    } else if (o.eyes === 'shut') gwLine(g, [ex - r * 0.18, ey, ex, ey + r * 0.09, ex + r * 0.18, ey], '#3a2018', 2);
+    else { gwOval(g, ex, ey, r * 0.17, r * 0.1, '#fbf6ea', 1.3); g.fillStyle = '#20303c'; g.beginPath(); g.arc(ex, ey - r * 0.03, r * 0.075, 0, Math.PI * 2); g.fill(); }
+    gwLine(g, [ex - r * 0.2, ey - r * 0.2 - (s > 0 ? 0 : r * 0.05), ex + r * 0.2, ey - r * 0.2 - (s > 0 ? r * 0.05 : 0)], '#5a3422', 1.6);
+  });
+  g.restore();
+}
+// an arm in a sleeve, shoulder to elbow to hand
+function gwArm(g, a, c, skin, w) {
+  const d = (x0, y0, x1, y1, w0, w1, col) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l, ny = (x1 - x0) / l; gwPane(g, [x0 + nx * w0, y0 + ny * w0, x1 + nx * w1, y1 + ny * w1, x1 - nx * w1, y1 - ny * w1, x0 - nx * w0, y0 - ny * w0], col); };
+  w = w || 12;
+  d(a[0], a[1], a[2], a[3], w, w * 0.85, c); d(a[2], a[3], a[4], a[5], w * 0.85, w * 0.62, c);
+  gwOval(g, a[4], a[5], w * 0.55, w * 0.6, skin, 2);
+}
+// a long robe in panes: cx, the shoulders at y0, the hem at y1. c: [light, main, dark, trim]
+function gwRobe(g, cx, y0, y1, c) {
+  const m = y0 + (y1 - y0) * 0.36;
+  gwPane(g, [cx - 38, y0 + 6, cx, y0, cx, m, cx - 26, m], c[1]); gwPane(g, [cx + 38, y0 + 6, cx, y0, cx, m, cx + 26, m], c[2]);
+  gwPane(g, [cx - 26, m, cx - 8, m, cx - 16, y1, cx - 56, y1 - 4], c[2]); gwPane(g, [cx - 8, m, cx + 9, m, cx + 14, y1 + 3, cx - 16, y1], c[0]); gwPane(g, [cx + 9, m, cx + 26, m, cx + 56, y1 - 4, cx + 14, y1 + 3], c[1]);
+  gwPane(g, [cx - 27, m - 7, cx + 27, m - 7, cx + 28, m + 5, cx - 28, m + 5], c[3]);
+  gwPane(g, [cx - 57, y1 - 14, cx - 14, y1 - 9, cx + 14, y1 - 7, cx + 57, y1 - 14, cx + 59, y1 - 2, cx + 14, y1 + 5, cx - 16, y1 + 3, cx - 59, y1 - 2], c[3], 2.2);
+}
+function gwBlood(g, x, y, l) { gwPane(g, [x - 2.4, y, x + 2.4, y, x + 3.4, y + l * 0.7, x, y + l, x - 3.4, y + l * 0.7], '#c81a2c', 1.3); }
+
+// ---- the martyrs ---- (in a space 300 wide and 600 tall, the figure's middle at 150)
+const GW_SCENES = {
+  arrows(g) {                            // bound to a dead tree and shot full of arrows
+    gwPane(g, [128, 110, 172, 104, 178, 540, 120, 540], '#5a3a20'); gwPane(g, [170, 170, 236, 108, 242, 118, 174, 200], '#6e4a2a'); gwPane(g, [130, 190, 66, 128, 60, 138, 126, 222], '#4a2e18');
+    gwHalo(g, 150, 196, 46, '#e8b83a', '#f6da78');
+    gwArm(g, [122, 256, 92, 214, 112, 168], '#e6c4a0', '#e6c4a0', 11); gwArm(g, [178, 256, 208, 214, 188, 168], '#d8b08a', '#d8b08a', 11);
+    gwPane(g, [104, 162, 196, 162, 196, 172, 104, 172], '#d8cfae');
+    gwPane(g, [118, 244, 150, 238, 150, 330, 126, 380], '#ecd0ae'); gwPane(g, [182, 244, 150, 238, 150, 330, 174, 380], '#d8b08a'); gwPane(g, [126, 372, 150, 326, 174, 372, 174, 380, 126, 380], '#e6c4a0');
+    gwPane(g, [122, 376, 178, 376, 184, 430, 150, 446, 116, 430], '#f0ead8'); gwPane(g, [150, 380, 178, 376, 184, 430, 150, 446], '#d6ccb4');
+    gwPane(g, [122, 432, 148, 440, 144, 532, 126, 532], '#ecd0ae'); gwPane(g, [178, 432, 152, 440, 156, 532, 174, 532], '#d8b08a');
+    gwPane(g, [116, 300, 184, 300, 184, 309, 116, 309], '#d8cfae'); gwPane(g, [118, 476, 182, 476, 182, 485, 118, 485], '#d8cfae');
+    gwFace(g, 150, 198, 27, { hair: '#6a3a1a', eyes: 'open', tilt: -0.18 });
+    [[134, 268, -1], [166, 284, 1], [140, 326, -1], [162, 350, 1], [134, 410, -1], [168, 418, 1], [136, 470, -1], [164, 500, 1], [160, 256, 1]].forEach((q, i) => {
+      const x1 = q[0] + q[2] * 82, y1 = q[1] - 20 + (i % 3) * 9; gwLine(g, [q[0], q[1], x1, y1], GW_LEAD, 6); gwLine(g, [q[0], q[1], x1, y1], '#e8dcb8', 2.8);
+      gwPane(g, [x1 - q[2] * 14, y1 - 5, x1 + q[2] * 8, y1 - 9, x1 + q[2] * 3, y1, x1 + q[2] * 8, y1 + 8, x1 - q[2] * 14, y1 + 6], i % 2 ? '#d8303c' : '#f2ecdc', 1.6); gwBlood(g, q[0], q[1], 26 + i % 3 * 8);
+    });
+  },
+  eyes(g) {                              // her eyes taken out; she carries them on a gold dish
+    gwHalo(g, 150, 186, 52, '#e8b83a', '#f8e08a');
+    gwPane(g, [96, 232, 150, 222, 204, 232, 226, 520, 190, 536, 110, 536, 74, 520], '#2a3f8e');
+    gwRobe(g, 150, 232, 532, ['#f0e2c4', '#c23a52', '#8e2038', '#e0a830']);
+    gwFace(g, 150, 188, 32, { woman: true, hair: '#c8862c', eyes: 'gone' });
+    gwArm(g, [186, 250, 218, 316, 176, 344], '#a82c46', '#ecd2b4'); gwArm(g, [114, 250, 82, 316, 124, 344], '#c23a52', '#ecd2b4');
+    gwOval(g, 150, 344, 50, 14, '#b8861e'); gwOval(g, 150, 340, 43, 10, '#f2cf62');
+    [[134, 333], [166, 333]].forEach(q => { gwOval(g, q[0], q[1], 11, 10.5, '#fdf8ee'); gwOval(g, q[0], q[1] - 1, 5.6, 5.6, '#3a86b8', 1.4); g.fillStyle = '#0c1418'; g.beginPath(); g.arc(q[0], q[1] - 1, 2.6, 0, 7); g.fill(); gwLine(g, [q[0] - 8, q[1] + 6, q[0] - 11, q[1] + 9], '#c81a2c', 2); });
+    gwBlood(g, 116, 356, 40); gwBlood(g, 182, 356, 54); gwBlood(g, 150, 358, 30);
+  },
+  wheel(g) {                             // broken on a wheel of blades
+    const cx = 150, cy = 316, R = 116;
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; gwPane(g, [cx + Math.cos(a - 0.1) * R, cy + Math.sin(a - 0.1) * R, cx + Math.cos(a) * (R + 24), cy + Math.sin(a) * (R + 24), cx + Math.cos(a + 0.1) * R, cy + Math.sin(a + 0.1) * R], '#c4ccd6', 1.8); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, b = a + Math.PI / 8; gwPane(g, [cx + Math.cos(a) * R, cy + Math.sin(a) * R, cx + Math.cos(b) * R, cy + Math.sin(b) * R, cx + Math.cos(b) * (R - 20), cy + Math.sin(b) * (R - 20), cx + Math.cos(a) * (R - 20), cy + Math.sin(a) * (R - 20)], i % 2 ? '#8a5a2c' : '#6a4220'); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; gwLine(g, [cx, cy, cx + Math.cos(a) * (R - 20), cy + Math.sin(a) * (R - 20)], GW_LEAD, 13); gwLine(g, [cx, cy, cx + Math.cos(a) * (R - 20), cy + Math.sin(a) * (R - 20)], '#9a6a36', 7.5); }
+    gwPane(g, [136, 430, 164, 430, 172, 540, 128, 540], '#5a3a20');
+    gwHalo(g, 150, 214, 42, '#e8b83a', '#f6da78');
+    gwArm(g, [122, 268, 78, 246, 58, 292], '#4a9a72', '#ecd2b4', 11); gwArm(g, [178, 268, 224, 292, 236, 242], '#357a58', '#ecd2b4', 11);
+    gwPane(g, [120, 258, 150, 250, 150, 344, 128, 340], '#4a9a72'); gwPane(g, [180, 258, 150, 250, 150, 344, 172, 340], '#357a58'); gwPane(g, [126, 334, 174, 334, 176, 346, 124, 346], '#e0a830');
+    gwPane(g, [126, 346, 150, 346, 118, 420, 82, 398], '#5aae86'); gwPane(g, [174, 346, 150, 346, 176, 430, 218, 392], '#357a58'); gwPane(g, [118, 420, 82, 398, 66, 436, 82, 446], '#ecd2b4'); gwPane(g, [176, 430, 218, 392, 240, 420, 226, 434], '#d8b08a');
+    gwFace(g, 150, 214, 26, { woman: true, hair: '#3a2418', eyes: 'shut', tilt: 0.3 });
+    [[78, 250], [224, 290], [100, 408], [200, 408], [140, 300]].forEach((q, i) => gwBlood(g, q[0], q[1], 34 + i % 2 * 14));
+  },
+  flames(g) {                            // burned at the stake
+    gwPane(g, [138, 96, 162, 96, 166, 540, 134, 540], '#4a2e18');
+    gwHalo(g, 150, 190, 48, '#e8b83a', '#f8e08a');
+    gwRobe(g, 150, 236, 520, ['#f6f0e0', '#e2d8c0', '#bcae92', '#c8902c']);
+    gwArm(g, [116, 254, 100, 316, 144, 300], '#e2d8c0', '#ecd2b4'); gwArm(g, [184, 254, 200, 316, 156, 300], '#bcae92', '#ecd2b4');
+    gwPane(g, [106, 340, 194, 340, 194, 350, 106, 350], '#8a6a3a'); gwPane(g, [104, 400, 196, 400, 197, 410, 103, 410], '#8a6a3a');
+    gwFace(g, 150, 192, 28, { hair: '#7a7a80', beard: '#a8a8ae', eyes: 'open', tilt: 0.05 });
+    const fl = (x, y, w, h, c, l) => gwPane(g, [x - w, y, x - w * 0.9, y - h * 0.4, x - w * 0.3, y - h * 0.55, x - w * 0.35 + l, y - h, x + w * 0.4, y - h * 0.62, x + w * 0.62, y - h * 0.72, x + w, y - h * 0.24, x + w * 0.9, y], c);
+    [[52, 210], [92, 250], [212, 260], [250, 200]].forEach((q, i) => fl(q[0], 540, 34, q[1], i % 2 ? '#c8261c' : '#a81a18', i % 2 ? 8 : -6));
+    [[70, 150], [116, 118], [176, 124], [226, 160]].forEach((q, i) => fl(q[0], 540, 28, q[1], i % 2 ? '#e8701c' : '#f08a24', i % 2 ? -6 : 7));
+    [[88, 84], [140, 66], [194, 90], [240, 70], [52, 78]].forEach((q, i) => fl(q[0], 540, 19, q[1], i % 2 ? '#f8c83a' : '#fbe078', 3));
+    [[66, 532, 150, 540], [130, 528, 240, 542]].forEach(q => { gwLine(g, q, GW_LEAD, 15); gwLine(g, q, '#5a3418', 10); });
+  },
+  head(g) {                              // beheaded, and still walking, the head in both hands
+    gwHalo(g, 150, 190, 48, '#e8b83a', '#f8e08a');
+    gwRobe(g, 150, 226, 532, ['#e8c85a', '#3a56b0', '#26397e', '#d8482e']);
+    gwPane(g, [134, 206, 166, 206, 170, 232, 130, 232], '#ecd2b4'); gwOval(g, 150, 206, 16, 6, '#b8142a'); gwOval(g, 150, 206, 6, 2.6, '#f4e6d4', 1.2);
+    [[132, 210, 60], [142, 210, 84], [158, 210, 70], [168, 210, 48]].forEach(q => gwBlood(g, q[0], q[1], q[2]));
+    gwArm(g, [114, 248, 84, 312, 124, 340], '#3a56b0', '#ecd2b4'); gwArm(g, [186, 248, 216, 312, 176, 340], '#26397e', '#ecd2b4');
+    gwFace(g, 150, 318, 28, { hair: '#8a5a2a', beard: '#6e441e', eyes: 'shut', skin: '#d8cbb4' });
+    gwOval(g, 126, 336, 7, 9, '#ecd2b4', 2); gwOval(g, 174, 336, 7, 9, '#ecd2b4', 2); gwBlood(g, 142, 360, 34); gwBlood(g, 156, 360, 48);
+  },
+  stones(g) {                            // buried alive under stones
+    gwHalo(g, 150, 252, 48, '#e8b83a', '#f6da78');
+    gwArm(g, [116, 322, 76, 280, 88, 222], '#8a4aa0', '#ecd2b4'); gwArm(g, [184, 322, 224, 280, 212, 222], '#6a3480', '#ecd2b4');
+    gwPane(g, [110, 312, 150, 302, 150, 420, 104, 420], '#8a4aa0'); gwPane(g, [190, 312, 150, 302, 150, 420, 196, 420], '#6a3480'); gwPane(g, [142, 304, 158, 304, 162, 420, 138, 420], '#e8c85a');
+    gwFace(g, 150, 254, 29, { hair: '#d8d4cc', beard: '#ece8e0', eyes: 'open', tilt: 0.12 });
+    gwBlood(g, 136, 236, 40); gwBlood(g, 164, 232, 26);
+    const st = (x, y, r, k) => { const p = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + k; p.push(x + Math.cos(a) * r * (0.82 + hash2(i, k * 9 + 1) * 0.3), y + Math.sin(a) * r * (0.68 + hash2(i, k * 9 + 2) * 0.26)); } gwPane(g, p, ['#8c94a2', '#6e7684', '#a8aeb8', '#7c7468', '#5c6470'][Math.floor(k * 3) % 5]); };
+    [[56, 420], [106, 408], [196, 412], [246, 424], [150, 418], [40, 478], [90, 466], [140, 470], [190, 466], [238, 480], [70, 524], [118, 522], [166, 524], [214, 526], [262, 520]].forEach((q, i) => st(q[0], q[1], 32, i * 0.73));
+    [[70, 150], [116, 116], [196, 128], [238, 176], [160, 158]].forEach((q, i) => { st(q[0], q[1], 19, i * 0.9 + 4); gwLine(g, [q[0], q[1] - 26, q[0] + 2, q[1] - 46], '#cfd8ea', 2); });
+  },
+  skin(g) {                              // flayed, wearing his own skin over his arm like a cloak
+    gwHalo(g, 150, 180, 46, '#e8b83a', '#f8e08a');
+    const R = '#c2303a', D = '#8e1a26', L = '#e06a62';
+    gwPane(g, [116, 230, 150, 220, 150, 330, 128, 352], R); gwPane(g, [184, 230, 150, 220, 150, 330, 172, 352], D);
+    [0, 1, 2, 3].forEach(i => { gwLine(g, [124, 250 + i * 20, 144, 246 + i * 20], '#f4dccc', 3); gwLine(g, [176, 250 + i * 20, 156, 246 + i * 20], '#e8c4b4', 3); });
+    gwPane(g, [128, 346, 150, 326, 172, 346, 180, 402, 150, 416, 120, 402], '#f0ead8');
+    gwPane(g, [122, 400, 148, 412, 144, 532, 122, 532], R); gwPane(g, [178, 400, 152, 412, 156, 532, 178, 532], D); gwLine(g, [134, 420, 132, 522], L, 4); gwLine(g, [166, 420, 167, 522], L, 4);
+    gwArm(g, [118, 242, 78, 290, 62, 236], R, L, 11); gwLine(g, [62, 232, 50, 176], GW_LEAD, 9); gwLine(g, [62, 232, 50, 176], '#d8e0ea', 5.5); gwLine(g, [56, 226, 70, 222], '#d8a830', 6);
+    gwPane(g, [176, 262, 252, 266, 262, 330, 244, 420, 256, 486, 232, 470, 222, 508, 206, 440, 196, 474, 184, 380], '#efd4b6'); gwPane(g, [206, 270, 252, 266, 262, 330, 244, 420, 222, 400], '#d8b392');
+    gwOval(g, 226, 322, 17, 23, '#efd4b6', 2, 0.2); gwOval(g, 219, 316, 4, 3, '#3a1418', 1.2); gwOval(g, 233, 319, 4, 3, '#3a1418', 1.2); gwOval(g, 225, 334, 5, 4.5, '#3a1418', 1.2);   // its empty face
+    gwArm(g, [182, 242, 214, 282, 186, 296], D, L, 11);
+    gwFace(g, 150, 182, 27, { hair: '#7e1622', skin: '#cc4246', eyes: 'open' });
+    [[130, 352], [166, 356], [80, 292], [140, 532]].forEach((q, i) => gwBlood(g, q[0], q[1] - 6, 30 + i * 4));
+  },
+  clement(g) {                           // Clement the Simple: a beggar friar's robe, a bowl, and what lives in his head
+    const T = (x, y, a, l, w, ph) => {   // a tentacle, thick at the root, curling, with pale suckers
+      const pts = []; let px = x, py = y, q = a;
+      for (let i = 0; i <= 12; i++) { pts.push([px, py, w * (1 - i / 13)]); q += Math.sin(i * 0.55 + ph) * 0.3; px += Math.cos(q) * l / 12; py += Math.sin(q) * l / 12; }
+      const A = [], B = []; pts.forEach((p, i) => { const n = pts[Math.min(12, i + 1)], m = pts[Math.max(0, i - 1)], dx = n[0] - m[0], dy = n[1] - m[1], d = Math.hypot(dx, dy) || 1; A.push(p[0] - dy / d * p[2], p[1] + dx / d * p[2]); B.unshift(p[0] + dy / d * p[2], p[1] - dx / d * p[2]); });
+      const F = A.slice(); for (let i = 0; i < B.length; i += 2) F.push(B[i], B[i + 1]);
+      gwPane(g, F, ['#7a35b0', '#9a4fd0', '#5e2590'][Math.floor(ph * 2) % 3]);
+      pts.forEach((p, i) => { if (i > 1 && i < 11 && i % 2 === 0) gwOval(g, p[0], p[1], p[2] * 0.42, p[2] * 0.42, '#e2b8f6', 1); });
+    };
+    gwHalo(g, 150, 214, 56, '#8a7ab8', '#b8a8dc');
+    [[-2.95, 128, 11, 0.4], [-2.5, 142, 12, 1.1], [-2.1, 150, 12, 2.0], [-1.75, 146, 11, 2.9], [-1.35, 148, 11, 0.2], [-1.0, 150, 12, 1.4], [-0.62, 142, 12, 2.3], [-0.2, 126, 11, 3.3]].forEach(q => T(150 + Math.cos(q[0]) * 16, 200 + Math.sin(q[0]) * 14, q[0], q[1], q[2], q[3]));
+    gwRobe(g, 150, 252, 526, ['#a8845a', '#8a6540', '#664626', '#e6dcc0']);
+    gwPane(g, [104, 262, 126, 240, 150, 268, 174, 240, 196, 262, 172, 292, 150, 300, 128, 292], '#7a5634');
+    gwLine(g, [160, 350, 166, 440], GW_LEAD, 7); gwLine(g, [160, 350, 166, 440], '#efe6cc', 4); [380, 406, 432].forEach(y => gwOval(g, 162 + (y - 380) * 0.07, y, 5, 4, '#efe6cc', 1.6));   // the knotted cord
+    gwFace(g, 150, 214, 28, { hair: '#6a4a30', skin: '#dcd0c0', eyes: 'shut' });
+    gwArm(g, [114, 280, 92, 336, 138, 344], '#8a6540', '#dcd0c0'); gwArm(g, [186, 280, 208, 336, 162, 344], '#664626', '#dcd0c0');
+    gwPane(g, [122, 336, 178, 336, 170, 358, 150, 364, 130, 358], '#6a4022'); gwOval(g, 150, 336, 28, 6.5, '#2a1810');
+    T(146, 336, -1.9, 44, 5, 0.8); T(158, 336, -1.2, 40, 5, 2.2);
+    [128, 172].forEach(x => { gwPane(g, [x - 13, 524, x + 13, 524, x + 15, 538, x - 15, 538], '#dcd0c0', 2); gwLine(g, [x - 13, 530, x + 13, 530], '#5a3a20', 3); });
+  },
+  pair(g) {                              // the two of them: only half of it glazed so far
+    const dr = [60, 250, 96, 214, 150, 206, 196, 226, 250, 250, 262, 276, 238, 292, 190, 292, 158, 310, 146, 380, 164, 470, 230, 500, 214, 530, 120, 536, 66, 500, 52, 400, 70, 330];
+    gwPane(g, dr, 'rgba(20,16,40,0.9)', 4);
+    gwPane(g, [96, 214, 150, 206, 146, 256, 90, 268], '#e8743a'); gwPane(g, [150, 206, 196, 226, 188, 262, 146, 256], '#d85a28'); gwPane(g, [196, 226, 250, 250, 238, 270, 188, 262], '#f08a4a');
+    gwPane(g, [60, 250, 96, 214, 90, 268, 70, 330], '#b83a22'); gwPane(g, [104, 216, 88, 162, 124, 208], '#ead9b4'); gwPane(g, [130, 208, 124, 158, 150, 206], '#ead9b4');
+    gwOval(g, 176, 240, 14, 13, '#fdf8ee'); gwOval(g, 180, 241, 6.5, 7.5, '#22282c', 1.4);
+    gwLine(g, [146, 256, 158, 310], GW_LEAD, 3.4); gwLine(g, [90, 268, 158, 310], GW_LEAD, 3); gwLine(g, [70, 330, 146, 380], GW_LEAD, 3); gwLine(g, [52, 400, 164, 470], GW_LEAD, 3); gwLine(g, [66, 500, 146, 380], GW_LEAD, 3);
+    gwPane(g, [70, 330, 90, 268, 158, 310, 146, 380], '#c84a26');
+    const X = 204; gwPane(g, [X - 34, 352, X - 14, 320, X + 18, 318, X + 36, 356, X + 40, 420, X + 20, 440, X - 26, 440], '#d8521e'); gwPane(g, [X - 34, 352, X - 40, 420, X - 26, 440, X - 14, 380], '#f08038');
+    gwOval(g, X, 356, 19, 26, 'rgba(24,20,44,0.95)', 3); gwLine(g, [X - 10, 350, X - 3, 352], '#8a86b0', 2); gwLine(g, [X + 4, 352, X + 11, 350], '#8a86b0', 2);   // her face is still empty
+    gwPane(g, [X - 30, 440, X + 30, 440, X + 44, 536, X - 44, 536], 'rgba(20,16,40,0.9)', 3.4); gwPane(g, [X - 30, 440, X, 440, X - 4, 536, X - 44, 536], '#2f7a48'); gwLine(g, [X, 470, X + 36, 480], GW_LEAD, 3);
+  }
+};
+// a whole window, painted once: border, ground, scene, name, and the wear of the glass
+function gwPicture(kind, name, n) {
+  const key = kind + name; if (gwPics[key]) return gwPics[key];
+  const c = document.createElement('canvas'); c.width = 312; c.height = 612;
+  const g = c.getContext('2d'), P = GW_GROUNDS[n % 3]; g.translate(6, 6);
+  g.save(); gwArch(g, 0, 0, 300, 600); g.clip();
+  g.fillStyle = GW_LEAD; g.fillRect(0, 0, 300, 600);
+  // the ground: uneven panes
+  const cols = 7, rows = 13, pt = (i, j) => [i / cols * 300 + (i % cols ? (hash2(i + n * 9, j) - 0.5) * 24 : 0), j / rows * 600 + (j % rows ? (hash2(j, i + 40 + n) - 0.5) * 26 : 0)];
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) gwPane(g, [...pt(i, j), ...pt(i + 1, j), ...pt(i + 1, j + 1), ...pt(i, j + 1)], kind === 'pair' && hash2(i, j + 7) < 0.45 ? '#0c0a18' : P[Math.floor(hash2(i * 7 + n, j * 3) * 5)], 2);
+  // the border: ruby, gold and white
+  for (let i = 0; i < 26; i++) [[0, 16], [284, 300]].forEach((q, s) => gwPane(g, [q[0], i * 23.2, q[1], i * 23.2, q[1], (i + 1) * 23.2, q[0], (i + 1) * 23.2], ['#c22a3a', '#e8b83a', '#f0ead6', '#2a6a9a'][(i + s) % 4], 2));
+  g.save(); GW_SCENES[kind](g); g.restore();
+  // the name
+  gwPane(g, [22, 546, 278, 546, 284, 566, 278, 590, 22, 590, 16, 566], '#efe4c2', 3); gwPane(g, [30, 552, 270, 552, 270, 584, 30, 584], '#f8f0d8', 1.4);
+  g.fillStyle = '#2a1a22'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let px = 25; g.font = 'bold ' + px + 'px Georgia, serif'; while (g.measureText(name).width > 226 && px > 12) g.font = 'bold ' + (--px) + 'px Georgia, serif';
+  g.fillText(name.split('').join('\u200a'), 150, 569);
+  // light and wear: brighter toward the top, streaks, a pale scratch or two
+  g.globalCompositeOperation = 'lighter';
+  const L = g.createLinearGradient(0, 0, 220, 600); L.addColorStop(0, 'rgba(255,240,210,0.26)'); L.addColorStop(0.5, 'rgba(255,240,210,0.05)'); L.addColorStop(1, 'rgba(120,140,255,0.10)'); g.fillStyle = L; g.fillRect(0, 0, 300, 600);
+  for (let i = 0; i < 34; i++) { const x = hash2(i, 51) * 300, y = hash2(i, 52) * 600; g.strokeStyle = 'rgba(255,255,255,' + (0.05 + hash2(i, 53) * 0.12) + ')'; g.lineWidth = 1 + hash2(i, 54) * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10 + hash2(i, 55) * 22, y - 20 - hash2(i, 56) * 40); g.stroke(); }
+  g.restore();
+  gwArch(g, 0, 0, 300, 600); g.strokeStyle = '#090711'; g.lineWidth = 11; g.stroke(); g.strokeStyle = '#4a4560'; g.lineWidth = 3; g.stroke();
+  return gwPics[key] = c;
+}
+// the way out: a whole window, and behind its lead the real sky
+function gwExitPicture() {
+  if (gwPics.exit) return gwPics.exit;
+  const c = document.createElement('canvas'); c.width = 312; c.height = 552; const g = c.getContext('2d'); g.translate(6, 6);
+  g.save(); gwArch(g, 0, 0, 300, 540); g.clip();
+  const s = g.createLinearGradient(0, 0, 0, 540); s.addColorStop(0, '#060818'); s.addColorStop(0.6, '#1c1c4e'); s.addColorStop(1, '#5a4c8e'); g.fillStyle = s; g.fillRect(0, 0, 300, 540);
+  for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(240,244,255,' + (0.35 + hash2(i, 3) * 0.65) + ')'; const q = i % 9 ? 1.8 : 3.2; g.fillRect(hash2(i, 1) * 300, hash2(i, 2) * 430, q, q); }
+  g.fillStyle = '#f4f0dc'; g.beginPath(); g.arc(206, 130, 34, 0, 7); g.fill(); g.fillStyle = '#d8d2ba'; g.beginPath(); g.arc(196, 122, 8, 0, 7); g.arc(216, 142, 6, 0, 7); g.fill();
+  for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(200,196,230,0.5)'; g.beginPath(); g.ellipse(30 + i * 50, 500 - i % 2 * 16, 56, 22, 0, 0, 7); g.fill(); }
+  g.strokeStyle = '#0a0812'; g.lineWidth = 4; g.beginPath();
+  for (let i = 1; i < 4; i++) { g.moveTo(i * 75, 0); g.lineTo(i * 75, 540); } for (let j = 1; j < 7; j++) { g.moveTo(0, j * 78); g.lineTo(300, j * 78); } g.stroke();
+  for (let i = 0; i < 24; i++) [[0, 14], [286, 300]].forEach((q, k) => gwPane(g, [q[0], i * 22.5, q[1], i * 22.5, q[1], (i + 1) * 22.5, q[0], (i + 1) * 22.5], (i + k) % 2 ? '#f6da78' : '#fff6da', 1.8));
+  g.restore(); gwArch(g, 0, 0, 300, 540); g.strokeStyle = '#090711'; g.lineWidth = 11; g.stroke(); g.strokeStyle = '#e8c85a'; g.lineWidth = 3.4; g.stroke();
+  return gwPics.exit = c;
+}
+// the far glass: one tile of dark panes for the vault behind everything, one of the floor
+function gwTile(kind) {
+  const h = Math.round(kind === 'floor' ? height - retFloorY() : retFloorY()), key = kind + h; if (gwPics[key]) return gwPics[key];
+  const w = 520, c = document.createElement('canvas'); c.width = w; c.height = Math.max(8, h); const g = c.getContext('2d');
+  const fl = kind === 'floor', cols = fl ? 8 : 9, rows = fl ? 3 : Math.max(5, Math.round(h / 74));
+  const C = fl ? ['#3a2060', '#1c3a7a', '#5a1c3c', '#14505a', '#6a5a24', '#2a2a5a'] : ['#0e1230', '#141a44', '#1a1240', '#0c1c3a', '#231444', '#101030'];
+  const pt = (i, j) => { const e = i % cols === 0 ? 0 : i; return [i * w / cols + (hash2(e, j + 3) - 0.5) * 30, j / rows * h + (j % rows ? (hash2(j, e + 60) - 0.5) * h / rows * 0.6 : 0)]; };
+  g.fillStyle = C[0]; g.fillRect(0, 0, w, h);
+  for (let i = -1; i <= cols; i++) for (let j = 0; j < rows; j++) { const m = (i + cols) % cols; gwPane(g, [i, i + 1, i + 1, i].flatMap((a, k) => { const b = j + (k > 1 ? 1 : 0), q = pt((a + cols) % cols, b); return [q[0] + (Math.floor((a + cols) / cols) - 1) * w, q[1]]; }), C[Math.floor(hash2(m, j * 5 + (fl ? 9 : 0)) * 6)], fl ? 3 : 2.4); }
+  if (fl) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, w, 2.5); const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, 'rgba(4,3,12,0.1)'); d.addColorStop(1, 'rgba(4,3,12,0.75)'); g.fillStyle = d; g.fillRect(0, 0, w, h); }
+  return gwPics[key] = c;
+}
+
+// ---- the level ----
+function drawGlassWorld(R, S, s) {
+  const G = R.gw, W = width, H = height, gY = retFloorY(), t = G.clock, h = gwWinH(), w = h * 0.5, top = gwWinTop();
+  // the vault, and light moving behind it
+  const bg = gwTile('vault'), bo = (R.scroll * 0.16) % bg.width;
+  for (let x = -bo; x < W; x += bg.width) ctx.drawImage(bg, Math.floor(x), 0);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) { const x = ((i * 0.41 + t * 0.0006 * (i + 1)) % 1.3 - 0.15) * W, g = ctx.createLinearGradient(x - 110, 0, x + 110, 0), c = ['120,90,255', '60,150,255', '255,90,140'][i]; g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(0.5, 'rgba(' + c + ',0.13)'); g.addColorStop(1, 'rgba(' + c + ',0)'); ctx.fillStyle = g; ctx.fillRect(x - 110, 0, 220, gY); }
+  ctx.restore();
+  // slim windows of plain glass between the great ones
+  const first = Math.floor(R.scroll * GW_WALL_K / GW_WALL_GAP) - 1;
+  for (let i = first; i < first + 4 + W / GW_WALL_GAP; i++) [0.4, 0.6].forEach((q, k) => {
+    const x = W * 0.75 + (i + q) * GW_WALL_GAP - R.scroll * GW_WALL_K, sw = w * 0.2, sh = h * 0.72; if (x < -60 || x > W + 60) return;
+    ctx.save(); gwArch(ctx, x - sw / 2, gY * 0.5 - sh / 2, sw, sh); ctx.clip();
+    for (let j = 0; j < 9; j++) { ctx.fillStyle = ['#7a1c34', '#1c4a9a', '#b8862a', '#1c6a54', '#5a2a86'][(j + i * 2 + k + 50) % 5]; ctx.fillRect(x - sw / 2, gY * 0.5 - sh / 2 + j * sh / 9, sw, sh / 9 - 2); }
+    ctx.restore(); gwArch(ctx, x - sw / 2, gY * 0.5 - sh / 2, sw, sh); ctx.strokeStyle = GW_LEAD; ctx.lineWidth = 4; ctx.stroke();
+  });
+  // the great windows, light pouring through them onto the floor
+  G.wins.forEach(q => {
+    const x = gwWinX(q); if (x < -w || x > W + w) return;
+    const col = ['90,140,255', '255,90,110', '90,230,180'][q.i % 3], beat = 0.8 + 0.2 * Math.sin(t * 0.03 + q.i);
+    retGlow(x, gY * 0.5, h * 0.62, col, 0.3 * beat);
+    ctx.drawImage(gwPicture(q.kind, q.name, q.i), x - w / 2 - w * 0.02, top - h * 0.01, w * 1.04, h * 1.02);
+    q.holes.forEach(o => {               // where its glass has flown out: the dark behind
+      ctx.save(); ctx.translate(x + o.dx, top + o.y * h); ctx.rotate(o.rot);
+      ctx.beginPath(); o.pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#05040c'; ctx.fill(); ctx.strokeStyle = 'rgba(200,190,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+    });
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(0, top + h * 0.6, 0, H); g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(0.6, 'rgba(' + col + ',' + 0.16 * beat + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w * 0.45, top + h * 0.6); ctx.lineTo(x + w * 0.45, top + h * 0.6); ctx.lineTo(x + w * 0.2, H); ctx.lineTo(x - w * 1.1, H); ctx.fill(); ctx.restore();
+  });
+  // speed
+  if (G.v > 3) { ctx.strokeStyle = 'rgba(220,225,255,0.17)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i < 14; i++) { const y = hash2(i, 41) * gY, x = W - ((R.scroll * (1.4 + hash2(i, 42)) + hash2(i, 43) * W) % (W + 200)); ctx.moveTo(x, y); ctx.lineTo(x + 40 + hash2(i, 44) * 70, y); } ctx.stroke(); }
+  const fl = gwTile('floor'), fo = R.scroll % fl.width; for (let x = -fo; x < W; x += fl.width) ctx.drawImage(fl, Math.floor(x), gY);
+  if (G.exit) gwDrawExit(G.exit, t);
+  G.pillars.forEach(p => gwDrawPillar(p, t));
+  G.hearts.forEach(q => retDrawHeart(q.x, q.y, q.t));
+  G.shards.forEach(q => gwDrawShard(q, t));
+  // Cyndraxx, tumbling in at first
+  if (G.tumble > 0) { ctx.save(); ctx.translate(dragon.x, dragon.y); ctx.rotate(G.tumble * G.tumble * 14); const k = 1 - 0.85 * G.tumble; ctx.scale(k, k); drawDragon(0, 0, 0); ctx.restore(); }
+  else { drawDragon(dragon.x, dragon.y); if (!S) drawDragonMirror(G.mk, t); }
+  drawParticles();
+  gwDrawLead(G, W, H, gY, t);
+  if (!S && (state === 'PLAYING' || state === 'GAMEOVER')) gwDrawBar(G, W, gY);
+  if (G.say && !S && khaleesiBannerTimer <= 0) { ctx.save(); ctx.translate(0, 62); drawPoolSay({ say: G.say, clock: t }); ctx.restore(); }
+  if (G.white > 0) { ctx.fillStyle = 'rgba(236,232,255,' + G.white + ')'; ctx.fillRect(0, 0, W, H); }
+}
+function gwDrawShard(s, t) {
+  if (s.t < 0) return;
+  if (s.st === 'crack') { const k = s.t / GW_CRACK; s = Object.assign({}, s, { x: s.x + Math.sin(t * 1.7) * 2.4 * k, y: s.y + Math.cos(t * 2.1) * 2 * k }); retGlow(s.x, s.y, 30, s.col, 0.7 * k); ascGlassShard(s, k, 1); return; }
+  if (s.st === 'lift' || (s.st === 'row' && s.t < 62)) {
+    const row = s.st === 'row', lock = row ? s.t > 34 : s.t >= GW_LOCK, dx = row ? -1 : s.ax - s.x, dy = row ? 0 : s.ay - s.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, s.t / 14);
+    ctx.save(); ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 0.9; ctx.strokeStyle = lock ? 'rgba(255,150,140,' + 0.8 * k + ')' : 'rgba(225,235,255,' + 0.5 * k + ')'; ctx.lineWidth = lock ? 2.6 : 1.7;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + dx / d * width * 1.2, s.y + dy / d * width * 1.2); ctx.stroke(); ctx.restore();
+    retGlow(s.x, s.y, 34, lock ? '255,110,100' : s.col, 0.6);
+  } else if (s.st === 'fly') for (let i = 1; i <= 3; i++) ascGlassShard(Object.assign({}, s, { x: s.x - s.vx * i * 1.3, y: s.y - s.vy * i * 1.3 }), 0, 0.2 / i);
+  ascGlassShard(s, 0.4, 1);
+}
+function gwDrawPillar(p, t) {
+  const q = gwPillarRect(p);
+  if (!p.img) {                          // a pointed spire of panes, drawn standing; hung ones are turned over
+    const c = p.img = document.createElement('canvas'); c.width = Math.ceil(q.w) + 8; c.height = Math.ceil(q.h) + 6; const g = c.getContext('2d'); g.translate(4, 4);
+    const w = q.w, h = q.h, n = Math.max(3, Math.round(h / 26)), tip = Math.min(h * 0.4, 34), C = ['#c22a3a', '#2a54b8', '#2a9a68', '#e0aa30', '#7a34b0', '#e0702a'];
+    gwPane(g, [0, tip, w / 2, 0, w / 2, tip], C[p.seed % 6]); gwPane(g, [w, tip, w / 2, 0, w / 2, tip], C[(p.seed + 2) % 6]);
+    for (let i = 0; i < n; i++) { const y0 = tip + (h - tip) * i / n, y1 = tip + (h - tip) * (i + 1) / n, m = w * (0.35 + hash2(i, p.seed) * 0.3), m2 = w * (0.35 + hash2(i + 1, p.seed) * 0.3); gwPane(g, [0, y0, m, y0, m2, y1, 0, y1], C[(p.seed + i * 3 + 1) % 6]); gwPane(g, [m, y0, w, y0, w, y1, m2, y1], C[(p.seed + i * 2 + 4) % 6]); }
+    g.globalCompositeOperation = 'lighter'; const L = g.createLinearGradient(0, 0, w, 0); L.addColorStop(0, 'rgba(255,255,255,0.05)'); L.addColorStop(0.3, 'rgba(255,255,255,0.35)'); L.addColorStop(0.6, 'rgba(255,255,255,0)'); g.fillStyle = L; g.fillRect(2, tip, w - 4, h - tip);
+  }
+  retGlow(q.x + q.w / 2, q.y + q.h / 2, Math.max(q.w, q.h) * 0.8, '190,170,255', 0.22);
+  ctx.save(); ctx.translate(q.x - 4, p.hang ? q.h + 4 : q.y - 4); if (p.hang) ctx.scale(1, -1); ctx.drawImage(p.img, 0, 0); ctx.restore();
+}
+function gwDrawExit(E, t) {
+  const p = 1 + Math.sin(t * 0.08) * 0.015, w = E.w * p, h = E.h * p;
+  retGlow(E.x, E.y, h * 1.1, '225,232,255', 0.55 + 0.12 * Math.sin(t * 0.1));
+  ctx.drawImage(gwExitPicture(), E.x - w / 2, E.y - h / 2, w, h);
+  ctx.save(); ctx.strokeStyle = 'rgba(255,232,150,' + (0.6 + 0.35 * Math.sin(t * 0.15)) + ')'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) { const x = E.x - w / 2 - 22 - i * 17 + (t * 0.7) % 17; ctx.beginPath(); ctx.moveTo(x - 7, E.y - 11); ctx.lineTo(x + 3, E.y); ctx.lineTo(x - 7, E.y + 11); ctx.stroke(); }
+  ctx.restore();
+}
+// her magic: strips of lead creeping in from the edges, a violet light in them; the raised mirror drives them back
+function gwDrawLead(G, W, H, gY, t) {
+  const k = G.trap * (1 - 0.35 * G.mk); if (k < 0.03) return;
+  const v = ctx.createRadialGradient(W / 2, gY / 2, Math.min(W, gY) * 0.4, W / 2, gY / 2, Math.max(W, gY) * 0.75); v.addColorStop(0, 'rgba(20,6,40,0)'); v.addColorStop(1, 'rgba(20,6,40,' + 0.6 * k + ')'); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < 16; i++) {
+    const side = i % 4, u = (Math.floor(i / 4) + 0.5 + (hash2(i, 5) - 0.5) * 0.6) / 4, L = (46 + hash2(i, 6) * 90) * k * (0.9 + 0.1 * Math.sin(t * 0.05 + i));
+    let x = side === 0 ? u * W : side === 1 ? W : side === 2 ? u * W : 0, y = side === 0 ? 0 : side === 1 ? u * gY : side === 2 ? gY : u * gY, a = [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side];
+    const p = [[x, y]]; for (let j = 0; j < 5; j++) { a += Math.sin(j * 1.4 + i * 2 + t * 0.012) * 0.55; x += Math.cos(a) * L / 5; y += Math.sin(a) * L / 5; p.push([x, y]); }
+    const path = () => { ctx.beginPath(); p.forEach((q, j) => j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); };
+    path(); ctx.strokeStyle = 'rgba(150,90,240,0.35)'; ctx.lineWidth = 9; ctx.stroke(); path(); ctx.strokeStyle = '#1a1626'; ctx.lineWidth = 5; ctx.stroke(); path(); ctx.strokeStyle = 'rgba(170,165,200,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  ctx.restore();
+}
+function gwDrawBar(G, W, gY) {
+  const bw = Math.min(260, W - 60), bx = (W - bw) / 2, by = gY + 7;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 13); ctx.fillStyle = '#241a3c'; ctx.fillRect(bx, by, bw, 7);
+  const k = gwProgress(), g = ctx.createLinearGradient(bx, 0, bx + bw, 0); ['#c22a3a', '#e0aa30', '#2a9a68', '#2a6ad0', '#8a44d0'].forEach((c, i) => g.addColorStop(i / 4, c)); ctx.fillStyle = g; ctx.fillRect(bx, by, bw * k, 7);
+  ctx.fillStyle = '#ffe08a'; ctx.fillRect(bx + bw * GW_CHECKPOINT / GW_LEN - 1, by - 3, 2, 13); ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * k - 1, by - 2, 2, 11);
+}
+// the fall into it: her picture swells until it is everything, and they spin away into its heart
+function gwDrawSuck(A, k, t) {
+  const G = A.glass; if (!G) return;
+  const w = ascGlassWin(G), e = k * k, sc = 1 + e * (Math.max(width / w.w, height / w.h) * 2.4), x = G.wx + (width / 2 - G.wx) * e, y = G.wy + (height / 2 - G.wy) * e;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(k * 9) * 0.05); ctx.scale(sc, sc); ascDrawGlassPicture(0, 0, w.w, w.h, 1, t); ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';          // light and glass spiraling in
+  for (let i = 0; i < 26; i++) { const q = 1 - ((k * 2.4 + i / 26) % 1), a = i * 2.4 + q * 5 + k * 6, r = q * Math.max(width, height) * 0.7; ctx.strokeStyle = 'rgba(' + ASC_GLASS_COLS[i % 6] + ',' + 0.8 * (1 - q) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r, a, a + 0.35); ctx.stroke(); }
+  ctx.restore();
+  const d = Math.max(0.02, 1 - k * 1.05);
+  ctx.save(); ctx.translate(dragon.x + (x - dragon.x) * e, dragon.y + (y - dragon.y) * e); ctx.rotate(k * k * 16); ctx.scale(d, d); drawDragon(0, 0, 0); ctx.restore();
+  if (k > 0.75) { ctx.fillStyle = 'rgba(236,232,255,' + (k - 0.75) * 4 + ')'; ctx.fillRect(0, 0, width, height); }
 }
 </script>
 <script>
@@ -41037,6 +41716,7 @@ function updateEpiScene(S, s) {
 function epiSing() {
   const E = ret.epi;
   if (E.singCool > 0) return;
+  awCount('song');
   E.singCool = 14; E.jump = 24; E.cheer = 1; E.sung++;
   playSingChime();
   dragon.wingState = 1;
@@ -43624,6 +44304,8 @@ const STORY_TALE = [
     long: 'Clement fled before them and called a host of stone angels out of the dust. They broke on the mirror and on the towers.' },
   { id: 'ascent', title: 'The Climb',
     long: 'On a broken piece of the cathedral they rode up through the clouds, cutting the lost out of their cocoons on the way.' },
+  { id: 'glass', title: 'The Window World', when: () => glassHeart,
+    long: 'A broken window swallowed them on the way up, and they flew through a world of glass where the martyrs watched. The mirror broke them out.' },
   { id: 'angel', title: 'The Angel that Weeps',
     long: 'They cut Clement down and found him long dead. With the signs of Nyarlathotep in his fire, Cyndraxx chained the Angel that Weeps, and Nyarlathotep devoured her.' },
   { id: 'epi', title: 'The Renewed Kingdom',
@@ -43662,6 +44344,7 @@ const STORY_SHARE = {
   wizard: ['The Wizard', 'At the crown of the tower the wizard was waiting, and he had been studying dragons.'],
   clem: ['The Stone Host', 'Through the castle at full speed, by night, with a host of stone angels on the wing. Cyndraxx did not slow down.'],
   ascent: ['The Climb', 'They rode a broken piece of a cathedral up through the storm, toward whatever was holding the threads.'],
+  glass: ['The Window World', 'Somewhere between the clouds and the stars, everything turned to stained glass, and the glass did not hold still.'],
   angel: ['The Top of the Sky', 'Above the last cloud, at the top of the sky, something with a great many eyes looked down at Cyndraxx.'],
   epi: ['The Last Chapter', 'Dragon Queen Sarai and Cyndraxx flew all the way to the end of their story. You will have to fly there yourself to find out what happened.']
 };
@@ -43835,70 +44518,127 @@ function drawStoryShare(g, x, y, w, h) {
 }
 </script>
 <script>
-// awards.js — awards and the unbroken bonus.
+// awards.js — the medals, and the unbroken bonus.
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 //
-// awStep() runs once per game step (loop() in main.js) and watches the game: which chapter of the story is being played
-// (storyNow(), story.js), hearts lost, Sarai caught, and the things the awards are for. A few places report to it with
-// awCount(). When the chapter moves forward, awChapterDone() pays the unbroken bonus: AW_BONUS points for every chapter
-// in a row finished without a checkpoint restart, growing up to AW_BONUS_MAX. A checkpoint (resetToCheckpoint(), ui.js)
-// ends the streak; a noble head spent to continue does not. An award pays its points once in a run, and stays lit on this
-// device for good (localStorage). They are shown on the level-end screens (awDrawStrip(), called from screens.js), as a
-// small message in flight (awDrawToast()), and in full on #awardsModal (a tap on the strip, or the pause menu's AWARDS).
+// Most medals have three levels, bronze, silver and gold (AWARDS[].tiers): the first comes early in the game, and the next one
+// upgrades it. awStep() runs once per game step (loop() in main.js) and watches the game: which chapter of the story is being
+// played (storyNow(), story.js), hearts lost, Sarai caught, and what the medals count; a few places report to it with awCount().
+// A medal is paid at once (awReach()), but nothing is shown in flight: it waits in awRun.pend for the end of the level, when the
+// ceremony (awShow, awShowStep(), awShowDraw(), awShowTap()) freezes the game before the level-complete screen, or before the
+// next part starts where there is no such screen: fireworks, the medal spinning close up in its metal (melting into the better
+// one when it is an upgrade), and Sarai's praise (each medal's `say`, one line a level). Then the strip of all medals on the
+// level-end screens (awDrawStrip()) and the full list with every level's goal (#awardsModal, awOpen()).
+// When the chapter moves forward, awChapterDone() pays the unbroken bonus: AW_BONUS points for every chapter in a row finished
+// without a checkpoint restart, growing up to AW_BONUS_MAX. A checkpoint (resetToCheckpoint(), ui.js) ends the streak; a noble
+// head spent to continue does not. Medals pay once in a run and stay lit on this device for good (localStorage).
 
 const AW_BONUS = 250, AW_BONUS_MAX = 1500;
 const AW_STRIP_H = 106;
-const AWARDS = [   // in the order of the story; hide: named only once it is earned
-  { id: 'petals', icon: '🌸', name: 'PETAL DANCER', text: 'Fly through 10 petal rings', pts: 300 },
-  { id: 'fireworks', icon: '🎆', name: 'SKY PAINTER', text: 'Send up 25 fireworks', pts: 300 },
-  { id: 'crowns', icon: '👑', name: 'CROWN COLLECTOR', text: 'Hold 5 noble heads at once', pts: 1000 },
-  { id: 'treasure', icon: '💰', name: 'TREASURE HOARD', text: 'Claim 3 treasures from chests', pts: 500 },
-  { id: 'rider', icon: '🐉', name: 'DRAGON QUEEN RIDES', text: 'Reach Sarai on her tower and ride together', pts: 500 },
-  { id: 'untouched', icon: '💎', name: 'UNTOUCHED', text: 'Finish a level or a boss without losing a heart', pts: 1500 },
-  { id: 'lastheart', icon: '❤️', name: 'LAST HEART', text: 'Win a boss fight with one heart left', pts: 1000 },
-  { id: 'unbroken', icon: '⛓️', name: 'UNBROKEN', text: 'Finish 5 chapters in a row without a checkpoint', pts: 1500 },
-  { id: 'shadow', icon: '🗡️', name: 'SHADOW', text: 'Finish one of Sarai’s stealth missions without being caught', pts: 1500 },
-  { id: 'torches', icon: '🔥', name: 'TORCHBEARER', text: 'Light 20 torches in the caves', pts: 500 },
-  { id: 'families', icon: '🕊️', name: 'KEEPER OF THE FLOCK', text: 'Lead every family out of the vigil', pts: 1000 },
-  { id: 'shield', icon: '🛡️', name: 'GOLDEN SCALES', text: 'Tear the shield from a gold knight', pts: 500 },
-  { id: 'inferno', icon: '⛪', name: 'PURITY OF FIRE', text: 'Set the whole cathedral ablaze', pts: 1000 },
-  { id: 'owlbear', icon: '🦉', name: 'FRIEND OF THE WOOD', text: 'Free the owlbear', pts: 500 },
-  { id: 'threads', icon: '✂️', name: 'LIBERATOR', text: 'Free the puppet castle and burn nobody', pts: 1500 },
-  { id: 'angels', icon: '🗿', name: 'STONE BREAKER', text: 'Shatter 6 stone angels in one chase', pts: 1000 },
-  { id: 'legend', icon: '⭐', name: 'LEGEND', text: 'Reach 100,000 points', pts: 0 },
-  { id: 'dream', icon: '🧚', name: 'THE LONG DREAM', text: 'Find the way out of the war', pts: 2000, hide: true },
-  { id: 'kingdom', icon: '🌳', name: 'THE RENEWED KINGDOM', text: 'Bring everyone home', pts: 3000, hide: true },
-  { id: 'flawless', icon: '🏆', name: 'FLAWLESS REIGN', text: 'Finish the whole story without a checkpoint', pts: 5000 }
+const AW_PAY = [0, 200, 500, 1500];                  // points for bronze, silver, gold
+const AW_METALS = [null,
+  { name: 'BRONZE', l: '#ffd9ae', a: '#d98b4e', b: '#a75c2b', d: '#5c2d12', glow: '255,170,110' },
+  { name: 'SILVER', l: '#ffffff', a: '#ccd5e2', b: '#8d9ab0', d: '#454f63', glow: '205,225,255' },
+  { name: 'GOLD', l: '#fff6c4', a: '#f3c33c', b: '#c08a16', d: '#6b4606', glow: '255,215,90' }];
+// in the order they can first be won. tiers: [needed, what to do]; one tier alone is gold. count: what awRun.n key it follows
+// (its own id if left out). hide: named only once it is won. say: Sarai's words for each level
+const AWARDS = [
+  { id: 'petals', icon: '🌸', name: 'PETAL DANCER', tiers: [[3, 'Fly through 3 petal rings'], [8, 'Fly through 8 petal rings'], [15, 'Fly through 15 petal rings']],
+    say: ['There are petals in your horns, and you have never looked prettier.', 'You turn through the air like you were born dancing.', 'Every flower in the meadow opened just to watch you fly.'] },
+  { id: 'untouched', icon: '💎', name: 'UNTOUCHED', tiers: [[1, 'Finish a level without losing a heart'], [3, 'Finish 3 levels without losing a heart'], [6, 'Finish 6 levels without losing a heart']],
+    say: ['Not one scratch on you. Hold still, let me check again.', 'They throw everything they have, and you are simply not there.', 'I have stopped worrying when you fly into arrows. Almost.'] },
+  { id: 'song', icon: '🎶', name: 'CROWD PLEASER', tiers: [[8, 'Sing 8 notes'], [25, 'Sing 25 notes'], [50, 'Sing 50 notes']],
+    say: ['You were a little flat, and I loved every note.', 'They were humming your song all the way home.', 'Bards will steal that one. We should be flattered.'] },
+  { id: 'fireworks', icon: '🎆', name: 'SKY PAINTER', tiers: [[10, 'Send up 10 fireworks'], [30, 'Send up 30 fireworks'], [70, 'Send up 70 fireworks']],
+    say: ['You painted the whole sky for me.', 'Children will remember that sky when they are old.', 'The stars are going to have to try harder after tonight.'] },
+  { id: 'embers', icon: '🔥', name: 'SIEGE BREAKER', tiers: [[10, 'Burn 10 towers'], [35, 'Burn 35 towers'], [80, 'Burn 80 towers']],
+    say: ['Ten towers down. They built them so tall, too.', 'They are running out of towers, Cyndraxx.', 'There is hardly a wall left standing for you to land on.'] },
+  { id: 'archers', icon: '🏹', name: 'ARROWPROOF', tiers: [[1, 'Catch an archer out of hiding'], [3, 'Catch 3 archers out of hiding'], [5, 'Catch 5 archers out of hiding']],
+    say: ['He ducked behind the wall, and you got him anyway.', 'I heard an archer drop his bow at the sight of you.', 'Five of them! I have never seen anyone catch five. They hide so well.'] },
+  { id: 'treasure', icon: '💰', name: 'TREASURE HOARD', tiers: [[1, 'Claim a treasure from a chest'], [3, 'Claim 3 treasures from chests'], [6, 'Claim 6 treasures from chests']],
+    say: ['Your first treasure! Every dragon remembers their first.', 'That is a very respectable little hoard.', 'You are going to need a bigger cave, my love.'] },
+  { id: 'crowns', icon: '👑', name: 'CROWN COLLECTOR', tiers: [[1, 'Take a noble head'], [4, 'Hold 4 noble heads at once'], [8, 'Hold 8 noble heads at once']],
+    say: ['That one sold people for silver. Nobody will be sad.', 'Four crowns, and not one of them ever earned it.', 'The nobles have started wearing hats instead.'] },
+  { id: 'shadow', icon: '🌙', name: 'SHADOW', tiers: [[1, 'Finish a stealth mission without being caught'], [2, 'Finish 2 stealth missions without being caught'], [3, 'Finish all 3 stealth missions without being caught']],
+    say: ['Not one of them saw me. You taught me to be patient.', 'I walked right past them, thinking of you the whole way.', 'Even the shadows lost sight of me. I am rather proud of that one.'] },
+  { id: 'blade', icon: '🗡️', name: 'SILENT BLADE', tiers: [[5, 'Take 5 enemies by stealth'], [20, 'Take 20 enemies by stealth'], [40, 'Take 40 enemies by stealth']],
+    say: ['My hands were shaking. Then I thought of you, and they stopped.', 'They should have posted more guards. They really should have.', 'A dagger is not dragon fire, but it is quieter.'] },
+  { id: 'lastheart', icon: '❤️', name: 'LAST HEART', tiers: [[1, 'Finish a level or a boss with one heart left'], [2, 'Do it twice'], [4, 'Do it 4 times']],
+    say: ['One heart left, and you still would not turn back.', 'You frighten me when you do that. Do not stop.', 'It was never the number of hearts. It was always yours.'] },
+  { id: 'unbroken', icon: '⛓️', name: 'UNBROKEN', tiers: [[3, 'Finish 3 chapters in a row without a checkpoint'], [6, 'Finish 6 chapters in a row without a checkpoint'], [12, 'Finish 12 chapters in a row without a checkpoint']],
+    say: ['Three in a row! Nothing slows you down.', 'You have not stumbled once. I have been counting.', 'I have run out of words for you, and I am a queen. We have a lot of words.'] },
+  { id: 'rider', icon: '🐉', name: 'DRAGON QUEEN RIDES', tiers: [[1, 'Reach Sarai on her tower'], [2, 'Reach Sarai on her tower twice'], [3, 'Reach Sarai on her tower 3 times']],
+    say: ['You came for me. You always come for me.', 'There is no throne I like better than your back.', 'Next time I am going to stand on the tallest one. Just to watch you climb.'] },
+  { id: 'bosses', icon: '⚔️', name: 'GIANT KILLER', tiers: [[1, 'Defeat a boss'], [3, 'Defeat 3 bosses'], [5, 'Defeat all 5 great bosses']],
+    say: ['It was as big as a hill, and it is not there anymore.', 'They keep getting bigger. You keep winning.', 'There is nothing left in this world large enough to scare you.'] },
+  { id: 'torches', icon: '🕯️', name: 'TORCHBEARER', tiers: [[6, 'Light 6 torches in the caves'], [15, 'Light 15 torches in the caves'], [28, 'Light 28 torches in the caves']],
+    say: ['You lit a way through the dark, all on your own.', 'I would follow that light anywhere.', 'There was no light down there at all until you brought it.'] },
+  { id: 'families', icon: '🕊️', name: 'KEEPER OF THE FLOCK', tiers: [[1, 'Lead a family out of the vigil'], [2, 'Lead 2 families out of the vigil'], [3, 'Lead every family out of the vigil']],
+    say: ['A family is walking home tonight because of us.', 'Did you see the little one wave at the sky? That was for you.', 'All of them. We brought out every single one.'] },
+  { id: 'shield', icon: '🛡️', name: 'GOLDEN SCALES', tiers: [[1, 'Tear the shield from a gold knight'], [2, 'Take 2 golden shields'], [4, 'Take 4 golden shields']],
+    say: ['Gold suits you. I always said so.', 'He looked so surprised when you took it.', 'We could roof a palace with these.'] },
+  { id: 'inferno', icon: '⛪', name: 'PURITY OF FIRE', tiers: [[3, 'Burn 3 banners in the cathedral'], [7, 'Burn 7 banners in the cathedral'], [12, 'Set the whole cathedral ablaze']],
+    say: ['Those words hung over people for years. Now they are smoke.', 'You can read a cathedral better by firelight.', 'I could see that fire from my tower, and I knew it was you.'] },
+  { id: 'angels', icon: '🗿', name: 'STONE BREAKER', tiers: [[2, 'Shatter 2 stone angels'], [6, 'Shatter 6 stone angels'], [12, 'Shatter 12 stone angels']],
+    say: ['They were made of marble. You are made of something better.', 'Somebody will have a great deal of sweeping to do.', 'Stone lasts forever, they told me. They had not met you.'] },
+  { id: 'owlbear', icon: '🦉', name: 'FRIEND OF THE WOOD', count: 'wood', tiers: [[1, 'Free the owlbear'], [2, 'Bring her home to her nest'], [3, 'Heal the lost dryad with her at your side']],
+    say: ['You could have flown past her, and you did not. That is why I love you.', 'Three owlets have their mother back tonight.', 'The whole wood knows your name now. I heard the leaves say it.'] },
+  { id: 'threads', icon: '✂️', name: 'LIBERATOR', count: 'free', tiers: [[8, 'Free 8 people from the threads'], [25, 'Free 25 people from the threads'], [0, 'Free the puppet castle and burn nobody']],
+    say: ['They are standing on their own feet again.', 'Every thread you burn is somebody going home.', 'So much fire, and not one of them was hurt. That is the hardest thing you have ever done.'] },
+  { id: 'glass', icon: '🪟', name: 'GLASS BREAKER', tiers: [[10, 'Break 10 pieces of living glass'], [40, 'Break 40 pieces of living glass'], [0, 'Break out of the window world']],
+    say: ['Seven years of bad luck, and none of it is ours.', 'I will never look at a window the same way again.', 'She built a prison out of light, and you flew straight through the wall.'] },
+  { id: 'legend', icon: '⭐', name: 'LEGEND', tiers: [[10000, 'Reach 10,000 points'], [40000, 'Reach 40,000 points'], [100000, 'Reach 100,000 points']],
+    say: ['They are starting to tell stories about you.', 'I heard your name in a song today, and I did not even pay for it.', 'A thousand years from now they will still look up when they hear wings.'] },
+  { id: 'dream', icon: '🧚', name: 'THE LONG DREAM', tiers: [[1, 'Find the way out of the war']], pay: 2000, hide: true,
+    say: ['No more wars. Only you and me, and all this sky.'] },
+  { id: 'kingdom', icon: '🌳', name: 'THE RENEWED KINGDOM', tiers: [[1, 'Bring everyone home']], pay: 3000, hide: true,
+    say: ['Look at it, Cyndraxx. Look what grew where you refused to let go.'] },
+  { id: 'flawless', icon: '🏆', name: 'FLAWLESS REIGN', tiers: [[1, 'Finish the whole story without a checkpoint']], pay: 5000,
+    say: ['From the first meadow to the last star, you never once fell. I have no medal good enough. This one will have to do.'] }
 ];
-const AW_NEED = { petals: 10, fireworks: 25, treasure: 3, torches: 20 };          // awCount()
+const AW_OPENERS = ['I knew you could do it!', 'Look at you!', 'That is my dragon!', 'I never doubted you!', 'Oh, Cyndraxx!'];
 const AW_STEALTH = ['dungeon', 'rescue', 'banquet'];
 const AW_BOSSES = ['boss', 'colossus', 'dryad', 'wizard', 'angel'];
-const AW_FLIGHTS = ['l1', 'l2', 'l3', 'l4', 'l5', 'cave', 'nave', 'forest1', 'forest2', 'tree', 'strings', 'tower', 'clem', 'ascent'].concat(AW_BOSSES);
+const AW_FLIGHTS = ['meadow', 'village', 'l1', 'l2', 'l3', 'l4', 'l5', 'cave', 'nave', 'forest1', 'forest2', 'tree', 'strings', 'tower', 'clem', 'ascent', 'glass'].concat(AW_BOSSES);
 
-let awEver = {};                 // every award earned on this device
-try { JSON.parse(localStorage.getItem('flappyFlameAwards') || '[]').forEach(id => { awEver[id] = true; }); } catch (e) { awEver = {}; }
+function awDef(id) { return AWARDS.find(a => a.id === id); }
+function awMetal(a, lv) { return a.tiers.length === 1 ? 3 : lv; }   // 1 bronze, 2 silver, 3 gold
+let awEver = {};                 // the best level of every medal won on this device: { id: level }
+try {
+  const s = JSON.parse(localStorage.getItem('flappyFlameAwards') || '{}');
+  if (Array.isArray(s)) s.forEach(id => { const a = awDef(id); if (a) awEver[id] = Math.min(2, a.tiers.length); });   // from before the medals had levels
+  else AWARDS.forEach(a => { if (s[a.id]) awEver[a.id] = Math.min(a.tiers.length, s[a.id]); });
+} catch (e) { awEver = {}; }
 let awRun = awNewRun();
-let awToasts = [];               // { icon, text, t }
+let awToasts = [];               // { icon, text, t }: only the unbroken bonus
+let awShow = null;               // the ceremony: { list, i, t, clock, typed }
 
 function awNewRun() {
-  return { got: {}, n: {}, streak: 0, clean: true, chapter: null, hit: false, caught: false, lives: 0, max: 0, keep: null,
-    fresh: [], bonus: 0, dialogue: false };        // fresh, bonus: since the last level-end screen
+  return { got: {}, n: {}, streak: 0, clean: true, chapter: null, hit: false, caught: false, lives: 0, max: 0, keep: null, seen: null, riding: false, shield: false,
+    fresh: [], pend: [], ready: false, bonus: 0, dialogue: false };        // fresh, bonus: since the last level-end screen; pend: medals waiting for the ceremony
 }
-function awReset() { awRun = awNewRun(); awToasts = []; }
+function awReset() { awRun = awNewRun(); awToasts = []; awShow = null; container.classList.remove('award-show'); }
 function awCheckpointUsed() { awRun.streak = 0; awRun.clean = false; awRun.hit = true; }
 
 function awPay(pts) { score += pts; scoreDisplay.innerText = score; }
-function awEarn(id) {
-  const R = awRun, A = AWARDS.find(a => a.id === id);
-  if (R.got[id]) return;
-  R.got[id] = true;
-  if (A.pts) awPay(A.pts);
-  R.fresh.push(id);
-  awToasts.push({ icon: A.icon, text: A.name + (A.pts ? '  +' + A.pts : ''), t: 0 });
-  sound.magicShimmer(1.2, 0.25);
-  if (!awEver[id]) { awEver[id] = true; try { localStorage.setItem('flappyFlameAwards', JSON.stringify(Object.keys(awEver))); } catch (e) { /* private browsing: this run only */ } }
+// a medal has reached a level: paid now, shown at the end of the level
+function awReach(id, level) {
+  const R = awRun, a = awDef(id), was = R.got[id] || 0;
+  if (level <= was) return;
+  for (let l = was + 1; l <= level; l++) awPay(a.pay || AW_PAY[l]);
+  R.got[id] = level;
+  const p = R.pend.find(q => q.id === id);
+  if (p) p.level = level; else R.pend.push({ id: id, from: was, level: level });
+  const f = R.fresh.find(q => q.id === id); if (f) f.level = level; else R.fresh.push({ id: id, level: level });
+  if (level > (awEver[id] || 0)) { awEver[id] = level; try { localStorage.setItem('flappyFlameAwards', JSON.stringify(awEver)); } catch (e) { /* private browsing: this run only */ } }
 }
-function awCount(id) { const n = awRun.n[id] = (awRun.n[id] || 0) + 1; if (n >= AW_NEED[id]) awEarn(id); }
+// a medal's count has grown: which level does it reach? (a need of 0 is a deed of its own, given by awReach())
+function awCheck(id) { const a = awDef(id), n = awRun.n[a.count || id] || 0; let lv = 0; a.tiers.forEach((q, i) => { if (q[0] && n >= q[0]) lv = i + 1; }); if (lv) awReach(id, Math.max(lv, awRun.got[id] || 0)); }
+function awCount(key, k) {
+  awRun.n[key] = (awRun.n[key] || 0) + (k || 1);
+  AWARDS.forEach(a => { if ((a.count || a.id) === key) awCheck(a.id); });
+}
+function awAtLeast(key, v) { if (v > (awRun.n[key] || 0)) awCount(key, v - (awRun.n[key] || 0)); }
 
 // a chapter is finished
 function awChapterDone(id) {
@@ -43908,13 +44648,18 @@ function awChapterDone(id) {
   const b = Math.min(AW_BONUS_MAX, AW_BONUS * R.streak);
   awPay(b); R.bonus += b;
   awToasts.push({ icon: '⛓️', text: 'UNBROKEN x' + R.streak + '  +' + b, t: 0 });
-  if (R.streak >= 5) awEarn('unbroken');
-  if (!R.hit && AW_FLIGHTS.includes(id)) awEarn('untouched');
-  if (R.lives === 1 && AW_BOSSES.includes(id)) awEarn('lastheart');
-  if (AW_STEALTH.includes(id) && !R.caught) awEarn('shadow');
-  if (id === 'rescue' && vigilSaved >= 3) awEarn('families');
-  if (id === 'forest1' && forOwlAlly) awEarn('owlbear');
-  if (id === 'strings' && !R.n.burned) awEarn('threads');
+  awAtLeast('unbroken', R.streak);
+  if (!R.hit && AW_FLIGHTS.includes(id)) awCount('untouched');
+  if (R.lives === 1 && AW_FLIGHTS.includes(id)) awCount('lastheart');
+  if (AW_BOSSES.includes(id)) awCount('bosses');
+  if (AW_STEALTH.includes(id) && !R.caught) awCount('shadow');
+  if (id === 'rescue') awAtLeast('families', vigilSaved);
+  if (forOwlAlly && id === 'forest1') awAtLeast('wood', 1);
+  if (forOwlAlly && id === 'tree') awAtLeast('wood', 2);
+  if (forOwlAlly && id === 'dryad') awAtLeast('wood', 3);
+  if (id === 'strings' && !R.n.burned) awReach('threads', 3);
+  if (id === 'glass') awReach('glass', 3);
+  R.ready = true;
 }
 function awBegin(id) {
   const R = awRun;
@@ -43929,87 +44674,250 @@ function awStep() {
   else if (now !== R.chapter) {
     const was = R.chapter;
     if (now === 'nave' && was === 'l5') { R.keep = R.hit; awBegin(now); }          // into the cathedral: level 5 goes on afterward
+    else if (now === 'glass' && was === 'ascent') { R.keep = R.hit; awBegin(now); }  // into the glass world, and back out to the climb
     else {
-      if (was === 'nave' || storyIndex(now) > storyIndex(was)) awChapterDone(was);
+      if (was === 'nave' || was === 'glass' || storyIndex(now) > storyIndex(was)) awChapterDone(was);
       awBegin(now);
-      if (was === 'nave' && now === 'l5') R.hit = !!R.keep;
+      if ((was === 'nave' && now === 'l5') || (was === 'glass' && now === 'ascent')) R.hit = !!R.keep;
     }
   }
+  // what the game counts itself (gameStats): only what is new since the last step
+  const G = [gameStats.burnedTowers, gameStats.archersKilled];
+  if (R.seen) ['embers', 'archers'].forEach((k, i) => { if (G[i] > R.seen[i] && G[i] - R.seen[i] < 50) awCount(k, G[i] - R.seen[i]); });
+  R.seen = G;
   if (state === 'PLAYING' || state === 'BOSS') {
     if (lives < R.lives && maxLives === R.max) R.hit = true;
     R.lives = lives; R.max = maxLives;
     if (dungeon && dungeon.caught) R.caught = true;
-    if (khaleesiMounted) awEarn('rider');
-    if (goldShield.held) awEarn('shield');
-    if (royalHeads >= 5) awEarn('crowns');
-    if (nave && nave.burned >= NAVE_BURN_DOWN) awEarn('inferno');
-    if (ret && ret.cc && ret.cc.broken >= 6) awEarn('angels');
+    if (khaleesiMounted && !R.riding) awCount('rider');
+    R.riding = khaleesiMounted;
+    if (goldShield.held && !R.shield) awCount('shield');
+    R.shield = goldShield.held;
+    if (nave) awAtLeast('inferno', nave.burned || 0);
   } else if (state === 'GAMEOVER') R.hit = true;
-  if (score >= 100000) awEarn('legend');
+  awAtLeast('crowns', royalHeads);
+  awAtLeast('legend', score);
   if (state === 'LEVEL_DIALOGUE') {
     if (levelDialogueType === 'VICTORY') {
-      if (faeEnding === 'fey') awEarn('dream');
-      if (faeEnding === 'angel') awEarn('kingdom');
-      if (faeEnding === 'angel' && R.clean) awEarn('flawless');
+      if (faeEnding === 'fey') awReach('dream', 1);
+      if (faeEnding === 'angel') awReach('kingdom', 1);
+      if (faeEnding === 'angel' && R.clean) awReach('flawless', 1);
     }
+    if (!R.dialogue) R.ready = true;
     R.dialogue = true; awToasts = [];                // the screen itself shows them
   } else if (R.dialogue) { R.dialogue = false; R.fresh = []; R.bonus = 0; }
   if (awToasts.length && ++awToasts[0].t > 170) awToasts.shift();
+  // the ceremony: at the end of a level, once the play or the level-complete screen is about to begin (never over a cutscene)
+  if (R.ready && !R.pend.length) R.ready = false;
+  if (R.ready && faeEnding === 'helpless' && state === 'LEVEL_DIALOGUE') { R.ready = false; R.pend = []; }   // not over his body
+  const calm = state === 'LEVEL_DIALOGUE' || state === 'PLAYING' || state === 'BOSS' || (state === 'BOSS_INTRO' && bossIntro && bossIntro.t < 4);
+  if (R.ready && calm && !khaleesiSplash) awStartShow();
 }
 
-// a save code only holds the game itself, so what belongs to the awards is kept beside it on this device
+// a save code only holds the game itself, so what belongs to the medals is kept beside it on this device
 function awSaveRun(code) {
   try {
     const M = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').filter(m => m.code !== code);
-    M.unshift({ code: code, got: awRun.got, n: awRun.n, streak: awRun.streak, clean: awRun.clean });
+    M.unshift({ code: code, got: awRun.got, n: awRun.n, pend: awRun.pend, streak: awRun.streak, clean: awRun.clean });
     localStorage.setItem('flappyFlameAwardRuns', JSON.stringify(M.slice(0, 20)));
   } catch (e) { /* no storage */ }
 }
 function awLoadRun(clean) {
-  awRun.clean = false;
+  awRun.clean = false; awRun.seen = null;
+  // what the code itself remembers counts as already won, so loading never pays for it again
+  awRun.n.legend = score; awRun.n.crowns = royalHeads;
+  ['legend', 'crowns'].forEach(id => { const a = awDef(id); a.tiers.forEach((q, i) => { if (awRun.n[id] >= q[0]) awRun.got[id] = i + 1; }); });
   try {
     const m = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').find(q => q.code.replace(/-/g, '') === clean);
-    if (m) Object.assign(awRun, { got: m.got, n: m.n, streak: m.streak, clean: m.clean });
+    if (!m) return;
+    Object.keys(m.got).forEach(id => { const a = awDef(id); if (a) awRun.got[id] = m.got[id] === true ? a.tiers.length : m.got[id]; });
+    Object.assign(awRun.n, m.n);
+    Object.assign(awRun, { pend: m.pend || [], streak: m.streak, clean: m.clean });
   } catch (e) { /* no storage */ }
 }
 
-// ---- drawing ----
-function awMedal(x, y, r, a, t) {                    // t: a glow, for one just earned
-  const on = !!awEver[a.id];
+// ---- the ceremony ----
+const AW_LAND = 46, AW_MELT = 78, AW_READY = 105;   // frames: the medal lands, an upgrade melts into the better metal, a tap moves on
+function awStartShow() {
+  const R = awRun;
+  awShow = { list: R.pend.slice(), i: 0, t: 0, clock: 0, typed: 0, opener: Math.floor(Math.random() * AW_OPENERS.length), next: 6 };
+  R.pend = []; R.ready = false;
+  container.classList.add('award-show');
+  isHoldingAction = false; holdTimer = 0;
+  fwReset();
+  sound.magicShimmer(1.6, 0.35); sound.whoosh();
+}
+function awShowEnd() {
+  awShow = null;
+  container.classList.remove('award-show');
+  fwReset();
+  isHoldingAction = false; holdTimer = 0;
+  if (state === 'PLAYING' || state === 'BOSS') { if (!dungeon) dragon.velocity = dragon.jump; invulnerableTimer = Math.max(invulnerableTimer, 70); }   // back in the air with a flap
+}
+function awShowTap() {
+  const S = awShow;
+  if (!S || S.t < 20) return;
+  if (S.t < AW_READY || S.typed < awSay(S).length) { S.t = Math.max(S.t, AW_READY); S.typed = 999; return; }
+  if (++S.i >= S.list.length) { awShowEnd(); return; }
+  S.t = 0; S.typed = 0; sound.whoosh();
+}
+// her words: the first medal of a ceremony always begins with I knew you could do it!
+function awSay(S) {
+  const q = S.list[S.i], a = awDef(q.id);
+  return (S.i === 0 ? AW_OPENERS[0] : AW_OPENERS[1 + (S.opener + S.i) % (AW_OPENERS.length - 1)]) + ' ' + a.say[q.level - 1];
+}
+function awShowStep() {
+  const S = awShow, q = S.list[S.i];
+  S.t++; S.clock++;
+  if (S.t === AW_LAND) { sound.swordRing(); sound.score(); }
+  if (S.t === AW_MELT && q.from > 0) { sound.powerup(); sound.magicShimmer(1.4, 0.4); }
+  if (S.t > AW_LAND) S.typed += 0.8;
+  // fireworks, all by themselves
+  if (--S.next <= 0) { S.next = 20 + Math.random() * 26; fwLaunchFrom(width * (0.1 + Math.random() * 0.8), height + 10, Math.random() * 0.8, true); }
+  fwUpdate();
+}
+
+// one face of a medal in its metal, painted once: a beaded rim, a laurel, and the emblem struck in relief (the icon's light and
+// dark laid over the metal's own color). back: a crown and the metal's name
+const awFaces = {};
+function awFace(id, metal, back) {
+  const key = (back ? 'back' : id) + metal; if (awFaces[key]) return awFaces[key];
+  const R = 150, c = document.createElement('canvas'), M = AW_METALS[metal]; c.width = c.height = R * 2 + 8;
+  const g = c.getContext('2d'); g.translate(R + 4, R + 4);
+  const disc = (r, k0, k1, k2) => { const q = g.createLinearGradient(-r * 0.7, -r, r * 0.7, r); q.addColorStop(0, k0); q.addColorStop(0.5, k1); q.addColorStop(1, k2); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); };
+  disc(R, M.d, M.d, M.d); disc(R - 3, M.l, M.a, M.b); disc(R - 13, M.d, M.b, M.l); disc(R - 17, M.a, M.b, M.b);
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, x = Math.cos(a) * (R - 8), y = Math.sin(a) * (R - 8); g.fillStyle = M.d; g.beginPath(); g.arc(x + 0.8, y + 0.9, 3.4, 0, 7); g.fill(); g.fillStyle = M.l; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  g.strokeStyle = M.d; g.globalAlpha = 0.16; for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * (R - 18), Math.sin(a) * (R - 18)); g.stroke(); } g.globalAlpha = 1;   // a sunburst cut into the field
+  // the laurel, a branch up each side
+  [-1, 1].forEach(s => { for (let i = 0; i < 11; i++) for (let k = 0; k < 2; k++) {
+    const a = Math.PI / 2 - s * (0.2 + i * 0.235), r = R - 38 + (k ? -9 : 9), x = Math.cos(a) * r, y = Math.sin(a) * r, rot = a - s * (Math.PI / 2 + (k ? -0.55 : 0.5));
+    [[1.4, 1.8, M.d], [0, 0, i % 2 ? M.l : M.a]].forEach(q => { g.save(); g.translate(x + q[0], y + q[1]); g.rotate(rot); g.fillStyle = q[2]; g.beginPath(); g.moveTo(-12, 0); g.quadraticCurveTo(0, -7.5, 12, 0); g.quadraticCurveTo(0, 7.5, -12, 0); g.fill(); g.restore(); });
+  } });
+  if (back) {
+    const P = (o, col) => { g.fillStyle = col; g.beginPath(); [[-58, 26], [-66, -34], [-32, -4], [0, -54], [32, -4], [66, -34], [58, 26]].forEach((q, i) => i ? g.lineTo(q[0] + o, q[1] + o - 14) : g.moveTo(q[0] + o, q[1] + o - 14)); g.closePath(); g.fill(); };
+    P(3, M.d); P(-1.5, M.l); P(0, M.a);
+    g.font = 'bold 30px "Proxima Nova", sans-serif'; g.textAlign = 'center'; g.fillStyle = M.d; g.fillText(M.name, 1.5, 55.5); g.fillStyle = M.l; g.fillText(M.name, 0, 54);
+  } else {
+    // the emblem: its shape dark and light a little to each side, then the icon itself taking on the metal
+    const e = document.createElement('canvas'); e.width = e.height = 200; const h = e.getContext('2d'); h.font = '122px "Proxima Nova", sans-serif'; h.textAlign = 'center'; h.textBaseline = 'middle'; h.fillText(awDef(id).icon, 100, 106);
+    const tint = col => { const q = document.createElement('canvas'); q.width = q.height = 200; const t = q.getContext('2d'); t.drawImage(e, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, 200, 200); return q; };
+    g.drawImage(tint(M.d), -96, -95); g.drawImage(tint(M.l), -102.5, -102.5); g.drawImage(tint(M.a), -100, -100);
+    g.save(); g.globalCompositeOperation = 'luminosity'; g.globalAlpha = 0.85; g.drawImage(e, -100, -100); g.restore();
+    g.save(); g.globalAlpha = 0.28; g.drawImage(e, -100, -100); g.restore();                          // a breath of its own color
+  }
+  const s = g.createLinearGradient(-R, -R, R, R); s.addColorStop(0, 'rgba(255,255,255,0.35)'); s.addColorStop(0.4, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(0,0,0,0.22)'); g.fillStyle = s; g.beginPath(); g.arc(0, 0, R - 2, 0, 7); g.fill();
+  return awFaces[key] = c;
+}
+// the medal turned to angle a: its edge, the face toward us, and the light sliding over it
+function awDrawSpin(x, y, r, id, metal, a) {
+  const M = AW_METALS[metal], c = Math.cos(a), s = Math.sin(a), w = Math.max(0.02, Math.abs(c)), th = r * 0.15, n = 12;
+  for (let i = 0; i <= n; i++) {         // the edge, reeded like a coin's
+    ctx.fillStyle = i % 3 === 0 ? M.d : M.b; ctx.beginPath(); ctx.ellipse(x - s * Math.sign(c || 1) * th * (0.5 - i / n), y, Math.max(1, r * w), r, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const fx = x + s * Math.sign(c || 1) * th * 0.5;
+  ctx.save(); ctx.translate(fx, y); ctx.scale(w * (c < 0 ? 1 : 1), 1); ctx.drawImage(awFace(id, metal, c < 0), -r * 1.02, -r * 1.02, r * 2.04, r * 2.04);
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
+  const p = (((a / Math.PI) % 1) + 1) % 1, lx = (p * 2 - 1) * r * 2.2, g = ctx.createLinearGradient(lx - r * 0.6, -r * 0.3, lx + r * 0.6, r * 0.3); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.restore();
+}
+function awStar(x, y, r, a) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,' + a + ')'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const q = i * Math.PI / 4, k = i % 2 ? r * 0.16 : r; ctx.lineTo(x + Math.cos(q) * k, y + Math.sin(q) * k); } ctx.fill(); ctx.restore(); }
+
+function awShowDraw() {
+  const S = awShow, W = width, H = height, t = S.t, q = S.list[S.i], a = awDef(q.id), up = q.from > 0 && a.tiers.length > 1, metal = awMetal(a, up && t < AW_MELT ? q.from : q.level), M = AW_METALS[metal];
+  const F = '"Proxima Nova", sans-serif', cx = W / 2, r = Math.min(W * 0.25, H * 0.135), cy = H * 0.325, ease = u => 1 - Math.pow(1 - u, 3);
   ctx.save();
-  if (t !== undefined) { ctx.fillStyle = 'rgba(255,225,120,' + (0.35 + 0.25 * Math.sin(t * 0.12)) + ')'; ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.fill(); }
+  // the night, and the fireworks over it
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#070820'); sky.addColorStop(0.65, '#1b1240'); sky.addColorStop(1, '#341a4a'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) { ctx.fillStyle = 'rgba(240,240,255,' + (0.25 + 0.5 * hash2(i, 3) * (0.6 + 0.4 * Math.sin(S.clock * 0.05 + i))) + ')'; const z = i % 9 ? 1.4 : 2.4; ctx.fillRect(hash2(i, 1) * W, hash2(i, 2) * H * 0.85, z, z); }
+  fwDraw();
+  // rays turning behind it
+  const k = Math.min(1, Math.max(0, (t - AW_LAND + 10) / 26));
+  if (k > 0) {
+    ctx.save(); ctx.translate(cx, cy); ctx.globalCompositeOperation = 'lighter'; ctx.rotate(S.clock * 0.006);
+    for (let i = 0; i < 14; i++) { ctx.rotate(Math.PI / 7); const g = ctx.createLinearGradient(0, 0, 0, -r * 2.7); g.addColorStop(0, 'rgba(' + M.glow + ',' + 0.3 * k + ')'); g.addColorStop(1, 'rgba(' + M.glow + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-r * 0.24, -r * 2.7); ctx.lineTo(r * 0.24, -r * 2.7); ctx.fill(); }
+    ctx.restore(); retGlow(cx, cy, r * 2.1, M.glow, 0.5 * k);
+  }
+  // down out of the sky on its ribbon, spinning fast, then slowly
+  const u = Math.min(1, t / AW_LAND), y = cy - (1 - ease(u)) * (H * 0.55) + (t > AW_LAND ? Math.sin((t - AW_LAND) * 0.35) * 9 * Math.exp(-(t - AW_LAND) / 14) : 0);
+  let ang = (1 - ease(u)) * 22; if (t > AW_LAND) ang = (t - AW_LAND) * 0.036;
+  const melt = up ? Math.max(0, 1 - Math.abs(t - AW_MELT) / 26) : 0; if (up && t > AW_LAND) ang += ease(Math.min(1, Math.max(0, (t - AW_MELT + 26) / 60))) * Math.PI * 6;
+  const rw = r * 0.34, top = y - r * 1.06;
+  [[-1, '#a01e2e', '#6e1020'], [1, '#c0283a', '#8a1626']].forEach(b => {   // the ribbon
+    ctx.fillStyle = b[1]; ctx.beginPath(); ctx.moveTo(cx + b[0] * rw * 0.15, top); ctx.lineTo(cx + b[0] * rw * 0.15 - rw * 0.5, top); ctx.lineTo(cx + b[0] * rw * 2.3 - rw * 0.5, -10); ctx.lineTo(cx + b[0] * rw * 2.3 + rw * 0.5, -10); ctx.lineTo(cx + b[0] * rw * 0.15 + rw * 0.5, top); ctx.fill();
+    ctx.strokeStyle = '#e8c85a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + b[0] * rw * 0.15, top); ctx.lineTo(cx + b[0] * rw * 2.3, -10); ctx.stroke();
+  });
+  ctx.strokeStyle = M.d; ctx.lineWidth = r * 0.12; ctx.beginPath(); ctx.arc(cx, y - r * 1.06, r * 0.13, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = M.a; ctx.lineWidth = r * 0.07; ctx.stroke();
+  awDrawSpin(cx, y, r, q.id, metal, ang);
+  if (melt > 0) retGlow(cx, y, r * (1.2 + melt), '255,255,255', melt);                                   // the old metal melts into the better one
+  if (t > AW_LAND && t < AW_LAND + 16) { ctx.strokeStyle = 'rgba(255,255,255,' + (1 - (t - AW_LAND) / 16) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, y, r + (t - AW_LAND) * 9, 0, Math.PI * 2); ctx.stroke(); }
+  if (t > AW_LAND) for (let i = 0; i < 5; i++) { const w = (S.clock * 0.021 + i * 0.37) % 1, b = hash2(i + Math.floor(S.clock * 0.021 + i * 0.37) * 7, 4) * 6.28, d = r * (0.5 + hash2(i, 9) * 0.6); awStar(cx + Math.cos(b) * d, y + Math.sin(b) * d, 13 * Math.sin(w * Math.PI), 0.9 * Math.sin(w * Math.PI)); }
+  // the title, on a plate over the ribbon
+  const tt = up ? 'MEDAL UPGRADED!' : 'MEDAL WON!', ty = Math.max(36, (cy - r) * 0.42);
+  ctx.textAlign = 'center'; fitFont(tt, 25, W - 80); const tw = ctx.measureText(tt).width + 40;
+  ctx.fillStyle = '#2a0e24'; ctx.strokeStyle = '#e8c85a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - tw / 2, ty - 19); ctx.lineTo(cx + tw / 2, ty - 19); ctx.lineTo(cx + tw / 2 + 12, ty); ctx.lineTo(cx + tw / 2, ty + 19); ctx.lineTo(cx - tw / 2, ty + 19); ctx.lineTo(cx - tw / 2 - 12, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff3c8'; ctx.fillText(tt, cx, ty + 9);
+  // what it is, and what comes next
+  const T = Math.min(1, Math.max(0, (t - AW_LAND - (up ? 34 : 4)) / 18)), y0 = cy + r + 40;
+  ctx.globalAlpha = T;
+  const bd = ctx.createLinearGradient(0, y0 - 44, 0, y0 + 90); bd.addColorStop(0, 'rgba(8,6,26,0)'); bd.addColorStop(0.25, 'rgba(8,6,26,0.72)'); bd.addColorStop(0.8, 'rgba(8,6,26,0.72)'); bd.addColorStop(1, 'rgba(8,6,26,0)'); ctx.fillStyle = bd; ctx.fillRect(0, y0 - 44, W, 134);
+  fitFont(a.name, 30, W - 32); ctx.fillStyle = M.a; ctx.fillText(a.name, cx, y0);
+  ctx.fillStyle = M.l; ctx.font = 'bold 15px ' + F;
+  const pts = (() => { let n = 0; for (let l = q.from + 1; l <= q.level; l++) n += a.pay || AW_PAY[l]; return n; })();
+  ctx.fillText(M.name + ' MEDAL   +' + pts, cx, y0 + 25);
+  const goal = a.tiers[q.level - 1], nx = a.tiers[q.level]; ctx.fillStyle = '#e9e6f6'; fitFont(goal[1], 14, W - 40); ctx.fillText(goal[1], cx, y0 + 48);
+  if (nx) { const s = 'NEXT, ' + AW_METALS[q.level + 1].name + ': ' + nx[1]; ctx.fillStyle = AW_METALS[q.level + 1].a; fitFont(s, 13, W - 32); ctx.fillText(s, cx, y0 + 70); }
+  // Dragon Queen Sarai
+  const p = Math.min(92, H * 0.115), py = Math.max(y0 + 90, H * 0.655), px = 14, text = awSay(S), im = khaleesiFrame1;
+  ctx.fillStyle = '#11161d'; ctx.fillRect(px, py, p, p); if (im.complete && im.naturalWidth) ctx.drawImage(im, px, py, p, p); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; ctx.strokeRect(px, py, p, p);
+  const bx = px + p + 14, bw = W - bx - 12; let fs = 16, L; do { ctx.font = 'bold ' + fs + 'px ' + F; L = cathWrap(text, bw - 26); } while (L.length > 6 && --fs > 11);
+  const lh = fs + 5, bh = Math.max(p * 0.8, L.length * lh + 22);
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, py, bw, bh, 12); else ctx.rect(bx, py, bw, bh); ctx.fill(); ctx.beginPath(); ctx.moveTo(bx + 2, py + 24); ctx.lineTo(bx - 10, py + 33); ctx.lineTo(bx + 2, py + 42); ctx.fill();
+  ctx.fillStyle = '#1a1420'; ctx.textAlign = 'left'; let left = Math.floor(S.typed);
+  L.forEach((l, i) => { ctx.fillText(l.slice(0, Math.max(0, left)), bx + 14, py + 11 + fs + i * lh); left -= l.length + 1; });
+  ctx.globalAlpha = 1; ctx.textAlign = 'center';
+  if (t >= AW_READY && Math.floor(S.clock / 24) % 3) { ctx.fillStyle = '#fff3c8'; ctx.font = 'bold 14px ' + F; ctx.fillText((S.list.length > 1 ? (S.i + 1) + ' OF ' + S.list.length + '   ' : '') + 'TAP TO CONTINUE', cx, H - 22); }
+  if (S.clock < 14) { ctx.fillStyle = 'rgba(5,5,18,' + (1 - S.clock / 14) + ')'; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+}
+
+// ---- the strip and the list ----
+function awMedal(x, y, r, a, t) {                    // t: a glow, for one just won
+  const lv = awEver[a.id] || 0, on = lv > 0, M = on ? AW_METALS[awMetal(a, lv)] : null;
+  ctx.save();
+  if (t !== undefined) { ctx.fillStyle = 'rgba(255,225,120,' + (0.35 + 0.25 * Math.sin(t * 0.12)) + ')'; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.fill(); }
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-  if (on) { const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, 1, x, y, r); g.addColorStop(0, '#fff0b0'); g.addColorStop(0.6, '#e8b83a'); g.addColorStop(1, '#a8761a'); ctx.fillStyle = g; } else ctx.fillStyle = '#20222e';
-  ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = on ? '#fff3c8' : '#474a5c'; ctx.stroke();
+  if (on) { const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, 1, x, y, r); g.addColorStop(0, M.l); g.addColorStop(0.6, M.a); g.addColorStop(1, M.b); ctx.fillStyle = g; } else ctx.fillStyle = '#20222e';
+  ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = on ? M.l : '#474a5c'; ctx.stroke();
   ctx.globalAlpha = on ? 1 : 0.28;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
   ctx.font = (on || !a.hide ? '' : 'bold ') + Math.round(r * 1.15) + 'px "Proxima Nova", sans-serif';
   ctx.fillText(on || !a.hide ? a.icon : '?', x, y + 1);
   ctx.restore();
 }
+function awTotals() { return { won: AWARDS.reduce((n, a) => n + (awEver[a.id] || 0), 0), all: AWARDS.reduce((n, a) => n + a.tiers.length, 0) }; }
 // where the strip goes on a level-end screen: above the button on the story scroll's, below it on Sarai's
 function awStripBox() {
-  const B = levelDialogueButton(), w = Math.min(width - 20, 420), x = (width - w) / 2;
+  const B = levelDialogueButton(), w = Math.min(width - 20, 440), x = (width - w) / 2;
   const y = storyScreen() ? B.btnY - 12 - AW_STRIP_H : Math.min(B.btnY + B.btnH + 24, height - 12 - AW_STRIP_H);
   return { x: x, y: y, w: w, h: AW_STRIP_H };
 }
 let awStripT = 0;
 function awDrawStrip() {
-  const R = awRun, B = awStripBox(), n = AWARDS.filter(a => awEver[a.id]).length;
+  const R = awRun, B = awStripBox(), N = awTotals();
   awStripT++;
   ctx.save();
   ctx.fillStyle = 'rgba(24,22,36,0.94)'; ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.rect(B.x, B.y, B.w, B.h); ctx.fill(); ctx.stroke();
   ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#f1c40f';
-  ctx.fillText('AWARDS  ' + n + ' / ' + AWARDS.length, B.x + 12, B.y + 18);
+  ctx.fillText('MEDALS  ' + N.won + ' / ' + N.all, B.x + 12, B.y + 18);
   ctx.textAlign = 'right'; ctx.fillStyle = R.bonus ? '#8dffb0' : '#a9adc0';
   ctx.fillText(R.bonus ? 'UNBROKEN x' + R.streak + '  +' + R.bonus : 'TAP TO SEE ALL', B.x + B.w - 12, B.y + 18);
-  const cols = 10, gap = (B.w - 16) / cols, r = Math.min(13, gap / 2 - 2.5);
-  AWARDS.forEach((a, i) => awMedal(B.x + 8 + gap * (i % cols + 0.5), B.y + 41 + Math.floor(i / cols) * 30, r, a, R.fresh.includes(a.id) ? awStripT : undefined));
-  // the ones just earned, one after another
-  const F = R.fresh.length ? AWARDS.find(a => a.id === R.fresh[Math.floor(awStripT / 150) % R.fresh.length]) : null;
-  const txt = F ? 'NEW: ' + F.name + (F.pts ? '  +' + F.pts : '') : R.bonus ? 'TAP TO SEE ALL' : '';
-  ctx.textAlign = 'center'; ctx.fillStyle = F ? '#ffe9a0' : '#a9adc0';
+  const cols = Math.ceil(AWARDS.length / 2), gap = (B.w - 14) / cols, r = Math.min(13, gap / 2 - 2);
+  AWARDS.forEach((a, i) => awMedal(B.x + 7 + gap * (i % cols + 0.5), B.y + 41 + Math.floor(i / cols) * 30, r, a, R.fresh.some(f => f.id === a.id) ? awStripT : undefined));
+  // the ones just won, one after another
+  const f = R.fresh.length ? R.fresh[Math.floor(awStripT / 150) % R.fresh.length] : null, A = f && awDef(f.id);
+  const txt = f ? 'NEW: ' + A.name + ', ' + AW_METALS[awMetal(A, f.level)].name : R.bonus ? 'TAP TO SEE ALL' : '';
+  ctx.textAlign = 'center'; ctx.fillStyle = f ? AW_METALS[awMetal(A, f.level)].a : '#a9adc0';
   ctx.font = 'bold 12px "Proxima Nova", sans-serif'; ctx.fillText(txt, B.x + B.w / 2, B.y + B.h - 6);
   ctx.restore();
 }
@@ -44019,7 +44927,7 @@ function awStripTap(x, y) {
   awOpen();
   return true;
 }
-// in flight: a small gold ribbon just above the buttons
+// in flight: a small gold ribbon just above the buttons (the unbroken bonus; medals wait for the end of the level)
 function awDrawToast() {
   const T = awToasts[0];
   if (!T || state === 'PAUSED' || state === 'CUTSCENE' || state === 'LEVEL_DIALOGUE') return;
@@ -44035,18 +44943,21 @@ function awDrawToast() {
   ctx.restore();
 }
 
-// the full list (#awardsModal in index.html)
+// the full list (#awardsModal in index.html): every medal, its levels, and how far this run has come
 function awOpen() {
-  const L = document.getElementById('awardsList');
+  const L = document.getElementById('awardsList'), N = awTotals(), num = n => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   L.innerHTML = AWARDS.map(a => {
-    const on = !!awEver[a.id], need = AW_NEED[a.id], n = awRun.n[a.id] || 0;
-    return '<div class="award' + (on ? ' on' : '') + '"><span class="award-icon">' + (on || !a.hide ? a.icon : '?') + '</span><span><b>' + (on || !a.hide ? a.name : 'A SECRET ENDING') + '</b><br>' +
-      (on || !a.hide ? a.text : 'Finish the story to find it') + (!on && need && n ? ': ' + n + ' so far' : '') + (a.pts ? '<i>+' + a.pts + '</i>' : '') + '</span></div>';
+    const lv = awEver[a.id] || 0, secret = a.hide && !lv, n = awRun.n[a.count || a.id] || 0, nx = a.tiers[awRun.got[a.id] || 0];
+    const rows = secret ? 'Finish the story to find it' : a.tiers.map((q, i) => '<span class="aw-tier aw-' + (awMetal(a, i + 1)) + (lv > i ? ' won' : '') + '">' + (lv > i ? '✓' : '○') + ' ' + AW_METALS[awMetal(a, i + 1)].name + ': ' + q[1] + '</span>').join('');
+    return '<div class="award' + (lv ? ' on m' + awMetal(a, lv) : '') + '"><span class="award-icon">' + (secret ? '?' : a.icon) + '</span><span><b>' + (secret ? 'A SECRET ENDING' : a.name) + '</b>' +
+      (!secret && nx && nx[0] > 1 && n ? '<i>' + num(Math.min(n, nx[0])) + ' / ' + num(nx[0]) + ' this run</i>' : '') + '<br>' + rows + '</span></div>';
   }).join('');
-  document.getElementById('awardsNote').textContent = 'Unbroken bonus: each chapter in a row without a checkpoint pays more, up to ' + AW_BONUS_MAX + '. Noble heads do not break it. Now: ' + awRun.streak + ' in a row.';
+  document.getElementById('awardsNote').textContent = N.won + ' of ' + N.all + ' won. Bronze +' + AW_PAY[1] + ', silver +' + AW_PAY[2] + ', gold +' + AW_PAY[3] + '. Unbroken bonus: each chapter in a row without a checkpoint pays more, up to ' + AW_BONUS_MAX + '. Noble heads do not break it. Now: ' + awRun.streak + ' in a row.';
   document.getElementById('awardsModal').style.display = 'flex';
   L.scrollTop = 0;
 }
+// debug: Alt+M a ceremony with a few medals
+function awDebugShow(list) { awRun.pend = list || [{ id: 'petals', from: 0, level: 1 }, { id: 'shadow', from: 1, level: 2 }, { id: 'bosses', from: 2, level: 3 }]; awStartShow(); }
 </script>
 <script>
 // main.js — Hit handling, level celebration, update() (physics/collisions), render(), main loop
@@ -44867,9 +45778,13 @@ function awOpen() {
       if (steps < 1) return;                // faster screen (90/120 Hz): nothing due yet, skip this refresh
       if (steps > MAX_STEPS_PER_FRAME) { steps = MAX_STEPS_PER_FRAME; clockAcc = 0; }
       else clockAcc -= steps * GAME_STEP_MS;
-      for (let i = 1; i < steps; i++) { update(); awStep(); renderLogicOnly(); }
-      update();
-      awStep();                             // the awards watch every step (awards.js)
+      if (awShow && state !== 'PAUSED') {   // the medal ceremony: everything else holds still (awards.js)
+        for (let i = 0; i < steps && awShow; i++) awShowStep();
+        if (awShow) { awShowDraw(); return; }
+      }
+      for (let i = 1; i < steps && !awShow; i++) { update(); awStep(); if (!awShow) renderLogicOnly(); }
+      if (!awShow) { update(); awStep(); }  // the medals watch every step (awards.js)
+      if (awShow) { awShowDraw(); return; }
       render();
       awDrawToast();                        // here, since many scenes leave render() early
     }

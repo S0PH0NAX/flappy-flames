@@ -195,6 +195,8 @@
     const SAVE_REFUSED_STEP = 3888;
     // ...and how the vigil ended (vigilSaved, rescue.js): + SAVE_VIGIL_STEP if some families were left behind, twice that if all were
     const SAVE_VIGIL_STEP = 1296;
+    // ...and the heart container from the world of stained glass (glassHeart, stained.js): + SAVE_GLASS_STEP, villagers capped below it
+    const SAVE_GLASS_STEP = 648;
     //   score (5) · kings (1) · queens (1) · villagers (3) · level (1, "B" = boss) · check (1)
     // Old 6- and 7-character codes still load.
     function codeEncode(n, len) {
@@ -221,8 +223,8 @@
       const p = Math.min(Math.max(0, Math.floor(score)), 36 ** 5 - 1);
       const k = Math.min(royalHeadTypes.filter(t => t === 'KING').length, 35);    // the noble heads he holds now: these are the continues
       const q = Math.min(royalHeadTypes.filter(t => t === 'QUEEN').length, 35);
-      const extraHearts = Math.max(0, Math.min(2, maxLives - 3));
-      const v = Math.min(gameStats.villagersKilled, SAVE_VIGIL_STEP - 1) + (vigilSaved >= 3 ? 0 : vigilSaved ? 1 : 2) * SAVE_VIGIL_STEP + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
+      const extraHearts = Math.max(0, Math.min(2, maxLives - 3 - (glassHeart ? 1 : 0)));
+      const v = Math.min(gameStats.villagersKilled, SAVE_GLASS_STEP - 1) + (glassHeart ? SAVE_GLASS_STEP : 0) + (vigilSaved >= 3 ? 0 : vigilSaved ? 1 : 2) * SAVE_VIGIL_STEP + (jenkRefused ? SAVE_REFUSED_STEP : 0) + (seluMirror ? SAVE_MIRROR_STEP : 0) + extraHearts * SAVE_HEART_STEP;
       let lvl = atBossFight() ? SAVE_CODE_BOSS : Math.min(currentLevel, FINAL_LEVEL);
       if (inPrologue() || state === 'CAPTURE') lvl = currentLevel === PRO_MEADOW ? PRO_CODE_MEADOW : PRO_CODE_VILLAGE;
       if (caveLevel > 0 && cave) lvl = CAVE_CODES[caveLevel];
@@ -241,7 +243,7 @@
     function loadSaveCode(codeStr) {
       if (!codeStr) return false;
       const clean = codeStr.toUpperCase().replace(/[^0-9A-Z]/g, '');
-      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false, savedVigil = 3;
+      let savedScore, savedKings, savedQueens, savedVillagers, lvlVal, savedHearts = 0, savedMirror = false, savedRefused = false, savedVigil = 3, savedGlass = false;
 
       if (clean.length === 12) {
         const body = clean.slice(0, 11);
@@ -259,6 +261,8 @@
           savedVillagers = savedVillagers % SAVE_REFUSED_STEP;
           savedVigil = [3, 2, 0][Math.floor(savedVillagers / SAVE_VIGIL_STEP)];
           savedVillagers = savedVillagers % SAVE_VIGIL_STEP;
+          savedGlass = savedVillagers >= SAVE_GLASS_STEP;
+          savedVillagers = savedVillagers % SAVE_GLASS_STEP;
         }
         lvlVal = codeDecode(body[10]);
       } else if (clean.length === 6 || clean.length === 7) {
@@ -283,7 +287,7 @@
       const forCodes = { [FOR_CODES.carry]: 'carry', [FOR_CODES[1]]: 1, [FOR_CODES[2]]: 2, [FOR_CODES[3]]: 3, [FOR_CODES.boss]: 'boss' };
       const forCode = clean.length === 12 && forCodes[lvlVal] !== undefined ? forCodes[lvlVal] : null;
       if (forCode !== null) savedLvl = 5;
-      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
+      const retCode = clean.length !== 12 ? null : lvlVal === RET_CODES.strings ? 'strings' : lvlVal === RET_CODES.tower ? 'tower' : lvlVal === RET_CODES.wizard ? 'wizard' : lvlVal === RET_CODES.glass ? 'glass' : lvlVal === RET_CODES.clem ? 'clem' : lvlVal === RET_CODES.ascent ? 'ascent' : lvlVal === RET_CODES.angel ? 'angel' : null;
       if (retCode) savedLvl = 5;
       if (caveCode) savedLvl = 4;
       const misCode = clean.length === 12 ? Object.keys(MISSION_CODES).find(m => MISSION_CODES[m] === lvlVal) || null : null;
@@ -305,7 +309,8 @@
         ...Array(savedQueens).fill('QUEEN')
       ];
       royalHeadNobles = royalHeadTypes.map(t => randomNoble(t));
-      maxLives = 3 + savedHearts;     // heart containers from the cathedral and Brown Jenkins
+      glassHeart = savedGlass;
+      maxLives = 3 + savedHearts + (savedGlass ? 1 : 0);     // heart containers from the cathedral and Brown Jenkins
       lives = maxLives;
       jenkRefused = savedRefused;
       vigilSaved = savedVigil;
@@ -379,11 +384,11 @@
     // the counts, the heart containers, Seluna's mirror and the choices behind him, and the score.
     function resetToCheckpoint() {
       const heads = royalHeadTypes.slice(), nobles = royalHeadNobles.slice(), n = royalHeads, stats = Object.assign({}, gameStats);
-      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, sc = score, aw = awRun, vig = vigilSaved, ml = maxLives;
+      const mir = seluMirror, ref = jenkRefused, met = metClement, done = naveDone, trip = naveReturnTrip && !!nave, fate = kingsFate, sc = score, aw = awRun, vig = vigilSaved, ml = maxLives, glh = glassHeart;
       resetGame();
       royalHeads = n; royalHeadTypes = heads; royalHeadNobles = nobles;
       Object.assign(gameStats, stats);
-      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate; vigilSaved = vig;
+      seluMirror = mir; jenkRefused = ref; metClement = met; naveDone = done; kingsFate = fate; vigilSaved = vig; glassHeart = glh;
       score = sc; scoreDisplay.innerText = score;   // the score stays; the unbroken streak does not (awards.js)
       awRun = aw; awCheckpointUsed();
       if (trip) { naveReturnTrip = true; saraiWithHim = true; }   // the way back through the nave with Sarai (reunion.js)
@@ -407,6 +412,7 @@
       dragon.wingState = 0;
       score = 0;
       maxLives = 3;
+      glassHeart = false;
       lives = 3;
       royalHeads = 0;
       royalHeadTypes = [];

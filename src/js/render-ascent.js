@@ -12,7 +12,7 @@ function ascMix(a, b, k) {
 }
 function drawAscent(R, S, s) {
   const A = R.asc, W = width, H = height, gY = retFloorY(), t = A.t, deck = ascDeckY() + (1 - A.deckK) * 260;
-  const p = S && S.kind === 'top' ? 3 : S ? 0 : ascProgress() * 3;
+  const p = S && S.kind === 'top' ? 3 : S && S.kind !== 'suck' && S.kind !== 'out' ? 0 : ascProgress() * 3;
   ascDrawSky(A, p, W, H, t);
   if (A.top > 0) ascDrawAngel(A, W, gY, t);
   A.obs.forEach(o => ascDrawObs(o, A, W, gY, t));

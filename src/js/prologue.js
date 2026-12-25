@@ -851,7 +851,7 @@ function festSing() {
   if (forCanSing()) { forSing(); return; }
   const F = pro.fest;
   if (F.singCool > 0) return;
-  F.singCool = 14;
+  F.singCool = 14; awCount('song');
   F.singT = 30;
   playSingChime();
   proScore(PRO_PTS_SING, '♪', dragon.x + proRand(-10, 20), dragon.y - 50, '#bfe6ff');

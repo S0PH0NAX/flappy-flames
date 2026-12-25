@@ -87,6 +87,8 @@ const STORY_TALE = [
     long: 'Clement fled before them and called a host of stone angels out of the dust. They broke on the mirror and on the towers.' },
   { id: 'ascent', title: 'The Climb',
     long: 'On a broken piece of the cathedral they rode up through the clouds, cutting the lost out of their cocoons on the way.' },
+  { id: 'glass', title: 'The Window World', when: () => glassHeart,
+    long: 'A broken window swallowed them on the way up, and they flew through a world of glass where the martyrs watched. The mirror broke them out.' },
   { id: 'angel', title: 'The Angel that Weeps',
     long: 'They cut Clement down and found him long dead. With the signs of Nyarlathotep in his fire, Cyndraxx chained the Angel that Weeps, and Nyarlathotep devoured her.' },
   { id: 'epi', title: 'The Renewed Kingdom',
@@ -125,6 +127,7 @@ const STORY_SHARE = {
   wizard: ['The Wizard', 'At the crown of the tower the wizard was waiting, and he had been studying dragons.'],
   clem: ['The Stone Host', 'Through the castle at full speed, by night, with a host of stone angels on the wing. Cyndraxx did not slow down.'],
   ascent: ['The Climb', 'They rode a broken piece of a cathedral up through the storm, toward whatever was holding the threads.'],
+  glass: ['The Window World', 'Somewhere between the clouds and the stars, everything turned to stained glass, and the glass did not hold still.'],
   angel: ['The Top of the Sky', 'Above the last cloud, at the top of the sky, something with a great many eyes looked down at Cyndraxx.'],
   epi: ['The Last Chapter', 'Dragon Queen Sarai and Cyndraxx flew all the way to the end of their story. You will have to fly there yourself to find out what happened.']
 };

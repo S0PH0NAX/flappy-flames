@@ -263,6 +263,7 @@ function updateEpiScene(S, s) {
 function epiSing() {
   const E = ret.epi;
   if (E.singCool > 0) return;
+  awCount('song');
   E.singCool = 14; E.jump = 24; E.cheer = 1; E.sung++;
   playSingChime();
   dragon.wingState = 1;

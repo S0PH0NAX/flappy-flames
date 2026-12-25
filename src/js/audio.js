@@ -1108,23 +1108,6 @@ knightHit() {
 
     // every music track (index.html); the level music rotates by level: levelMusicAudio()
     const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio, moonMusicAudio, mystMusicAudio];
-    // Mystical Theme: the scenes of sorcery. Clement in the level 2 cathedral, the vigil in his church and his change in
-    // the nave; Brown Jenkins and Nyarlathotep; the throne room with Phaeton; the climb through the clouds.
-    function mystMusicOn() {
-      const past = (S, act) => !!(S && S.steps) && S.steps.slice(0, S.i + 1).some(s => s.act === act);   // the scene has reached this step
-      if (dungeon && dungeon.rc && (state === 'PLAYING' || state === 'DUNGEON')) return true;      // the vigil (rescue.js)
-      if (naveIntroBusy()) return true;                                                           // Clement's change (nave.js)
-      if (state === 'CATHEDRAL') return past(cathScene, 'priest');                                // Clement appears (cathedral.js)
-      if (state === 'BOSS_FALL') return !!bossFall && bossFall.phase === 'floor' && past(bossFall.floor, 'dimIn');   // Brown Jenkins (boss-fall.js)
-      if (state === 'POOL') return !!pool && !pool.palace && (past(pool, 'jenkins') || (!pool.duel && past(pool, 'infect')));   // the slime taking Seluna; Brown Jenkins and Nyarlathotep's purge (pool.js)
-      if (state === 'REUNION') return !!(reunion && reunion.scene && reunion.scene.throne);       // Phaeton's spell on Threnody (reunion.js)
-      if (!ret || (state !== 'PLAYING' && state !== 'RETURN')) return false;
-      const k = ret.scene && ret.scene.kind;
-      if (ret.phase === 'ascent') return k !== 'top';                                             // the climb (ascent.js)
-      if (ret.phase === 'angel') return k === 'fallen' || (k === 'end' && past(ret.scene, 'glyph'));   // Brown Jenkins' signs in his fire; the great glyph and Nyarlathotep (angel.js)
-      if (ret.phase === 'wizard') return k === 'end' && !!ret.wiz.clem;                           // Clement comes for the king and Phaeton (wizard.js)
-      return k === 'court';                                                                       // Phaeton sees the threads (return.js)
-    }
     // When the music changes: for a new level, a new place, or a scene that suddenly changes the tone (the net, the throne
     // room, his death). It runs on through a scene set where the play was, and through the level-complete screens.
     // Cyberpunk Moonlight Sonata, the underground music: the slavers' dungeon, the two caves, and the breeding pool from the spawn's rising through
