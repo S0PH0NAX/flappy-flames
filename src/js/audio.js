@@ -1145,7 +1145,7 @@ knightHit() {
       if (!sound.hidden) return;
       sound.hidden = false;
       if (sound.ctx && sound.ctx.state === 'suspended') sound.ctx.resume().catch(() => {});
-      sound.updateMusicState(state);   // music picks back up for the current screen
+      if (!Megid.on) sound.updateMusicState(state);   // music picks back up for the current screen
     }
     document.addEventListener('visibilitychange', () => { document.hidden ? onAppHidden() : onAppShown(); });
     window.addEventListener('pagehide', onAppHidden);

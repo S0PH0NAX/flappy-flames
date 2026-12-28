@@ -805,6 +805,7 @@
 
     function loop(now) {
       requestAnimationFrame(loop);
+      if (Megid.on) { clockLast = null; return; }   // the game waits behind the Megid logo (megid.js)
       if (typeof now !== 'number') now = performance.now();
       if (clockLast === null) clockLast = now - GAME_STEP_MS;
       let dt = now - clockLast;
