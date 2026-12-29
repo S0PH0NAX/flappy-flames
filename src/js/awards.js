@@ -195,10 +195,11 @@ function awStep() {
 }
 
 // a save code only holds the game itself, so what belongs to the medals is kept beside it on this device
+function awRunData() { return { got: awRun.got, n: awRun.n, pend: awRun.pend, streak: awRun.streak, clean: awRun.clean }; }
 function awSaveRun(code) {
   try {
     const M = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').filter(m => m.code !== code);
-    M.unshift({ code: code, got: awRun.got, n: awRun.n, pend: awRun.pend, streak: awRun.streak, clean: awRun.clean });
+    M.unshift(Object.assign({ code: code }, awRunData()));
     localStorage.setItem('flappyFlameAwardRuns', JSON.stringify(M.slice(0, 20)));
   } catch (e) { /* no storage */ }
 }
@@ -209,11 +210,13 @@ function awLoadRun(clean) {
   ['legend', 'crowns'].forEach(id => { const a = awDef(id); a.tiers.forEach((q, i) => { if (awRun.n[id] >= q[0]) awRun.got[id] = i + 1; }); });
   try {
     const m = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').find(q => q.code.replace(/-/g, '') === clean);
-    if (!m) return;
-    Object.keys(m.got).forEach(id => { const a = awDef(id); if (a) awRun.got[id] = m.got[id] === true ? a.tiers.length : m.got[id]; });
-    Object.assign(awRun.n, m.n);
-    Object.assign(awRun, { pend: m.pend || [], streak: m.streak, clean: m.clean });
+    if (m) awTakeRun(m);
   } catch (e) { /* no storage */ }
+}
+function awTakeRun(m) {   // m: what awRunData() gave
+  Object.keys(m.got).forEach(id => { const a = awDef(id); if (a) awRun.got[id] = m.got[id] === true ? a.tiers.length : m.got[id]; });
+  Object.assign(awRun.n, m.n);
+  Object.assign(awRun, { pend: m.pend || [], streak: m.streak, clean: m.clean });
 }
 
 // ---- the ceremony ----

@@ -1,7 +1,7 @@
 // config.js — Constants, global state, DOM references, canvas setup, image loading
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.AndroidApp) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });

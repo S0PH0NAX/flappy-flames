@@ -1,6 +1,12 @@
 // screens.js — Level dialogue, beheading cutscene, game-over screens
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
+    // the start menu's buttons (main.js draws them, input.js reads the taps); CONTINUE is only there with a saved run (autosave.js)
+    function startMenuLayout() {
+      const y = height / 2 - 10, more = autosaved ? 58 : 0;
+      return { continueBtnY: autosaved ? y : null, startBtnY: y + more, loadBtnY: y + more + 58 };
+    }
+
     const LEVEL_DIALOGUE_PY = 150;   // portrait top; keeps the title below the score and hearts (input.js uses it for the button)
 
     // Sarai's words on the level-start / level-1-clear dialogue (input.js sizes the button tap area from these)

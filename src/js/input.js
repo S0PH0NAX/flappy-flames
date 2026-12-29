@@ -265,8 +265,7 @@
       const btnX = (width - btnW) / 2;
 
       if (state === 'START') {
-        const startBtnY = height / 2 - 10;
-        const loadBtnY = startBtnY + 58;
+        const { continueBtnY, startBtnY, loadBtnY } = startMenuLayout();   // screens.js
 
         if (clickX !== undefined && clickY !== undefined && clickX >= btnX && clickX <= btnX + btnW) {
           if (clickY >= loadBtnY && clickY <= loadBtnY + 44) {
@@ -278,7 +277,9 @@
             startPrologueLevel(PRO_MEADOW);
             return;
           }
+          if (continueBtnY !== null && clickY >= continueBtnY && clickY <= continueBtnY + 44) { continueAutosave(); return; }
         }
+        if (continueBtnY !== null && clickY !== undefined) return;   // with a run to continue, a stray tap must not start a new one
         resetGame();
         startPrologueLevel(PRO_MEADOW);
         return;
@@ -543,6 +544,7 @@ window.addEventListener('keydown', (e) => {
         }, 1500);
       };
 
+      if (window.AndroidApp) { AndroidApp.copyText(textToCopy); setCopySuccessVisual(); return; }   // app-shell.js
       if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(textToCopy).then(setCopySuccessVisual).catch(() => {
           fallbackCopyText(textToCopy, setCopySuccessVisual);
@@ -572,6 +574,10 @@ window.addEventListener('keydown', (e) => {
 
     isolateBtnTouch(downloadShareBtn, () => {
       if (!shareCanvas) return;
+      if (window.AndroidApp) {   // the app hands the picture to Android's share sheet (app-shell.js)
+        AndroidApp.sharePicture(shareCanvas.toDataURL('image/png').split(',')[1], `I scored ${score} pts in Flappy Dragon Conqueror!`);
+        return;
+      }
 
       shareCanvas.toBlob((blob) => {
         if (!blob) return;
@@ -613,22 +619,7 @@ window.addEventListener('keydown', (e) => {
       if (code && loadSaveCode(code)) {
         loadModal.style.display = 'none';
         pauseModal.style.display = 'none';
-        state = 'PLAYING';
-        if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
-        else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
-        else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
-        else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
-        else if (saveCodeRet === 'glass') startGlassWorld(false);   // the world of stained glass (stained.js)
-        else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
-        else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
-        else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
-        else if (saveCodeRet) startStrings(false);
-        else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
-        else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
-        else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
-        else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
-        else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
-        else if (inPrologue()) startPrologueLevel(currentLevel);
+        startLoadedGame();
       } else {
         alert("Invalid save code!");
       }

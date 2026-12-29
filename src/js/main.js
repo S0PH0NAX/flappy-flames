@@ -743,28 +743,18 @@
         const btnW = 200;
         const btnH = 44;
         const btnX = (width - btnW) / 2;
-        const startBtnY = height / 2 - 10;
-        const loadBtnY = startBtnY + 58;
-
-        ctx.fillStyle = '#e74c3c';
-        ctx.fillRect(btnX, startBtnY, btnW, btnH);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeRect(btnX, startBtnY, btnW, btnH);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px "Proxima Nova", sans-serif';
-        ctx.fillText('START GAME', width / 2, startBtnY + 27);
-
-        ctx.fillStyle = '#2980b9';
-        ctx.fillRect(btnX, loadBtnY, btnW, btnH);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeRect(btnX, loadBtnY, btnW, btnH);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px "Proxima Nova", sans-serif';
-        ctx.fillText('LOAD GAME', width / 2, loadBtnY + 27);
+        const { continueBtnY, startBtnY, loadBtnY } = startMenuLayout();   // screens.js
+        [['CONTINUE', continueBtnY, '#27ae60'], ['START GAME', startBtnY, '#e74c3c'], ['LOAD GAME', loadBtnY, '#2980b9']].forEach(([label, y, color]) => {
+          if (y === null) return;               // CONTINUE is only there when a run was saved (autosave.js)
+          ctx.fillStyle = color;
+          ctx.fillRect(btnX, y, btnW, btnH);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeRect(btnX, y, btnW, btnH);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 16px "Proxima Nova", sans-serif';
+          ctx.fillText(label, width / 2, y + 27);
+        });
 
       }
 

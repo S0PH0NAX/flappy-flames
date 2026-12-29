@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Flappy Dragon Conqueror</string>
+    <string name="back_again">Press back again to leave</string>
+    <string name="share_title">Share your tale</string>
+</resources>

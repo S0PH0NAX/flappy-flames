@@ -219,7 +219,7 @@
       return CODE_CHARS[sum % 36];
     }
 
-    function generateSaveCode() {
+    function generateSaveCode(asMission) {   // asMission: a MISSION_CODES name to save instead of where he is (autosave.js)
       const p = Math.min(Math.max(0, Math.floor(score)), 36 ** 5 - 1);
       const k = Math.min(royalHeadTypes.filter(t => t === 'KING').length, 35);    // the noble heads he holds now: these are the continues
       const q = Math.min(royalHeadTypes.filter(t => t === 'QUEEN').length, 35);
@@ -233,7 +233,7 @@
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
       if (typeof ret !== 'undefined' && ret) lvl = RET_CODES[ret.phase];   // the return to the castle: L N (return.js)
-      const mission = currentMission();
+      const mission = asMission || currentMission();
       if (mission) lvl = MISSION_CODES[mission];
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
@@ -326,6 +326,26 @@
       saveCodeRet = retCode;
       saveCodeMission = misCode;
       return true;
+    }
+
+    // after loadSaveCode(): start the part the code names (LOAD GAME in input.js, CONTINUE in autosave.js)
+    function startLoadedGame() {
+      state = 'PLAYING';
+      if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+      else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
+      else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
+      else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
+      else if (saveCodeRet === 'glass') startGlassWorld(false);   // the world of stained glass (stained.js)
+      else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
+      else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
+      else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
+      else if (saveCodeRet) startStrings(false);
+      else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
+      else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
+      else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
+      else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
+      else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
+      else if (inPrologue()) startPrologueLevel(currentLevel);
     }
 
     function saveGame() {

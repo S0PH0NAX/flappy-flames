@@ -1,0 +1,15 @@
+# Build output and machine-local files
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+captures/
+*.iml
+*.apk
+*.aab
+
+# Signing: never commit these
+*.keystore
+*.jks
+keystore.properties
