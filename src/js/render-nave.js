@@ -545,6 +545,12 @@ function drawNaveOutside() {
 }
 
 function drawNaveScene() {
+  const story = nave.intro && naveIntroStep();
+  if (story && story.act === 'story') {          // Clement's storybook pictures (NAVE_STORY, nave.js)
+    const pic = NAVE_STORY[story.pic];
+    drawStoryPicture(pic.img, pic.cap, nave.intro.t, story.frames);
+    return;
+  }
   const N = nave;
   const W = width, H = height, t = N.t;
   const L = naveLayers();

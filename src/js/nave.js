@@ -130,11 +130,19 @@ const NAVE_CLEM_LINES = {
   m4: 'Yes... I feel you in me. Wake, my angels! Rise, and tear this beast out of the air!',
   m5: 'The mirror tore itself out of his hands and came back to me. I will keep it close. Seluna said it shows what hides.'
 };
+// storybook pictures, shown as steps { act: 'story', pic } (drawNaveScene() in render-nave.js)
+const NAVE_STORY = {
+  prays: { src: 'assets/images/clement_prays.jpg', cap: 'Clement the Simple prayed among his stone angels, and something inside him listened.' },
+  changed: { src: 'assets/images/clement_changed.jpg', cap: 'The thing inside Clement answered his call, and tore its way out into the light.' }
+};
+const NAVE_STORY_FRAMES = 540;       // 9 s each (a tap moves on)
+Object.keys(NAVE_STORY).forEach(k => { const im = new Image(); im.src = NAVE_STORY[k].src; NAVE_STORY[k].img = im; });
 const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
 function naveIntroSteps() {
   const flock = vigilSaved >= 3 ? NAVE_CLEM_LINES.flock : vigilSaved ? NAVE_CLEM_LINES.flockSome : NAVE_CLEM_LINES.flockNone;
   if (seluMirror) return [
     { act: 'enter', frames: 95 },
+    { act: 'story', pic: 'prays', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
     { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
@@ -144,6 +152,7 @@ function naveIntroSteps() {
     { act: 'gaze', frames: 200 },                     // the tentacles grow out of his face in the glass
     { say: 'CLEM', text: NAVE_CLEM_LINES.m3 },
     { act: 'burst', frames: 210 },
+    { act: 'story', pic: 'changed', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.m4, writhe: true },
     { act: 'teleport', frames: 120 },
     { say: 'THINK', text: NAVE_CLEM_LINES.m5 },
@@ -151,11 +160,13 @@ function naveIntroSteps() {
   ];
   return [
     { act: 'enter', frames: 95 },
+    { act: 'story', pic: 'prays', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
     { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c3 },
     { act: 'burst', frames: 210 },
+    { act: 'story', pic: 'changed', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c4, writhe: true },
     { act: 'teleport', frames: 120 },
     { act: 'awaken', frames: 60 }
@@ -218,7 +229,7 @@ function naveIntroTap() {
   } else if ((s.act === 'give' || s.act === 'gaze') && I.t > 40) {
     if (s.act === 'give') I.mg = 1; else I.reflect = 1;
     naveIntroNext();
-  } else if (s.act === 'enter' && I.t > 30) naveIntroNext();   // the scream, the change and the spell play out
+  } else if ((s.act === 'enter' || s.act === 'story') && I.t > 30) naveIntroNext();   // the scream, the change and the spell play out
 }
 function updateNaveIntro() {
   const N = nave, I = N.intro, s = naveIntroStep();
@@ -229,7 +240,7 @@ function updateNaveIntro() {
   dragon.y += (ty - dragon.y) * 0.06;
   dragon.velocity = 0; dragon.vx = 0;
   dragon.x += (dragon.baseX - dragon.x) * 0.08;
-  if (I.clock % 26 === 0) { dragon.wingState = 1; sound.flap(); }
+  if (I.clock % 26 === 0 && s.act !== 'story') { dragon.wingState = 1; sound.flap(); }
   isHoldingAction = false;
   flames = [];
   if (s.say) I.typed = Math.min(s.text.length, I.typed + 0.9);

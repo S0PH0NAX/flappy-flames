@@ -21,6 +21,7 @@ var T = {
   name: 6.55,             // sparks reach the letters
   leave: 9.5              // a game takes over
 };
+var SMALL = .8;           // how large everything stands on the screen (1 fills a phone from side to side)
 var CORNERS = null, LAST = 0, LETTERS = null;   // when the seams and letters are done, for the sounds
 
 /* ==== the picture ==== */
@@ -193,7 +194,7 @@ uniform vec2 half_;out vec3 P,N,B,D0,D1,D2;out vec2 X;
 void main(){P=pos;N=nor;B=bar;D0=d0;D1=d1;D2=d2;X=fx;float w=(6.-pos.z)/6.;gl_Position=vec4(pos.xy/half_,0,w);}`;
 var GLASSF = COMMON + `
 in vec3 P,N,B,D0,D1,D2;in vec2 X;out vec4 o;
-uniform sampler2D scene;uniform vec2 res;uniform float front,power,oy;
+uniform sampler2D scene;uniform vec2 res;uniform float front,power,oy,small;
 void main(){
  vec3 V=normalize(vec3(0,0,6)-P),n=normalize(N);
  vec3 e=B*.91;float m=min(e.x,min(e.y,e.z));
@@ -214,7 +215,7 @@ void main(){
  c+=vec3(.45,.68,1.)*line*(.20+power*.12);
  c+=vec3(.55,.80,1.25)*X.y*(line*1.6+bev*.7+.10);          // the ring as it closes
  if(front>.5){
-  vec2 s=gl_FragCoord.xy/res,f=-n.xy*(.016+bev*.055)*vec2(res.y/res.x,1.);
+  vec2 s=gl_FragCoord.xy/res,f=-n.xy*(.016+bev*.055)*small*vec2(res.y/res.x,1.);
   vec3 b=vec3(texture(scene,s+f*.90).r,texture(scene,s+f).g,texture(scene,s+f*1.12).b);
   c+=b*vec3(.90,.95,.98);
   o=vec4(c*X.x+texture(scene,s).rgb*(1.-X.x),1);
@@ -337,7 +338,7 @@ function size(w, h) {
   var f = Math.min(1, 620 / Math.min(w, h)), s = Math.min(1, 540 / Math.min(w, h));
   tx = { flame: target(w * f * .8, h * f * .8), a: target(w, h), b: target(w, h),
          g1: target(w * s / 2, h * s / 2), g2: target(w * s / 2, h * s / 2), h1: target(w * s / 6, h * s / 6), h2: target(w * s / 6, h * s / 6) };
-  var asp = w / h, hh = Math.max(1.98, 1.42 / asp); half_ = [hh * asp, hh];
+  var asp = w / h, hh = Math.max(1.98, 1.42 / asp) / SMALL; half_ = [hh * asp, hh];
 }
 function into(o) { gl.bindFramebuffer(gl.FRAMEBUFFER, o ? o.fb : null); gl.viewport(0, 0, o ? o.w : W, o ? o.h : H); }
 function quad(P, v) { use(P, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -447,7 +448,7 @@ function draw(t, ember, struck) {
     (infront ? front : back).push({ z: mid[2], o: o });
   });
   function flat(l) { l.sort(function (a, b) { return a.z - b.z; }); var r = []; l.forEach(function (x) { r = r.concat(x.o); }); return r; }
-  var gu = { half_: half_, res: [W, H], power: power, oy: oy, scene: tx.b, front: 0 };
+  var gu = { half_: half_, res: [W, H], power: power, oy: oy, small: SMALL, scene: tx.b, front: 0 };
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
   use(pGlass, gu); put(vGlass, flat(back));
 
