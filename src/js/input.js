@@ -485,6 +485,7 @@ window.addEventListener('keydown', (e) => {
       });
     }
 
+    isolateBtnTouch(document.getElementById('backBtn'), () => { rcMoveBack(); });   // the vigil: back to the last hiding place (rescue.js)
     isolateBtnTouch(document.getElementById('familyBtn'), () => { rcFamilyToggle(); });   // the vigil: STAY / COME (rescue.js)
 
     isolateBtnTouch(toggleFireModeBtn, () => {

@@ -13,6 +13,9 @@
 //               something in him senses outward (a pulse, RC_PULSE_*): cover does not stop it, only distance.
 //               Kneeling in prayer at the altar he senses nothing; now and then he shudders, the Angel moving
 //               under his skin, and senses nothing then either. Too close to him and he knows. He cannot be killed.
+//               Sarai keeps track of him aloud (rcClemTrack()), every time and not once; when he comes too near, the
+//               MOVE BACK button (#backBtn, ArrowLeft, rcMoveBack()) sends her to the last hiding place out of his reach.
+//               RC_PRAY is long enough to walk from the pew before his lectern to beyond his altar in one go.
 //   the angel:  at RC_WAKE_AT Clement wakes one of the marble angels (a short cutscene, rcWakeSteps()); it flies
 //               up and down the last part of the nave, a searching beam from its weeping eyes.
 // Checkpoints: as in the dungeon after every kill, but not while a family is out of its chapel: a restart puts
@@ -25,7 +28,7 @@ const RC_FOLLOW_GAP = 20;            // px between the family members in line be
 const RC_RUN = 3.6;                  // a family running to cover
 const RC_CRY_DIST = 360, RC_CRY_AT = 300, RC_CRY_LEN = 160;   // left this far away this long, the child cries for this long
 const RC_CLEM_X0 = 3480, RC_CLEM_X1 = 4060, RC_CLEM_SPEED = 0.55;
-const RC_PRAY = 400, RC_PREACH = 230, RC_SHUDDER = 110;
+const RC_PRAY = 600, RC_PREACH = 230, RC_SHUDDER = 110;
 const RC_PULSE_EVERY = 200, RC_PULSE_WARN = 60, RC_PULSE_R = 200, RC_PULSE_GROW = 7, RC_CLEM_NEAR = 44;
 const RC_WAKE_AT = 4380;             // walking past here, Clement wakes the angel
 const RC_ANGEL_X0 = 4700, RC_ANGEL_X1 = 6120, RC_ANGEL_SPEED = 0.85, RC_ANGEL_LIFT = 250;
@@ -62,7 +65,14 @@ const RC_LINES = {
   safe1: 'Two families safe. One more chapel.',
   safe2: 'The last of them are out. Now for the north door.',
   clem: 'Clement. Something in him feels me whenever I come near. I will wait until he kneels to pray.',
-  pray: 'He is lost in prayer. Now, while his eyes are closed.',
+  sense: 'He can sense me even when I’m hiding!',
+  senseUs: 'He can sense us even when we’re hiding!',
+  back: 'Got to move back!',
+  on: 'He is coming up behind me! Got to keep moving!',
+  onUs: 'He is coming up behind us! Got to keep moving!',
+  pray: 'He is praying! He senses nothing now. Run, right out in the open!',
+  prayUs: 'He is praying! He senses nothing now. Run, all of you, right out in the open!',
+  soon: 'He is praying, but he will be up again soon. Better wait for the next time.',
   shudder: 'He clutches his head... something moves beneath his skin.',
   cry: 'The little one is crying. I must go back to them.',
   c1: 'Something stirs in my house tonight. Rise, my angel, and find it for me.',
@@ -281,7 +291,69 @@ function rcUpdate(D) {
   // her thoughts
   const held = D.families.find(f => f.st === 'held' && Math.abs(f.x - s.x) < 260);
   if (held) dunThink('sleepers', RC_LINES.sleepers, 200);
-  if (s.x > RC_CLEM_X0 - 420 && s.x < RC_CLEM_X1 + 200 && Math.abs(D.clem.x - s.x) < RC_PULSE_R + 220) dunThink('clem', RC_LINES.clem, 300);
+  if (s.x > RC_CLEM_X0 - 290 && s.x < RC_CLEM_X1 + 200 && D.clem.st !== 'pray') dunThink('clem', RC_LINES.clem, 300);
+  rcClemTrack(D);
+}
+
+// ---- keeping track of Clement: what she says about him, and MOVE BACK ----
+function rcInClemZone(D) { return D.s.x > RC_CLEM_X0 - 440 && D.s.x < RC_CLEM_X1 + RC_PULSE_R + 40; }
+// frames she needs to walk from where she is to beyond the reach of his altar
+function rcPassFrames(D) { return (RC_CLEM_X1 + RC_PULSE_R - D.s.x) / DUN_WALK; }
+// 'back': he is ahead and too near, or coming; 'on': he comes up from behind her
+function rcClemThreat(D) {
+  const s = D.s, C = D.clem, d = C.x - s.x, st = C.st === 'shudder' ? C.prevSt : C.st, slack = D.back ? 30 : 0;
+  if (st === 'pray') return d > 0 && d < RC_PULSE_R + 90 + slack && rcPassFrames(D) > RC_PRAY - C.t + 120 ? 'back' : null;
+  if (st !== 'walk' && st !== 'preach') return null;
+  if (d > 0) return d < RC_PULSE_R + (st === 'walk' && C.dir < 0 ? 90 : 25) + slack ? 'back' : null;
+  return -d < RC_PULSE_R + 60 && (C.dir > 0 || st === 'preach') ? 'on' : null;
+}
+// the last hiding place behind her that is out of his reach (or else the farthest she can run back to)
+function rcBackSpot(D) {
+  const s = D.s, C = D.clem, fam = D.families.some(f => f.st === 'follow');
+  if (!s.ground || s.ledge >= 0) return null;
+  const L = D.cover.filter(c => {
+    if (c.x > s.x - 40 || c.ledge >= 0 || Math.abs(c.y - s.y) > 3 || (fam && !RC_BIG[c.kind])) return false;
+    for (let x = c.x; x <= s.x; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return false;
+    return true;
+  }).sort((a, b) => b.x - a.x);
+  return L.find(c => C.x - c.x > RC_PULSE_R + 90) || L[L.length - 1] || null;
+}
+function rcSay(D, text, dur) { D.thought = { text: text, t: 0, dur: dur }; }
+function rcClemTrack(D) {
+  const s = D.s, C = D.clem, us = rcActiveFamily(D) && rcActiveFamily(D).st === 'follow';
+  if (D.sayT > 0) D.sayT--;
+  if (D.backing && !(s.mode === 'seek' && s.target === D.backing)) D.backing = null;
+  if (C.st !== 'pray') C.told = false;
+  const threat = rcInClemZone(D) && !dunBusy(s) && s.mode !== 'kill' ? rcClemThreat(D) : null;
+  D.back = threat === 'back' && !D.backing ? rcBackSpot(D) : null;
+  if (!rcInClemZone(D)) return;
+  // the first time he comes near: cover does not stop him
+  const busy = D.thought && D.thought.text === RC_LINES.clem && D.thought.t < 190 && !D.back;   // (let her finish her first words about him)
+  if (!busy && !D.said.sense && C.st !== 'pray' && C.st !== 'shudder' && Math.abs(C.x - s.x) < RC_PULSE_R + 90) {
+    D.said.sense = true; D.sayT = 130;
+    rcSay(D, us ? RC_LINES.senseUs : RC_LINES.sense, 150);
+    sound.magicShimmer(0.4, 0.12);
+    return;
+  }
+  const key = D.back ? 'back' : threat === 'on' ? 'on' : null;
+  if (!key) D.sayKey = null;
+  else if (!(D.sayT > 0) && D.sayKey !== key) { D.sayKey = key; D.sayT = 120; rcSay(D, key === 'back' ? RC_LINES.back : us ? RC_LINES.onUs : RC_LINES.on, 170); }
+  // every time he kneels, wherever he is: is there time to run past him?
+  if (C.st === 'pray' && C.t >= 20 && !C.told && !D.back) {
+    C.told = true;
+    const time = rcPassFrames(D) < RC_PRAY - C.t;
+    rcSay(D, time ? (us ? RC_LINES.prayUs : RC_LINES.pray) : RC_LINES.soon, time ? 240 : 170);
+    if (time) sound.magicShimmer(0.5, 0.15);
+  }
+}
+function rcMoveBack() {
+  const D = dungeon;
+  if (!dungeonPlaying() || !D.rc || D.caught || D.choice || !D.back) return;
+  const s = D.s, c = D.back;
+  if (!s.ground || dunBusy(s) || s.mode === 'kill') return;
+  D.hold = false; D.back = null; D.backing = c;
+  s.target = c; s.tx = c.x; s.mode = 'seek'; s.hidden = false; s.hideT = 0;
+  sound.whoosh();
 }
 
 function rcUpdateClement(D) {
@@ -293,7 +365,6 @@ function rcUpdateClement(D) {
     if (C.dir > 0 && C.x >= RC_CLEM_X1) { C.x = RC_CLEM_X1; C.st = 'pray'; C.t = 0; }
     else if (C.dir < 0 && C.x <= RC_CLEM_X0) { C.x = RC_CLEM_X0; C.st = 'preach'; C.t = 0; }
   } else if (C.st === 'pray') {
-    if (C.t === 30 && Math.abs(D.s.x - C.x) < 700) dunThink('pray', RC_LINES.pray, 220);
     if (C.t >= RC_PRAY) { C.st = 'walk'; C.dir = -1; C.t = 0; C.pulseT = RC_PULSE_EVERY; }
   } else if (C.st === 'preach') {
     if (C.t >= RC_PREACH) { C.st = 'walk'; C.dir = 1; C.t = 0; }
@@ -517,14 +588,15 @@ function rcHeadH(m) {
 }
 function rcCaught(D, by, line, kind) {
   D.caught = { t: 0, by: by, line: line, kind: kind };
-  D.title = 0; D.hold = false; D.thought = null;
+  D.title = 0; D.hold = false; D.thought = null; D.back = null;
+  if (kind === 'clem') D.said.sense = false;            // she says it again after TRY AGAIN
   sound.hit(); if (kind === 'clem' || kind === 'angel') sound.magicShimmer(0.8, 0.2); else sound.knightHit();
 }
 
 // ---- checkpoints and TRY AGAIN ----
 function rcSafeList(D) { return D.families.filter(f => f.st === 'safe').map(f => f.i); }
 function rcRestart(D) {
-  D.choice = null;
+  D.choice = null; D.back = D.backing = D.sayKey = null; D.sayT = 0;
   const safe = (D.cp && D.cp.safe) || [];
   D.families = RC_FAMILIES.map((f, i) => {
     const F = rcMakeFamily(f, i);
@@ -599,10 +671,12 @@ function rcFamilyToggle() {
   D.pops.push({ x: lead.x, y: dunFloorY() - 76, text: F.st === 'stay' ? 'STAY' : 'COME', life: 60 });
   sound.flap();
 }
-let rcBtnShown = false, rcBtnLabel = null;
+let rcBackShown = false, rcBtnShown = false, rcBtnLabel = null;
 function rcUpdateFamilyBtn() {
   const btn = document.getElementById('familyBtn');
   if (!btn) return;
+  const bk = document.getElementById('backBtn'), bon = !!dungeon && !!dungeon.rc && dungeonPlaying() && !!dungeon.back && !dungeon.caught && !dungeon.choice;
+  if (bk && bon !== rcBackShown) { rcBackShown = bon; bk.style.display = bon ? 'block' : 'none'; }
   const D = dungeon, on = !!D && D.rc && (dungeonPlaying() || state === 'PAUSED');
   if (on !== rcBtnShown) { rcBtnShown = on; btn.style.display = on ? 'inline-block' : 'none'; rcBtnLabel = null; }
   if (!on) return;
@@ -620,4 +694,5 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'ArrowDown') { e.preventDefault(); rcFamilyToggle(); }
+  if (e.code === 'ArrowLeft') { e.preventDefault(); rcMoveBack(); }
 });

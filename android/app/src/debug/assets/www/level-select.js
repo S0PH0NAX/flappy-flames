@@ -51,6 +51,7 @@
     ['The castle'],
     ['Vigil: opening scene', 4, () => startRescue(true), ['mirror']],
     ['Vigil', 4, () => startRescue(false), ['mirror']],
+    ['Vigil: past Clement', 4, () => { startRescue(false); dungeon.s.x = 3250; dungeon.cam = 3150; dungeon.families[1].passed = true; dunCheckpoint(); }, ['mirror']],
     ['Level 4', 4, () => castle(4), ['mirror']],
     ['Banquet: opening scene', 5, () => startBanquet(true), ['mirror']],
     ['Banquet', 5, () => startBanquet(false), ['mirror']],

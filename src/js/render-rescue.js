@@ -66,7 +66,7 @@ function drawRescueScene() {
     ctx.restore();
   }
   D.cover.forEach(c => { if (vis(c.x, 90)) rcDrawCover(c, fY); });
-  // Clement walks the aisle in front of the pews; kneeling, he is hidden behind his altar to the shoulders
+  // Clement walks the aisle in front of the pews; kneeling, he shows over his low altar from the chest up
   if (vis(D.clem.x, 260)) rcDrawClem(D, fY, t);
   if (vis(RC_CLEM_X1, 120)) rcDrawAltar(RC_CLEM_X1, fY, t);
   if (s.hidden && !D.caught && !D.endView) {
@@ -111,6 +111,7 @@ function drawRescueScene() {
   if (D.title > 0) rcDrawTitle(D);
   if (state === 'PLAYING' && !D.endView && !D.thought && !D.choice) rcDrawCount(D);   // (her thoughts use the same corner)
   if (D.thought && state === 'PLAYING') dunDrawThought(D.thought.text, Math.min(1, D.thought.t / 20, (D.thought.dur - D.thought.t) / 20));
+  if (state === 'PLAYING' && !D.choice) rcDrawClemMark(D, t);
   if (state === 'DUNGEON' && step.say) drawCathDialogue(step, D);
   if (D.choice && state === 'PLAYING') drawCathDialogue(D.choice.step, D.choice);   // FREE THEM or MOVE ON
   if (D.caught && D.caught.t > 20) dunDrawCaught(D);
@@ -313,12 +314,12 @@ function rcDrawLectern(x, fY) {
   ctx.restore();
 }
 function rcDrawAltar(x, fY, t) {
-  ctx.fillStyle = '#8d8371'; ctx.fillRect(x - 48, fY - 42, 96, 42);
-  ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) ctx.fillRect(x - 48 + k * 24, fY - 36, 2, 36);
-  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 50, fY - 46, 100, 8);
-  ctx.fillStyle = '#8a1a22'; ctx.fillRect(x - 6, fY - 46, 12, 30);
-  ctx.fillStyle = '#d9a93a'; ctx.fillRect(x - 6, fY - 18, 12, 3);
-  [-40, 40].forEach((dx, i) => { ctx.fillStyle = '#d9a93a'; ctx.fillRect(x + dx - 3, fY - 50, 6, 4); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + dx - 2, fY - 66, 4, 16); drawFlame(x + dx, fY - 66, 5, 11, 40 + i); });
+  ctx.fillStyle = '#8d8371'; ctx.fillRect(x - 48, fY - 28, 96, 28);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) ctx.fillRect(x - 48 + k * 24, fY - 24, 2, 24);
+  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 50, fY - 32, 100, 7);
+  ctx.fillStyle = '#8a1a22'; ctx.fillRect(x - 6, fY - 32, 12, 22);
+  ctx.fillStyle = '#d9a93a'; ctx.fillRect(x - 6, fY - 13, 12, 3);
+  [-40, 40].forEach((dx, i) => { ctx.fillStyle = '#d9a93a'; ctx.fillRect(x + dx - 3, fY - 36, 6, 4); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + dx - 2, fY - 52, 4, 16); drawFlame(x + dx, fY - 52, 5, 11, 40 + i); });
 }
 
 // the statues' blank eyes kindling pale blue near Clement
@@ -354,7 +355,7 @@ function rcDrawClem(D, fY, t) {
   let x = C.x, foot = fY;
   const casting = (C.st === 'cast' && C.cast > 0.2) || C.st === 'shudder' || (D.endView && C.cast > 0.3);
   if (C.st === 'walk') foot -= Math.abs(Math.sin((C.walkA || 0) * 2)) * 1.5;
-  if (C.st === 'pray') foot += 24;
+  if (C.st === 'pray') foot += 4 + Math.sin(t * 0.05) * 1.5;   // on his knees on the altar step, bowing a little: head and shoulders stay in view
   if (C.st === 'shudder') x += (Math.random() - 0.5) * 3;
   // the range of what he senses, faint until it is about to pulse
   const cx = C.x, cy = fY - 40, warn = rcClemWarn(C);
@@ -381,6 +382,17 @@ function rcDrawClem(D, fY, t) {
   cathScene = prev;
   ctx.restore();
   const p = 3.3, hy = foot - 18 * p;
+  if (C.st === 'pray') {                                 // his eyes closed, candlelight gathered round him, and how long he will kneel
+    ctx.fillStyle = '#e0b08c'; ctx.fillRect(x - 1.8 * p, hy - 0.3 * p, 3.2 * p, 0.9 * p);
+    ctx.fillStyle = '#6a4632'; ctx.fillRect(x - 1.8 * p, hy + 0.1 * p, 1.1 * p, 1.2); ctx.fillRect(x + 0.3 * p, hy + 0.1 * p, 1.1 * p, 1.2);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const sh = ctx.createLinearGradient(0, fY - 330, 0, fY);
+    sh.addColorStop(0, 'rgba(255,214,120,0)'); sh.addColorStop(1, 'rgba(255,214,120,' + (0.26 + 0.05 * Math.sin(t * 0.06)) + ')');
+    ctx.fillStyle = sh; ctx.beginPath(); ctx.moveTo(x - 22, fY - 330); ctx.lineTo(x + 22, fY - 330); ctx.lineTo(x + 66, fY); ctx.lineTo(x - 66, fY); ctx.fill();
+    ctx.restore();
+    retGlow(x, hy, 60, '255,214,120', 0.14);
+    rcDrawPraying(C, x, hy - 44, t);
+  }
   if (warn > 0 || C.st === 'cast') {                     // something gathering behind his eyes
     const k = C.st === 'cast' ? C.cast : warn;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -409,6 +421,36 @@ function rcDrawClem(D, fY, t) {
     });
     ctx.restore();
   }
+}
+// PRAYING over a bar of the time he has left on his knees; it flashes red as he is about to rise
+function rcDrawPraying(C, x, y, t) {
+  const k = Math.max(0, 1 - C.t / RC_PRAY), soon = RC_PRAY - C.t < 120, col = soon ? (Math.floor(t / 8) % 2 ? '#ff6b5a' : '#ffd0c8') : '#ffe08a';
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 14px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+  ctx.strokeText('PRAYING', x, y); ctx.fillStyle = col; ctx.fillText('PRAYING', x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 33, y + 5, 66, 7); ctx.fillStyle = col; ctx.fillRect(x - 32, y + 6, 64 * k, 5);
+  ctx.restore();
+}
+// while Clement is off the screen: his face at its edge on the side he is, and what he is doing (screen px)
+function rcDrawClemMark(D, t) {
+  const C = D.clem, Z = dunZoom(), sx = (C.x - D.cam) * Z;
+  if (!rcInClemZone(D) || D.caught || D.endView || (sx > 14 && sx < width - 14)) return;
+  const right = sx > width / 2, S = 46, x = right ? width - S - 14 : 14, y = dunFloorY() - 200 * Z, pray = C.st === 'pray';
+  const coming = (C.st === 'walk' || C.st === 'shudder') && (right ? C.dir < 0 : C.dir > 0);
+  const col = pray ? '#ffe08a' : coming ? '#ff6b5a' : '#b9c2d0', img = clemPortraitImg.complete && clemPortraitImg.naturalWidth ? clemPortraitImg : clementPortrait();
+  ctx.save();
+  if (pray) retGlow(x + S / 2, y + S / 2, 48, '255,214,120', 0.4);
+  ctx.drawImage(img, x, y, S, S);
+  ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.strokeRect(x, y, S, S);
+  const ax = right ? x + S + 4 + Math.sin(t * 0.12) * 2 : x - 4 - Math.sin(t * 0.12) * 2, d = right ? 7 : -7;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ax, y + S / 2 - 8); ctx.lineTo(ax + d, y + S / 2); ctx.lineTo(ax, y + S / 2 + 8); ctx.fill();
+  const tx = right ? width - 46 : 46;
+  if (pray) rcDrawPraying(C, tx, y + S + 18, t);
+  else {
+    const txt = coming ? 'COMING' : C.st === 'preach' ? 'PREACHING' : 'GOING AWAY';
+    ctx.textAlign = 'center'; ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+    ctx.strokeText(txt, tx, y + S + 18); ctx.fillStyle = col; ctx.fillText(txt, tx, y + S + 18);
+  }
+  ctx.restore();
 }
 function rcDrawMotes(D, t) {
   if (!D.motes.length) return;

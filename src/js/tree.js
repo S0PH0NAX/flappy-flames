@@ -33,13 +33,17 @@ const TREE_CLUSTERS = [
   { r: 2, n: 3 }, { r: 4, n: 3, trunk: true }, { r: 6, n: 4 }, { r: 8, n: 4, trunk: true }, { r: 10, n: 4 },
   { r: 12, n: 5, trunk: true }, { r: 14, n: 5 }, { r: 16, n: 5, trunk: true }
 ];
+// the trunk turns at TREE_TURN radians a frame, so its front moves right to left: whatever it carries comes at him from
+// ahead. A ring with a cluster under it turns exactly with the trunk, and no ring turns against it (blight coming round
+// from behind him, where his fire does not reach, was too hard).
+const TREE_TURN = -0.0075;
 // s: the six stretches; w: radians a frame; c: creatures clinging under it; heart: one floats above it
 const TREE_RINGS = [
-  { s: 'H.HH.H', w: -0.008 }, { s: 'H.H.HH', w: -0.009, heart: 1 }, { s: 'HXHXHX', w: -0.009 },
+  { s: 'H.HH.H', w: -0.008 }, { s: 'H.H.HH', w: -0.009, heart: 1 }, { s: 'HXHXHX', w: TREE_TURN },
   { s: 'H.HH.H', w: -0.009, c: ['thorn'] }, { s: 'HXH.HX', w: -0.010, c: ['thorn'] }, { s: 'HXHHXH', w: -0.010, heart: 1 },
-  { s: 'H.HH.H', w: 0.010, c: ['thorn', 'thorn'] }, { s: 'HX.HHX', w: -0.011, c: ['bloom'], heart: 1 }, { s: 'XHXHXH', w: -0.011, c: ['thorn', 'thorn'] },
-  { s: 'H.HHH.', w: 0.011, c: ['brute'], heart: 1 }, { s: 'HXHX.H', w: -0.012, c: ['thorn', 'bloom'] }, { s: 'HHXHHX', w: -0.012, c: ['thorn'], heart: 1 },
-  { s: 'H.HXH.', w: -0.013, c: ['thorn', 'thorn'] }, { s: 'HH.HHX', w: -0.013, c: ['brute'] }, { s: 'H.H.HH', w: 0.014, c: ['bloom', 'thorn'], heart: 1 },
+  { s: 'H.HH.H', w: TREE_TURN, c: ['thorn', 'thorn'] }, { s: 'HX.HHX', w: -0.011, c: ['bloom'], heart: 1 }, { s: 'XHXHXH', w: -0.011, c: ['thorn', 'thorn'] },
+  { s: 'H.HHH.', w: -0.011, c: ['brute'], heart: 1 }, { s: 'HXHX.H', w: TREE_TURN, c: ['thorn', 'bloom'] }, { s: 'HHXHHX', w: -0.012, c: ['thorn'], heart: 1 },
+  { s: 'H.HXH.', w: -0.013, c: ['thorn', 'thorn'] }, { s: 'HH.HHX', w: -0.013, c: ['brute'] }, { s: 'H.H.HH', w: TREE_TURN, c: ['bloom', 'thorn'], heart: 1 },
   { s: 'XHXHHX', w: -0.013, c: ['thorn', 'thorn'], heart: 1 }, { s: 'HX.HXH', w: -0.014, c: ['brute', 'bloom'] }, { s: 'XXHXXH', w: -0.012, c: ['brute', 'thorn', 'thorn'], heart: 1 }
 ];
 const TREE_LINES = {
@@ -195,7 +199,7 @@ function updateTree() {
   const F = forest, T = F.tree, half = 14;
   F.time += 1 / 60; levelTimerSeconds = F.time;
   if (F.t % 20 === 0) updateLevelBadgeUI();
-  T.rot -= 0.0075;
+  T.rot += TREE_TURN;
   if (F.t === 240) forSayOnce('free', TREE_LINES.free, 260);
 
   retFly(dragon.baseX);                  // the same flight as Phaeton's tower and the castle levels
@@ -530,7 +534,7 @@ function updateTreeScene(S, s) {
   if (S.clock % 26 === 0) dragon.wingState = 0.8;
   dragon.velocity = 0;
   if (S.rise) {                            // up through the blossom
-    T.rot -= 0.005; T.rings.forEach(r => { r.a += r.d.w * 0.5; r.segs.forEach(g => { g.bloom = Math.min(g.bloomTo, g.bloom + 0.012); }); });
+    T.rot += TREE_TURN * 0.5; T.rings.forEach(r => { r.a += r.d.w * 0.5; r.segs.forEach(g => { g.bloom = Math.min(g.bloomTo, g.bloom + 0.012); }); });
     if (S.cam0 === undefined) S.cam0 = T.cam;
     const e = s.act === 'rise' ? forEase(S.t / s.frames) : 0, top = treeAlt(T.rings.length - 1) - forFloorY() * 0.35, v = T.cam;
     T.cam = S.cam0 + (Math.max(top, S.cam0) - S.cam0) * e;
@@ -543,7 +547,7 @@ function updateTreeScene(S, s) {
   if (!S.nest) {                            // at the foot of the tree: the view tips up it and back
     const up = s.act === 'lookUp' ? Math.sin(Math.min(1, S.t / s.frames) * Math.PI) : 0;
     const want = up * 900, d = want - T.cam;
-    T.cam = want; T.rot -= 0.003; T.rings.forEach(r => { r.a += r.d.w * 0.4; });
+    T.cam = want; T.rot += TREE_TURN * 0.4; T.rings.forEach(r => { r.a += r.d.w * 0.4; });
     S.dy = (S.dy === undefined ? forFloorY() * 0.62 : S.dy);
     dragon.x += (dragon.baseX + 10 - dragon.x) * 0.06;
     dragon.y = S.dy + Math.sin(S.clock * 0.05) * 7 + T.cam;
