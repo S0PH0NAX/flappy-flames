@@ -12,6 +12,10 @@ function drawReturnScene() {
     if (s.act === 'cut' || s.act === 'arrive') { ctx.fillStyle = 'rgba(0,0,0,' + (s.act === 'arrive' ? 1 : Math.min(1, S.t / 50)) + ')'; ctx.fillRect(0, 0, W, H); }
     return;
   }
+  if (s && s.act === 'story') {           // Phaeton tearing a tower apart (WIZ_STORY, wizard.js)
+    drawStoryPicture(WIZ_STORY.img, WIZ_STORY.cap, S.t, s.frames);
+    return;
+  }
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
   if (R.phase === 'glass') drawGlassWorld(R, S, s); else if (R.phase === 'clem') drawClemChase(R, S, s); else if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
@@ -20,6 +24,7 @@ function drawReturnScene() {
     if (s.act === 'suck') gwDrawSuck(R.asc, S.t / s.frames, S.clock);          // into the glass world, and its heart container (stained.js)
     if (S.kind === 'out' && s.act === 'heart') drawHeartContainer(S.t, 'They broke out of the Angel\'s glass. Cyndraxx is stronger.');
     if (s.say) drawCathDialogue(s, S);
+    if (s.act === 'lift') renderMountedKhaleesiHUD();     // Sarai's calls while he lifts the floor (epilogue.js)
     if (s.act === 'enter') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, (S.t - 40) / 45)) + ')'; ctx.fillRect(0, 0, W, H); }
     if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
     if (s.act === 'ascent') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, S.t / 60) + ')'; ctx.fillRect(0, 0, W, H); }

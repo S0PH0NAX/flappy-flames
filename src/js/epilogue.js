@@ -8,7 +8,9 @@
 //   Cyndraxx dives and grips its edge (E.hold), flapping, but it is too heavy. Sarai thinks it is their last moment. The
 //   choice (R / L keys): KEEP TRYING or LET IT GO.
 //   LET IT GO: he lets go, the floor falls away into the clouds with everyone on it (E.drop), and retFinish('fell').
-//   KEEP TRYING: shadows through the clouds above (E.shadow), and his broodmates come down (E.brood, EPI_BROOD: five
+//   KEEP TRYING: the player lifts (act 'lift', E.L, epiFlap(), epiLiftTick()): every tap is a beat of his wings that
+//   raises the floor, it even climbs for a while, but his strength runs out (L.str, EPI_LIFT); his wings fail (act
+//   'fail') and he slips, and just then come shadows through the clouds above (E.shadow), and his broodmates come down (E.brood, EPI_BROOD: five
 //   dragons, each with a dragon king or queen riding), take the floor's edges and lower it (E.v eases off, the dawn
 //   comes up, E.dawn), down through the clouds onto the ruins of the castle (E.view 'ruins').
 //   The ruins: Sarai steps down (E.down) and looks at what is left; Gren, Gemma and the villagers come (E.vill) and ask
@@ -36,6 +38,9 @@ const EPI_BROOD = [
 ];
 // cottages among the ruins once they settle there: x a fraction of the screen, size, roof color
 const EPI_COTTAGES = [[0.08, 0.9, '#c9a24a'], [0.3, 0.75, '#b8902f'], [0.47, 1, '#d4ae5a'], [0.66, 0.8, '#c29840'], [0.86, 0.95, '#b8902f']];
+// lifting the floor: how long he is at full strength, how long it then takes to drain, what each beat costs him, how much
+// one lifts, how fast that is lost again, how fast the floor falls with no lift and climbs with all of it
+const EPI_LIFT = { fresh: 300, drain: 760, cost: 0.0035, beat: 0.42, sink: 0.009, fall: 14, climb: 6 };
 const EPI_LINES = {
   f1: 'The floor is falling! Cyndraxx, everyone is on it!',
   f2: 'Too heavy. It is far too heavy for one dragon.',
@@ -44,6 +49,11 @@ const EPI_LINES = {
   g1: 'I could not hold them. I could not hold them all.',
   g2: 'You held on as long as anyone could. Oh, Cyndraxx. All of them.',
   k1: 'No. I let go of her once, at the slavers\' wall. I will not let go again.',
+  l1: 'Flap, Cyndraxx, flap! Lift the platform!',
+  l2: 'It is rising! You are doing it, Cyndraxx!',
+  l3: 'Flap, Cyndraxx! Flap!',
+  l4: 'We are sinking again! Do not stop!',
+  l5: 'My wings are failing. I have nothing left.',
   k2: 'Shadows, up in the clouds! Something is coming down at us!',
   k3: 'Dragons. My broodmates. I thought I was the last of us.',
   k4: 'Hold fast, Cyndraxx! Your brood heard the bells of the sky ringing, and we came.',
@@ -101,7 +111,7 @@ function epiSteps() {
 function epiKeepSteps() {
   const L = EPI_LINES;
   return [
-    { act: 'strain', frames: 150, noSkip: true }, { say: 'THINK', text: L.k1 }, { act: 'shadows', frames: 170, noSkip: true }, { say: 'SARAI', text: L.k2 },
+    { say: 'THINK', text: L.k1 }, { say: 'SARAI', text: L.l1 }, { act: 'lift', noSkip: true, id: 'lift' }, { act: 'fail', frames: 100, noSkip: true }, { say: 'THINK', text: L.l5 }, { act: 'shadows', frames: 120, noSkip: true }, { say: 'SARAI', text: L.k2 },
     { act: 'brood', frames: 260, noSkip: true }, { say: 'CYN', text: L.k3 }, { say: 'RIDQ', text: L.k4 }, { say: 'SARAI', text: L.k5 }, { say: 'RIDK', text: L.k6 },
     { act: 'lower', frames: 330, noSkip: true, id: 'lower' }, { act: 'land', frames: 210, noSkip: true, id: 'ruins' }, { act: 'step', frames: 70, noSkip: true },
     { say: 'SARAI', text: L.r1 }, { act: 'villagers', frames: 240 }, { say: 'GREN', text: L.r2 }, { say: 'GEMMA', text: L.r3 }, { say: 'SARAI', text: L.r4 },
@@ -128,6 +138,7 @@ function epiSkipTo(at) {
   const E = ret.epi, S = ret.scene, keep = epiKeepSteps();
   S.steps = epiSteps().concat(keep);
   S.i = S.steps.findIndex(s => s.id === at);
+  if (at === 'lift') { E.hold = 1; E.v = 12; return; }
   E.happy = true; E.v = 0; E.dawn = 1; E.hold = 1;
   E.brood.forEach(b => { b.k = 1; });
   if (at !== 'lower') E.view = 'ruins';
@@ -137,9 +148,11 @@ function epiSkipTo(at) {
 }
 function epiTap(x, y) {
   const S = ret.scene, s = retStep();
+  if (s.act === 'lift') { epiFlap(); return; }
   if (s.act === 'sing') { epiSing(); return; }
   if (s.act === 'fireworks') { if (epiCanFire()) fwLaunch(0); return; }
   if (s.say) {
+    if (ret.epi.L && ret.epi.L.spent && S.t < 60) return;   // still tapping from the lift: don't skip what comes after it
     if (S.typed < s.text.length) { S.typed = s.text.length; return; }
     if (s.choice) {
       if (x === undefined || !S.buttons) return;
@@ -177,7 +190,8 @@ function epiEnter(s) {
   if (!s) return;
   if (s.act === 'plunge') { sound.collapseBoom(); sound.whoosh(); ascToll(0.7, 0.4); }
   else if (s.act === 'grab') { sound.bonk(); }
-  else if (s.act === 'strain') { sound.bigBreath(); }
+  else if (s.act === 'lift') { E.L = { str: 1, lp: 0, beats: 0, idle: 0, slip: 0, gusts: [], said: {} }; sound.bigBreath(); }
+  else if (s.act === 'fail') { sound.bonk(); ret.shake = 9; khaleesiBannerTimer = 0; E.L.slip = 1; }
   else if (s.act === 'shadows') { E.happy = true; }
   else if (s.act === 'brood') { sound.whoosh(); ascToll(0.5, 0.8); }
   else if (s.act === 'release') { sound.whoosh(); ascToll(0.6, 0.35); }
@@ -203,7 +217,7 @@ function updateEpiScene(S, s) {
   A.riders.forEach(r => ascMoveRider(r, deck));
   // clouds streaming up past the falling floor
   if (E.view === 'sky') {
-    E.clouds.forEach(c => { c.y -= E.v * c.d; if (c.y < -c.r * 2) Object.assign(c, epiCloud(height + c.r + Math.random() * 60)); });
+    E.clouds.forEach(c => { c.y -= E.v * c.d; if (E.v < 0 && c.y > height + c.r * 2) Object.assign(c, epiCloud(-c.r - Math.random() * 60)); if (c.y < -c.r * 2) Object.assign(c, epiCloud(height + c.r + Math.random() * 60)); });
   }
   // where Cyndraxx is: in the sky with the floor, or standing in the ruins
   if (E.view === 'sky') {
@@ -211,15 +225,23 @@ function updateEpiScene(S, s) {
     if (s.act === 'plunge') { E.v = 16 * e; E.dOff = Math.sin(u * Math.PI) * 50; gx = W * 0.2 - e * W * 0.06; gy = gY * 0.5 + e * (deck - 34 - gY * 0.5); if (S.t % 12 === 0) dragon.wingState = 1; }
     else if (E.hold > 0 || s.act === 'grab') { gx = W * 0.13; gy = deck - 30; }
     if (s.act === 'grab') { E.hold = e; E.v = 16 - 4 * e; if (S.t === 40) { ret.shake = 8; sound.bonk(); } }
-    if (s.act === 'strain') { E.v = 12 - 2 * e; ret.shake = Math.max(ret.shake, 2.5); }
-    if (s.act === 'shadows') E.shadow = e;
+    if (s.act === 'lift') epiLiftTick(S);
+    else if (E.L) {                        // spent: the floor drags him down
+      const L = E.L;
+      L.lp *= 0.95; L.slip *= 0.985; L.gusts = [];
+      if (!E.shadow && s.act !== 'brood') E.v += (EPI_LIFT.fall - E.v) * 0.05;
+      if (s.act !== 'release') E.dOff *= 0.95;
+    }
+    if (s.act === 'fail') { ret.shake = Math.max(ret.shake, 3); E.shadow = 0.25 * e; }
+    if (s.act === 'shadows') E.shadow = 0.25 + 0.75 * e;
     if (s.act === 'brood') {
       E.brood.forEach((b, i) => {
         const B = EPI_BROOD[i], k = Math.max(0, Math.min(1, (u - i * 0.1) / 0.5)), tx = W * B.x, ty = deck + B.dy;
         b.k = k; b.x = tx + (1 - forEase(k)) * (i % 2 ? 60 : -60); b.y = -90 + (ty + 90) * forEase(k);
         if (k >= 1 && !b.landed) { b.landed = true; sound.bonk(); ret.shake = Math.max(ret.shake, 5); }
       });
-      E.v = 10 - 7 * e; E.shadow = 1 - e;
+      if (S.t === 1) E.v0 = E.v;
+      E.v = E.v0 + (3 - E.v0) * e; if (E.L && u > 0.5) E.L.spent = false; E.shadow = 1 - e;
     } else if (E.brood[0].k >= 1) E.brood.forEach((b, i) => { b.x = W * EPI_BROOD[i].x; b.y = deck + EPI_BROOD[i].dy + Math.sin(E.t * 0.06 + i) * 3; });
     if (s.act === 'lower') { E.v = 3 + Math.sin(u * Math.PI) * 2; E.dawn = e; E.white = Math.max(0, (u - 0.8) / 0.2); }
     if (s.act === 'release') {             // he lets go: the floor drops away into the clouds
@@ -228,8 +250,10 @@ function updateEpiScene(S, s) {
       if (S.t === 20) ret.shake = 6;
     }
     const grip = E.hold > 0.5 && s.act !== 'release';
+    if (grip && E.L) { gy += E.L.slip * 16 + (E.L.spent ? 7 : 0); gx -= E.L.slip * 8; }   // his claws slipping down its edge
     dragon.x += (gx - dragon.x) * (grip ? 0.3 : 0.08); dragon.y += (gy + (grip ? Math.sin(E.t * 0.5) * 2 : Math.sin(E.t * 0.05) * 6) - dragon.y) * (grip ? 0.3 : 0.08);
-    if (E.t % (grip ? 7 : 26) === 0) dragon.wingState = 1;
+    const own = s.act === 'lift' || (E.L && E.L.spent);      // the beats are the player's; then he can hardly beat them at all
+    if (own ? E.L.spent && E.t % 34 === 0 : E.t % (grip ? 7 : 26) === 0) dragon.wingState = own ? 0.4 : 1;
     if (s.act === 'land' || E.white >= 1) { E.view = 'ruins'; E.dOff = 0; }
   }
   if (E.view === 'ruins') {
@@ -257,6 +281,35 @@ function updateEpiScene(S, s) {
   }
   E.notes.forEach(n => { n.t++; n.x += n.vx; n.y += n.vy; n.vy *= 0.98; });
   E.notes = E.notes.filter(n => n.t < 80);
+}
+
+// one beat of his wings under the floor
+function epiFlap() {
+  const E = ret.epi, L = E.L;
+  if (!L || L.str <= 0) return;
+  L.beats++; L.idle = 0;
+  L.lp = Math.min(1, L.lp + EPI_LIFT.beat * (0.12 + 0.88 * L.str));
+  L.str = Math.max(0, L.str - EPI_LIFT.cost);
+  dragon.wingState = 1;
+  sound.flap();
+  for (let i = 0; i < 4; i++) L.gusts.push({ x: dragon.x - 26 + i * 15, y: dragon.y + 16, t: 0, a: 0.35 + 0.65 * L.str });
+}
+function epiLiftTick(S) {
+  const E = ret.epi, L = E.L, K = EPI_LIFT, say = (k, d) => { if (!L.said[k]) { L.said[k] = true; showKhaleesiBanner(EPI_LINES[k], d || 170); } };
+  L.idle++;
+  if (S.t > K.fresh) L.str = Math.max(0, L.str - 1 / K.drain);
+  L.lp = Math.max(0, Math.min(0.08 + L.str * 1.25, L.lp) - K.sink);   // the weaker he is, the less he can lift however fast he beats
+  E.v += (K.fall - (K.fall + K.climb) * L.lp - E.v) * 0.07;
+  E.dOff += (-retFloorY() * 0.3 * L.lp - E.dOff) * 0.05;
+  ret.shake = Math.max(ret.shake, 1 + 2.5 * (1 - L.str));
+  L.gusts.forEach(g => { g.t++; g.y += 7 - g.t * 0.2; }); L.gusts = L.gusts.filter(g => g.t < 20);
+  if (L.str < 0.5 && Math.random() < 0.3) particles.push({ x: dragon.x + 14, y: dragon.y - 16, vx: -1 - Math.random(), vy: -1 - Math.random() * 2, size: 2, life: 20, color: '#bfe6ff' });   // sweat
+  [0.45, 0.2].forEach((q, i) => { if (L.str < q && !L.said['slip' + i]) { L.said['slip' + i] = true; L.slip = 1; ret.shake = 8; sound.bonk(); } });
+  L.slip *= 0.95;
+  if (E.v < -2.5) say('l2');
+  if (L.idle > 110) say('l3');
+  if (L.str < 0.6 && E.v > 1) say('l4');
+  if (L.str <= 0) { L.spent = true; retNext(); }
 }
 
 // the SING button at the festival: his notes, and the broodmates answer

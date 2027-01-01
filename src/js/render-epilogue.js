@@ -44,13 +44,22 @@ function epiDrawSkyView(E, A, S, s, W, H, gY, t) {
   // the broodmates: some gripping its rim, some under its torn underside, bearing it up
   E.brood.forEach((b, i) => { if (b.k > 0) epiDrawBroodmate(b, i, t, EPI_BROOD[i].below ? -0.25 : 0.1); });
   const grip = E.hold > 0.5 && s.act !== 'release';
-  drawDragon(dragon.x, dragon.y, grip ? -0.12 : null);
+  if (E.L) E.L.gusts.forEach(q => {       // the air his wings throw down (epiFlap(), epilogue.js)
+    ctx.strokeStyle = 'rgba(225,238,255,' + 0.7 * q.a * (1 - q.t / 20) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - 3, q.y + 16 + q.t); ctx.stroke();
+  });
+  drawDragon(dragon.x, dragon.y, grip ? (E.L && E.L.spent ? 0.3 : -0.12 - (E.L ? 0.16 * E.L.lp : 0)) : null);
   if (grip) {                             // claws on the floor's edge, and the strain
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.2 * Math.sin(t * 0.5)) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = -0.6 - i * 0.5; ctx.moveTo(dragon.x + Math.cos(a) * 46, dragon.y + Math.sin(a) * 46); ctx.lineTo(dragon.x + Math.cos(a) * 58, dragon.y + Math.sin(a) * 58); } ctx.stroke();
   }
   drawParticles();
   E.clouds.forEach(c => { if (c.d >= 0.95) epiDrawCloud(c, k); });
+  if (s.act === 'lift' && E.L) {          // what strength he has left
+    const bw = Math.min(240, W * 0.6), bx = (W - bw) / 2, by = H - 42, q = E.L.str;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 15);
+    ctx.fillStyle = q > 0.5 ? '#6ad08a' : q > 0.25 ? '#f1c40f' : t % 20 < 10 ? '#ff7675' : '#c0392b'; ctx.fillRect(bx, by, bw * q, 9);
+    ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText('STRENGTH', W / 2, by - 9); ctx.fillStyle = '#ffffff'; ctx.fillText('STRENGTH', W / 2, by - 9); ctx.textAlign = 'left';
+  }
 }
 // a soft cloud, from two cached sprites (night blue and dawn peach) crossfaded as the dawn comes
 const epiCloudSprites = {};

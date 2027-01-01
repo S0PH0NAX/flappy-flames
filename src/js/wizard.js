@@ -76,6 +76,9 @@ const WIZ_LINES = {
   d2: 'A dragon is only a large animal, girl. I did tell the king.',
   d3: 'I\'m helpless against magic. I wish I had a wizard as an ally.'
 };
+// the storybook picture as he flees into the castle (step { act: 'story' }, drawn by drawReturnScene())
+const WIZ_STORY = { src: 'assets/images/phaeton_hurls.jpg', cap: 'Phaeton tears a tower apart with his magic and hurls the stones.', frames: 540, img: new Image() };
+WIZ_STORY.img.src = WIZ_STORY.src;
 const WIZ_DEATH_CARD = ['CYNDRAXX IS DEAD', 'No fire can burn through a ward.'];
 
 function wizOn() { return !!ret && ret.phase === 'wizard'; }
@@ -471,7 +474,7 @@ function wizPartDone() {
 // ---- the scenes ----
 function wizSteps(kind) {
   const L = WIZ_LINES;
-  if (kind === 'flee') return [{ act: 'reel', frames: 90, noSkip: true }, { say: 'PHAE', text: L.r1 }, { say: 'PHAE', text: L.r2 }, { act: 'flee', frames: 80, noSkip: true },
+  if (kind === 'flee') return [{ act: 'reel', frames: 90, noSkip: true }, { say: 'PHAE', text: L.r1 }, { say: 'PHAE', text: L.r2 }, { act: 'flee', frames: 80, noSkip: true }, { act: 'story', frames: WIZ_STORY.frames },
     { say: 'SARAI', text: L.r3 }, ...(seluMirror ? [{ say: 'THINK', text: L.r4 }, { say: 'SARAI', text: L.r5 }] : [{ say: 'THINK', text: L.r4n }]),
     { act: 'part', n: 2, frames: 2, noSkip: true }];
   if (kind === 'helpless') return [{ act: 'crash', frames: 120, noSkip: true }, { say: 'SARAI', text: L.d1 }, { say: 'PHAE', text: L.d2 }, { say: 'CYN', text: L.d3 },
@@ -519,6 +522,7 @@ function wizEnter(s) {
   const Z = ret.wiz;
   if (s.act === 'reel') { sound.glassShatter(); Z.flash = 0.5; ret.shake = 10; }
   else if (s.act === 'flee') sound.teleportWhoosh();
+  else if (s.act === 'story') { sound.arcaneBolt(); sound.collapseBoom(); }
   else if (s.act === 'part') { ret.scene = null; state = 'PLAYING'; wizPart(s.n); }
   else if (s.act === 'fall') { sound.glassShatter(); Z.flash = 0.6; ret.shake = 12; }
   else if (s.act === 'thread') sound.magicShimmer(2.2, 0.3);
