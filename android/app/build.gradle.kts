@@ -18,6 +18,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            versionNameSuffix = "-test"     // the test build, with LEVEL SELECT (src/debug/)
+        }
         release {
             isMinifyEnabled = false
         }

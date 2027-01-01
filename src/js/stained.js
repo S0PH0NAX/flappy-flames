@@ -10,6 +10,7 @@
 // ascMirror()) breaks every shard it touches and the glass pillars too. The Angel's lead creeps in from the edges of the view
 // (G.trap). At the end a whole window with real stars in it drifts in (G.exit): only a boost breaks it. Then they are back on the
 // climb with the trap broken (gwBreakOut(), scene 'out'), and he has one more heart container (glassHeart, once a run).
+// Four of the saints climb out of their windows and have to be broken part by part (glass-saints.js).
 // Checkpoints: the start and GW_CHECKPOINT (retCheckpoint { phase: 'glass', t, back }). Save-code level character "0".
 
 RET_CODES.glass = 0;
@@ -69,7 +70,7 @@ function startGlassWorld(intro, resume) {
   retClear();
   seluMirror = true;
   ret = { phase: 'glass', t: 0, rot: 0, cam: 0, scroll: t0 * GW_SPEED, title: intro ? 0 : 220, fade: 0, cpFlash: t0 ? 150 : 0, shake: 0, said: {}, scene: null,
-    gw: { t: t0, clock: 0, v: intro ? 2 : GW_SPEED, wins: [], nextWin: 0, pillars: [], nextPil: 0, shards: [], hearts: [], nextHeart: 1000, cool: 120, n: 0,
+    gw: { t: t0, clock: 0, v: intro ? 2 : GW_SPEED, wins: [], nextWin: 0, pillars: [], nextPil: 0, shards: [], hearts: [], nextHeart: 1000, cool: 120, n: 0, pils: 1, saint: null,
       mon: false, mk: 0, mcool: 0, spent: false, trap: 0.1, jolt: 0, exit: null, say: null, white: 1, broken: 0, back: back } };
   const G = ret.gw;
   GW_WALL.forEach((w, i) => G.wins.push({ i: i, kind: w[0], name: w[1], wx: width * 0.75 + i * GW_WALL_GAP, holes: [] }));
@@ -109,7 +110,7 @@ function gwLoosen(delay) {
     const wx = gwWinX(near), dx = Math.max(lo - wx, Math.min(W - 16 - wx, (Math.random() - 0.5) * h * 0.4)), dy = h * (0.16 + Math.random() * 0.68);
     if (Math.abs(dx) < h * 0.22) { x = wx + dx; y = top + dy; }
   }
-  const s = gwMakeShard(x, y, 15 + Math.random() * 7);
+  const s = gwMakeShard(x, y, 23 + Math.random() * 11);
   s.t = -(delay || 0); s.win = near && Math.abs(x - gwWinX(near)) < h * 0.22 ? near : null;
   G.shards.push(s);
 }
@@ -119,7 +120,7 @@ function gwGale() {
   const G = ret.gw, gY = retFloorY(), n = Math.max(5, Math.round(gY / 92)), gap = 1 + Math.floor(Math.random() * (n - 2));
   for (let i = 0; i < n; i++) {
     if (i === gap) continue;
-    const s = gwMakeShard(width - 18, gY * (i + 0.5) / n, 17); s.st = 'row'; s.t = 0; G.shards.push(s);
+    const s = gwMakeShard(width - 24, gY * (i + 0.5) / n, 31); s.st = 'row'; s.t = 0; G.shards.push(s);
   }
   sound.magicShimmer(0.8, 0.25); gwSay('gale', 200);
 }
@@ -152,17 +153,20 @@ function gwMoveShard(s) {
 }
 
 // ---- pillars of glass, from the floor or the vault: a heart each, unless the mirror goes first ----
-function gwMakePillar(wx) {
-  const gY = retFloorY(), hang = Math.random() < 0.45, h = gY * (0.14 + Math.random() * 0.13), w = 40 + Math.random() * 22;
-  return { wx: wx, w: w, h: h, hang: hang, seed: Math.floor(Math.random() * 1000), img: null };
+// every fourth one from the second third on is a wall from the floor to the vault (wall): only the mirror opens it
+function gwMakePillar(wx, wall) {
+  const gY = retFloorY(), hang = Math.random() < 0.45, h = wall ? gY : gY * (0.3 + Math.random() * 0.22), w = wall ? 58 : 70 + Math.random() * 44;
+  return { wx: wx, w: w, h: h, wall: wall, hang: hang && !wall, seed: Math.floor(Math.random() * 1000), img: null };
 }
 function gwPillarRect(p) { return { x: p.wx - ret.scroll, y: p.hang ? 0 : retFloorY() - p.h, w: p.w, h: p.h }; }
 
 // ---- the flight ----
 function updateGlassWorld() {
   const G = ret.gw, gY = retFloorY(), W = width, r = 14;
-  retTick(); G.t++; G.clock++;
-  G.v += ((G.exit ? 3.2 : GW_SPEED) - G.v) * 0.03;
+  const held = !!G.saint;                // one of the saints is out of its window (glass-saints.js): the clock waits
+  retTick(); if (!held) G.t++; G.clock++;
+  G.v += ((G.exit ? 3.2 : held ? GS_SPEED : GW_SPEED) - G.v) * 0.03;
+  if (held) G.wins.forEach(w => { if (gwWinX(w) > W + gwWinH() * 0.3) w.wx += G.v * GW_WALL_K; });   // and so do the windows still to come
   ret.scroll += G.v;
   if (G.white > 0) G.white = Math.max(0, G.white - 0.03);
   retFly(dragon.baseX);
@@ -186,14 +190,16 @@ function updateGlassWorld() {
   if (G.t === GW_CHECKPOINT + 245) gwCyn('halfC');
   G.wins.forEach(w => {
     const x = gwWinX(w);
-    if (x < W * 0.8 && x > 0) {
+    if (x < W * 0.8 && x > 0 && !held) {
       if (w.kind === 'clement') gwSay('clement', 230);
       if (w.kind === 'pair') { gwSay('pair', 210); if (x < W * 0.8 - 330) gwCyn('pairC'); }
     }
   });
 
   // glass coming loose: single panes, then volleys, then volleys and gales
-  if (!done && --G.cool <= 0) {
+  if (!done && !held) gsLook();
+  if (G.saint) { updateGlassSaint(); if (state !== 'PLAYING') return; }
+  if (!done && !G.saint && --G.cool <= 0) {
     G.n++;
     gwSay('shards', 230);
     if (third > 0 && G.n % (third === 1 ? 5 : 3) === 0) { gwGale(); G.cool = 170 - third * 20; }
@@ -216,15 +222,19 @@ function updateGlassWorld() {
   if (state !== 'PLAYING') return;
 
   // pillars
-  if (G.t > 500 && !done && ret.scroll + W + 80 > G.nextPil) { G.pillars.push(gwMakePillar(ret.scroll + W + 80)); G.nextPil = ret.scroll + W + 80 + 400 + Math.random() * 220 - third * 40; }
+  if (G.t > 400 && !done && !G.saint && ret.scroll + W + 80 > G.nextPil) {
+    const wall = third > 0 && ++G.pils % 4 === 0;
+    if (wall) gwSay('wall', 180);
+    G.pillars.push(gwMakePillar(ret.scroll + W + 80, wall)); G.nextPil = ret.scroll + W + 80 + (wall ? 560 : 440) + Math.random() * 220 - third * 40;
+  }
   G.pillars.forEach(p => {
     const q = gwPillarRect(p);
     const touch = (x, y, d) => x > q.x - d && x < q.x + q.w + d && y > q.y - d && y < q.y + q.h + d;
-    if (G.mon && touch(M.x, M.y, WIZ_SHIELD_R * 0.7)) {
+    if (G.mon && touch(M.x, M.y, WIZ_SHIELD_R * 0.9)) {
       p.dead = true; awCount('glass'); const s = addScore(GW_PTS.pillar);
       retText(q.x, Math.max(60, q.y + q.h / 2), 'SMASH +' + s.totalPts, '#ffe08a');
       sound.angelShatter(); ret.shake = Math.max(ret.shake, 7);
-      for (let i = 0; i < 5; i++) gwBurst(q.x + q.w / 2, q.y + q.h * (i + 0.5) / 5, ASC_GLASS_COLS[(p.seed + i) % 6], 8, 9);
+      for (let i = 0; i < 9; i++) gwBurst(q.x + q.w * Math.random(), q.y + q.h * (i + 0.5) / 9, ASC_GLASS_COLS[(p.seed + i) % 6], 7, 10);
     } else if (touch(dragon.x, dragon.y, 10) && gwHit(q.x)) sound.bonk();
   });
   G.pillars = G.pillars.filter(p => !p.dead && p.wx - ret.scroll > -100);
@@ -233,7 +243,7 @@ function updateGlassWorld() {
   // fire is no use on glass
   flames.forEach(f => {
     if (f.life <= 0) return;
-    if (G.shards.some(s => s.st !== 'crack' && s.t > 0 && Math.hypot(f.x - s.x, f.y - s.y) < s.r + 4) || G.pillars.some(p => { const q = gwPillarRect(p); return f.x > q.x && f.x < q.x + q.w && f.y > q.y && f.y < q.y + q.h; })) { f.life = 0; gwSay('fire', 200); }
+    if (G.shards.some(s => s.st !== 'crack' && s.t > 0 && Math.hypot(f.x - s.x, f.y - s.y) < s.r + 4) || G.pillars.some(p => { const q = gwPillarRect(p); return f.x > q.x && f.x < q.x + q.w && f.y > q.y && f.y < q.y + q.h; }) || (G.saint && G.saint.st === 'fight' && gsWhole(G.saint).some(p => gsTouch(G.saint, p, f.x, f.y, 4) < 1))) { f.life = 0; gwSay('fire', 200); }
   });
 
   // hearts drift in now and then
@@ -242,7 +252,7 @@ function updateGlassWorld() {
   G.hearts = G.hearts.filter(h => !h.dead && h.x > -30);
 
   // the way out: a whole window, drifting in; a boost breaks it
-  if (done && !G.exit && !G.shards.length) { const h = Math.min(gY * 0.62, 330); G.exit = { x: W + h * 0.4, y: gY * 0.46, w: h * 0.56, h: h, t: 0 }; sound.magicShimmer(2, 0.4); gwSay('exit', 280); }
+  if (done && !G.exit && !G.saint && !G.shards.length) { const h = Math.min(gY * 0.62, 330); G.exit = { x: W + h * 0.4, y: gY * 0.46, w: h * 0.56, h: h, t: 0 }; sound.magicShimmer(2, 0.4); gwSay('exit', 280); }
   const E = G.exit;
   if (E) {
     E.t++; E.x -= 1.9;

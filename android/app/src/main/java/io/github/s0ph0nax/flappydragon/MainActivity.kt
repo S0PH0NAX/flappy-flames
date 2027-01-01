@@ -41,6 +41,7 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var lastBack = -BACK_WINDOW_MS
+    private val isTestBuild get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -89,7 +90,7 @@ class MainActivity : ComponentActivity() {
             allowContentAccess = false
             textZoom = 100                              // the HUD is laid out for the normal letter size
         }
-        WebView.setWebContentsDebuggingEnabled(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
+        WebView.setWebContentsDebuggingEnabled(isTestBuild)
         addJavascriptInterface(Bridge(), "AndroidApp")  // safe: no page but the game's own is ever loaded here
         webViewClient = GameClient()
     }
@@ -102,6 +103,11 @@ class MainActivity : ComponentActivity() {
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             loader.shouldInterceptRequest(request.url)
+
+        /** Test builds only: LEVEL SELECT on the pause menu (app/src/debug/assets/www/level-select.js; the release app does not have the file). */
+        override fun onPageFinished(view: WebView, url: String) {
+            if (isTestBuild) view.evaluateJavascript("if (!window.levelSelect) document.body.appendChild(Object.assign(document.createElement('script'), { src: 'level-select.js' }))", null)
+        }
 
         /** The links in the credits open in the player's browser, never in the game. */
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

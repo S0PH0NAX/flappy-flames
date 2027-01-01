@@ -244,7 +244,7 @@ function drawGlassWorld(R, S, s) {
   // slim windows of plain glass between the great ones
   const first = Math.floor(R.scroll * GW_WALL_K / GW_WALL_GAP) - 1;
   for (let i = first; i < first + 4 + W / GW_WALL_GAP; i++) [0.4, 0.6].forEach((q, k) => {
-    const x = W * 0.75 + (i + q) * GW_WALL_GAP - R.scroll * GW_WALL_K, sw = w * 0.2, sh = h * 0.72; if (x < -60 || x > W + 60) return;
+    const x = W * 0.75 + (i + q) * GW_WALL_GAP - R.scroll * GW_WALL_K, sw = w * 0.2, sh = h * 0.72; if (x < -60 || x > W + 60 || G.wins.some(q => Math.abs(gwWinX(q) - x) < w * 0.62)) return;
     ctx.save(); gwArch(ctx, x - sw / 2, gY * 0.5 - sh / 2, sw, sh); ctx.clip();
     for (let j = 0; j < 9; j++) { ctx.fillStyle = ['#7a1c34', '#1c4a9a', '#b8862a', '#1c6a54', '#5a2a86'][(j + i * 2 + k + 50) % 5]; ctx.fillRect(x - sw / 2, gY * 0.5 - sh / 2 + j * sh / 9, sw, sh / 9 - 2); }
     ctx.restore(); gwArch(ctx, x - sw / 2, gY * 0.5 - sh / 2, sw, sh); ctx.strokeStyle = GW_LEAD; ctx.lineWidth = 4; ctx.stroke();
@@ -255,6 +255,7 @@ function drawGlassWorld(R, S, s) {
     const col = ['90,140,255', '255,90,110', '90,230,180'][q.i % 3], beat = 0.8 + 0.2 * Math.sin(t * 0.03 + q.i);
     retGlow(x, gY * 0.5, h * 0.62, col, 0.3 * beat);
     ctx.drawImage(gwPicture(q.kind, q.name, q.i), x - w / 2 - w * 0.02, top - h * 0.01, w * 1.04, h * 1.02);
+    gsDrawHole(q, x, top, h, w);            // it climbed out (glass-saints.js)
     q.holes.forEach(o => {               // where its glass has flown out: the dark behind
       ctx.save(); ctx.translate(x + o.dx, top + o.y * h); ctx.rotate(o.rot);
       ctx.beginPath(); o.pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#05040c'; ctx.fill(); ctx.strokeStyle = 'rgba(200,190,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
@@ -269,13 +270,14 @@ function drawGlassWorld(R, S, s) {
   if (G.exit) gwDrawExit(G.exit, t);
   G.pillars.forEach(p => gwDrawPillar(p, t));
   G.hearts.forEach(q => retDrawHeart(q.x, q.y, q.t));
+  if (G.saint) drawGlassSaint(G.saint, t);
   G.shards.forEach(q => gwDrawShard(q, t));
   // Cyndraxx, tumbling in at first
   if (G.tumble > 0) { ctx.save(); ctx.translate(dragon.x, dragon.y); ctx.rotate(G.tumble * G.tumble * 14); const k = 1 - 0.85 * G.tumble; ctx.scale(k, k); drawDragon(0, 0, 0); ctx.restore(); }
   else { drawDragon(dragon.x, dragon.y); if (!S) drawDragonMirror(G.mk, t); }
   drawParticles();
   gwDrawLead(G, W, H, gY, t);
-  if (!S && (state === 'PLAYING' || state === 'GAMEOVER')) gwDrawBar(G, W, gY);
+  if (!S && (state === 'PLAYING' || state === 'GAMEOVER')) { if (G.saint && G.saint.st !== 'free') gsDrawBar(G.saint, W, gY); else gwDrawBar(G, W, gY); }
   if (G.say && !S && khaleesiBannerTimer <= 0) { ctx.save(); ctx.translate(0, 62); drawPoolSay({ say: G.say, clock: t }); ctx.restore(); }
   if (G.white > 0) { ctx.fillStyle = 'rgba(236,232,255,' + G.white + ')'; ctx.fillRect(0, 0, W, H); }
 }
@@ -294,7 +296,7 @@ function gwDrawPillar(p, t) {
   const q = gwPillarRect(p);
   if (!p.img) {                          // a pointed spire of panes, drawn standing; hung ones are turned over
     const c = p.img = document.createElement('canvas'); c.width = Math.ceil(q.w) + 8; c.height = Math.ceil(q.h) + 6; const g = c.getContext('2d'); g.translate(4, 4);
-    const w = q.w, h = q.h, n = Math.max(3, Math.round(h / 26)), tip = Math.min(h * 0.4, 34), C = ['#c22a3a', '#2a54b8', '#2a9a68', '#e0aa30', '#7a34b0', '#e0702a'];
+    const w = q.w, h = q.h, n = Math.max(3, Math.round(h / 34)), tip = p.wall ? 2 : Math.min(h * 0.4, 54), C = ['#c22a3a', '#2a54b8', '#2a9a68', '#e0aa30', '#7a34b0', '#e0702a'];
     gwPane(g, [0, tip, w / 2, 0, w / 2, tip], C[p.seed % 6]); gwPane(g, [w, tip, w / 2, 0, w / 2, tip], C[(p.seed + 2) % 6]);
     for (let i = 0; i < n; i++) { const y0 = tip + (h - tip) * i / n, y1 = tip + (h - tip) * (i + 1) / n, m = w * (0.35 + hash2(i, p.seed) * 0.3), m2 = w * (0.35 + hash2(i + 1, p.seed) * 0.3); gwPane(g, [0, y0, m, y0, m2, y1, 0, y1], C[(p.seed + i * 3 + 1) % 6]); gwPane(g, [m, y0, w, y0, w, y1, m2, y1], C[(p.seed + i * 2 + 4) % 6]); }
     g.globalCompositeOperation = 'lighter'; const L = g.createLinearGradient(0, 0, w, 0); L.addColorStop(0, 'rgba(255,255,255,0.05)'); L.addColorStop(0.3, 'rgba(255,255,255,0.35)'); L.addColorStop(0.6, 'rgba(255,255,255,0)'); g.fillStyle = L; g.fillRect(2, tip, w - 4, h - tip);
@@ -325,7 +327,7 @@ function gwDrawLead(G, W, H, gY, t) {
   ctx.restore();
 }
 function gwDrawBar(G, W, gY) {
-  const bw = Math.min(260, W - 60), bx = (W - bw) / 2, by = gY + 7;
+  const bw = Math.min(260, W - 60), bx = (W - bw) / 2, by = gY - 17;   // above the buttons
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 13); ctx.fillStyle = '#241a3c'; ctx.fillRect(bx, by, bw, 7);
   const k = gwProgress(), g = ctx.createLinearGradient(bx, 0, bx + bw, 0); ['#c22a3a', '#e0aa30', '#2a9a68', '#2a6ad0', '#8a44d0'].forEach((c, i) => g.addColorStop(i / 4, c)); ctx.fillStyle = g; ctx.fillRect(bx, by, bw * k, 7);
   ctx.fillStyle = '#ffe08a'; ctx.fillRect(bx + bw * GW_CHECKPOINT / GW_LEN - 1, by - 3, 2, 13); ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * k - 1, by - 2, 2, 11);

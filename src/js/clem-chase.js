@@ -8,14 +8,16 @@
 // keeps its own place on the right (ccHome()) and takes its turn (C.atk, at most ccMaxAttackers() at once) between a
 // sword strike (approach, NAVE_WINDUP, swing) and a rush along a dashed line that locks. Fire only blackens marble.
 // The raised mirror (the boost held, ascMirror()) turns a sword and cracks an angel it touches (ccCrack()); an angel
-// whose rush carries it into a tower cracks too, and so does the tower's stone. CC_ANGEL_HP cracks shatter one.
+// whose rush carries it into a tower, or that is knocked into one, cracks too. CC_ANGEL_HP cracks shatter one. They are
+// big and heavy: a tower an angel flies into bursts into its blocks (ccSmashTower(), C.blocks), which hurt nobody.
 // It lasts CC_LEN; then Clement rises up into the clouds (scene 'end') and the climb starts (startAscent(true)).
 // Checkpoints: the start and CC_CHECKPOINTS (retCheckpoint { phase: 'clem', t }). Save-code character S.
 
 RET_CODES.clem = 28;                     // save-code level character "S"
 const CC_LEN = 4500;                     // 75 s
 const CC_SPEED = 6.4;
-const CC_ANGEL_SC = 0.72;                // the angels are drawn smaller than in the nave, there are so many
+const CC_ANGEL_SC = 1.12;                // the angels are drawn bigger than in the nave
+const CC_REACH = 78;                     // how far ahead of him one strikes from
 const CC_ANGEL_HP = 2;                   // cracks to break one
 const CC_MAX_ALIVE = [3, 4, 6];          // by thirds of the chase
 const CC_CHECKPOINTS = [2250];
@@ -45,7 +47,7 @@ function startClemChase(intro, resume) {
   const t0 = resume && retCheckpoint && retCheckpoint.phase === 'clem' ? retCheckpoint.t || 0 : 0;
   ret = { phase: 'clem', t: 0, rot: 0, cam: 0, scroll: 0, title: 220, fade: 30, cpFlash: t0 ? 150 : 0, shake: 0, said: {}, scene: null,
     cc: { t: t0, v: CC_SPEED, x: width * 0.82, y: retFloorY() * 0.5, ty: retFloorY() * 0.5, cast: 0, towers: [], nextTower: width * 1.1,
-      angels: [], motes: [], shards: [], chips: [], hearts: [], nextAngel: 70, nextHeart: 1000, atkCool: 140, slot: 0,
+      angels: [], motes: [], shards: [], chips: [], blocks: [], hearts: [], nextAngel: 70, nextHeart: 1000, atkCool: 140, slot: 0,
       mon: false, mk: 0, mcool: 0, spent: false, rise: 0, broken: 0 } };
   if (t0) ret.said.start = true;
   retCheckpoint = { phase: 'clem', t: t0 };
@@ -80,11 +82,41 @@ function ccInTower(x, y, pad) {
 function ccClearY(x, y, pad) {
   const gY = retFloorY(), hh = NAVE_ANGEL_H * CC_ANGEL_SC * 0.5 + pad;
   for (const T of ret.cc.towers) {
+    if (T.gone) continue;
     const r = wizTowerRect(T);
     if (x < r.x - 40 || x > r.x + r.w + 40) continue;
     if (T.hang) y = Math.max(y, r.y + r.h + hh); else y = Math.min(y, r.y - hh);
   }
   return Math.max(hh * 0.8, Math.min(gY - hh, y));
+}
+
+// a tower bursting into its blocks, thrown away from where the angel (x, y) struck it with speed (vx, vy)
+function ccSmashTower(T, x, y, vx, vy) {
+  const C = ret.cc, r = wizTowerRect(T), nx = Math.max(2, Math.round(r.w / 24)), ny = Math.max(3, Math.round(r.h / 20)), bw = r.w / nx, bh = r.h / ny;
+  T.gone = true;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const bx = r.x + (i + 0.5) * bw, by = r.y + (j + 0.5) * bh, d = Math.hypot(bx - x, by - y), k = Math.max(0.15, 1 - d / 170), a = Math.atan2(by - y, bx - x);
+    C.blocks.push({ x: bx, y: by, w: bw - 1, h: bh - 1, vx: vx * 0.35 * k + Math.cos(a) * 5 * k + (Math.random() - 0.5) * 2, vy: vy * 0.3 * k + Math.sin(a) * 4 * k - Math.random() * 3 * k, a: 0, va: (Math.random() - 0.5) * 0.24 * (0.4 + k), wait: Math.floor(d / 22), seed: Math.floor(Math.random() * 99), hits: 0 });
+  }
+  ccChips(Math.max(r.x, Math.min(r.x + r.w, x)), Math.max(r.y, Math.min(r.y + r.h, y)), 16, 8);
+  ret.shake = Math.max(ret.shake, 12);
+  sound.collapseBoom(); sound.stoneGrind();
+}
+function ccUpdateBlocks() {
+  const C = ret.cc, gY = retFloorY();
+  C.blocks.forEach(b => {
+    b.x -= C.v;                          // they belong to the castle, which rushes past
+    if (b.wait > 0) { b.wait--; return; }
+    b.x += b.vx; b.y += b.vy; b.vy += 0.34; b.a += b.va;
+    if (b.y > gY - b.h / 2 && b.vy > 0 && b.hits < 3) { b.hits++; b.y = gY - b.h / 2; b.vy *= -0.38; b.vx *= 0.6; b.va *= 0.6; if (b.hits === 3) { b.vy = -0.34; b.rest = true; } }
+    if (b.rest) { b.y = gY - b.h / 2; b.vy = 0; b.vx = 0; b.va = 0; }
+  });
+  C.blocks = C.blocks.filter(b => b.x > -60);
+}
+// the tower an angel's body is in
+function ccAngelTower(a, dx) {
+  const hw = 20 * CC_ANGEL_SC, hh = NAVE_ANGEL_H * CC_ANGEL_SC * 0.38;
+  return ret.cc.towers.find(T => { if (T.gone) return false; const r = wizTowerRect(T); return a.x + hw > r.x + Math.min(0, dx) && a.x - hw < r.x + r.w && a.y + hh > r.y && a.y - hh < r.y + r.h; });
 }
 
 // ---- the angels ----
@@ -158,11 +190,11 @@ function ccUpdateAngel(a) {
     go(H.x, H.y, a.state === 'return' ? 0.04 : 0.05); a.sword += (-Math.PI / 2 - a.sword) * 0.1; a.wait++;
     if (a.state !== 'hover' && a.t > 70) ccSet(a, 'hover');
   } else if (a.state === 'approach') {   // in close, above him
-    const tx = dragon.x + 60, ty = ccClearY(tx, Math.max(h * 0.45, dragon.y - 36), 0);
+    const tx = dragon.x + CC_REACH, ty = ccClearY(tx, Math.max(h * 0.45, dragon.y - 36), 0);
     go(tx, ty, 0.09);
     if (Math.hypot(a.x - tx, a.y - ty) < 16 || a.t > 110) { ccSet(a, 'windup'); sound.stoneGrind(); }
   } else if (a.state === 'windup') {     // sword raised, a glint at the tip: the warning
-    go(dragon.x + 60, Math.max(h * 0.45, dragon.y - 36), 0.03);
+    go(dragon.x + CC_REACH, Math.max(h * 0.45, dragon.y - 36), 0.03);
     a.sword += (-Math.PI * 0.62 - a.sword) * 0.2;
     if (a.t >= NAVE_WINDUP) { ccSet(a, 'swing'); a.prevSword = a.sword; sound.swordSwing(); }
   } else if (a.state === 'swing') {
@@ -183,14 +215,18 @@ function ccUpdateAngel(a) {
   } else if (a.state === 'rush') {
     a.x += a.vx; a.y += a.vy;
     if (a.t % 2 === 0) a.ghosts.push({ x: a.x, y: a.y, t: 0, sword: a.sword });
-    const T = ccInTower(a.x + a.vx * 2, a.y, 6);
-    if (T) {                             // into the stone: the tower holds, the angel cracks
-      const r = wizTowerRect(T); ccChips(Math.max(r.x, Math.min(r.x + r.w, a.x)), a.y, 12, 6); sound.collapseBoom();
-      ccCrack(a, 'tower'); if (a.dead) return;
-    } else if (a.x < -h || a.y < -h || a.y > height + h) { a.x = W + h; a.y = H.y; ccSet(a, 'return'); }   // it wheels round and comes back in
+    if (a.x < -h || a.y < -h || a.y > height + h) { a.x = W + h; a.y = H.y; ccSet(a, 'return'); }   // it wheels round and comes back in
   } else if (a.state === 'reel') {       // knocked back, cracking
     a.x += a.vx; a.y += a.vy; a.vx *= 0.9; a.vy *= 0.9;
     if (a.t > 40) ccSet(a, 'recover');
+  }
+  // stone against stone: the tower bursts into blocks, and the angel cracks if it came at it with force
+  const T = ccAngelTower(a, a.vx);
+  if (T) {
+    const fast = a.state === 'rush' || (a.state === 'reel' && a.inv <= 20);
+    ccSmashTower(T, a.x, a.y, fast ? a.vx : -2, fast ? a.vy : 0);
+    a.shake = Math.max(a.shake, 5);
+    if (fast) { ccCrack(a, 'tower'); if (a.dead) return; }
   }
   // the mirror against marble; marble against him
   const M = wizMirrorPos();
@@ -234,7 +270,8 @@ function updateClemChase() {
   C.angels.forEach(a => { if (!a.dead) ccUpdateAngel(a); });
   C.angels = C.angels.filter(a => !a.dead);
   if (state !== 'PLAYING') return;
-  // marble shards and stone chips
+  // marble shards, stone chips and the blocks of broken towers
+  ccUpdateBlocks();
   C.shards.forEach(q => { q.x += q.vx - C.v * 0.3; q.y += q.vy; q.vy += 0.25; q.a += q.va; });
   C.shards = C.shards.filter(q => q.y < height + 30 && q.x > -40);
   C.chips.forEach(c => { c.x += c.vx - C.v * 0.5; c.y += c.vy; c.vy += 0.2; c.a += c.va; });
@@ -290,6 +327,7 @@ function updateCcScene(S, s) {
   dragon.velocity = 0; if (S.clock % 30 === 0) dragon.wingState = 1;
   C.rise = Math.min(1, C.rise + 0.008);
   C.y -= 0.6 + C.rise * 3; C.x += (width * 0.7 - C.x) * 0.02;
+  ccUpdateBlocks();
   C.angels.forEach(a => ccUpdateAngel(a)); C.angels = C.angels.filter(a => !a.dead);
   C.shards.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.a += q.va; }); C.shards = C.shards.filter(q => q.y < height + 30);
 }

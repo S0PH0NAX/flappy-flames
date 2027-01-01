@@ -6,6 +6,7 @@ function drawClemChase(R, S, s) {
   const C = R.cc, W = width, H = height, gY = retFloorY(), t = C.t;
   wizDrawCastle(R, C, W, H, gY, t);       // render-wizard.js
   C.towers.forEach(T => wizDrawTower(T, C, gY, t));
+  C.blocks.forEach(ccDrawBlock);
   ccDrawClement(C, t, gY);
   ccDrawMotes(C, t);
   C.angels.forEach(a => ccDrawAngel(a, t));
@@ -16,6 +17,16 @@ function drawClemChase(R, S, s) {
   C.chips.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.fillStyle = '#0a0f12'; ctx.fillRect(-c.r / 2 - 1, -c.r / 2 - 1, c.r + 2, c.r + 2); ctx.fillStyle = '#8fa0a4'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, c.r); ctx.restore(); });
   drawParticles();
   if (state === 'PLAYING' || state === 'GAMEOVER') ccDrawBar(C, W, gY);
+}
+// a block of a broken tower
+function ccDrawBlock(b) {
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  const w = b.w, h = b.h;
+  ctx.fillStyle = '#0a0f12'; ctx.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2);
+  ctx.fillStyle = b.seed % 3 ? stonePalette.main : stonePalette.light; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-w / 2, -h / 2, w, 3); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-w / 2, h / 2 - 4, w, 4);
+  ctx.fillRect(-w / 2 + w * (0.3 + (b.seed % 5) * 0.1), -h / 2, 2, h * 0.5);
+  ctx.restore();
 }
 // Clement, flying backward ahead of him: robe streaming, a wake of light, tentacles writhing out of his head
 function ccDrawClement(C, t, gY) {
@@ -34,7 +45,7 @@ function ccDrawMotes(C, t) {
   C.motes.forEach(m => { if (m.k <= 0) return; const a = Math.max(0, 1 - Math.max(0, m.k - 1) / 0.4); ctx.fillStyle = 'rgba(225,210,255,' + 0.8 * a + ')'; ctx.fillRect(m.x - 2, m.y - 2, 4, 4); });
   ctx.restore();
 }
-// an angel of the host: forming out of dust, its rush line, ghosts, drawn small
+// an angel of the host: forming out of dust, its rush line, ghosts
 function ccDrawAngel(a, t) {
   const k = CC_ANGEL_SC;
   if (a.state === 'rushWind' && a.t > 24) {
@@ -50,7 +61,7 @@ function ccDrawAngel(a, t) {
   };
   a.ghosts.forEach(g => draw(Object.assign({}, a, { x: g.x, y: g.y, sword: g.sword, hitFlash: 0 }), 0.22 * (1 - g.t / 14)));
   if (a.state === 'form') {
-    retGlow(a.x, a.y, 70, '225,210,255', 0.6 * (1 - a.wake * 0.5));
+    retGlow(a.x, a.y, 100, '225,210,255', 0.6 * (1 - a.wake * 0.5));
     draw(Object.assign({}, a, { state: 'wake' }), a.wake);
     return;
   }
@@ -58,10 +69,10 @@ function ccDrawAngel(a, t) {
 }
 // how far to the clouds
 function ccDrawBar(C, W, gY) {
-  const w = Math.min(220, W * 0.56), x = (W - w) / 2, y = gY + 8, k = ccProgress();
+  const w = Math.min(220, W * 0.56), x = (W - w) / 2, y = gY - 16, k = ccProgress();   // above the buttons
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 2, y - 2, w + 4, 10);
   ctx.fillStyle = '#c8b8ff'; ctx.fillRect(x, y, w * k, 6);
   CC_CHECKPOINTS.forEach(cp => { ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + w * cp / CC_LEN - 1, y - 3, 2, 12); });
   ctx.fillStyle = '#e6deff'; ctx.font = 'bold 11px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('THE CLOUDS', x + w / 2, y + 20); ctx.textAlign = 'left';
+  ctx.fillText('THE CLOUDS', x + w / 2, y - 7); ctx.textAlign = 'left';
 }
