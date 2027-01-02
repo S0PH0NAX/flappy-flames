@@ -2679,6 +2679,16 @@ knightHit() {
         return 'keep';
       }
 
+      // A track that failed to load, or hangs with nothing loaded, would stay silent for good: load it afresh.
+      musicRescue(a) {
+        const now = Date.now();
+        if (a !== this.rescueTrack || (a.readyState >= 2 && !a.error)) { this.rescueTrack = a; this.rescueAt = now; return; }
+        if (now - this.rescueAt < (a.error ? 3000 : 15000)) return;   // patient with a slow connection
+        this.rescueAt = now;
+        a.load();
+        a.play().catch(() => {});
+      }
+
       updateMusicState(gameState) {
         let want = this.musicWanted(gameState);
         // 'resume': carry on the last track; if it was stopped (the app went to the background), start it again
@@ -2691,10 +2701,14 @@ knightHit() {
         if (want) this.lastTrack = want;
         MUSIC_TRACKS.forEach(a => { if (a !== want && !a.paused) a.pause(); });
         if (want && want.paused) want.play().catch(() => {});
+        if (want) this.musicRescue(want);
+        // the orchestral theme ends in a long near silence: begin it again before that
+        if (want === uiMusicAudio && want.currentTime > UI_MUSIC_END) want.currentTime = 5;
       }
     }
 
     // every music track (index.html); the level music rotates by level: levelMusicAudio()
+    const UI_MUSIC_END = 90;   // seconds
     const MUSIC_TRACKS = [bgMusicAudio, bgMusic2Audio, uiMusicAudio, cutsceneMusicAudio, seluMusicAudio, saraiMusicAudio, moonMusicAudio, mystMusicAudio];
     // When the music changes: for a new level, a new place, or a scene that suddenly changes the tone (the net, the throne
     // room, his death). It runs on through a scene set where the play was, and through the level-complete screens.
