@@ -257,6 +257,34 @@
       box-shadow: 0 4px 0 #1f3270, 0 0 12px rgba(140,170,255,0.7) !important;
       opacity: 1;
     }
+    /* the vigil: MOVE BACK appears while Clement is too near */
+    .back-btn {
+      position: absolute;
+      left: 10px;
+      bottom: 212px;   /* above her head, clear of her hiding place */
+      z-index: 51;
+      min-height: 58px;
+      padding: 0 18px;
+      background: #c9781a;
+      border: 2px solid #ffe08a;
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'Proxima Nova', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      touch-action: manipulation;
+      animation: backPulse 0.7s ease-in-out infinite alternate;
+    }
+    @keyframes backPulse {
+      from { box-shadow: 0 4px 0 #6e3f08, 0 0 6px rgba(255,200,90,0.5); }
+      to { box-shadow: 0 4px 0 #6e3f08, 0 0 22px rgba(255,200,90,1); }
+    }
+    #game-container.cinematic .back-btn,
+    #game-container.award-show .back-btn,
+    #game-container.story-screen .back-btn {
+      visibility: hidden;
+    }
     #game-container.dungeon-mode .hearts-display {
       visibility: hidden;
     }
@@ -412,6 +440,7 @@ var T = {
   name: 6.55,             // sparks reach the letters
   leave: 9.5              // a game takes over
 };
+var SMALL = .8;           // how large everything stands on the screen (1 fills a phone from side to side)
 var CORNERS = null, LAST = 0, LETTERS = null;   // when the seams and letters are done, for the sounds
 
 /* ==== the picture ==== */
@@ -584,7 +613,7 @@ uniform vec2 half_;out vec3 P,N,B,D0,D1,D2;out vec2 X;
 void main(){P=pos;N=nor;B=bar;D0=d0;D1=d1;D2=d2;X=fx;float w=(6.-pos.z)/6.;gl_Position=vec4(pos.xy/half_,0,w);}`;
 var GLASSF = COMMON + `
 in vec3 P,N,B,D0,D1,D2;in vec2 X;out vec4 o;
-uniform sampler2D scene;uniform vec2 res;uniform float front,power,oy;
+uniform sampler2D scene;uniform vec2 res;uniform float front,power,oy,small;
 void main(){
  vec3 V=normalize(vec3(0,0,6)-P),n=normalize(N);
  vec3 e=B*.91;float m=min(e.x,min(e.y,e.z));
@@ -605,7 +634,7 @@ void main(){
  c+=vec3(.45,.68,1.)*line*(.20+power*.12);
  c+=vec3(.55,.80,1.25)*X.y*(line*1.6+bev*.7+.10);          // the ring as it closes
  if(front>.5){
-  vec2 s=gl_FragCoord.xy/res,f=-n.xy*(.016+bev*.055)*vec2(res.y/res.x,1.);
+  vec2 s=gl_FragCoord.xy/res,f=-n.xy*(.016+bev*.055)*small*vec2(res.y/res.x,1.);
   vec3 b=vec3(texture(scene,s+f*.90).r,texture(scene,s+f).g,texture(scene,s+f*1.12).b);
   c+=b*vec3(.90,.95,.98);
   o=vec4(c*X.x+texture(scene,s).rgb*(1.-X.x),1);
@@ -728,7 +757,7 @@ function size(w, h) {
   var f = Math.min(1, 620 / Math.min(w, h)), s = Math.min(1, 540 / Math.min(w, h));
   tx = { flame: target(w * f * .8, h * f * .8), a: target(w, h), b: target(w, h),
          g1: target(w * s / 2, h * s / 2), g2: target(w * s / 2, h * s / 2), h1: target(w * s / 6, h * s / 6), h2: target(w * s / 6, h * s / 6) };
-  var asp = w / h, hh = Math.max(1.98, 1.42 / asp); half_ = [hh * asp, hh];
+  var asp = w / h, hh = Math.max(1.98, 1.42 / asp) / SMALL; half_ = [hh * asp, hh];
 }
 function into(o) { gl.bindFramebuffer(gl.FRAMEBUFFER, o ? o.fb : null); gl.viewport(0, 0, o ? o.w : W, o ? o.h : H); }
 function quad(P, v) { use(P, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -838,7 +867,7 @@ function draw(t, ember, struck) {
     (infront ? front : back).push({ z: mid[2], o: o });
   });
   function flat(l) { l.sort(function (a, b) { return a.z - b.z; }); var r = []; l.forEach(function (x) { r = r.concat(x.o); }); return r; }
-  var gu = { half_: half_, res: [W, H], power: power, oy: oy, scene: tx.b, front: 0 };
+  var gu = { half_: half_, res: [W, H], power: power, oy: oy, small: SMALL, scene: tx.b, front: 0 };
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
   use(pGlass, gu); put(vGlass, flat(back));
 
@@ -1112,6 +1141,7 @@ return api;
       <div id="headsText" style="font-size: 14px; color: #f1c40f; margin-top: 2px;">👑 0</div>
     </div>
 
+    <button id="backBtn" class="back-btn" style="display:none">⬅ MOVE BACK</button>
     <div id="bottomControlsBar" class="bottom-controls-bar">
       <button id="manualFireBtn" class="action-btn fire-btn">FIRE <span class="btn-symbol">🔥</span></button>
       <button id="familyBtn" class="action-btn family-btn" style="display:none">STAY <span class="btn-symbol">✋</span></button>
@@ -1195,7 +1225,7 @@ return api;
 // config.js — Constants, global state, DOM references, canvas setup, image loading
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.AndroidApp) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
@@ -2949,7 +2979,7 @@ knightHit() {
       return CODE_CHARS[sum % 36];
     }
 
-    function generateSaveCode() {
+    function generateSaveCode(asMission) {   // asMission: a MISSION_CODES name to save instead of where he is (autosave.js)
       const p = Math.min(Math.max(0, Math.floor(score)), 36 ** 5 - 1);
       const k = Math.min(royalHeadTypes.filter(t => t === 'KING').length, 35);    // the noble heads he holds now: these are the continues
       const q = Math.min(royalHeadTypes.filter(t => t === 'QUEEN').length, 35);
@@ -2963,7 +2993,7 @@ knightHit() {
       if (typeof colossus !== 'undefined' && colossus) lvl = COL_CODE;
       if (typeof forest !== 'undefined' && forest) lvl = forSaveChar();   // the forest: H I J K (forest.js)
       if (typeof ret !== 'undefined' && ret) lvl = RET_CODES[ret.phase];   // the return to the castle: L N (return.js)
-      const mission = currentMission();
+      const mission = asMission || currentMission();
       if (mission) lvl = MISSION_CODES[mission];
       const body = codeEncode(p, 5) + CODE_CHARS[k] + CODE_CHARS[q] + codeEncode(v, 3) + CODE_CHARS[lvl];
       const code = body + codeCheckChar(body);
@@ -3056,6 +3086,26 @@ knightHit() {
       saveCodeRet = retCode;
       saveCodeMission = misCode;
       return true;
+    }
+
+    // after loadSaveCode(): start the part the code names (LOAD GAME in input.js, CONTINUE in autosave.js)
+    function startLoadedGame() {
+      state = 'PLAYING';
+      if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
+      else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
+      else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
+      else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
+      else if (saveCodeRet === 'glass') startGlassWorld(false);   // the world of stained glass (stained.js)
+      else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
+      else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
+      else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
+      else if (saveCodeRet) startStrings(false);
+      else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
+      else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
+      else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
+      else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
+      else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
+      else if (inPrologue()) startPrologueLevel(currentLevel);
     }
 
     function saveGame() {
@@ -3759,8 +3809,7 @@ function shootFire() {
       const btnX = (width - btnW) / 2;
 
       if (state === 'START') {
-        const startBtnY = height / 2 - 10;
-        const loadBtnY = startBtnY + 58;
+        const { continueBtnY, startBtnY, loadBtnY } = startMenuLayout();   // screens.js
 
         if (clickX !== undefined && clickY !== undefined && clickX >= btnX && clickX <= btnX + btnW) {
           if (clickY >= loadBtnY && clickY <= loadBtnY + 44) {
@@ -3772,7 +3821,9 @@ function shootFire() {
             startPrologueLevel(PRO_MEADOW);
             return;
           }
+          if (continueBtnY !== null && clickY >= continueBtnY && clickY <= continueBtnY + 44) { continueAutosave(); return; }
         }
+        if (continueBtnY !== null && clickY !== undefined) return;   // with a run to continue, a stray tap must not start a new one
         resetGame();
         startPrologueLevel(PRO_MEADOW);
         return;
@@ -3978,6 +4029,7 @@ window.addEventListener('keydown', (e) => {
       });
     }
 
+    isolateBtnTouch(document.getElementById('backBtn'), () => { rcMoveBack(); });   // the vigil: back to the last hiding place (rescue.js)
     isolateBtnTouch(document.getElementById('familyBtn'), () => { rcFamilyToggle(); });   // the vigil: STAY / COME (rescue.js)
 
     isolateBtnTouch(toggleFireModeBtn, () => {
@@ -4037,6 +4089,7 @@ window.addEventListener('keydown', (e) => {
         }, 1500);
       };
 
+      if (window.AndroidApp) { AndroidApp.copyText(textToCopy); setCopySuccessVisual(); return; }   // app-shell.js
       if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(textToCopy).then(setCopySuccessVisual).catch(() => {
           fallbackCopyText(textToCopy, setCopySuccessVisual);
@@ -4066,6 +4119,10 @@ window.addEventListener('keydown', (e) => {
 
     isolateBtnTouch(downloadShareBtn, () => {
       if (!shareCanvas) return;
+      if (window.AndroidApp) {   // the app hands the picture to Android's share sheet (app-shell.js)
+        AndroidApp.sharePicture(shareCanvas.toDataURL('image/png').split(',')[1], `I scored ${score} pts in Flappy Dragon Conqueror!`);
+        return;
+      }
 
       shareCanvas.toBlob((blob) => {
         if (!blob) return;
@@ -4107,22 +4164,7 @@ window.addEventListener('keydown', (e) => {
       if (code && loadSaveCode(code)) {
         loadModal.style.display = 'none';
         pauseModal.style.display = 'none';
-        state = 'PLAYING';
-        if (saveCodeBoss) triggerBossBattle();   // a boss code drops you straight into the siege-tower fight
-        else if (saveCodeMission) startMissionFromCode(saveCodeMission);   // Sarai's stealth missions, the nave, the heights... (ui.js)
-        else if (saveCodeRet === 'angel') startAngel(1);        // the last fight (angel.js)
-        else if (saveCodeRet === 'ascent') startAscent(false);   // the climb through the clouds (ascent.js)
-        else if (saveCodeRet === 'glass') startGlassWorld(false);   // the world of stained glass (stained.js)
-        else if (saveCodeRet === 'clem') startClemChase(false);   // Clement's chase (clem-chase.js)
-        else if (saveCodeRet === 'wizard') startWizard(1);      // Phaeton (wizard.js)
-        else if (saveCodeRet === 'tower') startTower(false);   // back at the castle (return.js)
-        else if (saveCodeRet) startStrings(false);
-        else if (saveCodeForest) startForestFromCode(saveCodeForest);   // a forest code: the sword, a forest level or the dryad (forest.js)
-        else if (saveCodeCave === 5) startColossus(false);   // a colossus code starts the fight with Threnody
-        else if (saveCodeCave === 4) startPool(false);        // a pool code starts the breeding pool fight
-        else if (saveCodeCave === 3) startDrowCity(false);   // a city code starts Sherazzendar
-        else if (saveCodeCave) startCaveLevel(saveCodeCave);   // a cave code starts that cave level
-        else if (inPrologue()) startPrologueLevel(currentLevel);
+        startLoadedGame();
       } else {
         alert("Invalid save code!");
       }
@@ -8119,6 +8161,12 @@ function drawBattlementDecor(b, bY, charred) {
 <script>
 // screens.js — Level dialogue, beheading cutscene, game-over screens
 // Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+    // the start menu's buttons (main.js draws them, input.js reads the taps); CONTINUE is only there with a saved run (autosave.js)
+    function startMenuLayout() {
+      const y = height / 2 - 10, more = autosaved ? 58 : 0;
+      return { continueBtnY: autosaved ? y : null, startBtnY: y + more, loadBtnY: y + more + 58 };
+    }
 
     const LEVEL_DIALOGUE_PY = 150;   // portrait top; keeps the title below the score and hearts (input.js uses it for the button)
 
@@ -18709,11 +18757,19 @@ const NAVE_CLEM_LINES = {
   m4: 'Yes... I feel you in me. Wake, my angels! Rise, and tear this beast out of the air!',
   m5: 'The mirror tore itself out of his hands and came back to me. I will keep it close. Seluna said it shows what hides.'
 };
+// storybook pictures, shown as steps { act: 'story', pic } (drawNaveScene() in render-nave.js)
+const NAVE_STORY = {
+  prays: { src: 'assets/images/clement_prays.jpg', cap: 'Clement the Simple prayed among his stone angels, and something inside him listened.' },
+  changed: { src: 'assets/images/clement_changed.jpg', cap: 'The thing inside Clement answered his call, and tore its way out into the light.' }
+};
+const NAVE_STORY_FRAMES = 540;       // 9 s each (a tap moves on)
+Object.keys(NAVE_STORY).forEach(k => { const im = new Image(); im.src = NAVE_STORY[k].src; NAVE_STORY[k].img = im; });
 const NAVE_CLEM_SCALE = 1.35;        // Clement drawn a little larger than in the level 2 cathedral
 function naveIntroSteps() {
   const flock = vigilSaved >= 3 ? NAVE_CLEM_LINES.flock : vigilSaved ? NAVE_CLEM_LINES.flockSome : NAVE_CLEM_LINES.flockNone;
   if (seluMirror) return [
     { act: 'enter', frames: 95 },
+    { act: 'story', pic: 'prays', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
     { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
@@ -18723,6 +18779,7 @@ function naveIntroSteps() {
     { act: 'gaze', frames: 200 },                     // the tentacles grow out of his face in the glass
     { say: 'CLEM', text: NAVE_CLEM_LINES.m3 },
     { act: 'burst', frames: 210 },
+    { act: 'story', pic: 'changed', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.m4, writhe: true },
     { act: 'teleport', frames: 120 },
     { say: 'THINK', text: NAVE_CLEM_LINES.m5 },
@@ -18730,11 +18787,13 @@ function naveIntroSteps() {
   ];
   return [
     { act: 'enter', frames: 95 },
+    { act: 'story', pic: 'prays', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c1 },
     { say: 'CLEM', text: flock },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c2 },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c3 },
     { act: 'burst', frames: 210 },
+    { act: 'story', pic: 'changed', frames: NAVE_STORY_FRAMES },
     { say: 'CLEM', text: NAVE_CLEM_LINES.c4, writhe: true },
     { act: 'teleport', frames: 120 },
     { act: 'awaken', frames: 60 }
@@ -18797,7 +18856,7 @@ function naveIntroTap() {
   } else if ((s.act === 'give' || s.act === 'gaze') && I.t > 40) {
     if (s.act === 'give') I.mg = 1; else I.reflect = 1;
     naveIntroNext();
-  } else if (s.act === 'enter' && I.t > 30) naveIntroNext();   // the scream, the change and the spell play out
+  } else if ((s.act === 'enter' || s.act === 'story') && I.t > 30) naveIntroNext();   // the scream, the change and the spell play out
 }
 function updateNaveIntro() {
   const N = nave, I = N.intro, s = naveIntroStep();
@@ -18808,7 +18867,7 @@ function updateNaveIntro() {
   dragon.y += (ty - dragon.y) * 0.06;
   dragon.velocity = 0; dragon.vx = 0;
   dragon.x += (dragon.baseX - dragon.x) * 0.08;
-  if (I.clock % 26 === 0) { dragon.wingState = 1; sound.flap(); }
+  if (I.clock % 26 === 0 && s.act !== 'story') { dragon.wingState = 1; sound.flap(); }
   isHoldingAction = false;
   flames = [];
   if (s.say) I.typed = Math.min(s.text.length, I.typed + 0.9);
@@ -19987,6 +20046,12 @@ function drawNaveOutside() {
 }
 
 function drawNaveScene() {
+  const story = nave.intro && naveIntroStep();
+  if (story && story.act === 'story') {          // Clement's storybook pictures (NAVE_STORY, nave.js)
+    const pic = NAVE_STORY[story.pic];
+    drawStoryPicture(pic.img, pic.cap, nave.intro.t, story.frames);
+    return;
+  }
   const N = nave;
   const W = width, H = height, t = N.t;
   const L = naveLayers();
@@ -28121,6 +28186,9 @@ SPEAKERS.LORD = { name: 'A DRUNKEN LORD', border: '#c9a64a', frame: '#e8c55a', l
 //               something in him senses outward (a pulse, RC_PULSE_*): cover does not stop it, only distance.
 //               Kneeling in prayer at the altar he senses nothing; now and then he shudders, the Angel moving
 //               under his skin, and senses nothing then either. Too close to him and he knows. He cannot be killed.
+//               Sarai keeps track of him aloud (rcClemTrack()), every time and not once; when he comes too near, the
+//               MOVE BACK button (#backBtn, ArrowLeft, rcMoveBack()) sends her to the last hiding place out of his reach.
+//               RC_PRAY is long enough to walk from the pew before his lectern to beyond his altar in one go.
 //   the angel:  at RC_WAKE_AT Clement wakes one of the marble angels (a short cutscene, rcWakeSteps()); it flies
 //               up and down the last part of the nave, a searching beam from its weeping eyes.
 // Checkpoints: as in the dungeon after every kill, but not while a family is out of its chapel: a restart puts
@@ -28133,7 +28201,7 @@ const RC_FOLLOW_GAP = 20;            // px between the family members in line be
 const RC_RUN = 3.6;                  // a family running to cover
 const RC_CRY_DIST = 360, RC_CRY_AT = 300, RC_CRY_LEN = 160;   // left this far away this long, the child cries for this long
 const RC_CLEM_X0 = 3480, RC_CLEM_X1 = 4060, RC_CLEM_SPEED = 0.55;
-const RC_PRAY = 400, RC_PREACH = 230, RC_SHUDDER = 110;
+const RC_PRAY = 600, RC_PREACH = 230, RC_SHUDDER = 110;
 const RC_PULSE_EVERY = 200, RC_PULSE_WARN = 60, RC_PULSE_R = 200, RC_PULSE_GROW = 7, RC_CLEM_NEAR = 44;
 const RC_WAKE_AT = 4380;             // walking past here, Clement wakes the angel
 const RC_ANGEL_X0 = 4700, RC_ANGEL_X1 = 6120, RC_ANGEL_SPEED = 0.85, RC_ANGEL_LIFT = 250;
@@ -28170,7 +28238,14 @@ const RC_LINES = {
   safe1: 'Two families safe. One more chapel.',
   safe2: 'The last of them are out. Now for the north door.',
   clem: 'Clement. Something in him feels me whenever I come near. I will wait until he kneels to pray.',
-  pray: 'He is lost in prayer. Now, while his eyes are closed.',
+  sense: 'He can sense me even when I’m hiding!',
+  senseUs: 'He can sense us even when we’re hiding!',
+  back: 'Got to move back!',
+  on: 'He is coming up behind me! Got to keep moving!',
+  onUs: 'He is coming up behind us! Got to keep moving!',
+  pray: 'He is praying! He senses nothing now. Run, right out in the open!',
+  prayUs: 'He is praying! He senses nothing now. Run, all of you, right out in the open!',
+  soon: 'He is praying, but he will be up again soon. Better wait for the next time.',
   shudder: 'He clutches his head... something moves beneath his skin.',
   cry: 'The little one is crying. I must go back to them.',
   c1: 'Something stirs in my house tonight. Rise, my angel, and find it for me.',
@@ -28389,7 +28464,69 @@ function rcUpdate(D) {
   // her thoughts
   const held = D.families.find(f => f.st === 'held' && Math.abs(f.x - s.x) < 260);
   if (held) dunThink('sleepers', RC_LINES.sleepers, 200);
-  if (s.x > RC_CLEM_X0 - 420 && s.x < RC_CLEM_X1 + 200 && Math.abs(D.clem.x - s.x) < RC_PULSE_R + 220) dunThink('clem', RC_LINES.clem, 300);
+  if (s.x > RC_CLEM_X0 - 290 && s.x < RC_CLEM_X1 + 200 && D.clem.st !== 'pray') dunThink('clem', RC_LINES.clem, 300);
+  rcClemTrack(D);
+}
+
+// ---- keeping track of Clement: what she says about him, and MOVE BACK ----
+function rcInClemZone(D) { return D.s.x > RC_CLEM_X0 - 440 && D.s.x < RC_CLEM_X1 + RC_PULSE_R + 40; }
+// frames she needs to walk from where she is to beyond the reach of his altar
+function rcPassFrames(D) { return (RC_CLEM_X1 + RC_PULSE_R - D.s.x) / DUN_WALK; }
+// 'back': he is ahead and too near, or coming; 'on': he comes up from behind her
+function rcClemThreat(D) {
+  const s = D.s, C = D.clem, d = C.x - s.x, st = C.st === 'shudder' ? C.prevSt : C.st, slack = D.back ? 30 : 0;
+  if (st === 'pray') return d > 0 && d < RC_PULSE_R + 90 + slack && rcPassFrames(D) > RC_PRAY - C.t + 120 ? 'back' : null;
+  if (st !== 'walk' && st !== 'preach') return null;
+  if (d > 0) return d < RC_PULSE_R + (st === 'walk' && C.dir < 0 ? 90 : 25) + slack ? 'back' : null;
+  return -d < RC_PULSE_R + 60 && (C.dir > 0 || st === 'preach') ? 'on' : null;
+}
+// the last hiding place behind her that is out of his reach (or else the farthest she can run back to)
+function rcBackSpot(D) {
+  const s = D.s, C = D.clem, fam = D.families.some(f => f.st === 'follow');
+  if (!s.ground || s.ledge >= 0) return null;
+  const L = D.cover.filter(c => {
+    if (c.x > s.x - 40 || c.ledge >= 0 || Math.abs(c.y - s.y) > 3 || (fam && !RC_BIG[c.kind])) return false;
+    for (let x = c.x; x <= s.x; x += 8) if (Math.abs(dunColTop(x) - s.y) > 2) return false;
+    return true;
+  }).sort((a, b) => b.x - a.x);
+  return L.find(c => C.x - c.x > RC_PULSE_R + 90) || L[L.length - 1] || null;
+}
+function rcSay(D, text, dur) { D.thought = { text: text, t: 0, dur: dur }; }
+function rcClemTrack(D) {
+  const s = D.s, C = D.clem, us = rcActiveFamily(D) && rcActiveFamily(D).st === 'follow';
+  if (D.sayT > 0) D.sayT--;
+  if (D.backing && !(s.mode === 'seek' && s.target === D.backing)) D.backing = null;
+  if (C.st !== 'pray') C.told = false;
+  const threat = rcInClemZone(D) && !dunBusy(s) && s.mode !== 'kill' ? rcClemThreat(D) : null;
+  D.back = threat === 'back' && !D.backing ? rcBackSpot(D) : null;
+  if (!rcInClemZone(D)) return;
+  // the first time he comes near: cover does not stop him
+  const busy = D.thought && D.thought.text === RC_LINES.clem && D.thought.t < 190 && !D.back;   // (let her finish her first words about him)
+  if (!busy && !D.said.sense && C.st !== 'pray' && C.st !== 'shudder' && Math.abs(C.x - s.x) < RC_PULSE_R + 90) {
+    D.said.sense = true; D.sayT = 130;
+    rcSay(D, us ? RC_LINES.senseUs : RC_LINES.sense, 150);
+    sound.magicShimmer(0.4, 0.12);
+    return;
+  }
+  const key = D.back ? 'back' : threat === 'on' ? 'on' : null;
+  if (!key) D.sayKey = null;
+  else if (!(D.sayT > 0) && D.sayKey !== key) { D.sayKey = key; D.sayT = 120; rcSay(D, key === 'back' ? RC_LINES.back : us ? RC_LINES.onUs : RC_LINES.on, 170); }
+  // every time he kneels, wherever he is: is there time to run past him?
+  if (C.st === 'pray' && C.t >= 20 && !C.told && !D.back) {
+    C.told = true;
+    const time = rcPassFrames(D) < RC_PRAY - C.t;
+    rcSay(D, time ? (us ? RC_LINES.prayUs : RC_LINES.pray) : RC_LINES.soon, time ? 240 : 170);
+    if (time) sound.magicShimmer(0.5, 0.15);
+  }
+}
+function rcMoveBack() {
+  const D = dungeon;
+  if (!dungeonPlaying() || !D.rc || D.caught || D.choice || !D.back) return;
+  const s = D.s, c = D.back;
+  if (!s.ground || dunBusy(s) || s.mode === 'kill') return;
+  D.hold = false; D.back = null; D.backing = c;
+  s.target = c; s.tx = c.x; s.mode = 'seek'; s.hidden = false; s.hideT = 0;
+  sound.whoosh();
 }
 
 function rcUpdateClement(D) {
@@ -28401,7 +28538,6 @@ function rcUpdateClement(D) {
     if (C.dir > 0 && C.x >= RC_CLEM_X1) { C.x = RC_CLEM_X1; C.st = 'pray'; C.t = 0; }
     else if (C.dir < 0 && C.x <= RC_CLEM_X0) { C.x = RC_CLEM_X0; C.st = 'preach'; C.t = 0; }
   } else if (C.st === 'pray') {
-    if (C.t === 30 && Math.abs(D.s.x - C.x) < 700) dunThink('pray', RC_LINES.pray, 220);
     if (C.t >= RC_PRAY) { C.st = 'walk'; C.dir = -1; C.t = 0; C.pulseT = RC_PULSE_EVERY; }
   } else if (C.st === 'preach') {
     if (C.t >= RC_PREACH) { C.st = 'walk'; C.dir = 1; C.t = 0; }
@@ -28625,14 +28761,15 @@ function rcHeadH(m) {
 }
 function rcCaught(D, by, line, kind) {
   D.caught = { t: 0, by: by, line: line, kind: kind };
-  D.title = 0; D.hold = false; D.thought = null;
+  D.title = 0; D.hold = false; D.thought = null; D.back = null;
+  if (kind === 'clem') D.said.sense = false;            // she says it again after TRY AGAIN
   sound.hit(); if (kind === 'clem' || kind === 'angel') sound.magicShimmer(0.8, 0.2); else sound.knightHit();
 }
 
 // ---- checkpoints and TRY AGAIN ----
 function rcSafeList(D) { return D.families.filter(f => f.st === 'safe').map(f => f.i); }
 function rcRestart(D) {
-  D.choice = null;
+  D.choice = null; D.back = D.backing = D.sayKey = null; D.sayT = 0;
   const safe = (D.cp && D.cp.safe) || [];
   D.families = RC_FAMILIES.map((f, i) => {
     const F = rcMakeFamily(f, i);
@@ -28707,10 +28844,12 @@ function rcFamilyToggle() {
   D.pops.push({ x: lead.x, y: dunFloorY() - 76, text: F.st === 'stay' ? 'STAY' : 'COME', life: 60 });
   sound.flap();
 }
-let rcBtnShown = false, rcBtnLabel = null;
+let rcBackShown = false, rcBtnShown = false, rcBtnLabel = null;
 function rcUpdateFamilyBtn() {
   const btn = document.getElementById('familyBtn');
   if (!btn) return;
+  const bk = document.getElementById('backBtn'), bon = !!dungeon && !!dungeon.rc && dungeonPlaying() && !!dungeon.back && !dungeon.caught && !dungeon.choice;
+  if (bk && bon !== rcBackShown) { rcBackShown = bon; bk.style.display = bon ? 'block' : 'none'; }
   const D = dungeon, on = !!D && D.rc && (dungeonPlaying() || state === 'PAUSED');
   if (on !== rcBtnShown) { rcBtnShown = on; btn.style.display = on ? 'inline-block' : 'none'; rcBtnLabel = null; }
   if (!on) return;
@@ -28728,6 +28867,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'ArrowDown') { e.preventDefault(); rcFamilyToggle(); }
+  if (e.code === 'ArrowLeft') { e.preventDefault(); rcMoveBack(); }
 });
 </script>
 <script>
@@ -28799,7 +28939,7 @@ function drawRescueScene() {
     ctx.restore();
   }
   D.cover.forEach(c => { if (vis(c.x, 90)) rcDrawCover(c, fY); });
-  // Clement walks the aisle in front of the pews; kneeling, he is hidden behind his altar to the shoulders
+  // Clement walks the aisle in front of the pews; kneeling, he shows over his low altar from the chest up
   if (vis(D.clem.x, 260)) rcDrawClem(D, fY, t);
   if (vis(RC_CLEM_X1, 120)) rcDrawAltar(RC_CLEM_X1, fY, t);
   if (s.hidden && !D.caught && !D.endView) {
@@ -28844,6 +28984,7 @@ function drawRescueScene() {
   if (D.title > 0) rcDrawTitle(D);
   if (state === 'PLAYING' && !D.endView && !D.thought && !D.choice) rcDrawCount(D);   // (her thoughts use the same corner)
   if (D.thought && state === 'PLAYING') dunDrawThought(D.thought.text, Math.min(1, D.thought.t / 20, (D.thought.dur - D.thought.t) / 20));
+  if (state === 'PLAYING' && !D.choice) rcDrawClemMark(D, t);
   if (state === 'DUNGEON' && step.say) drawCathDialogue(step, D);
   if (D.choice && state === 'PLAYING') drawCathDialogue(D.choice.step, D.choice);   // FREE THEM or MOVE ON
   if (D.caught && D.caught.t > 20) dunDrawCaught(D);
@@ -29046,12 +29187,12 @@ function rcDrawLectern(x, fY) {
   ctx.restore();
 }
 function rcDrawAltar(x, fY, t) {
-  ctx.fillStyle = '#8d8371'; ctx.fillRect(x - 48, fY - 42, 96, 42);
-  ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) ctx.fillRect(x - 48 + k * 24, fY - 36, 2, 36);
-  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 50, fY - 46, 100, 8);
-  ctx.fillStyle = '#8a1a22'; ctx.fillRect(x - 6, fY - 46, 12, 30);
-  ctx.fillStyle = '#d9a93a'; ctx.fillRect(x - 6, fY - 18, 12, 3);
-  [-40, 40].forEach((dx, i) => { ctx.fillStyle = '#d9a93a'; ctx.fillRect(x + dx - 3, fY - 50, 6, 4); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + dx - 2, fY - 66, 4, 16); drawFlame(x + dx, fY - 66, 5, 11, 40 + i); });
+  ctx.fillStyle = '#8d8371'; ctx.fillRect(x - 48, fY - 28, 96, 28);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'; for (let k = 1; k < 4; k++) ctx.fillRect(x - 48 + k * 24, fY - 24, 2, 24);
+  ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 50, fY - 32, 100, 7);
+  ctx.fillStyle = '#8a1a22'; ctx.fillRect(x - 6, fY - 32, 12, 22);
+  ctx.fillStyle = '#d9a93a'; ctx.fillRect(x - 6, fY - 13, 12, 3);
+  [-40, 40].forEach((dx, i) => { ctx.fillStyle = '#d9a93a'; ctx.fillRect(x + dx - 3, fY - 36, 6, 4); ctx.fillStyle = '#f3ead2'; ctx.fillRect(x + dx - 2, fY - 52, 4, 16); drawFlame(x + dx, fY - 52, 5, 11, 40 + i); });
 }
 
 // the statues' blank eyes kindling pale blue near Clement
@@ -29087,7 +29228,7 @@ function rcDrawClem(D, fY, t) {
   let x = C.x, foot = fY;
   const casting = (C.st === 'cast' && C.cast > 0.2) || C.st === 'shudder' || (D.endView && C.cast > 0.3);
   if (C.st === 'walk') foot -= Math.abs(Math.sin((C.walkA || 0) * 2)) * 1.5;
-  if (C.st === 'pray') foot += 24;
+  if (C.st === 'pray') foot += 4 + Math.sin(t * 0.05) * 1.5;   // on his knees on the altar step, bowing a little: head and shoulders stay in view
   if (C.st === 'shudder') x += (Math.random() - 0.5) * 3;
   // the range of what he senses, faint until it is about to pulse
   const cx = C.x, cy = fY - 40, warn = rcClemWarn(C);
@@ -29114,6 +29255,17 @@ function rcDrawClem(D, fY, t) {
   cathScene = prev;
   ctx.restore();
   const p = 3.3, hy = foot - 18 * p;
+  if (C.st === 'pray') {                                 // his eyes closed, candlelight gathered round him, and how long he will kneel
+    ctx.fillStyle = '#e0b08c'; ctx.fillRect(x - 1.8 * p, hy - 0.3 * p, 3.2 * p, 0.9 * p);
+    ctx.fillStyle = '#6a4632'; ctx.fillRect(x - 1.8 * p, hy + 0.1 * p, 1.1 * p, 1.2); ctx.fillRect(x + 0.3 * p, hy + 0.1 * p, 1.1 * p, 1.2);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const sh = ctx.createLinearGradient(0, fY - 330, 0, fY);
+    sh.addColorStop(0, 'rgba(255,214,120,0)'); sh.addColorStop(1, 'rgba(255,214,120,' + (0.26 + 0.05 * Math.sin(t * 0.06)) + ')');
+    ctx.fillStyle = sh; ctx.beginPath(); ctx.moveTo(x - 22, fY - 330); ctx.lineTo(x + 22, fY - 330); ctx.lineTo(x + 66, fY); ctx.lineTo(x - 66, fY); ctx.fill();
+    ctx.restore();
+    retGlow(x, hy, 60, '255,214,120', 0.14);
+    rcDrawPraying(C, x, hy - 44, t);
+  }
   if (warn > 0 || C.st === 'cast') {                     // something gathering behind his eyes
     const k = C.st === 'cast' ? C.cast : warn;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -29142,6 +29294,36 @@ function rcDrawClem(D, fY, t) {
     });
     ctx.restore();
   }
+}
+// PRAYING over a bar of the time he has left on his knees; it flashes red as he is about to rise
+function rcDrawPraying(C, x, y, t) {
+  const k = Math.max(0, 1 - C.t / RC_PRAY), soon = RC_PRAY - C.t < 120, col = soon ? (Math.floor(t / 8) % 2 ? '#ff6b5a' : '#ffd0c8') : '#ffe08a';
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = 'bold 14px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+  ctx.strokeText('PRAYING', x, y); ctx.fillStyle = col; ctx.fillText('PRAYING', x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 33, y + 5, 66, 7); ctx.fillStyle = col; ctx.fillRect(x - 32, y + 6, 64 * k, 5);
+  ctx.restore();
+}
+// while Clement is off the screen: his face at its edge on the side he is, and what he is doing (screen px)
+function rcDrawClemMark(D, t) {
+  const C = D.clem, Z = dunZoom(), sx = (C.x - D.cam) * Z;
+  if (!rcInClemZone(D) || D.caught || D.endView || (sx > 14 && sx < width - 14)) return;
+  const right = sx > width / 2, S = 46, x = right ? width - S - 14 : 14, y = dunFloorY() - 200 * Z, pray = C.st === 'pray';
+  const coming = (C.st === 'walk' || C.st === 'shudder') && (right ? C.dir < 0 : C.dir > 0);
+  const col = pray ? '#ffe08a' : coming ? '#ff6b5a' : '#b9c2d0', img = clemPortraitImg.complete && clemPortraitImg.naturalWidth ? clemPortraitImg : clementPortrait();
+  ctx.save();
+  if (pray) retGlow(x + S / 2, y + S / 2, 48, '255,214,120', 0.4);
+  ctx.drawImage(img, x, y, S, S);
+  ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.strokeRect(x, y, S, S);
+  const ax = right ? x + S + 4 + Math.sin(t * 0.12) * 2 : x - 4 - Math.sin(t * 0.12) * 2, d = right ? 7 : -7;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ax, y + S / 2 - 8); ctx.lineTo(ax + d, y + S / 2); ctx.lineTo(ax, y + S / 2 + 8); ctx.fill();
+  const tx = right ? width - 46 : 46;
+  if (pray) rcDrawPraying(C, tx, y + S + 18, t);
+  else {
+    const txt = coming ? 'COMING' : C.st === 'preach' ? 'PREACHING' : 'GOING AWAY';
+    ctx.textAlign = 'center'; ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+    ctx.strokeText(txt, tx, y + S + 18); ctx.fillStyle = col; ctx.fillText(txt, tx, y + S + 18);
+  }
+  ctx.restore();
 }
 function rcDrawMotes(D, t) {
   if (!D.motes.length) return;
@@ -36733,12 +36915,12 @@ const RET_LINES = {
   a5: 'I have burned men on these walls before. Today I cut them loose.',
   b1: 'It let go! They are free, Cyndraxx. They are cheering for us!',
   b2: 'Interesting. You cut the threads where I could only watch them. And you unmade my giant, too.',
-  b3: 'You and your slave queen are a threat to this kingdom, dragon. Come up and see me. It is a long way to fall.',
+  b3: 'You and your beast girl are a threat to this kingdom, dragon. Come up and see me. It is a long way to fall.',
   b4: 'Phaeton\'s tower. The whole thing is turning!',
   b5: 'Hold on to me, Sarai.',
   c1: 'Impossible. That stair was never meant to be climbed. It was meant to be fallen from.',
   c2: 'No more giants, Phaeton. No more spells. It ends here.',
-  c3: 'It ends when the two of you are dead, girl. A dragon that burns castles and a slave who calls herself a queen. Either one could bring this kingdom down.',
+  c3: 'It ends when the two of you are dead, girl. A dragon that burns castles and a usurper who calls herself a queen. Either one could bring this kingdom down.',
   c4: 'The kingdom is hanging from threads, wizard, and you are worried about us?',
   c5: 'One problem at a time. The thing in the clouds I do not yet understand. You, I understand perfectly.',
   burned: 'Not the people! Aim above their heads, at the threads!',
@@ -36758,7 +36940,7 @@ const RET_COURT_LINES = {
   n0: 'Meanwhile, in what is left of the throne room...',
   k1: 'Threnody is dead, Phaeton. Your champion fell in the street, and the dragon carried off his sword.',
   p1: 'A setback, Majesty, not a failure. The spell was sound. I underestimated the dragon. I will not do so twice.',
-  k2: 'And the slave girl rides it! They call her a queen in the villages. My villages!',
+  k2: 'And the usurper rides it! They call her a queen in the villages. My villages!',
   p2: 'Then both of them are a threat to your crown, and threats are removed. I will see to it myself.',
   k3: 'Guards? Why are you staring at the ceiling?',
   kn: 'Majesty, I cannot move my arms! Something has hold of me!',
@@ -37442,6 +37624,10 @@ function drawReturnScene() {
     if (s.act === 'cut' || s.act === 'arrive') { ctx.fillStyle = 'rgba(0,0,0,' + (s.act === 'arrive' ? 1 : Math.min(1, S.t / 50)) + ')'; ctx.fillRect(0, 0, W, H); }
     return;
   }
+  if (s && s.act === 'story') {           // Phaeton tearing a tower apart (WIZ_STORY, wizard.js)
+    drawStoryPicture(WIZ_STORY.img, WIZ_STORY.cap, S.t, s.frames);
+    return;
+  }
   ctx.save();
   if (R.shake > 0.5) ctx.translate((Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake);
   if (R.phase === 'glass') drawGlassWorld(R, S, s); else if (R.phase === 'clem') drawClemChase(R, S, s); else if (R.phase === 'epi') drawEpilogue(R, S, s); else if (R.phase === 'angel') drawAngelFight(R, S, s); else if (R.phase === 'ascent') drawAscent(R, S, s); else if (R.phase === 'wizard') drawWizard(R, S, s); else if (R.phase === 'tower') drawTower(R, S, s); else drawStrings(R, S, s);
@@ -37450,6 +37636,7 @@ function drawReturnScene() {
     if (s.act === 'suck') gwDrawSuck(R.asc, S.t / s.frames, S.clock);          // into the glass world, and its heart container (stained.js)
     if (S.kind === 'out' && s.act === 'heart') drawHeartContainer(S.t, 'They broke out of the Angel\'s glass. Cyndraxx is stronger.');
     if (s.say) drawCathDialogue(s, S);
+    if (s.act === 'lift') renderMountedKhaleesiHUD();     // Sarai's calls while he lifts the floor (epilogue.js)
     if (s.act === 'enter') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, Math.max(0, (S.t - 40) / 45)) + ')'; ctx.fillRect(0, 0, W, H); }
     if (S.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + S.fade + ')'; ctx.fillRect(0, 0, W, H); }
     if (s.act === 'ascent') { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(1, S.t / 60) + ')'; ctx.fillRect(0, 0, W, H); }
@@ -38020,6 +38207,9 @@ const WIZ_LINES = {
   d2: 'A dragon is only a large animal, girl. I did tell the king.',
   d3: 'I\'m helpless against magic. I wish I had a wizard as an ally.'
 };
+// the storybook picture as he flees into the castle (step { act: 'story' }, drawn by drawReturnScene())
+const WIZ_STORY = { src: 'assets/images/phaeton_hurls.jpg', cap: 'Phaeton tears a tower apart with his magic and hurls the stones.', frames: 540, img: new Image() };
+WIZ_STORY.img.src = WIZ_STORY.src;
 const WIZ_DEATH_CARD = ['CYNDRAXX IS DEAD', 'No fire can burn through a ward.'];
 
 function wizOn() { return !!ret && ret.phase === 'wizard'; }
@@ -38415,7 +38605,7 @@ function wizPartDone() {
 // ---- the scenes ----
 function wizSteps(kind) {
   const L = WIZ_LINES;
-  if (kind === 'flee') return [{ act: 'reel', frames: 90, noSkip: true }, { say: 'PHAE', text: L.r1 }, { say: 'PHAE', text: L.r2 }, { act: 'flee', frames: 80, noSkip: true },
+  if (kind === 'flee') return [{ act: 'reel', frames: 90, noSkip: true }, { say: 'PHAE', text: L.r1 }, { say: 'PHAE', text: L.r2 }, { act: 'flee', frames: 80, noSkip: true }, { act: 'story', frames: WIZ_STORY.frames },
     { say: 'SARAI', text: L.r3 }, ...(seluMirror ? [{ say: 'THINK', text: L.r4 }, { say: 'SARAI', text: L.r5 }] : [{ say: 'THINK', text: L.r4n }]),
     { act: 'part', n: 2, frames: 2, noSkip: true }];
   if (kind === 'helpless') return [{ act: 'crash', frames: 120, noSkip: true }, { say: 'SARAI', text: L.d1 }, { say: 'PHAE', text: L.d2 }, { say: 'CYN', text: L.d3 },
@@ -38463,6 +38653,7 @@ function wizEnter(s) {
   const Z = ret.wiz;
   if (s.act === 'reel') { sound.glassShatter(); Z.flash = 0.5; ret.shake = 10; }
   else if (s.act === 'flee') sound.teleportWhoosh();
+  else if (s.act === 'story') { sound.arcaneBolt(); sound.collapseBoom(); }
   else if (s.act === 'part') { ret.scene = null; state = 'PLAYING'; wizPart(s.n); }
   else if (s.act === 'fall') { sound.glassShatter(); Z.flash = 0.6; ret.shake = 12; }
   else if (s.act === 'thread') sound.magicShimmer(2.2, 0.3);
@@ -38954,14 +39145,16 @@ function wizDrawPillar(p, gY, t) {
 // keeps its own place on the right (ccHome()) and takes its turn (C.atk, at most ccMaxAttackers() at once) between a
 // sword strike (approach, NAVE_WINDUP, swing) and a rush along a dashed line that locks. Fire only blackens marble.
 // The raised mirror (the boost held, ascMirror()) turns a sword and cracks an angel it touches (ccCrack()); an angel
-// whose rush carries it into a tower cracks too, and so does the tower's stone. CC_ANGEL_HP cracks shatter one.
+// whose rush carries it into a tower, or that is knocked into one, cracks too. CC_ANGEL_HP cracks shatter one. They are
+// big and heavy: a tower an angel flies into bursts into its blocks (ccSmashTower(), C.blocks), which hurt nobody.
 // It lasts CC_LEN; then Clement rises up into the clouds (scene 'end') and the climb starts (startAscent(true)).
 // Checkpoints: the start and CC_CHECKPOINTS (retCheckpoint { phase: 'clem', t }). Save-code character S.
 
 RET_CODES.clem = 28;                     // save-code level character "S"
 const CC_LEN = 4500;                     // 75 s
 const CC_SPEED = 6.4;
-const CC_ANGEL_SC = 0.72;                // the angels are drawn smaller than in the nave, there are so many
+const CC_ANGEL_SC = 1.12;                // the angels are drawn bigger than in the nave
+const CC_REACH = 78;                     // how far ahead of him one strikes from
 const CC_ANGEL_HP = 2;                   // cracks to break one
 const CC_MAX_ALIVE = [3, 4, 6];          // by thirds of the chase
 const CC_CHECKPOINTS = [2250];
@@ -38991,7 +39184,7 @@ function startClemChase(intro, resume) {
   const t0 = resume && retCheckpoint && retCheckpoint.phase === 'clem' ? retCheckpoint.t || 0 : 0;
   ret = { phase: 'clem', t: 0, rot: 0, cam: 0, scroll: 0, title: 220, fade: 30, cpFlash: t0 ? 150 : 0, shake: 0, said: {}, scene: null,
     cc: { t: t0, v: CC_SPEED, x: width * 0.82, y: retFloorY() * 0.5, ty: retFloorY() * 0.5, cast: 0, towers: [], nextTower: width * 1.1,
-      angels: [], motes: [], shards: [], chips: [], hearts: [], nextAngel: 70, nextHeart: 1000, atkCool: 140, slot: 0,
+      angels: [], motes: [], shards: [], chips: [], blocks: [], hearts: [], nextAngel: 70, nextHeart: 1000, atkCool: 140, slot: 0,
       mon: false, mk: 0, mcool: 0, spent: false, rise: 0, broken: 0 } };
   if (t0) ret.said.start = true;
   retCheckpoint = { phase: 'clem', t: t0 };
@@ -39026,11 +39219,41 @@ function ccInTower(x, y, pad) {
 function ccClearY(x, y, pad) {
   const gY = retFloorY(), hh = NAVE_ANGEL_H * CC_ANGEL_SC * 0.5 + pad;
   for (const T of ret.cc.towers) {
+    if (T.gone) continue;
     const r = wizTowerRect(T);
     if (x < r.x - 40 || x > r.x + r.w + 40) continue;
     if (T.hang) y = Math.max(y, r.y + r.h + hh); else y = Math.min(y, r.y - hh);
   }
   return Math.max(hh * 0.8, Math.min(gY - hh, y));
+}
+
+// a tower bursting into its blocks, thrown away from where the angel (x, y) struck it with speed (vx, vy)
+function ccSmashTower(T, x, y, vx, vy) {
+  const C = ret.cc, r = wizTowerRect(T), nx = Math.max(2, Math.round(r.w / 24)), ny = Math.max(3, Math.round(r.h / 20)), bw = r.w / nx, bh = r.h / ny;
+  T.gone = true;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const bx = r.x + (i + 0.5) * bw, by = r.y + (j + 0.5) * bh, d = Math.hypot(bx - x, by - y), k = Math.max(0.15, 1 - d / 170), a = Math.atan2(by - y, bx - x);
+    C.blocks.push({ x: bx, y: by, w: bw - 1, h: bh - 1, vx: vx * 0.35 * k + Math.cos(a) * 5 * k + (Math.random() - 0.5) * 2, vy: vy * 0.3 * k + Math.sin(a) * 4 * k - Math.random() * 3 * k, a: 0, va: (Math.random() - 0.5) * 0.24 * (0.4 + k), wait: Math.floor(d / 22), seed: Math.floor(Math.random() * 99), hits: 0 });
+  }
+  ccChips(Math.max(r.x, Math.min(r.x + r.w, x)), Math.max(r.y, Math.min(r.y + r.h, y)), 16, 8);
+  ret.shake = Math.max(ret.shake, 12);
+  sound.collapseBoom(); sound.stoneGrind();
+}
+function ccUpdateBlocks() {
+  const C = ret.cc, gY = retFloorY();
+  C.blocks.forEach(b => {
+    b.x -= C.v;                          // they belong to the castle, which rushes past
+    if (b.wait > 0) { b.wait--; return; }
+    b.x += b.vx; b.y += b.vy; b.vy += 0.34; b.a += b.va;
+    if (b.y > gY - b.h / 2 && b.vy > 0 && b.hits < 3) { b.hits++; b.y = gY - b.h / 2; b.vy *= -0.38; b.vx *= 0.6; b.va *= 0.6; if (b.hits === 3) { b.vy = -0.34; b.rest = true; } }
+    if (b.rest) { b.y = gY - b.h / 2; b.vy = 0; b.vx = 0; b.va = 0; }
+  });
+  C.blocks = C.blocks.filter(b => b.x > -60);
+}
+// the tower an angel's body is in
+function ccAngelTower(a, dx) {
+  const hw = 20 * CC_ANGEL_SC, hh = NAVE_ANGEL_H * CC_ANGEL_SC * 0.38;
+  return ret.cc.towers.find(T => { if (T.gone) return false; const r = wizTowerRect(T); return a.x + hw > r.x + Math.min(0, dx) && a.x - hw < r.x + r.w && a.y + hh > r.y && a.y - hh < r.y + r.h; });
 }
 
 // ---- the angels ----
@@ -39104,11 +39327,11 @@ function ccUpdateAngel(a) {
     go(H.x, H.y, a.state === 'return' ? 0.04 : 0.05); a.sword += (-Math.PI / 2 - a.sword) * 0.1; a.wait++;
     if (a.state !== 'hover' && a.t > 70) ccSet(a, 'hover');
   } else if (a.state === 'approach') {   // in close, above him
-    const tx = dragon.x + 60, ty = ccClearY(tx, Math.max(h * 0.45, dragon.y - 36), 0);
+    const tx = dragon.x + CC_REACH, ty = ccClearY(tx, Math.max(h * 0.45, dragon.y - 36), 0);
     go(tx, ty, 0.09);
     if (Math.hypot(a.x - tx, a.y - ty) < 16 || a.t > 110) { ccSet(a, 'windup'); sound.stoneGrind(); }
   } else if (a.state === 'windup') {     // sword raised, a glint at the tip: the warning
-    go(dragon.x + 60, Math.max(h * 0.45, dragon.y - 36), 0.03);
+    go(dragon.x + CC_REACH, Math.max(h * 0.45, dragon.y - 36), 0.03);
     a.sword += (-Math.PI * 0.62 - a.sword) * 0.2;
     if (a.t >= NAVE_WINDUP) { ccSet(a, 'swing'); a.prevSword = a.sword; sound.swordSwing(); }
   } else if (a.state === 'swing') {
@@ -39129,14 +39352,18 @@ function ccUpdateAngel(a) {
   } else if (a.state === 'rush') {
     a.x += a.vx; a.y += a.vy;
     if (a.t % 2 === 0) a.ghosts.push({ x: a.x, y: a.y, t: 0, sword: a.sword });
-    const T = ccInTower(a.x + a.vx * 2, a.y, 6);
-    if (T) {                             // into the stone: the tower holds, the angel cracks
-      const r = wizTowerRect(T); ccChips(Math.max(r.x, Math.min(r.x + r.w, a.x)), a.y, 12, 6); sound.collapseBoom();
-      ccCrack(a, 'tower'); if (a.dead) return;
-    } else if (a.x < -h || a.y < -h || a.y > height + h) { a.x = W + h; a.y = H.y; ccSet(a, 'return'); }   // it wheels round and comes back in
+    if (a.x < -h || a.y < -h || a.y > height + h) { a.x = W + h; a.y = H.y; ccSet(a, 'return'); }   // it wheels round and comes back in
   } else if (a.state === 'reel') {       // knocked back, cracking
     a.x += a.vx; a.y += a.vy; a.vx *= 0.9; a.vy *= 0.9;
     if (a.t > 40) ccSet(a, 'recover');
+  }
+  // stone against stone: the tower bursts into blocks, and the angel cracks if it came at it with force
+  const T = ccAngelTower(a, a.vx);
+  if (T) {
+    const fast = a.state === 'rush' || (a.state === 'reel' && a.inv <= 20);
+    ccSmashTower(T, a.x, a.y, fast ? a.vx : -2, fast ? a.vy : 0);
+    a.shake = Math.max(a.shake, 5);
+    if (fast) { ccCrack(a, 'tower'); if (a.dead) return; }
   }
   // the mirror against marble; marble against him
   const M = wizMirrorPos();
@@ -39180,7 +39407,8 @@ function updateClemChase() {
   C.angels.forEach(a => { if (!a.dead) ccUpdateAngel(a); });
   C.angels = C.angels.filter(a => !a.dead);
   if (state !== 'PLAYING') return;
-  // marble shards and stone chips
+  // marble shards, stone chips and the blocks of broken towers
+  ccUpdateBlocks();
   C.shards.forEach(q => { q.x += q.vx - C.v * 0.3; q.y += q.vy; q.vy += 0.25; q.a += q.va; });
   C.shards = C.shards.filter(q => q.y < height + 30 && q.x > -40);
   C.chips.forEach(c => { c.x += c.vx - C.v * 0.5; c.y += c.vy; c.vy += 0.2; c.a += c.va; });
@@ -39236,6 +39464,7 @@ function updateCcScene(S, s) {
   dragon.velocity = 0; if (S.clock % 30 === 0) dragon.wingState = 1;
   C.rise = Math.min(1, C.rise + 0.008);
   C.y -= 0.6 + C.rise * 3; C.x += (width * 0.7 - C.x) * 0.02;
+  ccUpdateBlocks();
   C.angels.forEach(a => ccUpdateAngel(a)); C.angels = C.angels.filter(a => !a.dead);
   C.shards.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += 0.25; q.a += q.va; }); C.shards = C.shards.filter(q => q.y < height + 30);
 }
@@ -39261,6 +39490,7 @@ function drawClemChase(R, S, s) {
   const C = R.cc, W = width, H = height, gY = retFloorY(), t = C.t;
   wizDrawCastle(R, C, W, H, gY, t);       // render-wizard.js
   C.towers.forEach(T => wizDrawTower(T, C, gY, t));
+  C.blocks.forEach(ccDrawBlock);
   ccDrawClement(C, t, gY);
   ccDrawMotes(C, t);
   C.angels.forEach(a => ccDrawAngel(a, t));
@@ -39271,6 +39501,16 @@ function drawClemChase(R, S, s) {
   C.chips.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.fillStyle = '#0a0f12'; ctx.fillRect(-c.r / 2 - 1, -c.r / 2 - 1, c.r + 2, c.r + 2); ctx.fillStyle = '#8fa0a4'; ctx.fillRect(-c.r / 2, -c.r / 2, c.r, c.r); ctx.restore(); });
   drawParticles();
   if (state === 'PLAYING' || state === 'GAMEOVER') ccDrawBar(C, W, gY);
+}
+// a block of a broken tower
+function ccDrawBlock(b) {
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  const w = b.w, h = b.h;
+  ctx.fillStyle = '#0a0f12'; ctx.fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2);
+  ctx.fillStyle = b.seed % 3 ? stonePalette.main : stonePalette.light; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-w / 2, -h / 2, w, 3); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-w / 2, h / 2 - 4, w, 4);
+  ctx.fillRect(-w / 2 + w * (0.3 + (b.seed % 5) * 0.1), -h / 2, 2, h * 0.5);
+  ctx.restore();
 }
 // Clement, flying backward ahead of him: robe streaming, a wake of light, tentacles writhing out of his head
 function ccDrawClement(C, t, gY) {
@@ -39289,7 +39529,7 @@ function ccDrawMotes(C, t) {
   C.motes.forEach(m => { if (m.k <= 0) return; const a = Math.max(0, 1 - Math.max(0, m.k - 1) / 0.4); ctx.fillStyle = 'rgba(225,210,255,' + 0.8 * a + ')'; ctx.fillRect(m.x - 2, m.y - 2, 4, 4); });
   ctx.restore();
 }
-// an angel of the host: forming out of dust, its rush line, ghosts, drawn small
+// an angel of the host: forming out of dust, its rush line, ghosts
 function ccDrawAngel(a, t) {
   const k = CC_ANGEL_SC;
   if (a.state === 'rushWind' && a.t > 24) {
@@ -39305,7 +39545,7 @@ function ccDrawAngel(a, t) {
   };
   a.ghosts.forEach(g => draw(Object.assign({}, a, { x: g.x, y: g.y, sword: g.sword, hitFlash: 0 }), 0.22 * (1 - g.t / 14)));
   if (a.state === 'form') {
-    retGlow(a.x, a.y, 70, '225,210,255', 0.6 * (1 - a.wake * 0.5));
+    retGlow(a.x, a.y, 100, '225,210,255', 0.6 * (1 - a.wake * 0.5));
     draw(Object.assign({}, a, { state: 'wake' }), a.wake);
     return;
   }
@@ -39313,12 +39553,12 @@ function ccDrawAngel(a, t) {
 }
 // how far to the clouds
 function ccDrawBar(C, W, gY) {
-  const w = Math.min(220, W * 0.56), x = (W - w) / 2, y = gY + 8, k = ccProgress();
+  const w = Math.min(220, W * 0.56), x = (W - w) / 2, y = gY - 16, k = ccProgress();   // above the buttons
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 2, y - 2, w + 4, 10);
   ctx.fillStyle = '#c8b8ff'; ctx.fillRect(x, y, w * k, 6);
   CC_CHECKPOINTS.forEach(cp => { ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + w * cp / CC_LEN - 1, y - 3, 2, 12); });
   ctx.fillStyle = '#e6deff'; ctx.font = 'bold 11px "Proxima Nova", sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('THE CLOUDS', x + w / 2, y + 20); ctx.textAlign = 'left';
+  ctx.fillText('THE CLOUDS', x + w / 2, y - 7); ctx.textAlign = 'left';
 }
 </script>
 <script>
@@ -40470,6 +40710,7 @@ function ascDrawClement(A, s, W, gY, t) {
 // ascMirror()) breaks every shard it touches and the glass pillars too. The Angel's lead creeps in from the edges of the view
 // (G.trap). At the end a whole window with real stars in it drifts in (G.exit): only a boost breaks it. Then they are back on the
 // climb with the trap broken (gwBreakOut(), scene 'out'), and he has one more heart container (glassHeart, once a run).
+// Four of the saints climb out of their windows and have to be broken part by part (glass-saints.js).
 // Checkpoints: the start and GW_CHECKPOINT (retCheckpoint { phase: 'glass', t, back }). Save-code level character "0".
 
 RET_CODES.glass = 0;
@@ -40529,7 +40770,7 @@ function startGlassWorld(intro, resume) {
   retClear();
   seluMirror = true;
   ret = { phase: 'glass', t: 0, rot: 0, cam: 0, scroll: t0 * GW_SPEED, title: intro ? 0 : 220, fade: 0, cpFlash: t0 ? 150 : 0, shake: 0, said: {}, scene: null,
-    gw: { t: t0, clock: 0, v: intro ? 2 : GW_SPEED, wins: [], nextWin: 0, pillars: [], nextPil: 0, shards: [], hearts: [], nextHeart: 1000, cool: 120, n: 0,
+    gw: { t: t0, clock: 0, v: intro ? 2 : GW_SPEED, wins: [], nextWin: 0, pillars: [], nextPil: 0, shards: [], hearts: [], nextHeart: 1000, cool: 120, n: 0, pils: 1, saint: null,
       mon: false, mk: 0, mcool: 0, spent: false, trap: 0.1, jolt: 0, exit: null, say: null, white: 1, broken: 0, back: back } };
   const G = ret.gw;
   GW_WALL.forEach((w, i) => G.wins.push({ i: i, kind: w[0], name: w[1], wx: width * 0.75 + i * GW_WALL_GAP, holes: [] }));
@@ -40569,7 +40810,7 @@ function gwLoosen(delay) {
     const wx = gwWinX(near), dx = Math.max(lo - wx, Math.min(W - 16 - wx, (Math.random() - 0.5) * h * 0.4)), dy = h * (0.16 + Math.random() * 0.68);
     if (Math.abs(dx) < h * 0.22) { x = wx + dx; y = top + dy; }
   }
-  const s = gwMakeShard(x, y, 15 + Math.random() * 7);
+  const s = gwMakeShard(x, y, 23 + Math.random() * 11);
   s.t = -(delay || 0); s.win = near && Math.abs(x - gwWinX(near)) < h * 0.22 ? near : null;
   G.shards.push(s);
 }
@@ -40579,7 +40820,7 @@ function gwGale() {
   const G = ret.gw, gY = retFloorY(), n = Math.max(5, Math.round(gY / 92)), gap = 1 + Math.floor(Math.random() * (n - 2));
   for (let i = 0; i < n; i++) {
     if (i === gap) continue;
-    const s = gwMakeShard(width - 18, gY * (i + 0.5) / n, 17); s.st = 'row'; s.t = 0; G.shards.push(s);
+    const s = gwMakeShard(width - 24, gY * (i + 0.5) / n, 31); s.st = 'row'; s.t = 0; G.shards.push(s);
   }
   sound.magicShimmer(0.8, 0.25); gwSay('gale', 200);
 }
@@ -40612,17 +40853,20 @@ function gwMoveShard(s) {
 }
 
 // ---- pillars of glass, from the floor or the vault: a heart each, unless the mirror goes first ----
-function gwMakePillar(wx) {
-  const gY = retFloorY(), hang = Math.random() < 0.45, h = gY * (0.14 + Math.random() * 0.13), w = 40 + Math.random() * 22;
-  return { wx: wx, w: w, h: h, hang: hang, seed: Math.floor(Math.random() * 1000), img: null };
+// every fourth one from the second third on is a wall from the floor to the vault (wall): only the mirror opens it
+function gwMakePillar(wx, wall) {
+  const gY = retFloorY(), hang = Math.random() < 0.45, h = wall ? gY : gY * (0.3 + Math.random() * 0.22), w = wall ? 58 : 70 + Math.random() * 44;
+  return { wx: wx, w: w, h: h, wall: wall, hang: hang && !wall, seed: Math.floor(Math.random() * 1000), img: null };
 }
 function gwPillarRect(p) { return { x: p.wx - ret.scroll, y: p.hang ? 0 : retFloorY() - p.h, w: p.w, h: p.h }; }
 
 // ---- the flight ----
 function updateGlassWorld() {
   const G = ret.gw, gY = retFloorY(), W = width, r = 14;
-  retTick(); G.t++; G.clock++;
-  G.v += ((G.exit ? 3.2 : GW_SPEED) - G.v) * 0.03;
+  const held = !!G.saint;                // one of the saints is out of its window (glass-saints.js): the clock waits
+  retTick(); if (!held) G.t++; G.clock++;
+  G.v += ((G.exit ? 3.2 : held ? GS_SPEED : GW_SPEED) - G.v) * 0.03;
+  if (held) G.wins.forEach(w => { if (gwWinX(w) > W + gwWinH() * 0.3) w.wx += G.v * GW_WALL_K; });   // and so do the windows still to come
   ret.scroll += G.v;
   if (G.white > 0) G.white = Math.max(0, G.white - 0.03);
   retFly(dragon.baseX);
@@ -40646,14 +40890,16 @@ function updateGlassWorld() {
   if (G.t === GW_CHECKPOINT + 245) gwCyn('halfC');
   G.wins.forEach(w => {
     const x = gwWinX(w);
-    if (x < W * 0.8 && x > 0) {
+    if (x < W * 0.8 && x > 0 && !held) {
       if (w.kind === 'clement') gwSay('clement', 230);
       if (w.kind === 'pair') { gwSay('pair', 210); if (x < W * 0.8 - 330) gwCyn('pairC'); }
     }
   });
 
   // glass coming loose: single panes, then volleys, then volleys and gales
-  if (!done && --G.cool <= 0) {
+  if (!done && !held) gsLook();
+  if (G.saint) { updateGlassSaint(); if (state !== 'PLAYING') return; }
+  if (!done && !G.saint && --G.cool <= 0) {
     G.n++;
     gwSay('shards', 230);
     if (third > 0 && G.n % (third === 1 ? 5 : 3) === 0) { gwGale(); G.cool = 170 - third * 20; }
@@ -40676,15 +40922,19 @@ function updateGlassWorld() {
   if (state !== 'PLAYING') return;
 
   // pillars
-  if (G.t > 500 && !done && ret.scroll + W + 80 > G.nextPil) { G.pillars.push(gwMakePillar(ret.scroll + W + 80)); G.nextPil = ret.scroll + W + 80 + 400 + Math.random() * 220 - third * 40; }
+  if (G.t > 400 && !done && !G.saint && ret.scroll + W + 80 > G.nextPil) {
+    const wall = third > 0 && ++G.pils % 4 === 0;
+    if (wall) gwSay('wall', 180);
+    G.pillars.push(gwMakePillar(ret.scroll + W + 80, wall)); G.nextPil = ret.scroll + W + 80 + (wall ? 560 : 440) + Math.random() * 220 - third * 40;
+  }
   G.pillars.forEach(p => {
     const q = gwPillarRect(p);
     const touch = (x, y, d) => x > q.x - d && x < q.x + q.w + d && y > q.y - d && y < q.y + q.h + d;
-    if (G.mon && touch(M.x, M.y, WIZ_SHIELD_R * 0.7)) {
+    if (G.mon && touch(M.x, M.y, WIZ_SHIELD_R * 0.9)) {
       p.dead = true; awCount('glass'); const s = addScore(GW_PTS.pillar);
       retText(q.x, Math.max(60, q.y + q.h / 2), 'SMASH +' + s.totalPts, '#ffe08a');
       sound.angelShatter(); ret.shake = Math.max(ret.shake, 7);
-      for (let i = 0; i < 5; i++) gwBurst(q.x + q.w / 2, q.y + q.h * (i + 0.5) / 5, ASC_GLASS_COLS[(p.seed + i) % 6], 8, 9);
+      for (let i = 0; i < 9; i++) gwBurst(q.x + q.w * Math.random(), q.y + q.h * (i + 0.5) / 9, ASC_GLASS_COLS[(p.seed + i) % 6], 7, 10);
     } else if (touch(dragon.x, dragon.y, 10) && gwHit(q.x)) sound.bonk();
   });
   G.pillars = G.pillars.filter(p => !p.dead && p.wx - ret.scroll > -100);
@@ -40693,7 +40943,7 @@ function updateGlassWorld() {
   // fire is no use on glass
   flames.forEach(f => {
     if (f.life <= 0) return;
-    if (G.shards.some(s => s.st !== 'crack' && s.t > 0 && Math.hypot(f.x - s.x, f.y - s.y) < s.r + 4) || G.pillars.some(p => { const q = gwPillarRect(p); return f.x > q.x && f.x < q.x + q.w && f.y > q.y && f.y < q.y + q.h; })) { f.life = 0; gwSay('fire', 200); }
+    if (G.shards.some(s => s.st !== 'crack' && s.t > 0 && Math.hypot(f.x - s.x, f.y - s.y) < s.r + 4) || G.pillars.some(p => { const q = gwPillarRect(p); return f.x > q.x && f.x < q.x + q.w && f.y > q.y && f.y < q.y + q.h; }) || (G.saint && G.saint.st === 'fight' && gsWhole(G.saint).some(p => gsTouch(G.saint, p, f.x, f.y, 4) < 1))) { f.life = 0; gwSay('fire', 200); }
   });
 
   // hearts drift in now and then
@@ -40702,7 +40952,7 @@ function updateGlassWorld() {
   G.hearts = G.hearts.filter(h => !h.dead && h.x > -30);
 
   // the way out: a whole window, drifting in; a boost breaks it
-  if (done && !G.exit && !G.shards.length) { const h = Math.min(gY * 0.62, 330); G.exit = { x: W + h * 0.4, y: gY * 0.46, w: h * 0.56, h: h, t: 0 }; sound.magicShimmer(2, 0.4); gwSay('exit', 280); }
+  if (done && !G.exit && !G.saint && !G.shards.length) { const h = Math.min(gY * 0.62, 330); G.exit = { x: W + h * 0.4, y: gY * 0.46, w: h * 0.56, h: h, t: 0 }; sound.magicShimmer(2, 0.4); gwSay('exit', 280); }
   const E = G.exit;
   if (E) {
     E.t++; E.x -= 1.9;
@@ -41007,7 +41257,7 @@ function drawGlassWorld(R, S, s) {
   // slim windows of plain glass between the great ones
   const first = Math.floor(R.scroll * GW_WALL_K / GW_WALL_GAP) - 1;
   for (let i = first; i < first + 4 + W / GW_WALL_GAP; i++) [0.4, 0.6].forEach((q, k) => {
-    const x = W * 0.75 + (i + q) * GW_WALL_GAP - R.scroll * GW_WALL_K, sw = w * 0.2, sh = h * 0.72; if (x < -60 || x > W + 60) return;
+    const x = W * 0.75 + (i + q) * GW_WALL_GAP - R.scroll * GW_WALL_K, sw = w * 0.2, sh = h * 0.72; if (x < -60 || x > W + 60 || G.wins.some(q => Math.abs(gwWinX(q) - x) < w * 0.62)) return;
     ctx.save(); gwArch(ctx, x - sw / 2, gY * 0.5 - sh / 2, sw, sh); ctx.clip();
     for (let j = 0; j < 9; j++) { ctx.fillStyle = ['#7a1c34', '#1c4a9a', '#b8862a', '#1c6a54', '#5a2a86'][(j + i * 2 + k + 50) % 5]; ctx.fillRect(x - sw / 2, gY * 0.5 - sh / 2 + j * sh / 9, sw, sh / 9 - 2); }
     ctx.restore(); gwArch(ctx, x - sw / 2, gY * 0.5 - sh / 2, sw, sh); ctx.strokeStyle = GW_LEAD; ctx.lineWidth = 4; ctx.stroke();
@@ -41018,6 +41268,7 @@ function drawGlassWorld(R, S, s) {
     const col = ['90,140,255', '255,90,110', '90,230,180'][q.i % 3], beat = 0.8 + 0.2 * Math.sin(t * 0.03 + q.i);
     retGlow(x, gY * 0.5, h * 0.62, col, 0.3 * beat);
     ctx.drawImage(gwPicture(q.kind, q.name, q.i), x - w / 2 - w * 0.02, top - h * 0.01, w * 1.04, h * 1.02);
+    gsDrawHole(q, x, top, h, w);            // it climbed out (glass-saints.js)
     q.holes.forEach(o => {               // where its glass has flown out: the dark behind
       ctx.save(); ctx.translate(x + o.dx, top + o.y * h); ctx.rotate(o.rot);
       ctx.beginPath(); o.pts.forEach((p, j) => j ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#05040c'; ctx.fill(); ctx.strokeStyle = 'rgba(200,190,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
@@ -41032,13 +41283,14 @@ function drawGlassWorld(R, S, s) {
   if (G.exit) gwDrawExit(G.exit, t);
   G.pillars.forEach(p => gwDrawPillar(p, t));
   G.hearts.forEach(q => retDrawHeart(q.x, q.y, q.t));
+  if (G.saint) drawGlassSaint(G.saint, t);
   G.shards.forEach(q => gwDrawShard(q, t));
   // Cyndraxx, tumbling in at first
   if (G.tumble > 0) { ctx.save(); ctx.translate(dragon.x, dragon.y); ctx.rotate(G.tumble * G.tumble * 14); const k = 1 - 0.85 * G.tumble; ctx.scale(k, k); drawDragon(0, 0, 0); ctx.restore(); }
   else { drawDragon(dragon.x, dragon.y); if (!S) drawDragonMirror(G.mk, t); }
   drawParticles();
   gwDrawLead(G, W, H, gY, t);
-  if (!S && (state === 'PLAYING' || state === 'GAMEOVER')) gwDrawBar(G, W, gY);
+  if (!S && (state === 'PLAYING' || state === 'GAMEOVER')) { if (G.saint && G.saint.st !== 'free') gsDrawBar(G.saint, W, gY); else gwDrawBar(G, W, gY); }
   if (G.say && !S && khaleesiBannerTimer <= 0) { ctx.save(); ctx.translate(0, 62); drawPoolSay({ say: G.say, clock: t }); ctx.restore(); }
   if (G.white > 0) { ctx.fillStyle = 'rgba(236,232,255,' + G.white + ')'; ctx.fillRect(0, 0, W, H); }
 }
@@ -41057,7 +41309,7 @@ function gwDrawPillar(p, t) {
   const q = gwPillarRect(p);
   if (!p.img) {                          // a pointed spire of panes, drawn standing; hung ones are turned over
     const c = p.img = document.createElement('canvas'); c.width = Math.ceil(q.w) + 8; c.height = Math.ceil(q.h) + 6; const g = c.getContext('2d'); g.translate(4, 4);
-    const w = q.w, h = q.h, n = Math.max(3, Math.round(h / 26)), tip = Math.min(h * 0.4, 34), C = ['#c22a3a', '#2a54b8', '#2a9a68', '#e0aa30', '#7a34b0', '#e0702a'];
+    const w = q.w, h = q.h, n = Math.max(3, Math.round(h / 34)), tip = p.wall ? 2 : Math.min(h * 0.4, 54), C = ['#c22a3a', '#2a54b8', '#2a9a68', '#e0aa30', '#7a34b0', '#e0702a'];
     gwPane(g, [0, tip, w / 2, 0, w / 2, tip], C[p.seed % 6]); gwPane(g, [w, tip, w / 2, 0, w / 2, tip], C[(p.seed + 2) % 6]);
     for (let i = 0; i < n; i++) { const y0 = tip + (h - tip) * i / n, y1 = tip + (h - tip) * (i + 1) / n, m = w * (0.35 + hash2(i, p.seed) * 0.3), m2 = w * (0.35 + hash2(i + 1, p.seed) * 0.3); gwPane(g, [0, y0, m, y0, m2, y1, 0, y1], C[(p.seed + i * 3 + 1) % 6]); gwPane(g, [m, y0, w, y0, w, y1, m2, y1], C[(p.seed + i * 2 + 4) % 6]); }
     g.globalCompositeOperation = 'lighter'; const L = g.createLinearGradient(0, 0, w, 0); L.addColorStop(0, 'rgba(255,255,255,0.05)'); L.addColorStop(0.3, 'rgba(255,255,255,0.35)'); L.addColorStop(0.6, 'rgba(255,255,255,0)'); g.fillStyle = L; g.fillRect(2, tip, w - 4, h - tip);
@@ -41088,7 +41340,7 @@ function gwDrawLead(G, W, H, gY, t) {
   ctx.restore();
 }
 function gwDrawBar(G, W, gY) {
-  const bw = Math.min(260, W - 60), bx = (W - bw) / 2, by = gY + 7;
+  const bw = Math.min(260, W - 60), bx = (W - bw) / 2, by = gY - 17;   // above the buttons
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 13); ctx.fillStyle = '#241a3c'; ctx.fillRect(bx, by, bw, 7);
   const k = gwProgress(), g = ctx.createLinearGradient(bx, 0, bx + bw, 0); ['#c22a3a', '#e0aa30', '#2a9a68', '#2a6ad0', '#8a44d0'].forEach((c, i) => g.addColorStop(i / 4, c)); ctx.fillStyle = g; ctx.fillRect(bx, by, bw * k, 7);
   ctx.fillStyle = '#ffe08a'; ctx.fillRect(bx + bw * GW_CHECKPOINT / GW_LEN - 1, by - 3, 2, 13); ctx.fillStyle = '#fff'; ctx.fillRect(bx + bw * k - 1, by - 2, 2, 11);
@@ -41104,6 +41356,340 @@ function gwDrawSuck(A, k, t) {
   const d = Math.max(0.02, 1 - k * 1.05);
   ctx.save(); ctx.translate(dragon.x + (x - dragon.x) * e, dragon.y + (y - dragon.y) * e); ctx.rotate(k * k * 16); ctx.scale(d, d); drawDragon(0, 0, 0); ctx.restore();
   if (k > 0.75) { ctx.fillStyle = 'rgba(236,232,255,' + (k - 0.75) * 4 + ')'; ctx.fillRect(0, 0, width, height); }
+}
+</script>
+<script>
+// glass-saints.js — the saints that climb out of their windows in the world of stained glass (stained.js).
+// State in ret.gw.saint (S). Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+//
+// Four of the windows (GS_AT, by their number in GW_WALL) come to life as he reaches them: the picture trembles, tears itself out
+// and leaves a dark hole in its own shape (st 'wake'), swells to its fighting size (st 'step') and floats ahead of him (st 'fight').
+// A saint is made of six parts of glass (gsParts(): halo, head, two arms, chest, robe), each with its own place, so he chooses
+// what to break by how high he flies. Only the raised mirror breaks them, one part for each boost (G.spent, ascMirror()), and the
+// blow throws him back, safe for a moment (S.safe). Every attack belongs to a part and ends with it (gsAttacks()): the halo is
+// thrown, the head stares a ray of light along a line that locks (held off with the mirror, the ray breaks the head itself), the
+// arms throw what the saint died of (arrows, stones, flames), and DENNOVAR throws the head he carries. A thrown halo or head can
+// be broken in the air; otherwise it comes back to its place. With nothing left to attack with, the body throws its own splinters.
+// Everything comes from ahead. Touching a saint costs a heart. When the last part breaks its light goes free (st 'free') and
+// leaves a heart. The level clock waits meanwhile, the flight slows to GS_SPEED and no other glass comes.
+
+const GS_AT = { 4: 'head', 10: 'arrows', 13: 'stones', 16: 'flames' };
+const GS_SPEED = 2.4;
+const GS_WAKE = 80, GS_STEP = 50, GS_FREE = 110;       // frames
+const GS_WARN = 48, GS_LOCK = 32, GS_RAY = 30;         // an attack: wind-up, when its line locks, how long the ray lasts
+const GS_PTS = { part: 120, free: 600 };
+const GS_MID = [150, 300];                              // the middle of the figure in its 300 by 600 window
+Object.assign(GW_LINES, {
+  saint: 'Something is climbing out of that window! It is alive!',
+  saint2: 'She is making the dead fight for her. Break it apart, piece by piece!',
+  saintFree: 'Look, the light is going out of the glass. That one is free of her now.',
+  saintMore: 'Another one! Let us set it free too.',
+  saintLast: 'That was the last of them. Rest now, all of you.',
+  wall: 'That one goes all the way up to the vault!'
+});
+const GS_LOOK = {                                       // robe [light, main, dark, trim], hair, beard
+  head: { robe: ['#e8c85a', '#3a56b0', '#26397e', '#d8482e'], hair: '#8a5a2a', beard: '#6e441e', col: '40,80,200' },
+  arrows: { robe: ['#f0ead8', '#2f8a5a', '#1d5e3e', '#d8303c'], hair: '#6a3a1a', col: '40,160,90' },
+  stones: { robe: ['#d8b8ee', '#8a4aa0', '#6a3480', '#e8c85a'], hair: '#d8d4cc', beard: '#ece8e0', col: '130,60,190' },
+  flames: { robe: ['#f8d878', '#d8501c', '#98200f', '#f0e2c4'], hair: '#3a2418', woman: true, col: '230,110,40' }
+};
+const GS_SKIN = '#ecd2b4';
+
+// the parts: where each is (units of the window), how large, the pivot it swings on, the box its picture is painted in
+function gsParts(kind) {
+  const carried = kind === 'head';
+  const P = [
+    { k: 'armB', name: 'ARM', x: 210, y: 306, rx: 26, ry: 50, px: 184, py: 252, box: [164, 228, 90, 160] },
+    { k: 'halo', name: 'HALO', x: 150, y: 156, rx: 44, ry: 28, px: 150, py: 190, box: [94, 134, 112, 112] },
+    { k: 'robe', name: 'ROBE', x: 150, y: 440, rx: 46, ry: 88, px: 150, py: 340, box: [76, 322, 148, 232] },
+    { k: 'chest', name: 'CHEST', x: 150, y: 288, rx: 34, ry: 50, px: 150, py: 300, box: [104, 196, 92, 156] },
+    { k: 'head', name: 'HEAD', x: carried ? 52 : 150, y: carried ? 252 : 202, rx: 27, ry: 34, px: carried ? 52 : 150, py: carried ? 252 : 230, box: carried ? [10, 200, 86, 112] : [106, 146, 88, 116] },
+    { k: 'armF', name: 'ARM', x: 84, y: 286, rx: 36, ry: 34, px: 116, py: 252, box: [14, 176, 126, 160] }
+  ];
+  if (carried) P.push(P.splice(4, 1)[0]);               // the head he carries is in front of the hand that holds it
+  return P.map((p, i) => Object.assign(p, { i: i, gone: false, away: 0, lit: 0, swing: 0 }));
+}
+function gsFig(S) { return GS_LOOK[S.kind]; }
+function gsAt(S, x, y) { return { x: S.x + (x - GS_MID[0]) * S.sc, y: S.y + (y - GS_MID[1]) * S.sc }; }
+function gsWhole(S) { return S.parts.filter(p => !p.gone); }
+function gsPart(S, k) { return S.parts.find(p => p.k === k); }
+function gsSize() { return gwWinH() / 600 * 0.96; }
+
+// ---- the fight (from updateGlassWorld()) ----
+function gsLook() {                                     // does one of the four windows wake?
+  const G = ret.gw;
+  const w = G.wins.find(q => GS_AT[q.i] && !q.gone && gwWinX(q) < width * 0.72 && gwWinX(q) > width * 0.3);
+  if (!w || G.t > GW_LEN - 120) return;
+  const kind = GS_AT[w.i];
+  G.saints = (G.saints || 0) + 1;
+  G.saint = { w: w, kind: kind, name: w.name, st: 'wake', t: 0, clock: 0, x: gwWinX(w), y: gwWinTop() + gwWinH() * GS_MID[1] / 600, sc: gwWinH() / 600, parts: gsParts(kind), shots: [], atk: null, n: 0, cool: 50, safe: 0, wait: [], tilt: 0 };
+  sound.stoneGrind(); sound.angelCry();
+  gwSay(ret.said.saint ? 'saintMore' : 'saint', 200);
+}
+function gsAttacks(S) {
+  const has = k => { const p = gsPart(S, k); return !p.gone && !p.away; }, A = [];
+  if (S.kind === 'head') { if (has('head')) A.push(['toss', 'head']); if (has('armB')) A.push(['splinters', 'armB']); if (has('armF') && gsPart(S, 'head').gone) A.push(['splinters', 'armF']); }
+  else { if (has('armF')) A.push([S.kind, 'armF']); else if (has('armB')) A.push([S.kind, 'armB']); if (has('head')) A.push(['gaze', 'head']); }
+  if (has('halo')) A.push(['halo', 'halo']);
+  if (!A.length) { const p = gsWhole(S).find(q => !q.away); if (p) A.push(['splinters', p.k]); }
+  return A;
+}
+function gsShot(S, k, from, tx, ty, v, r, o) {
+  const d = Math.hypot(tx - from.x, ty - from.y) || 1, s = gwMakeShard(from.x, from.y, r);
+  s.st = 'fly'; s.k = k; s.vx = (tx - from.x) / d * v; s.vy = (ty - from.y) / d * v; s.col = gsFig(S).col;
+  return S.shots[S.shots.push(Object.assign(s, o || {})) - 1];
+}
+function gsFrom(S, p) {                                 // where a part's attack leaves from
+  if (p.k === 'armF') return gsAt(S, 46, 236);
+  if (p.k === 'armB') return gsAt(S, 200, 380);
+  return gsAt(S, p.x, p.y);
+}
+function gsFire(S, a) {
+  const p = gsPart(S, a.part), f = gsFrom(S, p);
+  sound.swordSwing();
+  if (a.k === 'halo' || a.k === 'toss') { p.away = 1; gsShot(S, a.k, f, a.ax, a.ay, a.k === 'halo' ? 8 : 9, 34 * S.sc, { part: p }); }
+  else if (a.k === 'arrows') [-62, 0, 62].forEach(o => gsShot(S, 'arrow', { x: f.x, y: f.y + o * 0.3 }, a.ax, a.ay + o, 9.4, 17, { col: '242,236,220' }));
+  else if (a.k === 'stones') [0, 1, 2].forEach(i => S.wait.push({ t: i * 15, f: () => { const T = 50, g = 0.13, q = gsFrom(S, p), s = gsShot(S, 'stone', q, a.ax, a.ay, 1, 24, { g: g, col: '150,158,172' }); s.vx = (a.ax + i * 26 - q.x) / T; s.vy = (a.ay - q.y) / T - 0.5 * g * T; sound.whoosh(); } }));
+  else if (a.k === 'flames') [0, 1, 2].forEach(i => S.wait.push({ t: i * 20, f: () => { gsShot(S, 'flame', gsFrom(S, p), dragon.x, dragon.y + (i - 1) * 90, 5, 22, { home: true, col: i % 2 ? '248,200,58' : '232,112,28' }); sound.whoosh(); } }));
+  else if (a.k === 'splinters') [-0.52, -0.26, 0, 0.26, 0.52].forEach(o => { const q = Math.atan2(a.ay - f.y, a.ax - f.x) + o; gsShot(S, 'shard', f, f.x + Math.cos(q) * 100, f.y + Math.sin(q) * 100, 7, 18); });
+}
+function gsBreak(S, p, x, y) {
+  const G = ret.gw, a = addScore(GS_PTS.part), c = gsAt(S, p.x, p.y), L = gsFig(S).col;
+  if (x === undefined) { x = c.x; y = c.y; }
+  p.gone = true; p.away = 0; G.broken++; awCount('glass');
+  if (S.atk && S.atk.part === p.k) { S.atk = null; S.cool = 46; }
+  retText(x - 30, y - 24, p.name + ' +' + a.totalPts, '#ffe08a');
+  sound.glassShatter(); if (p.k === 'chest' || p.k === 'robe') sound.angelShatter();
+  for (let i = 0; i < 6; i++) gwBurst(x + (Math.random() - 0.5) * p.rx * 2 * S.sc, y + (Math.random() - 0.5) * p.ry * 2 * S.sc, i % 2 ? L : ASC_GLASS_COLS[i % 6], 7, 9);
+  ret.shake = Math.max(ret.shake, 8);
+  S.tilt = (c.y < S.y ? 1 : -1) * 0.12;
+  if (!gsWhole(S).length) {
+    S.st = 'free'; S.t = 0; S.atk = null; S.wait = []; S.shots = [];
+    const r = addScore(GS_PTS.free);
+    retText(width / 2 - 90, height * 0.3, S.name + ' IS FREE +' + r.totalPts, '#fff6da');
+    sound.magicShimmer(2, 0.4);
+    G.hearts.push({ x: Math.min(width - 30, S.x), y: S.y, t: 0 });
+  }
+}
+function gsTouch(S, p, x, y, d) { const c = gsAt(S, p.x, p.y); return Math.hypot((x - c.x) / (p.rx * S.sc + d), (y - c.y) / (p.ry * S.sc + d)); }
+function updateGlassSaint() {
+  const G = ret.gw, S = G.saint, gY = retFloorY(), W = width, M = wizMirrorPos();
+  S.t++; S.clock++;
+  if (S.safe > 0) S.safe--;
+  S.tilt *= 0.93;
+  if (S.st === 'wake') {                                // trembling in the lead that holds it
+    S.x = gwWinX(S.w);
+    if (S.t % 26 === 0) { sound.stoneGrind(0.3); ret.shake = Math.max(ret.shake, 3); }
+    if (S.t >= GS_WAKE) {
+      S.st = 'step'; S.t = 0; S.w.gone = true; S.from = { x: S.x, y: S.y, sc: S.sc };
+      sound.angelShatter(); ret.shake = 12;
+      for (let i = 0; i < 8; i++) gwBurst(S.x + (Math.random() - 0.5) * 120, S.y + (Math.random() - 0.5) * 300, ASC_GLASS_COLS[i % 6], 7, 8);
+    }
+    return;
+  }
+  if (S.st === 'free') { S.y -= 1.2; if (S.t >= GS_FREE) { G.saint = null; G.cool = 50; gwSay(G.saints >= 4 || (G.t > GW_CHECKPOINT && S.w.i === 16) ? 'saintLast' : 'saintFree', 230); } return; }
+  const size = gsSize(), low = 236 * size, high = 168 * size;
+  const tx = W * 0.75 + Math.sin(S.clock * 0.023) * 10;
+  const ty = Math.max(high, Math.min(gY - low, gY * 0.47 + Math.sin(S.clock * 0.016) * gY * 0.08 + (dragon.y - gY * 0.5) * 0.1));
+  if (S.st === 'step') {
+    const k = Math.min(1, S.t / GS_STEP), e = k * k * (3 - 2 * k);
+    S.x = S.from.x + (tx - S.from.x) * e; S.y = S.from.y + (ty - S.from.y) * e; S.sc = S.from.sc + (size - S.from.sc) * e + Math.sin(k * Math.PI) * 0.08;
+    if (S.t >= GS_STEP) { S.st = 'fight'; S.t = 0; gwSay('saint2', 230); }
+    return;
+  }
+  S.x += (tx - S.x) * 0.06; S.y += (ty - S.y) * 0.05; S.sc = size;
+  S.parts.forEach(p => { if (p.lit > 0) p.lit = Math.max(0, p.lit - 0.05); p.swing += ((S.atk && S.atk.part === p.k ? 1 : 0) - p.swing) * 0.12; });
+
+  // attacks, one at a time, a little faster with every part it loses
+  if (S.atk) {
+    const a = S.atk, p = gsPart(S, a.part);
+    a.t++; p.lit = Math.max(p.lit, Math.min(1, a.t / 20));
+    if (a.t < GS_LOCK) { a.ax = dragon.x; a.ay = dragon.y; }
+    if (a.t === GS_LOCK) sound.swordRing();
+    if (a.k === 'gaze') {
+      if (a.t === GS_WARN) sound.arcaneBolt();
+      if (a.t >= GS_WARN) {                             // the ray
+        const f = gsFrom(S, p), d = Math.hypot(a.ax - f.x, a.ay - f.y) || 1, ux = (a.ax - f.x) / d, uy = (a.ay - f.y) / d;
+        const off = (x, y) => Math.abs((x - f.x) * uy - (y - f.y) * ux);
+        if (G.mon && off(M.x, M.y) < WIZ_SHIELD_R) { a.held = (a.held || 0) + 1; if (a.held >= 7) { S.safe = 34; gsBreak(S, p); } }
+        else if (S.safe <= 0 && off(dragon.x, dragon.y) < 17) gwHit(f.x);
+        if (S.atk && a.t >= GS_WARN + GS_RAY) { S.atk = null; S.cool = 50; }
+      }
+    } else if (a.t >= GS_WARN) { S.atk = null; gsFire(S, a); S.cool = 88 - Math.min(4, 6 - gsWhole(S).length) * 7; }
+  } else if (!S.wait.length && --S.cool <= 0) {
+    const A = gsAttacks(S);
+    if (A.length) { const q = A[S.n++ % A.length]; S.atk = { k: q[0], part: q[1], t: 0, ax: dragon.x, ay: dragon.y }; sound.magicShimmer(0.5, 0.14); } else S.cool = 20;
+  }
+  S.wait = S.wait.filter(q => { if (q.t-- > 0) return true; q.f(); return false; });
+  if (state !== 'PLAYING') return;
+
+  // what it has thrown
+  S.shots.forEach(s => {
+    s.t++;
+    if (s.g) s.vy += s.g;
+    if (s.home && s.x > dragon.x + 60) s.vy += (Math.max(-3.4, Math.min(3.4, (dragon.y - s.y) * 0.03)) - s.vy) * 0.05;
+    s.x += s.vx; s.y += s.vy; s.rot += s.k === 'arrow' ? 0 : s.k === 'flame' ? 0.04 : 0.14;
+    if (G.mon && Math.hypot(s.x - M.x, s.y - M.y) < WIZ_SHIELD_R + s.r * 0.7) { if (s.part) { s.dead = true; gsBreak(S, s.part, s.x, s.y); } else gwBreak(s); return; }
+    if (S.safe <= 0 && Math.hypot(s.x - dragon.x, s.y - dragon.y) < s.r * 0.6 + 9 && gwHit(s.x)) { s.dead = true; sound.glassShatter(); gwBurst(s.x, s.y, s.col, 10, 7); }
+    if (s.x < -50 || s.y > height + 60 || s.y < -260) s.dead = true;
+    if (s.dead && s.part && !s.part.gone) s.part.away = 2;                  // it comes back to its place
+  });
+  S.shots = S.shots.filter(s => !s.dead);
+  S.parts.forEach(p => { if (p.away >= 2 && ++p.away > 60) { p.away = 0; p.lit = 1; } });
+  if (state !== 'PLAYING' || S.st !== 'fight') return;
+
+  // the mirror breaks the nearest part, one for each boost; the glass cuts him if he flies into it without
+  if (S.safe <= 0) {
+    const near = S.parts.filter(p => !p.gone && !p.away);
+    if (G.mon && !G.spent) {
+      const hit = near.map(p => [gsTouch(S, p, M.x, M.y, WIZ_SHIELD_R * 0.8), p]).filter(q => q[0] < 1).sort((a, b) => a[0] - b[0])[0];
+      if (hit) { G.spent = true; S.safe = 34; dragon.vx = -9; holdTimer = Math.max(holdTimer, 60); gsBreak(S, hit[1]); return; }
+    }
+    if (!G.mon && near.some(p => gsTouch(S, p, dragon.x, dragon.y, 9) < 1) && gwHit(S.x)) { dragon.vx = -8; S.safe = 30; sound.bonk(); }
+  }
+}
+
+function gsDebug(win) {                                 // the glass world just before one of the four (level select of the test app)
+  resetGame(); startGlassWorld(false);
+  const G = ret.gw, w = G.wins[win];
+  ret.scroll = (w.wx - width) / GW_WALL_K; G.t = Math.round(ret.scroll / GW_SPEED); ret.title = 0; G.nextPil = ret.scroll + width * 3; G.nextHeart = G.t + 900;
+  ['shards', 'look', 'wrap', 'wrapC', 'clement', 'half'].forEach(k => { ret.said[k] = true; });
+}
+
+// ---- drawing ----
+const gsPics = {};
+function gsCanvas(key, w, h, paint) {
+  if (gsPics[key]) return gsPics[key];
+  const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return gsPics[key] = c;
+}
+// the picture out of its window, alone, or the hole it leaves
+function gsScene(kind, hole) {
+  return gsCanvas('scene' + kind + !!hole, 312, 612, g => {
+    g.save(); g.translate(6, 6); gwArch(g, 16, 8, 268, 536); g.clip(); GW_SCENES[kind](g); g.restore();
+    if (hole) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#05040c'; g.fillRect(0, 0, 312, 612); }
+  });
+}
+function gsStone(g, x, y, r, k) { const p = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + k; p.push(x + Math.cos(a) * r * (0.82 + hash2(i, k * 9 + 1) * 0.3), y + Math.sin(a) * r * (0.72 + hash2(i, k * 9 + 2) * 0.26)); } gwPane(g, p, ['#8c94a2', '#6e7684', '#a8aeb8', '#7c7468', '#5c6470'][Math.floor(k * 3) % 5]); }
+function gsFlame(g, x, y, w, h, c, l) { gwPane(g, [x - w, y, x - w * 0.9, y - h * 0.4, x - w * 0.3, y - h * 0.55, x - w * 0.35 + l, y - h, x + w * 0.4, y - h * 0.62, x + w * 0.62, y - h * 0.72, x + w, y - h * 0.24, x + w * 0.9, y], c); }
+function gsPaint(g, kind, k) {
+  const L = GS_LOOK[kind], c = L.robe, m = 340;
+  if (k === 'halo') gwHalo(g, 150, 190, 50, '#e8b83a', '#f8e08a');
+  else if (k === 'head') {
+    const at = kind === 'head' ? [52, 246, 27] : [150, 200, 30];
+    gwFace(g, at[0], at[1], at[2], { hair: L.hair, beard: L.beard, woman: L.woman, eyes: 'open', skin: kind === 'head' ? '#d8cbb4' : GS_SKIN });
+    if (kind === 'head') gwBlood(g, 46, 278, 28), gwBlood(g, 58, 278, 20);
+  } else if (k === 'chest') {
+    if (kind === 'head') { gwPane(g, [134, 206, 166, 206, 170, 236, 130, 236], GS_SKIN); gwOval(g, 150, 207, 16, 6, '#b8142a'); gwOval(g, 150, 207, 6, 2.6, '#f4e6d4', 1.2); } else gwPane(g, [138, 214, 162, 214, 166, 236, 134, 236], GS_SKIN);
+    gwPane(g, [110, 238, 150, 230, 150, m, 122, m], c[1]); gwPane(g, [190, 238, 150, 230, 150, m, 178, m], c[2]);
+    gwPane(g, [136, 234, 150, 230, 164, 234, 150, 262], c[3], 2);
+    gwPane(g, [150, 266, 168, 290, 150, 316, 132, 290], '#6a2fa8', 3); gwPane(g, [150, 274, 161, 290, 150, 307, 139, 290], '#c79af6', 1.4);   // her magic, set into it
+    if (kind === 'head') [[140, 210, 40], [160, 210, 54]].forEach(q => gwBlood(g, q[0], q[1], q[2]));
+    if (kind === 'arrows') [[128, 276], [172, 322]].forEach((q, i) => { const s = i ? 1 : -1; gwLine(g, [q[0], q[1], q[0] + s * 20, q[1] - 12], GW_LEAD, 6); gwLine(g, [q[0], q[1], q[0] + s * 20, q[1] - 12], '#e8dcb8', 2.8); gwBlood(g, q[0], q[1], 22); });
+  } else if (k === 'robe') {
+    gwPane(g, [124, m, 142, m, 134, 532, 94, 528], c[2]); gwPane(g, [142, m, 159, m, 164, 535, 134, 532], c[0]); gwPane(g, [159, m, 176, m, 206, 528, 164, 535], c[1]);
+    gwPane(g, [121, m - 7, 179, m - 7, 180, m + 8, 120, m + 8], c[3]);
+    gwPane(g, [108, 430, 139, 434, 136, 446, 104, 442], c[3], 2); gwPane(g, [161, 434, 191, 430, 195, 442, 164, 446], c[3], 2);
+    gwPane(g, [92, 516, 136, 522, 164, 524, 208, 516, 212, 530, 164, 540, 134, 538, 88, 530], c[3], 2.2);
+    if (kind === 'stones') [[104, 516, 24], [142, 524, 22], [184, 518, 25], [124, 490, 17], [168, 488, 18]].forEach((q, i) => gsStone(g, q[0], q[1], q[2], i * 0.73));
+    if (kind === 'flames') [[100, 110, '#c8261c'], [128, 78, '#f08a24'], [160, 96, '#e8701c'], [194, 120, '#c8261c'], [144, 50, '#fbe078'], [180, 62, '#f8c83a'], [110, 54, '#f8c83a']].forEach((q, i) => gsFlame(g, q[0], 548, 20, q[1], q[2], i % 2 ? 5 : -5));
+    if (kind === 'arrows') [[132, 400, -1], [170, 462, 1]].forEach(q => { gwLine(g, [q[0], q[1], q[0] + q[2] * 40, q[1] - 16], GW_LEAD, 6); gwLine(g, [q[0], q[1], q[0] + q[2] * 40, q[1] - 16], '#e8dcb8', 2.8); });
+  } else if (k === 'armB') gwArm(g, [184, 250, 222, 304, 200, 366], c[2], GS_SKIN, 14);
+  else if (k === 'armF') {
+    gwArm(g, [116, 250, 86, 304, 50, 268], c[1], GS_SKIN, 14);
+    if (kind === 'stones') gsStone(g, 46, 236, 28, 2.1);
+    if (kind === 'flames') { gsFlame(g, 48, 262, 24, 78, '#c8261c', -4); gsFlame(g, 48, 262, 15, 52, '#f8c83a', 4); }
+    if (kind === 'arrows') [-12, 0, 12].forEach((o, i) => { const q = [60 + o * 0.5, 284, 38 + o * 1.5, 188]; gwLine(g, q, GW_LEAD, 7); gwLine(g, q, '#e8dcb8', 3.2); gwPane(g, [q[2] - 6, q[3] + 12, q[2] + 1, q[3] - 8, q[2] + 8, q[3] + 10], '#c4ccd6', 1.8); });
+  }
+}
+function gsPic(kind, p) {
+  const b = p.box;
+  return gsCanvas(kind + p.k, b[2] * 1.5, b[3] * 1.5, g => {
+    g.scale(1.5, 1.5); g.translate(-b[0], -b[1]); gsPaint(g, kind, p.k);
+    g.globalCompositeOperation = 'source-atop';          // light falling through the glass
+    const l = g.createLinearGradient(b[0], b[1], b[0] + b[2], b[1] + b[3]); l.addColorStop(0, 'rgba(255,250,230,0.34)'); l.addColorStop(0.45, 'rgba(255,255,255,0.02)'); l.addColorStop(1, 'rgba(90,70,255,0.16)'); g.fillStyle = l; g.fillRect(b[0], b[1], b[2], b[3]);
+  });
+}
+function gsDrawPart(S, p, t, a) {
+  const b = p.box, v = gsAt(S, p.px, p.py), im = gsPic(S.kind, p);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.translate(v.x + Math.sin(t * 0.05 + p.i * 1.7) * 1.8, v.y + Math.cos(t * 0.043 + p.i * 2.3) * 2.4);
+  ctx.rotate(Math.sin(t * 0.035 + p.i) * 0.035 + (p.k === 'armF' ? 0.38 : p.k === 'armB' ? 0.5 : 0) * p.swing);
+  ctx.scale(S.sc, S.sc); ctx.drawImage(im, b[0] - p.px, b[1] - p.py, b[2], b[3]);
+  if (p.lit > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * p.lit * 0.65; ctx.drawImage(im, b[0] - p.px, b[1] - p.py, b[2], b[3]); }
+  ctx.restore();
+}
+function gsDrawHole(q, x, top, h, w) { if (q.gone) ctx.drawImage(gsScene(GS_AT[q.i], true), x - w / 2 - w * 0.02, top - h * 0.01, w * 1.04, h * 1.02); }
+function drawGlassSaint(S, t) {
+  const h = gwWinH(), w = h * 0.5, L = gsFig(S), gY = retFloorY();
+  if (S.st === 'wake') {                                 // the picture tugging at its lead
+    const k = S.t / GS_WAKE, x = S.x + Math.sin(t * 1.9) * 4 * k, y = gwWinTop() + Math.cos(t * 2.3) * 3 * k;
+    retGlow(S.x, S.y, h * 0.5, '200,160,255', 0.55 * k);
+    ctx.drawImage(gsScene(S.kind), x - w * (0.52 + 0.04 * k), y - h * (0.01 + 0.03 * k), w * (1.04 + 0.08 * k), h * (1.02 + 0.06 * k));
+    return;
+  }
+  if (S.st === 'free') {                                 // its light, rising out of the broken glass
+    const k = S.t / GS_FREE, a = Math.sin(Math.min(1, k * 1.1) * Math.PI);
+    retGlow(S.x, S.y - 40, 150 * (1 - k * 0.4), '255,244,205', 0.8 * a); retGlow(S.x, S.y - 40, 46, '255,255,255', a);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) { const q = (k * 1.6 + i / 14) % 1; ctx.fillStyle = 'rgba(255,240,190,' + a * (1 - q) + ')'; ctx.fillRect(S.x + Math.sin(i * 2.4 + t * 0.03) * 60 * (1 - q * 0.5), S.y + 90 - q * 260, 3, 3); }
+    ctx.restore(); return;
+  }
+  const a = S.st === 'step' ? Math.min(1, S.t / 16) : 1;
+  if (S.atk) gsDrawWarn(S, S.atk, t);
+  retGlow(S.x, S.y, 230 * S.sc, '190,140,255', 0.26 + 0.05 * Math.sin(t * 0.07));
+  ctx.save(); ctx.translate(S.x, S.y); ctx.rotate(S.tilt + Math.sin(t * 0.021) * 0.025); ctx.translate(-S.x, -S.y);
+  if (S.st === 'step' && a < 1) { ctx.globalAlpha = 1 - a; ctx.drawImage(gsScene(S.kind), S.x - 156 * S.sc, S.y - 306 * S.sc, 312 * S.sc, 612 * S.sc); ctx.globalAlpha = 1; }
+  S.parts.forEach(p => { if (!p.gone && (!p.away || p.away > 30)) gsDrawPart(S, p, t, p.away ? (p.away - 30) / 30 * 0.7 : a); });
+  const e = gsPart(S, 'head');
+  if (!e.gone && !e.away) { const c = gsAt(S, e.x, e.y - 8), r = 8 * S.sc; [-1, 1].forEach(s => retGlow(c.x + s * r * 1.15, c.y, r * (1.5 + e.lit * 2), '220,170,255', 0.9)); }
+  ctx.restore();
+  S.shots.forEach(s => gsDrawShot(S, s, t));
+}
+function gsDrawWarn(S, a, t) {
+  const f = gsFrom(S, gsPart(S, a.part)), lock = a.t >= GS_LOCK, k = Math.min(1, a.t / 14);
+  const line = (tx, ty) => { const d = Math.hypot(tx - f.x, ty - f.y) || 1; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + (tx - f.x) / d * 1100, f.y + (ty - f.y) / d * 1100); ctx.stroke(); };
+  ctx.save(); ctx.lineCap = 'round';
+  if (a.k === 'gaze' && a.t >= GS_WARN) {                // the ray; the raised mirror stops it
+    const G = ret.gw, M = wizMirrorPos(), q = Math.sin(Math.min(1, (a.t - GS_WARN) / GS_RAY) * Math.PI) * 0.6 + 0.4;
+    ctx.globalCompositeOperation = 'lighter';
+    [[24, '150,90,255', 0.3], [12, '210,170,255', 0.6], [5, '255,255,255', 0.95]].forEach(l => { ctx.strokeStyle = 'rgba(' + l[1] + ',' + l[2] * q + ')'; ctx.lineWidth = l[0]; if (a.held) { ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(M.x + 26, M.y); ctx.stroke(); } else line(a.ax, a.ay); });
+    if (a.held && G.mon) retGlow(M.x + 26, M.y, 50, '235,215,255', 0.9);
+  } else {
+    ctx.setLineDash([9, 8]); ctx.lineDashOffset = -t * 0.9; ctx.strokeStyle = lock ? 'rgba(255,150,140,' + 0.8 * k + ')' : 'rgba(225,235,255,' + 0.5 * k + ')'; ctx.lineWidth = lock ? 2.6 : 1.7;
+    if (a.k === 'arrows') [-62, 0, 62].forEach(o => line(a.ax, a.ay + o));
+    else if (a.k === 'splinters') { const q = Math.atan2(a.ay - f.y, a.ax - f.x); [-0.52, -0.26, 0, 0.26, 0.52].forEach(o => line(f.x + Math.cos(q + o) * 100, f.y + Math.sin(q + o) * 100)); }
+    else if (a.k === 'stones') { ctx.beginPath(); for (let i = 0; i <= 50; i += 2) { const vx = (a.ax - f.x) / 50, vy = (a.ay - f.y) / 50 - 3.25, x = f.x + vx * i, y = f.y + vy * i + 0.065 * i * i; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+    else if (a.k !== 'flames') line(a.ax, a.ay);
+  }
+  ctx.restore();
+  retGlow(f.x, f.y, 44 * k, lock ? '255,110,100' : '230,200,255', 0.6 * k);
+}
+function gsDrawShot(S, s, t) {
+  retGlow(s.x, s.y, s.r * 1.9, s.col, 0.5);
+  if (s.part) {                                          // the halo or the head itself, spinning
+    const p = s.part, b = p.box, cx = p.k === 'halo' ? 150 : p.x, cy = p.k === 'halo' ? 190 : p.y;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(-s.t * (p.k === 'halo' ? 0.3 : 0.16)); ctx.scale(S.sc, S.sc); ctx.drawImage(gsPic(S.kind, p), b[0] - cx, b[1] - cy, b[2], b[3]); ctx.restore(); return;
+  }
+  if (s.k === 'arrow') {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx));
+    gwLine(ctx, [-30, 0, 20, 0], GW_LEAD, 7); gwLine(ctx, [-30, 0, 20, 0], '#e8dcb8', 3.4); gwPane(ctx, [18, -7, 34, 0, 18, 7], '#dfe6f0', 2); gwPane(ctx, [-38, -8, -24, 0, -38, 8, -32, 0], '#d8303c', 1.8); ctx.restore(); return;
+  }
+  if (s.k === 'stone') { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); gsStone(ctx, 0, 0, s.r, 1.3); ctx.restore(); return; }
+  if (s.k === 'flame') {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(Math.atan2(s.vy, s.vx) - Math.PI / 2); const f = 1 + Math.sin(t * 0.3 + s.r) * 0.12;
+    gsFlame(ctx, 0, 20, 19, 62 * f, '#c8261c', 4); gsFlame(ctx, 0, 19, 12, 42 * f, '#f08a24', -3); gsFlame(ctx, 0, 18, 7, 26 * f, '#fbe078', 2); ctx.restore(); return;
+  }
+  ascGlassShard(s, 0.4, 1);
+}
+// its name and what is left of it, in place of the way bar
+function gsDrawBar(S, W, gY) {
+  const n = S.parts.length, bw = Math.min(260, W - 60), bx = (W - bw) / 2, by = gY - 17, a = S.st === 'wake' ? S.t / GS_WAKE : 1;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 13);
+  const left = gsWhole(S).length;
+  for (let i = 0; i < n; i++) { ctx.fillStyle = i < left ? 'rgb(' + ASC_GLASS_COLS[i % 6] + ')' : '#1c1630'; ctx.fillRect(bx + i * bw / n + 1, by, bw / n - 2, 7); if (i < left) { ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(bx + i * bw / n + 1, by, bw / n - 2, 2); } }
+  ctx.font = 'bold 14px Georgia, serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,4,16,0.85)'; ctx.strokeText(S.name, W / 2, by - 9); ctx.fillStyle = '#f8f0d8'; ctx.fillText(S.name, W / 2, by - 9); ctx.textAlign = 'left';
+  ctx.restore();
 }
 </script>
 <script>
@@ -42149,7 +42735,9 @@ function drawClementDead(x, footY, k, t) {
 //   Cyndraxx dives and grips its edge (E.hold), flapping, but it is too heavy. Sarai thinks it is their last moment. The
 //   choice (R / L keys): KEEP TRYING or LET IT GO.
 //   LET IT GO: he lets go, the floor falls away into the clouds with everyone on it (E.drop), and retFinish('fell').
-//   KEEP TRYING: shadows through the clouds above (E.shadow), and his broodmates come down (E.brood, EPI_BROOD: five
+//   KEEP TRYING: the player lifts (act 'lift', E.L, epiFlap(), epiLiftTick()): every tap is a beat of his wings that
+//   raises the floor, it even climbs for a while, but his strength runs out (L.str, EPI_LIFT); his wings fail (act
+//   'fail') and he slips, and just then come shadows through the clouds above (E.shadow), and his broodmates come down (E.brood, EPI_BROOD: five
 //   dragons, each with a dragon king or queen riding), take the floor's edges and lower it (E.v eases off, the dawn
 //   comes up, E.dawn), down through the clouds onto the ruins of the castle (E.view 'ruins').
 //   The ruins: Sarai steps down (E.down) and looks at what is left; Gren, Gemma and the villagers come (E.vill) and ask
@@ -42177,6 +42765,9 @@ const EPI_BROOD = [
 ];
 // cottages among the ruins once they settle there: x a fraction of the screen, size, roof color
 const EPI_COTTAGES = [[0.08, 0.9, '#c9a24a'], [0.3, 0.75, '#b8902f'], [0.47, 1, '#d4ae5a'], [0.66, 0.8, '#c29840'], [0.86, 0.95, '#b8902f']];
+// lifting the floor: how long he is at full strength, how long it then takes to drain, what each beat costs him, how much
+// one lifts, how fast that is lost again, how fast the floor falls with no lift and climbs with all of it
+const EPI_LIFT = { fresh: 300, drain: 760, cost: 0.0035, beat: 0.42, sink: 0.009, fall: 14, climb: 6 };
 const EPI_LINES = {
   f1: 'The floor is falling! Cyndraxx, everyone is on it!',
   f2: 'Too heavy. It is far too heavy for one dragon.',
@@ -42185,6 +42776,11 @@ const EPI_LINES = {
   g1: 'I could not hold them. I could not hold them all.',
   g2: 'You held on as long as anyone could. Oh, Cyndraxx. All of them.',
   k1: 'No. I let go of her once, at the slavers\' wall. I will not let go again.',
+  l1: 'Flap, Cyndraxx, flap! Lift the platform!',
+  l2: 'It is rising! You are doing it, Cyndraxx!',
+  l3: 'Flap, Cyndraxx! Flap!',
+  l4: 'We are sinking again! Do not stop!',
+  l5: 'My wings are failing. I have nothing left.',
   k2: 'Shadows, up in the clouds! Something is coming down at us!',
   k3: 'Dragons. My broodmates. I thought I was the last of us.',
   k4: 'Hold fast, Cyndraxx! Your brood heard the bells of the sky ringing, and we came.',
@@ -42242,7 +42838,7 @@ function epiSteps() {
 function epiKeepSteps() {
   const L = EPI_LINES;
   return [
-    { act: 'strain', frames: 150, noSkip: true }, { say: 'THINK', text: L.k1 }, { act: 'shadows', frames: 170, noSkip: true }, { say: 'SARAI', text: L.k2 },
+    { say: 'THINK', text: L.k1 }, { say: 'SARAI', text: L.l1 }, { act: 'lift', noSkip: true, id: 'lift' }, { act: 'fail', frames: 100, noSkip: true }, { say: 'THINK', text: L.l5 }, { act: 'shadows', frames: 120, noSkip: true }, { say: 'SARAI', text: L.k2 },
     { act: 'brood', frames: 260, noSkip: true }, { say: 'CYN', text: L.k3 }, { say: 'RIDQ', text: L.k4 }, { say: 'SARAI', text: L.k5 }, { say: 'RIDK', text: L.k6 },
     { act: 'lower', frames: 330, noSkip: true, id: 'lower' }, { act: 'land', frames: 210, noSkip: true, id: 'ruins' }, { act: 'step', frames: 70, noSkip: true },
     { say: 'SARAI', text: L.r1 }, { act: 'villagers', frames: 240 }, { say: 'GREN', text: L.r2 }, { say: 'GEMMA', text: L.r3 }, { say: 'SARAI', text: L.r4 },
@@ -42269,6 +42865,7 @@ function epiSkipTo(at) {
   const E = ret.epi, S = ret.scene, keep = epiKeepSteps();
   S.steps = epiSteps().concat(keep);
   S.i = S.steps.findIndex(s => s.id === at);
+  if (at === 'lift') { E.hold = 1; E.v = 12; return; }
   E.happy = true; E.v = 0; E.dawn = 1; E.hold = 1;
   E.brood.forEach(b => { b.k = 1; });
   if (at !== 'lower') E.view = 'ruins';
@@ -42278,9 +42875,11 @@ function epiSkipTo(at) {
 }
 function epiTap(x, y) {
   const S = ret.scene, s = retStep();
+  if (s.act === 'lift') { epiFlap(); return; }
   if (s.act === 'sing') { epiSing(); return; }
   if (s.act === 'fireworks') { if (epiCanFire()) fwLaunch(0); return; }
   if (s.say) {
+    if (ret.epi.L && ret.epi.L.spent && S.t < 60) return;   // still tapping from the lift: don't skip what comes after it
     if (S.typed < s.text.length) { S.typed = s.text.length; return; }
     if (s.choice) {
       if (x === undefined || !S.buttons) return;
@@ -42318,7 +42917,8 @@ function epiEnter(s) {
   if (!s) return;
   if (s.act === 'plunge') { sound.collapseBoom(); sound.whoosh(); ascToll(0.7, 0.4); }
   else if (s.act === 'grab') { sound.bonk(); }
-  else if (s.act === 'strain') { sound.bigBreath(); }
+  else if (s.act === 'lift') { E.L = { str: 1, lp: 0, beats: 0, idle: 0, slip: 0, gusts: [], said: {} }; sound.bigBreath(); }
+  else if (s.act === 'fail') { sound.bonk(); ret.shake = 9; khaleesiBannerTimer = 0; E.L.slip = 1; }
   else if (s.act === 'shadows') { E.happy = true; }
   else if (s.act === 'brood') { sound.whoosh(); ascToll(0.5, 0.8); }
   else if (s.act === 'release') { sound.whoosh(); ascToll(0.6, 0.35); }
@@ -42344,7 +42944,7 @@ function updateEpiScene(S, s) {
   A.riders.forEach(r => ascMoveRider(r, deck));
   // clouds streaming up past the falling floor
   if (E.view === 'sky') {
-    E.clouds.forEach(c => { c.y -= E.v * c.d; if (c.y < -c.r * 2) Object.assign(c, epiCloud(height + c.r + Math.random() * 60)); });
+    E.clouds.forEach(c => { c.y -= E.v * c.d; if (E.v < 0 && c.y > height + c.r * 2) Object.assign(c, epiCloud(-c.r - Math.random() * 60)); if (c.y < -c.r * 2) Object.assign(c, epiCloud(height + c.r + Math.random() * 60)); });
   }
   // where Cyndraxx is: in the sky with the floor, or standing in the ruins
   if (E.view === 'sky') {
@@ -42352,15 +42952,23 @@ function updateEpiScene(S, s) {
     if (s.act === 'plunge') { E.v = 16 * e; E.dOff = Math.sin(u * Math.PI) * 50; gx = W * 0.2 - e * W * 0.06; gy = gY * 0.5 + e * (deck - 34 - gY * 0.5); if (S.t % 12 === 0) dragon.wingState = 1; }
     else if (E.hold > 0 || s.act === 'grab') { gx = W * 0.13; gy = deck - 30; }
     if (s.act === 'grab') { E.hold = e; E.v = 16 - 4 * e; if (S.t === 40) { ret.shake = 8; sound.bonk(); } }
-    if (s.act === 'strain') { E.v = 12 - 2 * e; ret.shake = Math.max(ret.shake, 2.5); }
-    if (s.act === 'shadows') E.shadow = e;
+    if (s.act === 'lift') epiLiftTick(S);
+    else if (E.L) {                        // spent: the floor drags him down
+      const L = E.L;
+      L.lp *= 0.95; L.slip *= 0.985; L.gusts = [];
+      if (!E.shadow && s.act !== 'brood') E.v += (EPI_LIFT.fall - E.v) * 0.05;
+      if (s.act !== 'release') E.dOff *= 0.95;
+    }
+    if (s.act === 'fail') { ret.shake = Math.max(ret.shake, 3); E.shadow = 0.25 * e; }
+    if (s.act === 'shadows') E.shadow = 0.25 + 0.75 * e;
     if (s.act === 'brood') {
       E.brood.forEach((b, i) => {
         const B = EPI_BROOD[i], k = Math.max(0, Math.min(1, (u - i * 0.1) / 0.5)), tx = W * B.x, ty = deck + B.dy;
         b.k = k; b.x = tx + (1 - forEase(k)) * (i % 2 ? 60 : -60); b.y = -90 + (ty + 90) * forEase(k);
         if (k >= 1 && !b.landed) { b.landed = true; sound.bonk(); ret.shake = Math.max(ret.shake, 5); }
       });
-      E.v = 10 - 7 * e; E.shadow = 1 - e;
+      if (S.t === 1) E.v0 = E.v;
+      E.v = E.v0 + (3 - E.v0) * e; if (E.L && u > 0.5) E.L.spent = false; E.shadow = 1 - e;
     } else if (E.brood[0].k >= 1) E.brood.forEach((b, i) => { b.x = W * EPI_BROOD[i].x; b.y = deck + EPI_BROOD[i].dy + Math.sin(E.t * 0.06 + i) * 3; });
     if (s.act === 'lower') { E.v = 3 + Math.sin(u * Math.PI) * 2; E.dawn = e; E.white = Math.max(0, (u - 0.8) / 0.2); }
     if (s.act === 'release') {             // he lets go: the floor drops away into the clouds
@@ -42369,8 +42977,10 @@ function updateEpiScene(S, s) {
       if (S.t === 20) ret.shake = 6;
     }
     const grip = E.hold > 0.5 && s.act !== 'release';
+    if (grip && E.L) { gy += E.L.slip * 16 + (E.L.spent ? 7 : 0); gx -= E.L.slip * 8; }   // his claws slipping down its edge
     dragon.x += (gx - dragon.x) * (grip ? 0.3 : 0.08); dragon.y += (gy + (grip ? Math.sin(E.t * 0.5) * 2 : Math.sin(E.t * 0.05) * 6) - dragon.y) * (grip ? 0.3 : 0.08);
-    if (E.t % (grip ? 7 : 26) === 0) dragon.wingState = 1;
+    const own = s.act === 'lift' || (E.L && E.L.spent);      // the beats are the player's; then he can hardly beat them at all
+    if (own ? E.L.spent && E.t % 34 === 0 : E.t % (grip ? 7 : 26) === 0) dragon.wingState = own ? 0.4 : 1;
     if (s.act === 'land' || E.white >= 1) { E.view = 'ruins'; E.dOff = 0; }
   }
   if (E.view === 'ruins') {
@@ -42398,6 +43008,35 @@ function updateEpiScene(S, s) {
   }
   E.notes.forEach(n => { n.t++; n.x += n.vx; n.y += n.vy; n.vy *= 0.98; });
   E.notes = E.notes.filter(n => n.t < 80);
+}
+
+// one beat of his wings under the floor
+function epiFlap() {
+  const E = ret.epi, L = E.L;
+  if (!L || L.str <= 0) return;
+  L.beats++; L.idle = 0;
+  L.lp = Math.min(1, L.lp + EPI_LIFT.beat * (0.12 + 0.88 * L.str));
+  L.str = Math.max(0, L.str - EPI_LIFT.cost);
+  dragon.wingState = 1;
+  sound.flap();
+  for (let i = 0; i < 4; i++) L.gusts.push({ x: dragon.x - 26 + i * 15, y: dragon.y + 16, t: 0, a: 0.35 + 0.65 * L.str });
+}
+function epiLiftTick(S) {
+  const E = ret.epi, L = E.L, K = EPI_LIFT, say = (k, d) => { if (!L.said[k]) { L.said[k] = true; showKhaleesiBanner(EPI_LINES[k], d || 170); } };
+  L.idle++;
+  if (S.t > K.fresh) L.str = Math.max(0, L.str - 1 / K.drain);
+  L.lp = Math.max(0, Math.min(0.08 + L.str * 1.25, L.lp) - K.sink);   // the weaker he is, the less he can lift however fast he beats
+  E.v += (K.fall - (K.fall + K.climb) * L.lp - E.v) * 0.07;
+  E.dOff += (-retFloorY() * 0.3 * L.lp - E.dOff) * 0.05;
+  ret.shake = Math.max(ret.shake, 1 + 2.5 * (1 - L.str));
+  L.gusts.forEach(g => { g.t++; g.y += 7 - g.t * 0.2; }); L.gusts = L.gusts.filter(g => g.t < 20);
+  if (L.str < 0.5 && Math.random() < 0.3) particles.push({ x: dragon.x + 14, y: dragon.y - 16, vx: -1 - Math.random(), vy: -1 - Math.random() * 2, size: 2, life: 20, color: '#bfe6ff' });   // sweat
+  [0.45, 0.2].forEach((q, i) => { if (L.str < q && !L.said['slip' + i]) { L.said['slip' + i] = true; L.slip = 1; ret.shake = 8; sound.bonk(); } });
+  L.slip *= 0.95;
+  if (E.v < -2.5) say('l2');
+  if (L.idle > 110) say('l3');
+  if (L.str < 0.6 && E.v > 1) say('l4');
+  if (L.str <= 0) { L.spent = true; retNext(); }
 }
 
 // the SING button at the festival: his notes, and the broodmates answer
@@ -42671,13 +43310,22 @@ function epiDrawSkyView(E, A, S, s, W, H, gY, t) {
   // the broodmates: some gripping its rim, some under its torn underside, bearing it up
   E.brood.forEach((b, i) => { if (b.k > 0) epiDrawBroodmate(b, i, t, EPI_BROOD[i].below ? -0.25 : 0.1); });
   const grip = E.hold > 0.5 && s.act !== 'release';
-  drawDragon(dragon.x, dragon.y, grip ? -0.12 : null);
+  if (E.L) E.L.gusts.forEach(q => {       // the air his wings throw down (epiFlap(), epilogue.js)
+    ctx.strokeStyle = 'rgba(225,238,255,' + 0.7 * q.a * (1 - q.t / 20) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - 3, q.y + 16 + q.t); ctx.stroke();
+  });
+  drawDragon(dragon.x, dragon.y, grip ? (E.L && E.L.spent ? 0.3 : -0.12 - (E.L ? 0.16 * E.L.lp : 0)) : null);
   if (grip) {                             // claws on the floor's edge, and the strain
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.2 * Math.sin(t * 0.5)) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = -0.6 - i * 0.5; ctx.moveTo(dragon.x + Math.cos(a) * 46, dragon.y + Math.sin(a) * 46); ctx.lineTo(dragon.x + Math.cos(a) * 58, dragon.y + Math.sin(a) * 58); } ctx.stroke();
   }
   drawParticles();
   E.clouds.forEach(c => { if (c.d >= 0.95) epiDrawCloud(c, k); });
+  if (s.act === 'lift' && E.L) {          // what strength he has left
+    const bw = Math.min(240, W * 0.6), bx = (W - bw) / 2, by = H - 42, q = E.L.str;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 3, by - 3, bw + 6, 15);
+    ctx.fillStyle = q > 0.5 ? '#6ad08a' : q > 0.25 ? '#f1c40f' : t % 20 < 10 ? '#ff7675' : '#c0392b'; ctx.fillRect(bx, by, bw * q, 9);
+    ctx.font = 'bold 13px "Proxima Nova", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText('STRENGTH', W / 2, by - 9); ctx.fillStyle = '#ffffff'; ctx.fillText('STRENGTH', W / 2, by - 9); ctx.textAlign = 'left';
+  }
 }
 // a soft cloud, from two cached sprites (night blue and dawn peach) crossfaded as the dawn comes
 const epiCloudSprites = {};
@@ -43225,13 +43873,17 @@ const TREE_CLUSTERS = [
   { r: 2, n: 3 }, { r: 4, n: 3, trunk: true }, { r: 6, n: 4 }, { r: 8, n: 4, trunk: true }, { r: 10, n: 4 },
   { r: 12, n: 5, trunk: true }, { r: 14, n: 5 }, { r: 16, n: 5, trunk: true }
 ];
+// the trunk turns at TREE_TURN radians a frame, so its front moves right to left: whatever it carries comes at him from
+// ahead. A ring with a cluster under it turns exactly with the trunk, and no ring turns against it (blight coming round
+// from behind him, where his fire does not reach, was too hard).
+const TREE_TURN = -0.0075;
 // s: the six stretches; w: radians a frame; c: creatures clinging under it; heart: one floats above it
 const TREE_RINGS = [
-  { s: 'H.HH.H', w: -0.008 }, { s: 'H.H.HH', w: -0.009, heart: 1 }, { s: 'HXHXHX', w: -0.009 },
+  { s: 'H.HH.H', w: -0.008 }, { s: 'H.H.HH', w: -0.009, heart: 1 }, { s: 'HXHXHX', w: TREE_TURN },
   { s: 'H.HH.H', w: -0.009, c: ['thorn'] }, { s: 'HXH.HX', w: -0.010, c: ['thorn'] }, { s: 'HXHHXH', w: -0.010, heart: 1 },
-  { s: 'H.HH.H', w: 0.010, c: ['thorn', 'thorn'] }, { s: 'HX.HHX', w: -0.011, c: ['bloom'], heart: 1 }, { s: 'XHXHXH', w: -0.011, c: ['thorn', 'thorn'] },
-  { s: 'H.HHH.', w: 0.011, c: ['brute'], heart: 1 }, { s: 'HXHX.H', w: -0.012, c: ['thorn', 'bloom'] }, { s: 'HHXHHX', w: -0.012, c: ['thorn'], heart: 1 },
-  { s: 'H.HXH.', w: -0.013, c: ['thorn', 'thorn'] }, { s: 'HH.HHX', w: -0.013, c: ['brute'] }, { s: 'H.H.HH', w: 0.014, c: ['bloom', 'thorn'], heart: 1 },
+  { s: 'H.HH.H', w: TREE_TURN, c: ['thorn', 'thorn'] }, { s: 'HX.HHX', w: -0.011, c: ['bloom'], heart: 1 }, { s: 'XHXHXH', w: -0.011, c: ['thorn', 'thorn'] },
+  { s: 'H.HHH.', w: -0.011, c: ['brute'], heart: 1 }, { s: 'HXHX.H', w: TREE_TURN, c: ['thorn', 'bloom'] }, { s: 'HHXHHX', w: -0.012, c: ['thorn'], heart: 1 },
+  { s: 'H.HXH.', w: -0.013, c: ['thorn', 'thorn'] }, { s: 'HH.HHX', w: -0.013, c: ['brute'] }, { s: 'H.H.HH', w: TREE_TURN, c: ['bloom', 'thorn'], heart: 1 },
   { s: 'XHXHHX', w: -0.013, c: ['thorn', 'thorn'], heart: 1 }, { s: 'HX.HXH', w: -0.014, c: ['brute', 'bloom'] }, { s: 'XXHXXH', w: -0.012, c: ['brute', 'thorn', 'thorn'], heart: 1 }
 ];
 const TREE_LINES = {
@@ -43387,7 +44039,7 @@ function updateTree() {
   const F = forest, T = F.tree, half = 14;
   F.time += 1 / 60; levelTimerSeconds = F.time;
   if (F.t % 20 === 0) updateLevelBadgeUI();
-  T.rot -= 0.0075;
+  T.rot += TREE_TURN;
   if (F.t === 240) forSayOnce('free', TREE_LINES.free, 260);
 
   retFly(dragon.baseX);                  // the same flight as Phaeton's tower and the castle levels
@@ -43722,7 +44374,7 @@ function updateTreeScene(S, s) {
   if (S.clock % 26 === 0) dragon.wingState = 0.8;
   dragon.velocity = 0;
   if (S.rise) {                            // up through the blossom
-    T.rot -= 0.005; T.rings.forEach(r => { r.a += r.d.w * 0.5; r.segs.forEach(g => { g.bloom = Math.min(g.bloomTo, g.bloom + 0.012); }); });
+    T.rot += TREE_TURN * 0.5; T.rings.forEach(r => { r.a += r.d.w * 0.5; r.segs.forEach(g => { g.bloom = Math.min(g.bloomTo, g.bloom + 0.012); }); });
     if (S.cam0 === undefined) S.cam0 = T.cam;
     const e = s.act === 'rise' ? forEase(S.t / s.frames) : 0, top = treeAlt(T.rings.length - 1) - forFloorY() * 0.35, v = T.cam;
     T.cam = S.cam0 + (Math.max(top, S.cam0) - S.cam0) * e;
@@ -43735,7 +44387,7 @@ function updateTreeScene(S, s) {
   if (!S.nest) {                            // at the foot of the tree: the view tips up it and back
     const up = s.act === 'lookUp' ? Math.sin(Math.min(1, S.t / s.frames) * Math.PI) : 0;
     const want = up * 900, d = want - T.cam;
-    T.cam = want; T.rot -= 0.003; T.rings.forEach(r => { r.a += r.d.w * 0.4; });
+    T.cam = want; T.rot += TREE_TURN * 0.4; T.rings.forEach(r => { r.a += r.d.w * 0.4; });
     S.dy = (S.dy === undefined ? forFloorY() * 0.62 : S.dy);
     dragon.x += (dragon.baseX + 10 - dragon.x) * 0.06;
     dragon.y = S.dy + Math.sin(S.clock * 0.05) * 7 + T.cam;
@@ -45403,10 +46055,11 @@ function awStep() {
 }
 
 // a save code only holds the game itself, so what belongs to the medals is kept beside it on this device
+function awRunData() { return { got: awRun.got, n: awRun.n, pend: awRun.pend, streak: awRun.streak, clean: awRun.clean }; }
 function awSaveRun(code) {
   try {
     const M = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').filter(m => m.code !== code);
-    M.unshift({ code: code, got: awRun.got, n: awRun.n, pend: awRun.pend, streak: awRun.streak, clean: awRun.clean });
+    M.unshift(Object.assign({ code: code }, awRunData()));
     localStorage.setItem('flappyFlameAwardRuns', JSON.stringify(M.slice(0, 20)));
   } catch (e) { /* no storage */ }
 }
@@ -45417,11 +46070,13 @@ function awLoadRun(clean) {
   ['legend', 'crowns'].forEach(id => { const a = awDef(id); a.tiers.forEach((q, i) => { if (awRun.n[id] >= q[0]) awRun.got[id] = i + 1; }); });
   try {
     const m = JSON.parse(localStorage.getItem('flappyFlameAwardRuns') || '[]').find(q => q.code.replace(/-/g, '') === clean);
-    if (!m) return;
-    Object.keys(m.got).forEach(id => { const a = awDef(id); if (a) awRun.got[id] = m.got[id] === true ? a.tiers.length : m.got[id]; });
-    Object.assign(awRun.n, m.n);
-    Object.assign(awRun, { pend: m.pend || [], streak: m.streak, clean: m.clean });
+    if (m) awTakeRun(m);
   } catch (e) { /* no storage */ }
+}
+function awTakeRun(m) {   // m: what awRunData() gave
+  Object.keys(m.got).forEach(id => { const a = awDef(id); if (a) awRun.got[id] = m.got[id] === true ? a.tiers.length : m.got[id]; });
+  Object.assign(awRun.n, m.n);
+  Object.assign(awRun, { pend: m.pend || [], streak: m.streak, clean: m.clean });
 }
 
 // ---- the ceremony ----
@@ -45646,6 +46301,101 @@ function awOpen() {
 }
 // debug: Alt+M a ceremony with a few medals
 function awDebugShow(list) { awRun.pend = list || [{ id: 'petals', from: 0, level: 1 }, { id: 'shadow', from: 1, level: 2 }, { id: 'bosses', from: 2, level: 3 }]; awStartShow(); }
+</script>
+<script>
+// autosave.js — The run saves itself on this device, so CONTINUE on the start menu can take it up again after the page or app was closed.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+// It keeps an ordinary save code (ui.js), so CONTINUE starts the part he was in from its beginning, just as typing the code would,
+// and beside it what a code has no room for: the medals of this run and a few choices.
+const AUTOSAVE_KEY = 'flappyFlameAutosave';
+const AUTOSAVE_EVERY = 5;        // seconds between saves within one part; a new part is saved within a second
+// level-complete screens that lead into one of Sarai's missions: currentLevel is already the level after it, so the code must name the mission
+const AUTOSAVE_NEXT = { LEVEL2_CLEAR: 'dungeon', LEVEL4_CLEAR: 'banquet', BOSS_CLEAR: 'vigil', CAVE_CLEAR: 'vigil' };
+let autosaveWait = 0, autosaveLast = '';
+
+function autosaveRead() {
+  try {
+    const s = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || 'null');
+    return s && typeof s.code === 'string' && s.run ? s : null;
+  } catch (e) { return null; }
+}
+let autosaved = autosaveRead();  // the run CONTINUE would take up, or null
+
+// can the game be saved right now? Never in the middle of a cutscene: the save from before it stands until play goes on.
+function autosaveReady() {
+  if (Megid.on || lives <= 0) return false;
+  const s = state === 'PAUSED' ? statePrePause : state;
+  if (s === 'LEVEL_DIALOGUE') return levelDialogueType !== 'VICTORY';
+  if (s !== 'PLAYING' && s !== 'BOSS' && s !== 'BOSS_INTRO') return false;
+  return !(storyNow() === 'meadow' && autosaved && autosaved.part !== 'meadow');   // a new game does not replace an older run until the meadow is behind it
+}
+
+function autosave() {
+  if (state === 'LEVEL_DIALOGUE' && levelDialogueType === 'VICTORY') { autosaveClear(); return; }   // the tale is told
+  if (!autosaveReady()) return;
+  const mission = state === 'LEVEL_DIALOGUE' ? AUTOSAVE_NEXT[levelDialogueType] : null;
+  const s = { code: generateSaveCode(mission), part: storyNow(), run: awRunData(), met: metClement, nave: naveDone, fate: kingsFate };
+  const text = JSON.stringify(s);
+  autosaveWait = 0; autosaved = s;
+  if (text === autosaveLast) return;
+  autosaveLast = text;
+  try { localStorage.setItem(AUTOSAVE_KEY, text); } catch (e) { /* no storage: CONTINUE only works until the page closes */ }
+}
+function autosaveClear() {
+  if (!autosaved) return;
+  autosaved = null; autosaveLast = '';
+  try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* no storage */ }
+}
+
+// CONTINUE on the start menu
+function continueAutosave() {
+  const s = autosaved;
+  if (!s || !loadSaveCode(s.code)) { autosaveClear(); return false; }
+  awTakeRun(s.run);
+  metClement = !!s.met; naveDone = !!s.nave; kingsFate = s.fate || null;
+  startLoadedGame();
+  return true;
+}
+
+setInterval(() => {
+  autosaveWait++;
+  const over = state === 'LEVEL_DIALOGUE' && levelDialogueType === 'VICTORY';
+  if (over || autosaveWait >= AUTOSAVE_EVERY || (autosaveReady() && (!autosaved || autosaved.part !== storyNow()))) autosave();
+}, 1000);
+// leaving the page or the app: this is the moment that matters
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+window.addEventListener('pagehide', autosave);
+</script>
+<script>
+// app-shell.js — The game's side of the Android app (android/). In a browser window.AndroidApp is missing and nothing here runs.
+// Classic script: shares global scope with the other src/js files. Load order matters (see index.html).
+
+    // Android's back button (MainActivity.kt asks): 'stay' = the game dealt with it, 'leave' = go to the home screen,
+    // 'ask' = a menu or a scene that cannot be paused, so the app wants a second press before it leaves.
+    function appBack() {
+      if (Megid.on) return 'leave';
+      for (const id of ['loadModal', 'pauseModal', 'shareModal', 'creditsModal', 'awardsModal']) {
+        const m = document.getElementById(id);
+        if (m.style.display !== 'none') {
+          if (document.activeElement) document.activeElement.blur();   // the keyboard goes with it
+          m.style.display = 'none';
+          return 'stay';
+        }
+      }
+      if (state === 'PLAYING' || state === 'BOSS') { togglePauseGame(); return 'stay'; }
+      return state === 'PAUSED' ? 'leave' : 'ask';
+    }
+
+    // The screen stays lit while something is being played or told, and may go dark on the menus.
+    if (window.AndroidApp) {
+      downloadShareBtn.textContent = 'SHARE PICTURE';   // it opens the share sheet here, not a download
+      let lit = null;
+      setInterval(() => {
+        const want = !document.hidden && (Megid.on || !['PAUSED', 'GAMEOVER', 'START', 'SPLASH'].includes(state));
+        if (want !== lit) AndroidApp.keepAwake(lit = want);
+      }, 1000);
+    }
 </script>
 <script>
 // main.js — Hit handling, level celebration, update() (physics/collisions), render(), main loop
@@ -46393,28 +47143,18 @@ function awDebugShow(list) { awRun.pend = list || [{ id: 'petals', from: 0, leve
         const btnW = 200;
         const btnH = 44;
         const btnX = (width - btnW) / 2;
-        const startBtnY = height / 2 - 10;
-        const loadBtnY = startBtnY + 58;
-
-        ctx.fillStyle = '#e74c3c';
-        ctx.fillRect(btnX, startBtnY, btnW, btnH);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeRect(btnX, startBtnY, btnW, btnH);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px "Proxima Nova", sans-serif';
-        ctx.fillText('START GAME', width / 2, startBtnY + 27);
-
-        ctx.fillStyle = '#2980b9';
-        ctx.fillRect(btnX, loadBtnY, btnW, btnH);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeRect(btnX, loadBtnY, btnW, btnH);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 16px "Proxima Nova", sans-serif';
-        ctx.fillText('LOAD GAME', width / 2, loadBtnY + 27);
+        const { continueBtnY, startBtnY, loadBtnY } = startMenuLayout();   // screens.js
+        [['CONTINUE', continueBtnY, '#27ae60'], ['START GAME', startBtnY, '#e74c3c'], ['LOAD GAME', loadBtnY, '#2980b9']].forEach(([label, y, color]) => {
+          if (y === null) return;               // CONTINUE is only there when a run was saved (autosave.js)
+          ctx.fillStyle = color;
+          ctx.fillRect(btnX, y, btnW, btnH);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeRect(btnX, y, btnW, btnH);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 16px "Proxima Nova", sans-serif';
+          ctx.fillText(label, width / 2, y + 27);
+        });
 
       }
 
